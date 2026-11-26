@@ -1,8 +1,8 @@
 {
   "fields": [
     {
-      "nodeId": "459:474",
-      "key": "on_false",
+      "nodeId": "459:470",
+      "key": "value",
       "type": "textarea",
       "label": "field.prompt",
       "advanced": false

@@ -126,9 +126,24 @@
       }
     }
   },
+  "459:470": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (User Prompt)",
+      "sourceLabels": {
+        "value": "positive_prompt"
+      }
+    }
+  },
   "459:471": {
     "inputs": {
-      "prompt": "",
+      "prompt": [
+        "459:470",
+        0
+      ],
       "max_length": 4096,
       "sampling_mode": "on",
       "thinking": false,
@@ -188,7 +203,10 @@
   "459:474": {
     "inputs": {
       "switch": false,
-      "on_false": "",
+      "on_false": [
+        "459:470",
+        0
+      ],
       "on_true": [
         "459:471",
         0
