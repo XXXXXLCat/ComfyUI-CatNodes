@@ -4,7 +4,7 @@
  * canvas, because canvas mode hides the host's own topbar (infcanvas-style.js).
  * One block, matching the menu bar exactly:
  *
- *   [logo 退出画布] | [RAM Cleanup] [VRAM Cleanup] | [CPU] [RAM] [GPU] [VRAM] [TEMP]
+ *   [logo 退出画布]  [brush-clean 全部清理]  [CPU|RAM|GPU|VRAM|TEMP]
  *
  * Data:  GET /catnodes-monitor  (telemetry, 500ms)
  * Action: POST /prompt           RAM/VRAM cleanup nodes
@@ -24,6 +24,16 @@
     return el; // native-tip.js is always installed; no browser title fallback
   };
   const CANVAS_LOGO_URL = new URL("./canvas-logo.svg", import.meta.url).href;
+  /* Lucide brush-cleaning (official 24x24 paths), inlined for the same reason
+     as the menu-bar status strip: the host only ships glyphs it references.
+     Kept identical to web/monitor.js so the two strips look the same. */
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const BRUSH_CLEANING_PATHS = [
+    "m16 22-1-4",
+    "M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1",
+    "M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z",
+    "m8 22 1-4",
+  ];
   const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
   const api = () => window.comfyAPI?.api?.api || NS.api?.raw || null;
 
@@ -41,6 +51,8 @@
 // Label text: originally 55% white (rgba(255,255,255,.55)); use 55% foreground here,
 // which reads more clearly than muted-foreground over a coloured fill.
 const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparent)";
+  /* Hairline between metric cells — same value as web/monitor.js. */
+  const SEPARATOR = "color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent)";
   const FONT_STACK = "var(--font-inter, Inter, sans-serif)";
   const TEXT_XS = "var(--text-xs, 12px)";
   const TEXT_2XS = "var(--text-2xs, 10px)";
@@ -66,10 +78,6 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     "var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), "
     + "0 2px 16px 0 var(--shadow-color, rgb(0 0 0 / 0.4))";
 
-  const CLEANUP = {
-    ram: { cls: "🐈‍⬛CatRAMReclaim", inputs: { extreme_cleanup: true } },
-    vram: { cls: "🐈‍⬛CatVRAMSweep", inputs: { extreme_release: true } },
-  };
   /* Build a /prompt node graph for a cleanup kind. `both` chains RAM off VRAM's
      pass-through output so ComfyUI runs VRAM first, then RAM, in one queue.
      Inputs match the current CatNodes V3 schemas: CatRAMReclaim accepts
@@ -112,14 +120,27 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     return "color-mix(in srgb, " + color + " 70%, " + SURFACE + ")";
   }
 
+  /* All five metrics share one frame (parity with web/monitor.js): the outer
+     group owns radius/background, cells are transparent with no radius. */
+  function mkStatusGroup() {
+    const group = mk("div");
+    group.dataset.catnodesStatusGroup = "metrics";
+    group.style.cssText = [
+      "display:flex;flex-direction:row;align-items:stretch;flex-shrink:0;",
+      "height:" + BAR_H + "px;overflow:hidden;border-radius:" + BAR_RADIUS + "px;",
+      "background:" + SURFACE + ";border:0;box-shadow:none;",
+    ].join("");
+    return group;
+  }
+
   function mkSeg(key, label, color) {
     const seg = mk("div");
     seg.className = "ic-cm-seg";
     seg.dataset.key = key;
     seg.style.cssText = [
-      "position:relative;overflow:hidden;flex-shrink:0;",
-      "width:38px;height:" + BAR_H + "px;border-radius:" + BAR_RADIUS + "px;",
-      "background:" + SURFACE + ";",
+      "position:relative;overflow:hidden;flex:0 0 38px;",
+      "width:38px;height:" + BAR_H + "px;border-radius:0;",
+      "background:transparent;",
       "box-shadow:none;border:0;",
       "user-select:none;cursor:default;",
     ].join("");
@@ -151,39 +172,42 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     if (title) bindTip(s.seg, title, "bottom");
   }
 
-  function mkCleanupButton(kind) {
-    const def = CLEANUP[kind];
+  /* Single combined cleanup button — same inline brush-cleaning glyph and
+     32px square geometry as the menu-bar strip. One click queues VRAM then
+     RAM via cleanPrompt("both"); the tooltip uses the existing canvas key. */
+  function mkCleanupButton() {
     const btn = mk("button");
     btn.type = "button";
     btn.className = "ic-cm-clean";
-    btn.dataset.kind = kind;
-    const top = kind === "ram" ? "RAM" : "VRAM";
-    bindTip(btn, () => top + " " + t("controls.cleanup"), "bottom");
+    btn.dataset.kind = "both";
+    bindTip(btn, () => t("core.oneClickVramReleaseRam"), "bottom");
     btn.style.cssText = [
-      "display:flex;flex-direction:column;align-items:center;justify-content:center;",
-      "width:50px;height:" + BAR_H + "px;flex-shrink:0;border-radius:" + BAR_RADIUS + "px;",
+      "display:flex;align-items:center;justify-content:center;",
+      "width:32px;height:" + BAR_H + "px;flex-shrink:0;border-radius:" + BAR_RADIUS + "px;",
       "box-sizing:border-box;border:0;outline:none;box-shadow:none;background:" + SURFACE + ";",
       "font-family:" + FONT_STACK + ";cursor:pointer;padding:0;line-height:1.15;transition:background .15s;",
     ].join("");
-    const l1 = mk("div");
-    l1.textContent = top;
-    l1.style.cssText = "font-size:" + TEXT_XS + ";font-weight:" + FW_MEDIUM + ";line-height:1.05;color:" + INK + ";";
-    const l2 = mk("div");
-    l2.textContent = t("controls.cleanup");
-    l2.dataset.i18n = "controls.cleanup";
-    l2.style.cssText = "font-size:" + TEXT_2XS + ";line-height:1.1;color:" + INK_MUTED + ";";
-    btn.append(l1, l2);
+    btn.style.color = INK;
+    const glyph = document.createElementNS(SVG_NS, "svg");
+    glyph.setAttribute("viewBox", "0 0 24 24");
+    glyph.setAttribute("width", "16");
+    glyph.setAttribute("height", "16");
+    glyph.setAttribute("fill", "none");
+    glyph.setAttribute("stroke", "currentColor");
+    glyph.setAttribute("stroke-width", "2");
+    glyph.setAttribute("stroke-linecap", "round");
+    glyph.setAttribute("stroke-linejoin", "round");
+    glyph.style.cssText = "display:block;pointer-events:none;";
+    for (const d of BRUSH_CLEANING_PATHS) {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("d", d);
+      glyph.append(path);
+    }
+    btn.append(glyph);
     btn.addEventListener("mouseenter", () => { if (!btn.disabled) btn.style.background = SURFACE_HOVER; });
     btn.addEventListener("mouseleave", () => { if (!btn.disabled) btn.style.background = SURFACE; });
-    btn.addEventListener("click", () => runCleanup(kind, btn));
+    btn.addEventListener("click", () => runCleanup("both", btn));
     return btn;
-  }
-
-  function mkSeparator() {
-    const sep = mk("div");
-    sep.style.cssText = "width:1px;height:20px;flex:0 0 auto;margin:0 3px;" +
-      "background:color-mix(in srgb, var(--border, #494a50) 50%, transparent);";
-    return sep;
   }
 
   /* Exit-canvas control: the canvas logo and its label live in ONE chip at the
@@ -243,16 +267,18 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
        [✕][N tasks] group in the same action/menu bar as the status readouts. */
     plate.id = "infcanvas-monitor-plate";
     plate.style.cssText = [
-      "display:flex;flex-direction:row;align-items:center;gap:5px;",
+      /* gap-8 matches the menu-bar status strip; with separators gone this is
+         the only spacing between the exit chip, cleanup, metrics and jobs. */
+      "display:flex;flex-direction:row;align-items:center;gap:8px;",
       /* Follow the native floating-panel frame: padding uses --spacing(4px) on all
          four sides, no solid border; 40px total − 4px top/bottom = 32px button area. */
       "height:40px;padding:" + PLATE_PAD + ";box-sizing:border-box;",
       "background:" + PLATE_BG + ";border-radius:" + PLATE_RADIUS + ";",
       "box-shadow:" + PLATE_SHADOW + ";",
     ].join("");
-    /* Logo + label are one exit chip; the divider separates it from cleanup. */
-    plate.append(mkExitButton(), mkSeparator());
-    plate.append(mkCleanupButton("ram"), mkCleanupButton("vram"), mkSeparator());
+    plate.append(mkExitButton(), mkCleanupButton());
+    /* The five metrics share one frame; internal hairlines come from build(). */
+    const statusGroup = mkStatusGroup();
     segs = {
       cpu: mkSeg("cpu", "CPU", COLORS.cpu),
       ram: mkSeg("ram", "RAM", COLORS.ram),
@@ -260,10 +286,16 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
       vram: mkSeg("vram", "VRAM", COLORS.vram),
       temp: mkSeg("temp", "TEMP", COLORS.temp),
     };
-    Object.keys(segs).forEach((k) => plate.append(segs[k].seg));
-    /* Add the same separator between the readouts and the following active-job button
-       (plate gap-5 + sep mx-3, 8px each side, matching the one after VRAM Cleanup). */
-    plate.append(mkSeparator());
+    const statusKeys = Object.keys(segs);
+    statusKeys.forEach((key, index) => {
+      const cell = segs[key].seg;
+      if (index < statusKeys.length - 1) {
+        cell.style.borderRight = "0.5px solid " + SEPARATOR;
+      }
+      statusGroup.append(cell);
+    });
+    plate.append(statusGroup);
+    /* The active-job button is appended by controls.js after mount(). */
 
     el.append(plate);
     return el;
