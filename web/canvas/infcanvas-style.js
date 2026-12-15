@@ -204,7 +204,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
   border-right: 1px solid var(--ic-border-50);\r
   /* Shadow comes from the native shadow-md class already on the element\r
      (identical to ComfyUI's .connected-sidebar); no hard-coded override. */\r
-  overflow: hidden; z-index: 2;\r
+  overflow: hidden; z-index: 5;\r
 }\r
 .ic-side-btn { position: relative; }\r
 /* Brand mark at the top of the rail: deliberately a div, not a side-bar-button\r

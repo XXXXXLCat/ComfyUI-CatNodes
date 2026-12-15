@@ -2268,6 +2268,12 @@
         "ic-controls pointer-events-none absolute inset-x-0 bottom-0 z-1200 flex");
       ui.wrap.id = "infcanvas-controls";
       ui.wrap.setAttribute("data-testid", "infcanvas-controls");
+      /* The native z-1200 utility is not present in every host build (dynamic
+         class strings are invisible to Tailwind's scanner). Without it this row
+         falls to z:auto and VueFlow's .ic-flow (z:2) paints the dot grid over
+         the toolbar AND swallows its clicks. Pin the layer locally so the
+         bottom-right controls always sit above the canvas. */
+      ui.wrap.style.zIndex = "1200";
       ui.wrap.style.paddingRight = GUTTER;
       ui.wrap.style.paddingBottom = GUTTER;
       ui.wrap.appendChild(buildToolbar());
