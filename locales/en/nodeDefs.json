@@ -1,8 +1,12 @@
 {
   "🐈‍⬛CatVRAMSweep": {
     "display_name": "Clear VRAM 🐈‍⬛",
-    "description": "Release VRAM through ComfyUI cleanup sequence: unload all loaded models, run garbage collection, then soft-empty the cache. The node re-runs on every queue, so the release is never skipped by result caching. An optional input is passed through unchanged, letting the node sit inside an execution chain; release details are written to the ComfyUI log.",
+    "description": "Extreme VRAM release: unload all loaded models, run garbage collection, soft-empty the cache, and set ComfyUI's free-memory queue flag. The single switch is on by default. The node re-runs on every queue, so the release is never skipped by result caching. An optional input is passed through unchanged; release details are written to the ComfyUI log.",
     "inputs": {
+      "extreme_release": {
+        "name": "Extreme VRAM release",
+        "tooltip": "On (default): unload models, collect garbage, soft-empty the cache and flag the queue to free memory. Off: no release; the optional input is passed through unchanged."
+      },
       "anything": {
         "name": "anything",
         "tooltip": "Optional pass-through. Any value wired here is returned unchanged, so the node can sit inside an execution chain."
@@ -17,11 +21,11 @@
   },
   "🐈‍⬛CatRAMReclaim": {
     "display_name": "Reclaim RAM 🐈‍⬛",
-    "description": "By default, clear ComfyUI execution cache after the current prompt finishes, leaving models loaded. Enable Clean file cache to reset the Windows system file cache instead (single pass, system-wide; requires privileges and may silently do nothing without them). The node re-runs on every queue, so the cleanup is never skipped by result caching. An optional input is passed through unchanged; details are written to the ComfyUI log.",
+    "description": "Extreme RAM cleanup: reset the system file cache, trim accessible process working sets, shrink ComfyUI's own working set, and repeat for three passes. The single switch is on by default. Trimming other processes can briefly slow the whole system and needs elevated privileges for some processes. The node re-runs on every queue, so cleanup is never skipped by result caching. An optional input is passed through unchanged; details are written to the ComfyUI log.",
     "inputs": {
-      "clean_file_cache": {
-        "name": "Clean file cache",
-        "tooltip": "Off (default): clear ComfyUI execution cache. On: reset the Windows system file cache (system-wide; Windows only, requires privileges)."
+      "extreme_cleanup": {
+        "name": "Extreme RAM cleanup",
+        "tooltip": "On (default): full cleanup, three passes. Off: no cleanup; the optional input is passed through unchanged."
       },
       "anything": {
         "name": "anything",

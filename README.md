@@ -81,13 +81,13 @@ This applies only when ComfyUI is started with `--multi-user`; a normal single-u
 
 ### Clear VRAM 🐈‍⬛
 
-Frees graphics memory when you need it. It runs again on every queue submission, so it keeps working without being re-added. An optional `anything` input is passed through unchanged, letting you place the node inside an execution chain. Details are written to the ComfyUI log; there is no text output.
+Its single **Extreme VRAM release** switch (on by default) unloads all loaded models, runs garbage collection, soft-empties the cache and sets ComfyUI's free-memory queue flag. Turning it off makes the node a plain pass-through. It runs again on every queue submission, so it keeps working without being re-added. An optional `anything` input is passed through unchanged. Details are written to the ComfyUI log; there is no text output.
 
 ### Reclaim RAM 🐈‍⬛
 
-By default it clears ComfyUI's execution cache after the current prompt while leaving loaded models in place. It also runs again on every queue submission and passes an optional `anything` input through unchanged.
+Its single **Extreme RAM cleanup** switch (on by default) runs the full cleanup: system file-cache reset, trimming of accessible process working sets, shrinking ComfyUI's own working set, and three passes with a one-second gap. Turning it off disables cleanup and only passes the optional `anything` input through. The node runs again on every queue submission.
 
-Its only option, **Clean file cache**, instead resets the Windows system file cache. This affects the whole system, requires elevated privileges, and may silently do nothing without them. The option is Windows-only.
+Process trimming affects the whole system and can briefly slow other applications; some processes are skipped when privileges are insufficient. On Linux only the libc heap trim applies. Details are written to the ComfyUI log.
 
 ### Any Switch 🐈‍⬛
 

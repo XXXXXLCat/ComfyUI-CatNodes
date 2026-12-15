@@ -8,8 +8,8 @@
       "tip": {
         "importCanvas": "Save the current workflow to the canvas workflow library",
         "cleanup": {
-          "vram": "Clear VRAM: unload models, run garbage collection and empty ComfyUI's cache.",
-          "ram": "Reclaim RAM: clear ComfyUI's execution cache after the current prompt."
+          "vram": "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory.",
+          "ram": "Reclaim RAM: full cleanup of file cache and process working sets, three passes."
         },
         "status": {
           "cpu": "CPU {value}% · processor usage",
