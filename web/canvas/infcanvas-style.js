@@ -269,6 +269,29 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
 #infcanvas-root.ic-sidebar-right.has-panel #infcanvas-monitor {\r
   right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px) !important;\r
 }\r
+/* Bottom-right floating controls, their zoom popover and the minimap\r
+   (stage-level siblings of the canvas) follow the open right drawer the\r
+   same way the console and monitor strip do: past the drawer + gutter. In\r
+   floating right style the rail still takes the 56px slot while the drawer\r
+   overlays the full-width stage, so include the rail width too. */\r
+#infcanvas-root.ic-sidebar-right.has-panel #infcanvas-controls {\r
+  padding-right: calc(var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.has-panel [data-testid="zoom-controls-popup"] {\r
+  right: calc(var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.has-panel .ic-minimap-wrap {\r
+  right: calc(var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating.has-panel #infcanvas-controls {\r
+  padding-right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating.has-panel [data-testid="zoom-controls-popup"] {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating.has-panel .ic-minimap-wrap {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
 /* The graph surface itself is Vue Flow (#infcanvas-vueflow); its layout and the\r
    node chrome live in js/infcanvas-flow.js, next to the components they style. */\r
 `;
