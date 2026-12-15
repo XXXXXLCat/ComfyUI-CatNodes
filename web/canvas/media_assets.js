@@ -64,6 +64,7 @@ const STRINGS = {
         video: "视频",
         audio: "音频",
         other: "其他",
+        kinds: "文件类型",
         // Native: $t('g.searchPlaceholder', { subject: $t('sideToolbar.labels.assets') })
         // -> "搜索 {subject}..." with subject "资产". Three dots, not an ellipsis.
         search: "搜索 资产...",
@@ -135,6 +136,7 @@ const STRINGS = {
         video: "Video",
         audio: "Audio",
         other: "Other",
+        kinds: "File type",
         search: "Search Assets...",
         refresh: "Refresh",
         files: "files",
@@ -1300,6 +1302,9 @@ function buildPanel(host, options = {}) {
                     <div class="xog-menu ${NATIVE_POPOVER_CONTENT}" hidden></div>
                 </div>
             </div>
+        </div>
+        <div class="xog-kinds-row flex flex-wrap items-center gap-1.5 px-4 pb-2">
+            <div class="xog-kinds flex flex-wrap items-center gap-1.5" role="group"></div>
         </div>`;
 
     /* Body: native tabpanel wrapper > empty/skeleton OR stage > VirtualGrid
@@ -1409,6 +1414,40 @@ function buildPanel(host, options = {}) {
             ev.preventDefault();
             tabs[target].focus();
         }
+    });
+
+    // Kind filter chips. "other" collects every non-media kind (text, 3D,
+    // unknown) so nothing in the manifest is unreachable. Styled as the same
+    // Tab.vue pills the output/input tabs use.
+    const KINDS = ["all", "image", "video", "audio", "other"];
+    let kindFilter = "all";
+    const kindHost = headerHost.querySelector(".xog-kinds");
+    kindHost.setAttribute("aria-label", t("kinds"));
+    const paintKinds = () => {
+        for (const chip of kindHost.children) {
+            const on = chip.dataset.kind === kindFilter;
+            chip.className = "xog-chip " + NATIVE_TAB_BASE + " " + (on ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
+            chip.dataset.active = String(on);
+            chip.setAttribute("aria-pressed", String(on));
+        }
+    };
+    kindHost.replaceChildren(
+        ...KINDS.map((kind) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "xog-chip " + NATIVE_TAB_BASE + " " + (kind === kindFilter ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
+            btn.dataset.kind = kind;
+            btn.textContent = t(kind);
+            return btn;
+        })
+    );
+    paintKinds();
+    kindHost.addEventListener("click", (ev) => {
+        const btn = ev.target.closest(".xog-chip");
+        if (!btn) return;
+        kindFilter = btn.dataset.kind || "all";
+        paintKinds();
+        applyFilter();
     });
 
     // View switcher — same trigger (lucide settings-2) and entries as the
@@ -2684,8 +2723,17 @@ function buildPanel(host, options = {}) {
 
     function applyFilter() {
         const q = state.query.trim().toLowerCase();
+        const wantKind = kindFilter;
         state.matched = state.files.filter((file) => {
             if (file.source !== state.source) return false;
+            if (wantKind !== "all") {
+                const isMedia = file.kind === "image" || file.kind === "video" || file.kind === "audio";
+                if (wantKind === "other") {
+                    if (isMedia) return false;
+                } else if (file.kind !== wantKind) {
+                    return false;
+                }
+            }
             if (!q) return true;
             return `${file.subfolder || ""}/${file.filename}`.toLowerCase().includes(q);
         });
