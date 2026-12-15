@@ -429,9 +429,12 @@ function build() {
     root = mk("div");
     root.id = ROOT_ID;
     // gap:8px mirrors the native menu bar's gap-2 (0.5rem) spacing.
+    // margin-right:-18px pulls the following native button flush against the
+    // metrics: it cancels gap-2 (8px) + the button's padding-left (10px), so
+    // the bar's right edge meets the button icon with no visible gap.
     root.style.cssText =
         "display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:center;" +
-        "user-select:none;cursor:default;";
+        "margin-right:-18px;user-select:none;cursor:default;";
 
     // Canvas entry (logo) and its import button sit together on the left,
     // matching the reference layout. Spacing alone separates the three icons
