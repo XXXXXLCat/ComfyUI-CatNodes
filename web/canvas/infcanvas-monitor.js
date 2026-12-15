@@ -38,25 +38,29 @@
   const api = () => window.comfyAPI?.api?.api || NS.api?.raw || null;
 
   const REFRESH_MS = 500;
-  /* Exact metrics from web/monitor.js (the menu-bar status bar) so the canvas
-     copy is pixel-identical to the native one — don't invent new sizes. */
-  const BAR_H = 32;
-  const BAR_RADIUS = 8;
-  /* All surface/type values come from host tokens so light and dark themes
-     both follow; no hard-coded palette. */
-  const SURFACE = "var(--secondary-background, #262729)"; // 原生 secondary 表面，浅色主题自动变浅
-  const SURFACE_HOVER = "var(--secondary-background-hover, #313235)"; // 原生 hover:bg-secondary-background-hover
+  /* All surface/type values come from host tokens/utilities so light and dark
+     themes both follow; no hard-coded palette. */
   const INK = "var(--foreground, #ffffff)";
-  const INK_MUTED = "var(--muted-foreground, #8a8a8a)";
 // Label text: originally 55% white (rgba(255,255,255,.55)); use 55% foreground here,
 // which reads more clearly than muted-foreground over a coloured fill.
 const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparent)";
   /* Hairline between metric cells — same value as web/monitor.js. */
   const SEPARATOR = "color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent)";
-  const FONT_STACK = "var(--font-inter, Inter, sans-serif)";
-  const TEXT_XS = "var(--text-xs, 12px)";
-  const TEXT_2XS = "var(--text-2xs, 10px)";
-  const FW_MEDIUM = "var(--font-weight-medium, 500)";
+  /* Native design-system button classes (button.variants.ts), verbatim:
+     base + secondary variant. The two monitor controls are ordinary host
+     Buttons (icon-sized cleanup, md-sized exit chip), so reuse the exact
+     host utilities instead of hand-rolled inline styles. */
+  const BTN_BASE =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
+    "items-center justify-center gap-2 border-none font-inter " +
+    "text-sm font-medium whitespace-nowrap transition-colors " +
+    "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4";
+  const BTN_SECONDARY = BTN_BASE + " bg-secondary text-foreground hover:bg-accent";
+  const BTN_ICON = BTN_SECONDARY + " size-8 rounded-lg p-0";
+  const BTN_EXIT = BTN_SECONDARY + " h-8 shrink-0 rounded-lg px-3 leading-none";
   /* Ten-step ramp shared by all five metrics, identical to web/monitor.js.
      Usage metrics pick a step every 10%, TEMP every 5C from 40C. Hex literals
      are intentional: the supplied palette must render exactly. */
@@ -65,18 +69,6 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     "#849D58", "#A18B4B", "#B57948", "#BD5945", "#B33A3A",
   ];
   const TEMP_MIN = 40, TEMP_MAX = 85;
-  /* Outer frame replicates ComfyUI's native .floating-panel verbatim (host CSS truth:
-     border-radius:var(--radius-xl); padding:var(--spacing);
-     background-color:var(--background);
-     box-shadow:var(--shadow-inset-highlight), 0 2px 16px 0 var(--shadow-color)）。
-     No solid border in the native version — the earlier 1px border + one-way shadow
-     copied from the minimap was wrong. */
-  const PLATE_BG = "var(--background, #171718)";
-  const PLATE_PAD = "var(--spacing, 4px)";
-  const PLATE_RADIUS = "var(--radius-xl, 12px)";
-  const PLATE_SHADOW =
-    "var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), "
-    + "0 2px 16px 0 var(--shadow-color, rgb(0 0 0 / 0.4))";
 
   /* Build a /prompt node graph for a cleanup kind. `both` chains RAM off VRAM's
      pass-through output so ComfyUI runs VRAM first, then RAM, in one queue.
@@ -124,46 +116,38 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
   }
 
   /* All five metrics share one frame (parity with web/monitor.js): the outer
-     group owns radius/background, cells are transparent with no radius. */
+     group owns radius/background, cells are transparent with no radius. The
+     frame reuses the host secondary surface + radius utilities. */
   function mkStatusGroup() {
     const group = mk("div");
     group.dataset.catnodesStatusGroup = "metrics";
-    group.style.cssText = [
-      "display:flex;flex-direction:row;align-items:stretch;flex-shrink:0;",
-      "height:" + BAR_H + "px;overflow:hidden;border-radius:" + BAR_RADIUS + "px;",
-      "background:" + SURFACE + ";border:0;box-shadow:none;",
-    ].join("");
+    group.className = "flex h-8 shrink-0 items-stretch overflow-hidden rounded-lg bg-secondary";
     return group;
   }
 
   function mkSeg(key, label) {
     const seg = mk("div");
-    seg.className = "ic-cm-seg";
+    seg.className = "ic-cm-seg relative h-8 flex-none overflow-hidden select-none cursor-default";
+    /* 38px cell width and the 3px text insets are local geometry (the host
+       UnoCSS build emits no w-[38px]/top-[3px] utilities), so keep them inline. */
+    seg.style.width = "38px";
     seg.dataset.key = key;
-    seg.style.cssText = [
-      "position:relative;overflow:hidden;flex:0 0 38px;",
-      "width:38px;height:" + BAR_H + "px;border-radius:0;",
-      "background:transparent;",
-      "box-shadow:none;border:0;",
-      "user-select:none;cursor:default;",
-    ].join("");
     /* Fill rises from the bottom, height = usage ratio (original layout). */
     const fill = mk("i");
     fill.style.cssText =
       "position:absolute;left:0;right:0;bottom:0;height:0%;" +
       "background:" + RAMP[0] + ";transition:height .5s;z-index:0;";
     const val = mk("div");
-    val.style.cssText =
-      "position:absolute;top:3px;left:0;right:0;text-align:center;" +
-      "font-family:" + FONT_STACK + ";font-size:" + TEXT_XS + ";font-weight:" + FW_MEDIUM + ";line-height:1;" +
-      "color:" + INK + ";font-variant-numeric:tabular-nums;z-index:1;";
+    val.className =
+      "absolute inset-x-0 z-1 text-center font-inter text-xs font-medium leading-none tabular-nums text-foreground";
+    val.style.top = "3px";
     val.textContent = "…";
     const lbl = mk("div");
     lbl.textContent = label;
-    lbl.style.cssText =
-      "position:absolute;bottom:3px;left:0;right:0;text-align:center;" +
-      "font-family:" + FONT_STACK + ";font-size:" + TEXT_2XS + ";line-height:1;" +
-      "color:" + LABEL_INK + ";z-index:1;";
+    lbl.className =
+      "absolute inset-x-0 z-1 text-center font-inter text-2xs leading-none";
+    lbl.style.bottom = "3px";
+    lbl.style.color = LABEL_INK;
     seg.append(fill, val, lbl);
     return { seg, val, fill };
   }
@@ -180,20 +164,14 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
 
   /* Single combined cleanup button — same inline brush-cleaning glyph and
      32px square geometry as the menu-bar strip. One click queues VRAM then
-     RAM via cleanPrompt("both"); the tooltip uses the existing canvas key. */
+     RAM via cleanPrompt("both"); the tooltip uses the existing canvas key.
+     Container/typography/hover come from the native secondary icon Button. */
   function mkCleanupButton() {
     const btn = mk("button");
     btn.type = "button";
-    btn.className = "ic-cm-clean";
+    btn.className = "ic-cm-clean " + BTN_ICON + " shrink-0";
     btn.dataset.kind = "both";
     bindTip(btn, () => t("core.oneClickVramReleaseRam"), "bottom");
-    btn.style.cssText = [
-      "display:flex;align-items:center;justify-content:center;",
-      "width:32px;height:" + BAR_H + "px;flex-shrink:0;border-radius:" + BAR_RADIUS + "px;",
-      "box-sizing:border-box;border:0;outline:none;box-shadow:none;background:" + SURFACE + ";",
-      "font-family:" + FONT_STACK + ";cursor:pointer;padding:0;line-height:1.15;transition:background .15s;",
-    ].join("");
-    btn.style.color = INK;
     const glyph = document.createElementNS(SVG_NS, "svg");
     glyph.setAttribute("viewBox", "0 0 24 24");
     glyph.setAttribute("width", "16");
@@ -210,31 +188,21 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
       glyph.append(path);
     }
     btn.append(glyph);
-    btn.addEventListener("mouseenter", () => { if (!btn.disabled) btn.style.background = SURFACE_HOVER; });
-    btn.addEventListener("mouseleave", () => { if (!btn.disabled) btn.style.background = SURFACE; });
     btn.addEventListener("click", () => runCleanup("both", btn));
     return btn;
   }
 
   /* Exit-canvas control: the canvas logo and its label live in ONE chip at the
-     far left of the plate, logo first / text after. Same surface as the cleanup
-     buttons; mask + currentColor keeps the mark visible in both themes. */
+     far left of the plate, logo first / text after. Same native secondary
+     Button surface; mask + currentColor keeps the mark visible in both themes. */
   function mkExitButton() {
     const btn = mk("button");
     btn.type = "button";
-    btn.className = "ic-monitor-exit";
-    btn.style.cssText = [
-      "display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;flex:0 0 auto;",
-      "height:" + BAR_H + "px;padding:0 12px;box-sizing:border-box;",
-      "background:" + SURFACE + ";color:" + INK + ";border:0;border-radius:" + BAR_RADIUS + "px;",
-      "font-family:" + FONT_STACK + ";font-size:var(--text-sm, 14px);",
-      "font-weight:var(--font-weight-medium, 500);line-height:1;",
-      "cursor:pointer;white-space:nowrap;transition:background .15s;",
-    ].join("");
+    btn.className = "ic-monitor-exit " + BTN_EXIT;
     const mark = mk("span");
     mark.setAttribute("aria-hidden", "true");
     mark.style.cssText =
-      "display:block;width:50px;height:30px;color:" + INK + ";" +
+      "display:block;width:50px;height:30px;flex:none;color:" + INK + ";" +
       "background-color:currentColor;" +
       "-webkit-mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;" +
       "mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;";
@@ -244,8 +212,6 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     btn.append(mark, exitLabel);
     btn.setAttribute("aria-label", t("sidebar.exitCanvasReturnComfyui"));
     bindTip(btn, () => t("sidebar.exitCanvasReturnComfyui"), "bottom");
-    btn.addEventListener("mouseenter", () => { btn.style.background = SURFACE_HOVER; });
-    btn.addEventListener("mouseleave", () => { btn.style.background = SURFACE; });
     btn.addEventListener("click", () => NS.api?.exit?.());
     exitBtn = btn;
     return btn;
@@ -270,18 +236,12 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
 
     const plate = mk("div");
     /* Anchor for the active-task capsule (controls.js): ComfyUI keeps the
-       [✕][N tasks] group in the same action/menu bar as the status readouts. */
+       [✕][N tasks] group in the same action/menu bar as the status readouts.
+       Host .floating-panel supplies radius-xl / --spacing padding / background
+       / inset-highlight shadow; only the 40px row layout is local (gap-2 =
+       native 8px spacing). */
     plate.id = "infcanvas-monitor-plate";
-    plate.style.cssText = [
-      /* gap-8 matches the menu-bar status strip; with separators gone this is
-         the only spacing between the exit chip, cleanup, metrics and jobs. */
-      "display:flex;flex-direction:row;align-items:center;gap:8px;",
-      /* Follow the native floating-panel frame: padding uses --spacing(4px) on all
-         four sides, no solid border; 40px total − 4px top/bottom = 32px button area. */
-      "height:40px;padding:" + PLATE_PAD + ";box-sizing:border-box;",
-      "background:" + PLATE_BG + ";border-radius:" + PLATE_RADIUS + ";",
-      "box-shadow:" + PLATE_SHADOW + ";",
-    ].join("");
+    plate.className = "floating-panel flex h-10 flex-row items-center gap-2";
     plate.append(mkExitButton(), mkCleanupButton());
     /* The five metrics share one frame; internal hairlines come from build(). */
     const statusGroup = mkStatusGroup();
@@ -337,7 +297,7 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     /* `btn` is optional: the three 30px cleanup pills in the canvas call this
        with just a kind, so the action has to work without a monitor button. */
     if (btn && btn.disabled) return false;
-    if (btn) { btn.disabled = true; btn.style.opacity = ".45"; }
+    if (btn) btn.disabled = true;
     let ok = false;
     try {
       const a = api();
@@ -357,7 +317,7 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
         ok = !resp || resp.ok !== false;
       }
     } catch (e) { /* silent: restore the button / pill below */ }
-    if (btn) setTimeout(() => { btn.disabled = false; btn.style.opacity = ""; }, 800);
+    if (btn) setTimeout(() => { btn.disabled = false; }, 800);
     return ok;
   }
 

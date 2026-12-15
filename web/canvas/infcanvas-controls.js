@@ -28,6 +28,11 @@
   };
   /* i18n: lazy reference; i18n.js loads after most modules, but every call
      site runs after app init when NS.i18n is available. */
+  const nativeMenu = () => NS.NATIVE_MENU || {
+    content: "z-overlay min-w-48 overflow-y-auto rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none",
+    item: "flex min-h-8 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent w-full justify-start border-0 bg-transparent text-left hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50",
+    sep: "my-1 h-px bg-border/50",
+  };
   const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
   const api = () => NS.api;
 
@@ -117,6 +122,7 @@
     /* Active-task badge (top-right): canvas-owned generation jobs. */
     taskBadge: null,
     taskCount: null,
+    taskCapsule: null,
     taskDot: null,
     taskInterrupt: null,
     taskList: null,
@@ -272,7 +278,19 @@
     ui.taskListSig = "";
     /* The collapsed QueueProgressOverlay card and the expanded list are two
        states of the same native overlay — closing the list reveals the card. */
+    syncQueueToggleState();
     syncRunProgressBar();
+  }
+
+  /* Native QueueControls.vue :aria-pressed:
+       docked job-history mode -> active sidebar tab === 'job-history'
+       floating overlay mode   -> queue overlay expanded (ui.taskList != null) */
+  function syncQueueToggleState() {
+    if (!ui.taskCapsule) return;
+    const pressed = NS.ui?.isJobHistoryDocked?.()
+      ? NS.ui?.getPanelKey?.() === "job-history"
+      : !!ui.taskList;
+    ui.taskCapsule.setAttribute("aria-pressed", pressed ? "true" : "false");
   }
 
   /* Native button variant/size constants for the queue overlay, read verbatim
@@ -462,13 +480,10 @@
     closeTaskMenu();
     if (wasOpen) return;
 
-    const itemCls =
-      "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md " +
-      "border-0 bg-transparent px-3 py-1.5 text-left text-sm whitespace-nowrap " +
-      "text-foreground outline-none hover:bg-accent focus-visible:bg-accent";
+    const NM = nativeMenu();
+    const itemCls = NM.item;
     const menu = el("div",
-      "ic-taskmenu fixed w-auto min-w-48 max-w-full select-none overflow-y-auto " +
-      "rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none");
+      NM.content + " ic-taskmenu fixed w-auto max-w-full select-none");
     menu.setAttribute("role", "menu");
     menu.setAttribute("data-testid", "job-menu");
     menu.dataset.kind = "job";
@@ -491,7 +506,9 @@
         : el("i", entry.glyph + " size-4");
       glyph.setAttribute("aria-hidden", "true");
       const label = el("span", "min-w-0 flex-1");
-      label.textContent = entry.label;
+      const labelText = el("span", "block truncate");
+      labelText.textContent = entry.label;
+      label.appendChild(labelText);
       item.append(glyph, label);
       item.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -507,7 +524,7 @@
     let left = aRect.right - menu.offsetWidth;
     left = Math.max(gutter, Math.min(left, window.innerWidth - menu.offsetWidth - gutter));
     menu.style.left = left + "px";
-    menu.style.top = (aRect.bottom + 4) + "px";
+    menu.style.top = (aRect.bottom + 2) + "px";
     ui.taskMenu = menu;
 
     const onDown = (event) => {
@@ -888,10 +905,11 @@
   }
 
   /* JobFilterTabs.vue's sibling radio menus (MenuRadioGroup + MenuRadioItem +
-     MenuItemContent). Native item: min-h-8 rounded-md px-3 py-1.5 text-sm,
-     checked trailing `icon-[lucide--check] size-4 ml-auto` (invisible when not
-     checked, data-testid=menu-item-indicator). Popover content: min-w-39
-     rounded-lg border bg-background p-1 shadow-lg. */
+     MenuItemContent). Content/item/checked indicator reuse NS.NATIVE_MENU
+     (menuStyles.ts: z-overlay min-w-48 rounded-lg border bg-background p-1
+     text-foreground shadow-lg outline-none; item menuItemClass; check trailing
+     icon-[lucide--check] ml-auto, invisible when unchecked). Menu default
+     sideOffset is 2px (Menu.vue), hence aRect.bottom + 2. */
   function toggleTaskMenu(anchor, kind) {
     const wasOpen = ui.taskMenu?.dataset?.kind === kind;
     closeTaskMenu();
@@ -907,21 +925,20 @@
           { value: "totalGenerationTime", label: t("core.generationTimeSlowest"), active: ui.taskSort === "totalGenerationTime" },
         ];
 
+    const NM = nativeMenu();
     const menu = el("div",
-      "ic-taskmenu fixed w-auto min-w-39 max-w-full select-none overflow-y-auto " +
-      "rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none");
+      NM.content + " ic-taskmenu fixed w-auto max-w-full select-none");
     menu.setAttribute("role", "menu");
     menu.dataset.kind = kind;
     for (const opt of options) {
-      const item = el("button",
-        "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md " +
-        "border-0 bg-transparent px-3 py-1.5 text-left text-sm whitespace-nowrap " +
-        "text-foreground outline-none hover:bg-accent focus-visible:bg-accent");
+      const item = el("button", NM.item);
       item.type = "button";
       item.setAttribute("role", "menuitemradio");
       item.setAttribute("aria-checked", opt.active ? "true" : "false");
       const label = el("span", "min-w-0 flex-1");
-      label.textContent = opt.label;
+      const labelText = el("span", "block truncate");
+      labelText.textContent = opt.label;
+      label.appendChild(labelText);
       const check = el("i",
         "icon-[lucide--check] ml-auto size-4" + (opt.active ? "" : " invisible"));
       check.setAttribute("data-testid", "menu-item-indicator");
@@ -948,7 +965,7 @@
     const gutter = 8;
     const maxLeft = window.innerWidth - menu.offsetWidth - gutter;
     menu.style.left = Math.max(gutter, Math.min(aRect.left, maxLeft)) + "px";
-    menu.style.top = (aRect.bottom + 4) + "px";
+    menu.style.top = (aRect.bottom + 2) + "px";
     ui.taskMenu = menu;
 
     /* Outside pointerdown closes only the menu, not the persistent overlay. */
@@ -975,13 +992,10 @@
     closeTaskMenu();
     if (wasOpen) return;
 
-    const itemCls =
-      "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md " +
-      "border-0 bg-transparent px-3 py-1.5 text-left text-sm whitespace-nowrap " +
-      "text-foreground outline-none hover:bg-accent focus-visible:bg-accent";
+    const NM = nativeMenu();
+    const itemCls = NM.item;
     const menu = el("div",
-      "ic-taskmenu fixed w-auto min-w-56 max-w-full select-none overflow-y-auto " +
-      "rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none");
+      NM.content + " ic-taskmenu fixed w-auto max-w-full select-none");
     menu.setAttribute("role", "menu");
     menu.dataset.kind = "more";
 
@@ -993,7 +1007,9 @@
     const dockIcon = el("i", "icon-[lucide--panel-left-close] size-4");
     dockIcon.setAttribute("aria-hidden", "true");
     const dockLabel = el("span", "min-w-0 flex-1");
-    dockLabel.textContent = t("core.dockedJobHistory");
+    const dockText = el("span", "block truncate");
+    dockText.textContent = t("core.dockedJobHistory");
+    dockLabel.appendChild(dockText);
     const dockCheck = el("i",
       "icon-[lucide--check] ml-auto size-4" + (docked ? "" : " invisible"));
     dockCheck.setAttribute("data-testid", "menu-item-indicator");
@@ -1012,6 +1028,7 @@
            vanish. setJobHistoryDocked(false) already collapses the tab. */
         openTaskList(NS.genProgress?.snapshot?.() || []);
       }
+      syncQueueToggleState();
     });
     menu.appendChild(dock);
 
@@ -1025,7 +1042,9 @@
     const progIcon = el("i", "icon-[lucide--hourglass] size-4");
     progIcon.setAttribute("aria-hidden", "true");
     const progLabel = el("span", "min-w-0 flex-1");
-    progLabel.textContent = t("core.showRunProgressBar");
+    const progText = el("span", "block truncate");
+    progText.textContent = t("core.showRunProgressBar");
+    progLabel.appendChild(progText);
     const progCheck = el("i",
       "icon-[lucide--check] ml-auto size-4" + (progOn ? "" : " invisible"));
     progCheck.setAttribute("data-testid", "menu-item-indicator");
@@ -1039,25 +1058,24 @@
     });
     menu.appendChild(progress);
 
-    const sep = el("div", "my-1 h-px bg-border");
+    const sep = el("div", NM.sep);
     sep.setAttribute("role", "separator");
     menu.appendChild(sep);
 
-    const clear = el("button",
-      "flex min-h-8 w-full cursor-pointer flex-col items-start gap-0.5 rounded-md " +
-      "border-0 bg-transparent px-3 py-1.5 text-left text-sm text-destructive " +
-      "outline-none hover:bg-destructive/10 focus-visible:bg-destructive/10");
+    /* Native MenuAction: menuItemClass + text-destructive, with
+       MenuItemContent's label+description block (no custom destructive hover). */
+    const clear = el("button", itemCls + " text-destructive");
     clear.type = "button";
     clear.setAttribute("role", "menuitem");
-    const clearTop = el("span", "flex items-center gap-2");
     const clearIcon = el("i", "icon-[lucide--trash-2] size-4");
     clearIcon.setAttribute("aria-hidden", "true");
-    const clearLabel = el("span");
+    const clearBody = el("span", "min-w-0 flex-1");
+    const clearLabel = el("span", "block truncate");
     clearLabel.textContent = t("core.clearTaskHistory");
-    clearTop.append(clearIcon, clearLabel);
-    const clearDesc = el("span", "pl-6 text-xs leading-tight text-muted-foreground");
+    const clearDesc = el("span", "block max-w-64 text-xs whitespace-normal text-muted-foreground");
     clearDesc.textContent = t("core.mediaAssetsWillNotDeleted");
-    clear.append(clearTop, clearDesc);
+    clearBody.append(clearLabel, clearDesc);
+    clear.append(clearIcon, clearBody);
     clear.addEventListener("click", (e) => { e.stopPropagation(); clearTaskHistory(); });
     menu.appendChild(clear);
 
@@ -1069,7 +1087,7 @@
     let left = aRect.right - menu.offsetWidth;
     left = Math.max(gutter, Math.min(left, window.innerWidth - menu.offsetWidth - gutter));
     menu.style.left = left + "px";
-    menu.style.top = (aRect.bottom + 4) + "px";
+    menu.style.top = (aRect.bottom + 2) + "px";
     ui.taskMenu = menu;
 
     const onDown = (event) => {
@@ -1100,9 +1118,10 @@
         resolve(!!ok);
       };
 
-      /* DialogOverlay.vue: fixed inset-0 z-overlay bg-black/70. */
+      /* DialogOverlay.vue: fixed inset-0 bg-black/70. */
       const overlay = el("div",
         "ic-clear-dlg fixed inset-0 bg-black/70");
+      overlay.setAttribute("data-slot", "dialog-overlay");
       overlay.setAttribute("data-testid", "clear-history-dialog-overlay");
 
       /* DialogContent (dialogContentVariants surface=card,size=md,maximized=false)
@@ -1115,6 +1134,8 @@
         "border-border bg-background text-foreground shadow-lg outline-none");
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-labelledby", "ic-clear-history-title");
+      panel.setAttribute("aria-describedby", "ic-clear-history-desc");
       panel.setAttribute("data-testid", "clear-history-dialog");
       panel.addEventListener("pointerdown", (e) => e.stopPropagation());
       panel.addEventListener("click", (e) => e.stopPropagation());
@@ -1124,9 +1145,9 @@
       const header = el("div",
         "flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4");
       const title = el("h2", "m-0 flex items-center gap-2 text-sm font-normal");
+      title.id = "ic-clear-history-title";
       title.textContent = t("core.clearJobQueueHistory");
-      const closeBtn = el("button",
-        BTN_BASE + " " + BTN_MUTED_ICON);
+      const closeBtn = el("button", BTN_MUTED_ICON);
       closeBtn.type = "button";
       closeBtn.setAttribute("aria-label", t("settings.close"));
       closeBtn.appendChild(icon("x", "size-4"));
@@ -1137,6 +1158,7 @@
          text-muted-foreground; two `<p class="m-0">` paragraphs. */
       const body = el("div",
         "flex flex-col gap-4 p-4 text-[14px] text-muted-foreground");
+      body.id = "ic-clear-history-desc";
       const desc = el("p", "m-0");
       desc.textContent = t("core.allFinishedFailedJobsBelow");
       const note = el("p", "m-0");
@@ -1149,12 +1171,12 @@
       const footer = el("div", "flex items-center justify-end gap-4 p-4");
       const actions = el("div", "flex items-center gap-4 leading-none");
       const cancelBtn = el("button",
-        BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent h-10 rounded-lg px-4 py-2 text-sm");
+        BTN_BASE + " " + BTN_VARIANT_MUTED_TEXT + " " + BTN_SIZE_LG);
       cancelBtn.type = "button";
       cancelBtn.textContent = t("api.cancel");
       cancelBtn.addEventListener("click", (e) => { e.stopPropagation(); finish(false); });
       const clearBtn = el("button",
-        BTN_BASE + " " + BTN_VARIANT_SECONDARY + " h-10 rounded-lg px-4 py-2 text-sm");
+        BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_LG);
       clearBtn.type = "button";
       clearBtn.textContent = t("core.clear");
       clearBtn.addEventListener("click", (e) => { e.stopPropagation(); finish(true); });
@@ -1171,7 +1193,20 @@
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) finish(false);
       });
-      const onKey = (e) => { if (e.key === "Escape") finish(false); };
+      /* Reka Dialog keyboard semantics: Esc closes and Tab cycles inside the
+         panel (the dialog is modal, so focus must not leave it). */
+      const onKey = (e) => {
+        if (e.key === "Escape") { finish(false); return; }
+        if (e.key !== "Tab") return;
+        const list = [...panel.querySelectorAll(
+          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )].filter((node) => node.offsetParent !== null);
+        if (!list.length) return;
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
       document.addEventListener("keydown", onKey, true);
 
       document.body.appendChild(overlay);
@@ -1289,6 +1324,7 @@
     ui.taskList = pop;
     ui.taskListBody = body;
     ui.taskListSide = side;
+    syncQueueToggleState();
     if (ui.taskTab !== "done") ui.taskTab = "all";
     const shown = ui.taskTab === "done"
       ? tasks.filter((j) => j.phase === "done" || j.phase === "error") : tasks;
@@ -1340,17 +1376,17 @@
     /* QueueOverlayActive top block: gap-1 column of track + percent row. */
     const top = el("div", "flex flex-col gap-1");
     const track = el("div", "relative h-2 w-full overflow-hidden rounded-full border bg-background");
-    const totalFill = el("div");
-    totalFill.style.cssText = "position:absolute;inset:0;height:100%;transform-origin:left;transform:scaleX(0);will-change:transform;background:var(--primary)";
-    const nodeFill = el("div");
-    nodeFill.style.cssText = "position:absolute;inset:0;height:100%;transform-origin:left;transform:scaleX(0);will-change:transform;background:color-mix(in srgb, var(--primary) 30%, transparent)";
+    const totalFill = el("div", "absolute inset-0 h-full rounded-full bg-primary");
+    totalFill.style.cssText = "transform-origin:left;transform:scaleX(0);will-change:transform";
+    const nodeFill = el("div", "absolute inset-0 h-full rounded-full bg-primary/30");
+    nodeFill.style.cssText = "transform-origin:left;transform:scaleX(0);will-change:transform";
     nodeFill.setAttribute("data-testid", "queue-progress-node-fill");
     track.append(totalFill, nodeFill);
 
     const pctRow = el("div", "flex items-start justify-end gap-4 text-[12px] leading-none");
     const totalWrap = el("div", "flex items-center gap-1 opacity-90");
     totalWrap.appendChild(document.createTextNode(t("core.total")));
-    const totalPct = el("span", "font-bold");
+    const totalPct = el("span", "font-bold tabular-nums");
     totalPct.textContent = "0%";
     totalWrap.appendChild(totalPct);
     const nodeWrap = el("div", "flex items-center gap-1 text-muted-foreground");
@@ -1358,7 +1394,7 @@
     nodeLabel.textContent = t("core.currentNode");
     const nodeName = el("span", "inline-block max-w-40 truncate");
     nodeName.textContent = "—";
-    const nodePctWrap = el("span", "flex items-center gap-1");
+    const nodePctWrap = el("span", "flex items-center gap-1 tabular-nums");
     const nodePct = el("span");
     nodePct.textContent = "0%";
     nodePctWrap.appendChild(nodePct);
@@ -1517,6 +1553,7 @@
     /* Native keeps both buttons permanently visible and only toggles the dot
        Badge on activeJobsCount > 0 — never hide the whole row. */
     if (ui.taskDot) ui.taskDot.style.display = activeCount ? "" : "none";
+    syncQueueToggleState();
     syncRunProgressBar(list);
     /* Rebuild an open list only when the SET of jobs changes; progress events
        fire rapidly and must not tear down rows on every tick. Use the same
@@ -1542,7 +1579,11 @@
   const BTN_VARIANT_TEXTONLY = "bg-transparent text-foreground hover:bg-accent";
   const BTN_SIZE_SM = "h-6 rounded-sm px-2 py-1 text-xs";
   const BTN_SIZE_ICON = "size-8 rounded-lg p-0";
-  const BTN_SIZE_MD_PX3 = "h-8 rounded-lg px-3";
+  /* size md ('h-8 rounded-lg p-2 text-xs') with ComfyActionbar's class="px-3"
+     merged the way tailwind-merge does: p-2 is dropped, px-3 added, text-xs kept. */
+  const BTN_SIZE_MD_PX3 = "h-8 rounded-lg px-3 text-xs";
+  /* size lg = h-10 rounded-lg px-4 py-2 text-sm (QueueClearHistoryDialog footer). */
+  const BTN_SIZE_LG = "h-10 rounded-lg px-4 py-2 text-sm";
   const NATIVE_DOT = "inline-flex shrink-0 items-center justify-center size-2 rounded-full p-0 bg-primary";
 
   function buildActiveTaskBadge() {
@@ -1573,12 +1614,14 @@
 
     const capsule = el("button", BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_MD_PX3);
     capsule.type = "button";
+    capsule.setAttribute("data-testid", "queue-overlay-toggle");
+    capsule.setAttribute("aria-pressed", "false");
     const count = el("span", "text-sm font-normal tabular-nums");
     count.textContent = t("core.activeTasks", { count: 0 });
     capsule.appendChild(count);
     const dot = el("span", NATIVE_DOT + " pointer-events-none absolute -top-0.5 -right-0.5 animate-pulse");
+    dot.setAttribute("data-testid", "active-jobs-indicator");
     dot.style.display = "none";
-    capsule.style.position = "relative";
     capsule.appendChild(dot);
     capsule.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1588,6 +1631,7 @@
          When docked off, fall back to the original floating-overlay toggle. */
       if (NS.ui?.isJobHistoryDocked?.()) {
         NS.ui?.togglePanel?.("job-history");
+        syncQueueToggleState();
         return;
       }
       if (ui.taskList) { closeTaskList(); return; }
@@ -1595,6 +1639,7 @@
     });
     bindTip(capsule, () => t("core.viewCanvasTasks"), "bottom");
     ui.taskCount = count;
+    ui.taskCapsule = capsule;
     ui.taskDot = dot;
 
     badge.append(x, capsule);
