@@ -25,6 +25,19 @@ const BAR_RADIUS = 8;
 // this module (web/monitor.js), the mark lives in web/canvas/.
 const CANVAS_LOGO_URL = new URL("./canvas/canvas-logo.svg", import.meta.url).href;
 
+// Lucide brush-cleaning (official 24x24 paths). Inlined because the host front
+// end only ships the icon-[lucide--*] glyphs it actually references, and this
+// one is not among them. currentColor keeps the mark theme-aware; no icon font
+// and no new dependency. A plain <svg> is used instead of a CSS mask so the
+// stroke weight survives at 16px.
+const SVG_NS = "http://www.w3.org/2000/svg";
+const BRUSH_CLEANING_PATHS = [
+    "m16 22-1-4",
+    "M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1",
+    "M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z",
+    "m8 22 1-4",
+];
+
 // Same surface / type scale as ComfyUI's native h-8 action-bar buttons.
 const SURFACE = "var(--secondary-background, #262729)";
 const SURFACE_HOVER = "var(--secondary-background-hover, #313235)";
@@ -345,6 +358,38 @@ function mkBarButton(top, bottom, tipGetter, palette) {
         return { button, line1: null, line2: null };
     }
 
+    if (skin.icon) {
+        // Icon-only mode: one inline lucide glyph at native size-4 (16px) on a
+        // size-8 (32px) square button. Matches the host action-bar icon buttons;
+        // currentColor follows the theme and pointer-events none keeps clicks
+        // on the button. No text lines to repaint on a locale change.
+        button.style.width = "32px";
+        button.style.color = ink;
+        const glyph = document.createElementNS(SVG_NS, "svg");
+        glyph.setAttribute("viewBox", "0 0 24 24");
+        glyph.setAttribute("width", "16");
+        glyph.setAttribute("height", "16");
+        glyph.setAttribute("fill", "none");
+        glyph.setAttribute("stroke", "currentColor");
+        glyph.setAttribute("stroke-width", "2");
+        glyph.setAttribute("stroke-linecap", "round");
+        glyph.setAttribute("stroke-linejoin", "round");
+        glyph.style.cssText = "display:block;pointer-events:none;";
+        for (const d of skin.icon) {
+            const path = document.createElementNS(SVG_NS, "path");
+            path.setAttribute("d", d);
+            glyph.append(path);
+        }
+        button.append(glyph);
+        button.addEventListener("mouseenter", () => {
+            if (!button.disabled) button.style.background = bgHover;
+        });
+        button.addEventListener("mouseleave", () => {
+            button.style.background = bg;
+        });
+        return { button, line1: null, line2: null };
+    }
+
     const line1 = mk("div");
     line1.textContent = top;
     line1.style.cssText = "font-size:" + TEXT_XS + ";font-weight:" + FW_MEDIUM +
@@ -375,11 +420,8 @@ function refreshLabels() {
     const lang = langCode();
     if (lang === lastLang) return;
     lastLang = lang;
-    // The single combined cleanup button keeps the same two-line face as before;
-    // only its bottom line is localized, so repaint it on locale change.
-    if (cleanupParts) {
-        cleanupParts.line2.textContent = t("catnodes.monitor.cleanup", null, "Cleanup");
-    }
+    // The cleanup button is icon-only now; its tooltip is a function-form text
+    // source re-read on every hover, so there is no label to repaint here.
     // The import button has its own two-line face (not a cleanup kind), so it
     // must be repainted here too — otherwise it stays in the build-time locale.
     if (importParts) {
@@ -414,13 +456,14 @@ function build() {
     root.append(importParts.button);
     root.append(mkSeparator());
 
-    // Single combined cleanup button. Uses the same two-line face as the old
-    // per-kind buttons; the top line is the language-neutral "ALL" token to
-    // match RAM/VRAM, and the click queues VRAM then RAM in one prompt.
+    // Single combined cleanup button: an inline brush-cleaning icon at native
+    // size-4 on a square size-8 button, replacing the old "ALL / Cleanup" text.
+    // The tooltip still carries the full localized description; clicking queues
+    // VRAM then RAM in one prompt.
     cleanupParts = mkBarButton(
-        "ALL",
-        t("catnodes.monitor.cleanup", null, "Cleanup"),
-        () => cleanupTip("all")
+        "", "",
+        () => cleanupTip("all"),
+        { icon: BRUSH_CLEANING_PATHS }
     );
     cleanupParts.button.dataset.catnodesCleanup = "all";
     cleanupParts.button.addEventListener("click", () => queueCleanup("all", cleanupParts.button));
