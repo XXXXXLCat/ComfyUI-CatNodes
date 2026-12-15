@@ -67,19 +67,20 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     + "0 2px 16px 0 var(--shadow-color, rgb(0 0 0 / 0.4))";
 
   const CLEANUP = {
-    ram: { cls: "🐈‍⬛CatRAMReclaim", inputs: { clean_file_cache: true } },
-    vram: { cls: "🐈‍⬛CatVRAMSweep", inputs: {} },
+    ram: { cls: "🐈‍⬛CatRAMReclaim", inputs: { extreme_cleanup: true } },
+    vram: { cls: "🐈‍⬛CatVRAMSweep", inputs: { extreme_release: true } },
   };
   /* Build a /prompt node graph for a cleanup kind. `both` chains RAM off VRAM's
      pass-through output so ComfyUI runs VRAM first, then RAM, in one queue.
      Inputs match the current CatNodes V3 schemas: CatRAMReclaim accepts
-     clean_file_cache + optional anything; CatVRAMSweep accepts optional anything. */
+     extreme_cleanup + optional anything; CatVRAMSweep accepts extreme_release
+     + optional anything. Both switches are passed explicitly. */
   function cleanPrompt(kind) {
-    const vram = { class_type: "🐈‍⬛CatVRAMSweep", inputs: {} };
+    const vram = { class_type: "🐈‍⬛CatVRAMSweep", inputs: { extreme_release: true } };
     const ram = (anything) => ({
       class_type: "🐈‍⬛CatRAMReclaim",
       inputs: {
-        clean_file_cache: true,
+        extreme_cleanup: true,
         ...(anything ? { anything } : {}),
       },
     });

@@ -46,11 +46,12 @@ const COLORS = {
 const TEMP_MIN = 40;
 const TEMP_MAX = 85;
 
-// Node IDs come straight from the V3 schemas in nodes/vram_sweep.py and
-// nodes/ram_reclaim.py. Both inputs are optional, so {} is a valid cleanup.
+// Node IDs and input keys come straight from the V3 schemas in nodes/vram_sweep.py
+// and nodes/ram_reclaim.py. Both nodes expose one extreme-cleanup switch, passed
+// explicitly here so the status-bar buttons always request the full cleanup.
 const CLEANUPS = {
-    vram: { class_type: "🐈‍⬛CatVRAMSweep", inputs: {} },
-    ram: { class_type: "🐈‍⬛CatRAMReclaim", inputs: {} },
+    vram: { class_type: "🐈‍⬛CatVRAMSweep", inputs: { extreme_release: true } },
+    ram: { class_type: "🐈‍⬛CatRAMReclaim", inputs: { extreme_cleanup: true } },
 };
 
 let root = null;
@@ -229,8 +230,8 @@ async function queueCleanup(kind, button) {
 function cleanupTip(kind) {
     return t("catnodes.monitor.tip.cleanup." + kind, null,
         kind === "vram"
-            ? "Clear VRAM: unload models, run garbage collection and empty ComfyUI's cache."
-            : "Reclaim RAM: clear ComfyUI's execution cache after the current prompt.");
+            ? "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory."
+            : "Reclaim RAM: full cleanup of file cache and process working sets, three passes.");
 }
 
 /* Save the active ComfyUI workflow into the embedded canvas' workflow library.
