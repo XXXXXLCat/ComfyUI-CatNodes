@@ -33,6 +33,16 @@ import { icNodeTemplate } from "./flow-node-template.js";
 import { usePromptMention } from "./flow-mention-editor.js";
 import { useLoraStack } from "./flow-lora-stack.js";
 import { useFieldControls } from "./flow-field-controls.js";
+import {
+  MODELS as STUDIO_MODELS,
+  MODEL_LIST as STUDIO_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_DEFAULT_MODEL,
+  RATIOS as STUDIO_RATIOS,
+  isStudioImage,
+  modelOf as studioModelOf,
+  ratioOf as studioRatioOf,
+  sizeOf as studioSizeOf,
+} from "./studio-image.js";
 
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
@@ -393,6 +403,41 @@ const IcNode = {
     const isGenImage = computed(() => isGen.value && kind.value === "image");
     const imageMode = computed(() => (imageModes.indexOf(data.imageMode) >= 0
       ? data.imageMode : imageModes[0]));
+    /* Studio-style image generator (text-to-image): model table + code-built
+       API graph instead of a picked workflow JSON. Other image modes keep the
+       workflow-backed panel until they are migrated one by one. */
+    const studioMode = computed(() => isGenImage.value
+      && isStudioImage({ kind: kind.value, role: data.role, imageMode: imageMode.value }));
+    const studioModels = STUDIO_MODEL_LIST;
+    const studioRatios = STUDIO_RATIOS;
+    const studioModel = computed(() => (STUDIO_MODELS[data.studioModel] ? data.studioModel : STUDIO_DEFAULT_MODEL));
+    const studioInfo = computed(() => studioModelOf(studioModel.value));
+    const studioRatio = computed(() => studioRatioOf(data.studioRatio));
+    const studioSize = computed(() => (studioInfo.value.sizes.includes(data.studioSize)
+      ? data.studioSize : studioInfo.value.size));
+    const studioCount = computed(() => Math.max(1, Math.min(studioInfo.value.maxCount, Number(data.studioCount) || 1)));
+    const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
+    const studioSizeLabel = computed(() => {
+      const [w, h] = studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
+      return w + "×" + h;
+    });
+    const setStudioModel = (value) => {
+      if (!STUDIO_MODELS[value]) return;
+      const info = STUDIO_MODELS[value];
+      patch({
+        studioModel: value,
+        ...(info.sizes.includes(data.studioSize) ? {} : { studioSize: info.size }),
+      });
+    };
+    const setStudioRatio = (value) => patch({ studioRatio: studioRatioOf(value) });
+    const setStudioSize = (value) => {
+      if (studioInfo.value.sizes.includes(value)) patch({ studioSize: value });
+    };
+    const setStudioCount = (value) => {
+      const n = Math.max(1, Math.min(studioInfo.value.maxCount, Math.round(Number(value) || 1)));
+      patch({ studioCount: n });
+    };
+    const setStudioSeed = (value) => patch({ studioSeed: String(value || "").replace(/[^\d]/g, "") });
     /* Same contract as setVideoMode / setTextMode: the wired pictures decide
        which modes can be entered (see IMAGE_INPUT_RULES). */
     const setImageMode = (mode) => {
@@ -805,7 +850,7 @@ const IcNode = {
     /* Number of real boxes. A legacy {{prompt}} template exposes no field but
        still has one implicit box, so never render fewer than one. */
     const boxCount = computed(() => Math.max(1, promptTextFields.value.length));
-    const noTextWorkflow = computed(() => noWorkflow.value || (!promptTextFields.value.length && !promptSlot.value));
+    const noTextWorkflow = computed(() => (studioMode.value ? false : (noWorkflow.value || (!promptTextFields.value.length && !promptSlot.value))));
     /* Box #i (0-based, top to bottom): the wired source that owns it, if any. */
     const boxWiredAt = (i) => textWires.value[i] || null;
     const boxDisabledAt = (i) => !!boxWiredAt(i) || noTextWorkflow.value;
@@ -1068,6 +1113,7 @@ const IcNode = {
     };
     let fieldsToken = 0;
     const loadApiFields = async () => {
+      if (studioMode.value) { apiFields.value = []; promptSlot.value = false; return; }
       if (fieldsSuppressed.value) { apiFields.value = []; promptSlot.value = false; return; }
       if (!isGen.value && !isGenText.value) { apiFields.value = []; return; }
       const name = data.workflow || kind.value;
@@ -1111,7 +1157,7 @@ const IcNode = {
       syncPromptMap();
       seedPromptDefault();
     };
-    watch([() => data.workflow, isGenText], () => { loadApiFields(); }, { immediate: true });
+    watch([() => data.workflow, isGenText, studioMode], () => { loadApiFields(); }, { immediate: true });
     watch(audioFamily, () => { syncAudioMap(); });
     const onWorkflowsChanged = () => { if (!noWorkflow.value) loadApiFields(); };
     onMounted(() => window.addEventListener("infcanvas:workflows-changed", onWorkflowsChanged));
@@ -1331,7 +1377,7 @@ const IcNode = {
        disabled: showing the previous mode's workflow here would be a lie, and
        its parameters have nothing to write into. A finished node keeps its
        own deleted-template option, so that case is not "no workflow". */
-    const noWorkflow = computed(() => !!activeCategory.value && !wfOptions.value.length);
+    const noWorkflow = computed(() => (studioMode.value ? false : (!!activeCategory.value && !wfOptions.value.length)));
     watch(noWorkflow, (empty) => {
       if (empty) {
         setOpen.value = false; selOpen.value = null;
@@ -1849,6 +1895,9 @@ const IcNode = {
       enabledTriggers, setTriggerEl,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
+      studioMode, studioModels, studioRatios, studioModel, studioInfo, studioRatio, studioSize,
+      studioCount, studioSeed, studioSizeLabel, setStudioModel, setStudioRatio, setStudioSize,
+      setStudioCount, setStudioSeed,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,

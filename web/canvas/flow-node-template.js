@@ -278,7 +278,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </div>
           <div ref="promptEl" class="icn__gpv-rich" :contenteditable="!boxDisabledAt(0)"
                :class="{ 'is-wired': !!boxWiredAt(0), 'is-disabled': boxDisabledAt(0) }" spellcheck="false"
-               :data-placeholder="wiredTextAt(0) || (noTextWorkflow ? $t('core.noWorkflowConnectedNoText') : $t('core.describeWhatWantGenerateAdjust'))"
+               :data-placeholder="wiredTextAt(0) || (studioMode ? $t('core.describeWhatWantGenerateAdjust') : (noTextWorkflow ? $t('core.noWorkflowConnectedNoText') : $t('core.describeWhatWantGenerateAdjust')))"
                @input="onPromptInput" @keydown="onPromptKeydown" @blur="closeMention"
                @compositionstart="onComposeStart" @compositionend="onComposeEnd"
                @paste.prevent="onPromptPaste"
@@ -408,7 +408,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->
         <MediaSlots :slots="assetSlots" />
-        <label v-if="promptTextFields.length" class="icn__gpv-label">{{ textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
+        <label v-if="promptTextFields.length || studioMode" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
         <div class="icn__gpv-input">
           <!-- "@" picker + rich prompt box: identical to the video generator
                (same markup, same handlers, same chip hover card). -->
@@ -469,7 +469,60 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                       @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
           </label>
         </div>
-        ${genBarHtml({ barClass: "icn__gp-bar", wfTip: "$t('core.apiWorkflow') + wfLabel", sendClass: "icn__gp-send" })}
+        <template v-if="studioMode">
+          <div class="icn__studio-bar">
+            <div class="icn__studio-row">
+              <label class="icn__studio-field">
+                <span class="icn__studio-label">{{ $t('field.model') }}</span>
+                <select class="icn__studio-select" :value="studioModel"
+                        @change="setStudioModel($event.target.value)"
+                        @pointerdown.stop @mousedown.stop @dblclick.stop>
+                  <option v-for="m in studioModels" :key="m.id" :value="m.id">{{ m.name }}</option>
+                </select>
+              </label>
+              <label class="icn__studio-field">
+                <span class="icn__studio-label">{{ $t('core.ratio') }}</span>
+                <select class="icn__studio-select icn__studio-select--sm" :value="studioRatio"
+                        @change="setStudioRatio($event.target.value)"
+                        @pointerdown.stop @mousedown.stop @dblclick.stop>
+                  <option v-for="r in studioRatios" :key="r" :value="r">{{ r }}</option>
+                </select>
+              </label>
+              <label class="icn__studio-field">
+                <span class="icn__studio-label">{{ $t('studio.size') }}</span>
+                <select class="icn__studio-select icn__studio-select--sm" :value="studioSize"
+                        @change="setStudioSize($event.target.value)"
+                        @pointerdown.stop @mousedown.stop @dblclick.stop>
+                  <option v-for="sz in studioInfo.sizes" :key="sz" :value="sz">{{ sz }}</option>
+                </select>
+              </label>
+              <label class="icn__studio-field">
+                <span class="icn__studio-label">{{ $t('studio.count') }}</span>
+                <input class="icn__studio-input icn__studio-input--num" type="number" min="1" :max="studioInfo.maxCount"
+                       :value="studioCount" @change="setStudioCount($event.target.value)"
+                       @pointerdown.stop @mousedown.stop @dblclick.stop />
+              </label>
+              <label class="icn__studio-field">
+                <span class="icn__studio-label">{{ $t('field.seed') }}</span>
+                <input class="icn__studio-input icn__studio-input--seed" type="text" inputmode="numeric"
+                       :value="studioSeed" :placeholder="$t('studio.random')"
+                       @input="setStudioSeed($event.target.value)"
+                       @pointerdown.stop @mousedown.stop @dblclick.stop />
+              </label>
+            </div>
+            <div class="icn__bar2-row icn__bar2-runrow">
+              <span class="icn__studio-meta">{{ studioInfo.name }} · {{ studioSizeLabel }}</span>
+              <div class="icn__gp-run">
+                <button v-if="data.status === 'running'" class="icn__gp-cancel" type="button"
+                        v-tip="$t('core.cancelJob')" @click.stop="cancelGen">{{$t('api.cancel')}}</button>
+                <button class="icn__gp-send" type="button"
+                        v-tip="data.status === 'running' ? (isWaiting ? $t('core.waiting') : $t('core.running')) : $t('core.runGeneration')"
+                        :disabled="data.status === 'running'" @click.stop="run">{{ data.status === 'running' ? (isWaiting ? $t('core.waiting') : $t('core.running')) : $t('core.run') }}</button>
+              </div>
+            </div>
+          </div>
+        </template>
+        <template v-else>${genBarHtml({ barClass: "icn__gp-bar", wfTip: "$t('core.apiWorkflow') + wfLabel", sendClass: "icn__gp-send" })}</template>
       </div>
 
       <!-- WidgetSelectDefault's listbox lives INSIDE .icn__gpa-pop (see

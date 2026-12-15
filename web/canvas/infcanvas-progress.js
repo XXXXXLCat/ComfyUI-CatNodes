@@ -4,6 +4,7 @@
    TYPE_BY_KIND, ...) and compiler helpers are injected; SAFE_INT_MAX is
    imported from the compiler module (single source of truth). */
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
+import { isStudioImage, buildStudioPrompt } from "./studio-image.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -785,13 +786,19 @@ NS.generate = {
       return;
     }
     const kind = data.kind;
-    const templateName = data.workflow || kind;
-    let template;
-    try { template = await backend.workflow(templateName); }
-    catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
-    if (template?._requires_config) {
-      note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
-      return;
+    /* Studio-style image generator (text-to-image): no workflow template is
+       fetched or inspected; the API prompt is assembled in code from the node's
+       model/ratio/size/count/seed fields (see studio-image.js). */
+    const studio = isStudioImage({ kind, role: data.role, imageMode: data.imageMode });
+    let template = null;
+    if (!studio) {
+      const templateName = data.workflow || kind;
+      try { template = await backend.workflow(templateName); }
+      catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
+      if (template?._requires_config) {
+        note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
+        return;
+      }
     }
     /* collectInputs walks edges by NODE id, so it needs the node, not its
        data object (data has no id — passing it silently yielded zero
@@ -799,15 +806,27 @@ NS.generate = {
     const inputs = collectInputs(node);
     /* Every exposed multiline box must have content: a wired slot's effective value
        comes from the wire, not the typed text, so validation must read effectiveTextData
-       (as buildPrompt does), or "wired but empty" is wrongly rejected. */
+       (as buildPrompt does), or "wired but empty" is wrongly rejected. Studio
+       mode has exactly one prompt box (the node's own prompt / wired text). */
     const effective = effectiveTextData(data, inputs, kind);
-    const missingTexts = missingRequiredTexts(effective, tr);
-    if (missingTexts.length) {
-      note("warning", tr("core.pleaseFillAllTextInputs"), missingTexts.map((label) => tr("core.punctQuoteOpen") + label + tr("core.punctQuoteClose")).join(tr("core.punctListSep")));
-      return;
+    if (studio) {
+      if (!String(effective.prompt || "").trim()) {
+        note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
+        return;
+      }
+    } else {
+      const missingTexts = missingRequiredTexts(effective, tr);
+      if (missingTexts.length) {
+        note("warning", tr("core.pleaseFillAllTextInputs"), missingTexts.map((label) => tr("core.punctQuoteOpen") + label + tr("core.punctQuoteClose")).join(tr("core.punctListSep")));
+        return;
+      }
     }
     let prompt;
-    try { prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node)); }
+    try {
+      prompt = studio
+        ? buildStudioPrompt(data, effective.prompt, collectLoras(node)).graph
+        : await buildPrompt(kind, template, data, inputs, collectLoras(node));
+    }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
     /* Cleanup pills wired upstream run BEFORE generation: submit their jobs to
        the native queue first (FIFO → memory reclaimed, then generation runs),
