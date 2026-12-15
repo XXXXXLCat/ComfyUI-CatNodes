@@ -810,6 +810,21 @@
     stage.setAttribute("data-testid", "infcanvas-stage");
     body.append(sidebar, panel, resizeHandle, stage);
     root.appendChild(body);
+
+    const shell = {
+      root, tabbar, sidebar, sidebarInner, sidebarTop: topGroup, sidebarBottom: bottomGroup,
+      logoBtn, buttons, sideRefs,
+      panel, panelTitle, panelBody, panelRefresh, headSlot, stage, resizeHandle,
+    };
+    shell.destroyResizer = attachPanelResizer(shell, resizeHandle);
+    st().shell = shell;
+    /* Apply Comfy.Sidebar.* settings BEFORE the shell enters the document.
+       Native SideToolbar renders with its real state classes on first paint;
+       doing it after the monitor/console mounts (which force layout) made the
+       nav start from the host base class (--sidebar-width = 48px floating)
+       and then animate max-width 48→56 on every canvas entry. */
+    sidebarHost.overflowing = false;
+    syncSidebarHostSettings(true);
     document.body.appendChild(root);
     /* Canvas-mode system monitor: the ComfyUI menu-bar status strip (fig. 2)
        + active-job count (fig. 3), mirrored inside the canvas. Mounted after
@@ -820,13 +835,6 @@
        Mounted under #infcanvas-root so it is removed with the shell on exit. */
     try { NS.consolePanel?.mount?.(body); } catch (error) { console.warn("[InfCanvas] console mount failed", error); }
 
-    const shell = {
-      root, tabbar, sidebar, sidebarInner, sidebarTop: topGroup, sidebarBottom: bottomGroup,
-      logoBtn, buttons, sideRefs,
-      panel, panelTitle, panelBody, panelRefresh, headSlot, stage, resizeHandle,
-    };
-    shell.destroyResizer = attachPanelResizer(shell, resizeHandle);
-    st().shell = shell;
     shell.destroySidebar = attachSidebarRuntime(shell);
     /* Subscribe once for native-DOM locale repaint (Vue nodes react via $t). */
     if (!NS._i18nUiSubscribed && NS.i18n?.onChange) {
