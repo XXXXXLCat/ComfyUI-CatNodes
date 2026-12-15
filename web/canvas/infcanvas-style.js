@@ -292,6 +292,18 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
 #infcanvas-root.ic-sidebar-right.ic-sidebar-floating.has-panel .ic-minimap-wrap {\r
   right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + var(--comfy-canvas-gutter, 8px)) !important;\r
 }\r
+/* Floating right rail overlays the full-width stage instead of shrinking it,\r
+   so the same bottom-right cluster clears the rail + gutter when no drawer\r
+   is open (48px rail + 8px margin == the 56px connected rail slot). */\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating #infcanvas-controls {\r
+  padding-right: calc(var(--ic-sidebar-width, 56px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating [data-testid="zoom-controls-popup"] {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.ic-sidebar-floating .ic-minimap-wrap {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--comfy-canvas-gutter, 8px)) !important;\r
+}\r
 /* The graph surface itself is Vue Flow (#infcanvas-vueflow); its layout and the\r
    node chrome live in js/infcanvas-flow.js, next to the components they style. */\r
 `;
