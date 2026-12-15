@@ -9,7 +9,8 @@
         "importCanvas": "Save the current workflow to the canvas workflow library",
         "cleanup": {
           "vram": "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory.",
-          "ram": "Reclaim RAM: full cleanup of file cache and process working sets, three passes."
+          "ram": "Reclaim RAM: full cleanup of file cache and process working sets, three passes.",
+          "all": "Full cleanup in one queue: release VRAM (unload models and reclaim cache) first, then reclaim RAM (file cache and process working sets, three passes)."
         },
         "status": {
           "cpu": "CPU {value}% · processor usage",
@@ -23,6 +24,7 @@
       "toast": {
         "vram": "VRAM cleanup queued",
         "ram": "RAM cleanup queued",
+        "all": "Full cleanup queued (VRAM then RAM)",
         "error": "Cleanup could not be queued; see the ComfyUI log"
       }
     },

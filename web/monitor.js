@@ -1,7 +1,7 @@
 /* CatNodes status bar 🐈‍⬛
    ------------------------------------------------------------------
    ComfyUI frontend extension: compact CPU / RAM / GPU / VRAM / TEMP
-   readout plus VRAM and RAM cleanup buttons.
+   readout plus one combined VRAM-then-RAM cleanup button.
 
    Follows the official extension contract: registerExtension + setup(),
    api.fetchApi for all backend calls, declared commands, host CSS tokens and
@@ -47,17 +47,30 @@ const COLORS = {
 const TEMP_MIN = 40;
 const TEMP_MAX = 85;
 
-// Node IDs and input keys come straight from the V3 schemas in nodes/vram_sweep.py
-// and nodes/ram_reclaim.py. Both nodes expose one extreme-cleanup switch, passed
-// explicitly here so the status-bar buttons always request the full cleanup.
-const CLEANUPS = {
-    vram: { class_type: "🐈‍⬛CatVRAMSweep", inputs: { extreme_release: true } },
-    ram: { class_type: "🐈‍⬛CatRAMReclaim", inputs: { extreme_cleanup: true } },
-};
+// Node IDs and input keys come straight from the V3 schemas in
+// nodes/vram_sweep.py and nodes/ram_reclaim.py. `all` chains RAM off VRAM's
+// pass-through output so both run inside one prompt, VRAM first.
+// Mirrors the canvas monitor's cleanPrompt("both") exactly.
+const VRAM_NODE = "🐈‍⬛CatVRAMSweep";
+const RAM_NODE = "🐈‍⬛CatRAMReclaim";
+
+function cleanupPrompt(kind) {
+    const vram = { class_type: VRAM_NODE, inputs: { extreme_release: true } };
+    const ram = (anything) => ({
+        class_type: RAM_NODE,
+        inputs: {
+            extreme_cleanup: true,
+            ...(anything ? { anything } : {}),
+        },
+    });
+    if (kind === "vram") return { clean_1: vram };
+    if (kind === "ram") return { clean_1: ram(null) };
+    return { clean_1: vram, clean_2: ram(["clean_1", 0]) }; // all
+}
 
 let root = null;
 let segs = {};
-let buttons = {};
+let cleanupParts = null;
 let importParts = null;
 let maxVRAM = 0;
 let lastLang = null;
@@ -207,8 +220,8 @@ function notify(severity, message) {
 }
 
 async function queueCleanup(kind, button) {
-    const spec = CLEANUPS[kind];
-    if (!spec) return;
+    const prompt = cleanupPrompt(kind);
+    if (!prompt) return;
     if (button) {
         button.disabled = true;
         button.style.opacity = ".45";
@@ -218,7 +231,7 @@ async function queueCleanup(kind, button) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                prompt: { clean_1: { class_type: spec.class_type, inputs: spec.inputs } },
+                prompt,
                 client_id: api.clientId || "catnodes-monitor",
             }),
             timeoutMs: 30000,
@@ -227,7 +240,9 @@ async function queueCleanup(kind, button) {
         const result = await response.json();
         if (result?.error) throw new Error(result.error.message || "prompt rejected");
         notify("success", t("catnodes.monitor.toast." + kind, null,
-            kind === "vram" ? "VRAM cleanup queued" : "RAM cleanup queued"));
+            kind === "vram" ? "VRAM cleanup queued"
+                : kind === "ram" ? "RAM cleanup queued"
+                    : "Full cleanup queued (VRAM then RAM)"));
     } catch (error) {
         notify("error", t("catnodes.monitor.toast.error", null,
             "Cleanup could not be queued; see the ComfyUI log"));
@@ -243,7 +258,9 @@ function cleanupTip(kind) {
     return t("catnodes.monitor.tip.cleanup." + kind, null,
         kind === "vram"
             ? "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory."
-            : "Reclaim RAM: full cleanup of file cache and process working sets, three passes.");
+            : kind === "ram"
+                ? "Reclaim RAM: full cleanup of file cache and process working sets, three passes."
+                : "Clear VRAM then reclaim RAM in one queue: three-pass full cleanup of cache and process working sets.");
 }
 
 /* Save the active ComfyUI workflow into the embedded canvas' workflow library.
@@ -358,9 +375,10 @@ function refreshLabels() {
     const lang = langCode();
     if (lang === lastLang) return;
     lastLang = lang;
-    for (const kind of Object.keys(buttons)) {
-        buttons[kind].line1.textContent = kind.toUpperCase();
-        buttons[kind].line2.textContent = t("catnodes.monitor.cleanup", null, "Cleanup");
+    // The single combined cleanup button keeps the same two-line face as before;
+    // only its bottom line is localized, so repaint it on locale change.
+    if (cleanupParts) {
+        cleanupParts.line2.textContent = t("catnodes.monitor.cleanup", null, "Cleanup");
     }
     // The import button has its own two-line face (not a cleanup kind), so it
     // must be repainted here too — otherwise it stays in the build-time locale.
@@ -383,8 +401,8 @@ function build() {
     root.append(mkCanvasButton());
 
     /* Import-to-canvas: same two-line native button, calls the canvas module's
-       shared upload implementation. Kept separate from `buttons` (not a cleanup
-       kind) but still repainted by refreshLabels on a locale change. */
+       shared upload implementation. Kept separate from the cleanup button but
+       still repainted by refreshLabels on a locale change. */
     importParts = mkBarButton(
         t("catnodes.monitor.importCanvas", null, "Import"),
         t("catnodes.monitor.canvas", null, "Canvas"),
@@ -396,17 +414,17 @@ function build() {
     root.append(importParts.button);
     root.append(mkSeparator());
 
-    for (const kind of ["ram", "vram"]) {
-        const parts = mkBarButton(
-            kind.toUpperCase(),
-            t("catnodes.monitor.cleanup", null, "Cleanup"),
-            () => cleanupTip(kind)
-        );
-        parts.button.dataset.catnodesCleanup = kind;
-        parts.button.addEventListener("click", () => queueCleanup(kind, parts.button));
-        buttons[kind] = parts;
-        root.append(parts.button);
-    }
+    // Single combined cleanup button. Uses the same two-line face as the old
+    // per-kind buttons; the top line is the language-neutral "ALL" token to
+    // match RAM/VRAM, and the click queues VRAM then RAM in one prompt.
+    cleanupParts = mkBarButton(
+        "ALL",
+        t("catnodes.monitor.cleanup", null, "Cleanup"),
+        () => cleanupTip("all")
+    );
+    cleanupParts.button.dataset.catnodesCleanup = "all";
+    cleanupParts.button.addEventListener("click", () => queueCleanup("all", cleanupParts.button));
+    root.append(cleanupParts.button);
     root.append(mkSeparator());
 
     const statusGroup = mkStatusGroup();
