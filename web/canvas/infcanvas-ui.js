@@ -1016,11 +1016,17 @@
     const isFirst = index === 0;
     const isLast = index === count - 1;
     const items = [
-      { label: t("panel.rename"), icon: "icon-[lucide--pencil]", command: () => api().renameDoc(doc.id) },
+      { label: t("panel.rename"), icon: "icon-[lucide--pencil]", disabled: !doc.saved, command: () => api().renameDoc(doc.id) },
       { label: t("panel.copyCanvas"), icon: "icon-[lucide--copy]", command: () => api().duplicateDoc(doc.id) },
       { separator: true },
-      { label: t("panel.save"), icon: "icon-[lucide--save]", command: () => api().saveActive(false, doc) },
-      { label: t("panel.saveAs"), icon: "icon-[lucide--save]", command: () => api().saveActive(true, doc) },
+      { label: t("panel.save"), icon: "icon-[lucide--save]", command: async () => {
+        if (api().activeId() !== doc.id) api().switchDoc(doc.id);
+        await api().saveActive(false);
+      } },
+      { label: t("panel.saveAs"), icon: "icon-[lucide--save]", command: async () => {
+        if (api().activeId() !== doc.id) api().switchDoc(doc.id);
+        await api().saveActive(true);
+      } },
       { separator: true },
       { label: t("panel.closeTab"), icon: "icon-[lucide--x]", command: () => api().closeDoc(doc.id) },
       /* WorkflowTab.vue: close-left/right/others use `overlayIcon` — a lucide x
@@ -1076,12 +1082,16 @@
           title: t("panel.renameCanvas"), message: t("panel.canvasName"), defaultValue: canvas.name,
         });
         if (value === null || !String(value).trim()) return;
-        const name = String(value).trim();
+        const entered = String(value).trim();
+        if (entered === canvas.name) return;
+        const name = api().normalizeCanvasName(entered);
+        if (!name) { api().toast("error", t("panel.renameFailed"), t("core.invalidCanvasName")); return; }
         if (name === canvas.name) return;
+        if (name !== entered) api().toast("info", t("core.canvasNameAdjusted", { name }), "", 5000);
         try {
           await api().renameCanvas(canvas.name, name);
           await reload();
-        } catch (error) { api().toast("error", t("panel.renameFailed"), String(error)); }
+        } catch (error) { api().toast("error", t("panel.renameFailed"), String(error?.message || error)); }
       } },
       { label: t("panel.delete"), icon: "icon-[lucide--trash-2]", command: async () => {
         const ok = await api().confirmDialog({
@@ -1426,6 +1436,11 @@
     return tab;
   }
 
+  function docShowsUnsavedIndicator(doc) {
+    const check = NS.api?.showsUnsavedIndicator;
+    return check ? !!check(doc) : !!(doc && doc.dirty);
+  }
+
   /* Vue-style patch for an existing tab node: only the classes/attributes that
      differ from the previous state are flipped, so the wrapper's flex-shrink
      transition runs between active and inactive. */
@@ -1441,9 +1456,10 @@
     const name = doc.name || t("core.unsavedCanvasName");
     if (label.textContent !== name) label.textContent = name;
 
+    const showUnsaved = docShowsUnsavedIndicator(doc);
     const closeSpace = trigger.querySelector('[class*="@container/close-space"]');
     let dot = closeSpace.querySelector('[data-testid="workflow-dirty-indicator"]');
-    if (doc.dirty) {
+    if (showUnsaved) {
       if (!dot) { dot = createDirtyIndicator(); closeSpace.appendChild(dot); }
       dot.classList.toggle("bg-foreground", active);
       dot.classList.toggle("bg-muted-foreground", !active);
@@ -1452,7 +1468,7 @@
     }
 
     const close = tab.querySelector('[data-testid="close-workflow-button"]');
-    const showClose = active && !doc.dirty;
+    const showClose = active && !showUnsaved;
     close.classList.toggle("visible", showClose);
     close.classList.toggle("invisible", !showClose);
     close.setAttribute("aria-label", t("panel.closeTab"));

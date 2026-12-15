@@ -201,8 +201,9 @@ app.registerExtension({
     { commandId: "InfCanvas.Open", combo: { key: "i", ctrl: true, shift: true } },
   ],
 
-  /* Autosave / preview-text settings now live in the canvas' own settings panel
-     (sidebar 设置 → infcanvas-settings.js); no longer ComfyUI native settings. */
+  /* Canvas save/autosave uses ComfyUI's own workflow save settings
+     (Settings → Workflow → Auto Save / Auto Save Delay); the canvas settings
+     panel only keeps canvas-specific options such as preview text and LoRA. */
   settings: [],
 
   async setup() {

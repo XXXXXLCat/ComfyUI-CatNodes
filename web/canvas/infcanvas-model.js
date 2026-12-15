@@ -78,14 +78,20 @@ function persistTabs() {
     activeIndex: Math.max(0, state.docs.findIndex((doc) => doc.id === state.activeId)),
   });
   for (const doc of state.docs) {
-    storageWrite(META_KEY(doc.id), { id: doc.id, name: doc.name, saved: !!doc.saved });
+    storageWrite(META_KEY(doc.id), { id: doc.id, name: doc.name, saved: !!doc.saved, dirty: !!doc.dirty });
   }
 }
 
 /* Write a doc's current graph to its draft slot. Source of truth for unsaved
-   canvases; for saved ones it is just a mirror used until the next disk save. */
+   canvases; for saved ones it is just a mirror used until the next disk save.
+   ComfyUI persistActiveWorkflowDraft removes the draft of a clean persisted
+   workflow instead of keeping a redundant copy. */
 function writeDraft(doc) {
   if (!doc) return;
+  if (doc.saved && !doc.dirty) {
+    storageRemove(DRAFT_KEY(doc.id));
+    return;
+  }
   storageWrite(DRAFT_KEY(doc.id), {
     version: 2,
     nodes: doc.nodes || [],
@@ -95,6 +101,20 @@ function writeDraft(doc) {
   });
 }
 function readDraft(id) { return storageRead(DRAFT_KEY(id)); }
+
+/* Restore-time comparison between a saved workflow's draft and the file on
+   disk: only carry the draft forward as a modified workflow when it actually
+   differs from the saved baseline (native graphEqual baseline check). */
+function sameCanvasGraph(a, b) {
+  if (!a || !b) return false;
+  const pick = (data) => JSON.stringify({
+    nodes: data.nodes || [],
+    edges: data.edges || [],
+    groups: data.groups || [],
+    viewport: normalizeViewport(data.viewport),
+  });
+  return pick(a) === pick(b);
+}
 function clearDraft(id) { storageRemove(DRAFT_KEY(id)); storageRemove(META_KEY(id)); }
 
 /* ------------------------- document <-> nodes ------------------------- */
@@ -424,15 +444,15 @@ function cancelAutosave(docId = null) {
   state.autosaveDocId = null;
 }
 
-function markDirty(doc = null) {
-  const target = doc || activeDoc();
-  if (!target) return;
-  if (!target.dirty) { target.dirty = true; NS.ui?.renderTabs(); }
-  if (target.id === state.activeId) syncDocFromFlow(target);
-  writeDraft(target);
-  persistTabs();
-  cancelAutosave();
-  const gen = (target._autosaveGen = (target._autosaveGen || 0) + 1);
+/* Arm the Auto Save timer for one persisted workflow (native
+   useWorkflowAutoSave.scheduleAutoSave). The generation captured here doubles
+   as the doc revision: any later edit bumps it and invalidates this timer. */
+function scheduleAutoSave(target, revision = null) {
+  if (!target || !target.saved || !autoSaveEnabled()) return;
+  /* Re-arming for a revision that is already pending must NOT bump the
+     revision, otherwise overlapping saves would invalidate each other and
+     loop forever. Only markDirty creates a new revision. */
+  const gen = revision ?? (target._autosaveGen || 0);
   state.autosaveDocId = target.id;
   state.autosaveTimer = setTimeout(async () => {
     state.autosaveTimer = null;
@@ -445,6 +465,23 @@ function markDirty(doc = null) {
     try { await saveActive(false, target, true, gen); }
     catch (error) { console.warn("[InfCanvas] autosave failed", error); }
   }, autoSaveDelay());
+}
+
+function markDirty(doc = null) {
+  const target = doc || activeDoc();
+  if (!target) return;
+  if (!target.dirty) { target.dirty = true; NS.ui?.renderTabs(); }
+  if (target.id === state.activeId) syncDocFromFlow(target);
+  writeDraft(target);
+  persistTabs();
+  cancelAutosave();
+  /* Every edit bumps the revision, even while the canvas is still temporary
+     or Auto Save is off, so a save already in flight can tell that its payload
+     is stale (native graphEqual(savedState, activeState) baseline check). */
+  const gen = (target._autosaveGen = (target._autosaveGen || 0) + 1);
+  /* ComfyUI useWorkflowAutoSave: only persisted (already saved) workflows
+     auto-save, and only when Auto Save is set to "after delay". */
+  scheduleAutoSave(target, gen);
 }
 
 /* Keep the in-memory doc in sync with what the user sees, so switching tabs
@@ -505,39 +542,190 @@ function flushPendingEdits() {
 }
 NS.flushTextEdit = flushPendingEdits;
 
-async function saveActive(askName = false, docOverride = null, silent = false, expectedGen = null) {
-  const doc = docOverride || activeDoc();
-  if (!doc || !state.docs.includes(doc)) return false;
-  let name = doc.name;
-  if (!name || askName) {
-    const input = await promptDialog({
-      title: tr("shortcuts.saveCanvas"), message: tr("panel.canvasName"),
-      defaultValue: name || baseName(),
-    });
-    if (input === null || !String(input).trim()) return false;
-    name = String(input).trim();
-  }
-  flushPendingEdits();
-  if (doc.id === state.activeId) syncDocFromFlow(doc);
-  const payload = {
+/* Mirrors WorkflowTab.vue shouldShowUnsavedIndicator: a temporary canvas
+   (never saved) always shows the dot; a modified saved canvas shows it unless
+   Auto Save is on with a delay short enough (<= 3000ms) that the pending
+   autosave will clear it. */
+function showsUnsavedIndicator(doc) {
+  if (!doc) return false;
+  if (!doc.saved) return true;
+  if (!doc.dirty) return false;
+  if (!autoSaveEnabled()) return true;
+  return autoSaveDelay() > 3000;
+}
+
+/* Mirrors workflowSaveName.ts normalizeWorkflowSaveName for the flat canvas
+   store: path separators become underscores (the backend stores every canvas
+   in one directory and rejects '/' and '\\'), illegal filename characters
+   become '_', repeated dots collapse to one and edge dots/spaces are trimmed.
+   Returns null when nothing usable is left. */
+function normalizeCanvasName(input) {
+  let value = String(input ?? "")
+    .replace(/[/\\]/g, "_")
+    .replace(/[:*?"<>|\u0000-\u001f]/g, "_")
+    .replace(/\.{2,}/g, ".");
+  let start = 0;
+  let end = value.length;
+  const edge = (char) => char === "." || char.trim() === "";
+  while (start < end && edge(value[start])) start += 1;
+  while (end > start && edge(value[end - 1])) end -= 1;
+  value = value.slice(start, end);
+  if (!value || value.length > 120) return null;
+  return value;
+}
+
+function buildSavePayload(doc, name) {
+  return {
     version: 2, engine: "vueflow",
     name, savedAt: new Date().toISOString(),
     nodes: doc.nodes, edges: doc.edges, groups: doc.groups || [], viewport: doc.viewport,
   };
-  /* A doc can be closed (or edited again) while an async save is in flight.
-     Revoke the write in that case so a stale task cannot resurrect an
-     abandoned doc or overwrite a newer state on disk. */
+}
+
+/* Write one existing doc to disk under `name` (native ComfyWorkflow.save).
+   Marks clean only when no edit happened while the async write was in flight;
+   a newer edit keeps dirty=true and keeps/updates the draft, mirroring
+   ComfyWorkflow.save's `isModified = !graphEqual(savedState, activeState)`. */
+async function writeSavedDoc(doc, name, silent = false) {
+  if (!doc || !state.docs.includes(doc)) return false;
+  /* Serialise disk writes per doc so an Auto Save triggered by an edit that
+     arrived mid-write cannot race the earlier write and leave stale content
+     (or a stale revision) behind. */
+  if (doc._saveInFlight) {
+    try { await doc._saveInFlight; } catch (error) { /* reported by its own caller */ }
+  }
   if (!state.docs.includes(doc)) return false;
-  if (expectedGen !== null && doc._autosaveGen !== expectedGen) return false;
-  await backend.save(name, payload);
-  doc.name = name; doc.saved = true; doc.dirty = false;
-  /* Content is now on disk; the draft is redundant. ComfyUI does the same
-     on save — the draft is only for work that has not reached a file. */
-  clearDraft(doc.id);
+  flushPendingEdits();
+  if (doc.id === state.activeId) syncDocFromFlow(doc);
+  const gen = doc._autosaveGen || 0;
+  const payload = buildSavePayload(doc, name);
+  const write = backend.save(name, payload);
+  doc._saveInFlight = write;
+  try {
+    await write;
+  } catch (error) {
+    if (!silent) {
+      toast("error", tr("core.failedSaveCanvas"), String(error?.message || error));
+    }
+    return false;
+  } finally {
+    if (doc._saveInFlight === write) doc._saveInFlight = null;
+  }
+  if (!state.docs.includes(doc)) return false;
+  const modified = (doc._autosaveGen || 0) !== gen;
+  doc.name = name;
+  doc.saved = true;
+  doc.dirty = modified;
+  if (!modified) {
+    cancelAutosave(doc.id);
+    clearDraft(doc.id);
+  } else {
+    /* Edits arrived while the write was in flight: stay modified, keep the
+       newer draft and (in Auto Save mode) arm the next save like native
+       useWorkflowAutoSave's needsAutoSave. */
+    writeDraft(doc);
+    cancelAutosave(doc.id);
+    scheduleAutoSave(doc);
+  }
   persistTabs();
   NS.ui?.renderTabs();
   NS.ui?.refreshPanels();
   return true;
+}
+
+/* Native workflowService.saveWorkflowAs: filename prompt + normalization,
+   overwrite confirmation, and for a persisted workflow a NEW saved tab copy
+   while the original tab stays untouched. */
+async function saveActive(askName = false, docOverride = null, silent = false, expectedGen = null) {
+  const doc = docOverride || activeDoc();
+  if (!doc || !state.docs.includes(doc)) return false;
+  if (!askName && doc.saved) {
+    if (expectedGen !== null && doc._autosaveGen !== expectedGen) return false;
+    return await writeSavedDoc(doc, doc.name, silent);
+  }
+  if (expectedGen !== null && doc._autosaveGen !== expectedGen) return false;
+  const input = await promptDialog({
+    title: tr("shortcuts.saveCanvas"), message: tr("panel.canvasName"),
+    defaultValue: doc.name || baseName(),
+  });
+  if (input === null || !String(input).trim()) return false;
+  const entered = String(input).trim();
+  const target = normalizeCanvasName(entered);
+  if (!target) {
+    if (!silent) toast("error", tr("core.failedSaveCanvas"), tr("core.invalidCanvasName"));
+    return false;
+  }
+  if (target !== entered && !silent) {
+    toast("info", tr("core.canvasNameAdjusted", { name: target }), "", 5000);
+  }
+  /* Native pathInUse: another temporary workflow already owns this path. */
+  if (state.docs.some((entry) => entry !== doc && !entry.saved && entry.name === target)) {
+    if (!silent) toast("error", tr("core.failedSaveCanvas"), tr("core.canvasPathInUse", { name: target }));
+    return false;
+  }
+  const selfOverwrite = doc.saved && doc.name === target;
+  const otherSaved = state.docs.find((entry) => entry !== doc && entry.saved && entry.name === target) || null;
+  let existsOnDisk = false;
+  if (!otherSaved) {
+    try {
+      const response = await backend.canvas(target);
+      existsOnDisk = !!response?.exists;
+    } catch (error) { existsOnDisk = false; }
+  }
+  if (otherSaved || existsOnDisk) {
+    if (silent) return false;
+    const confirmed = await confirmDialog({
+      title: tr("core.confirmOverwriteTitle"),
+      type: "overwrite",
+      message: tr("core.confirmOverwrite", { name: target }),
+      itemList: [target],
+    });
+    if (confirmed !== true) return false;
+    if (otherSaved) {
+      /* Overwriting another open saved canvas replaces that workflow/tab,
+         like native deleteWorkflow(existing, true) before saveWorkflowAs. */
+      cancelAutosave(otherSaved.id);
+      otherSaved._autosaveGen = (otherSaved._autosaveGen || 0) + 1;
+      state.docs = state.docs.filter((entry) => entry !== otherSaved);
+      clearDraft(otherSaved.id);
+      if (state.activeId === otherSaved.id) switchDoc(doc.id);
+      persistTabs();
+      NS.ui?.renderTabs();
+      NS.ui?.refreshPanels();
+    }
+  }
+  /* Persisted workflow + Save As under a different name: open a new saved tab
+     and leave the original exactly as it was. */
+  if (doc.saved && !selfOverwrite) {
+    flushPendingEdits();
+    if (doc.id === state.activeId) syncDocFromFlow(doc);
+    const snapshot = JSON.parse(JSON.stringify({
+      version: 2,
+      nodes: doc.nodes,
+      edges: doc.edges,
+      groups: doc.groups || [],
+      viewport: doc.viewport ? { ...doc.viewport } : null,
+    }));
+    const copy = createDoc(null, snapshot);
+    const copyPayload = buildSavePayload(copy, target);
+    try {
+      await backend.save(target, copyPayload);
+    } catch (error) {
+      if (!silent) toast("error", tr("core.failedSaveCanvas"), String(error?.message || error));
+      return false;
+    }
+    if (!state.docs.includes(doc)) return false;
+    copy.name = target;
+    copy.saved = true;
+    copy.dirty = false;
+    state.docs.push(copy);
+    switchDoc(copy.id);
+    persistTabs();
+    NS.ui?.renderTabs();
+    NS.ui?.refreshPanels();
+    return true;
+  }
+  return await writeSavedDoc(doc, target, silent);
 }
 
 async function closeDoc(id) {
@@ -604,10 +792,16 @@ function openFromPayload(data, fallbackName = "") {
   }
   const base = String(data.name || fallbackName || baseName())
     .replace(/\.json$/i, "").trim() || baseName();
+  /* Imported files are temporary workflows: not persisted until Save asks
+     for a filename (native createNewTemporary baseline = clean). */
   const doc = createDoc(unconflictedName(base), data);
+  doc.saved = false;
+  doc.dirty = false;
   state.docs.push(doc);
+  writeDraft(doc);
   switchDoc(doc.id);
   NS.ui?.renderTabs?.();
+  NS.ui?.refreshPanels?.();
   toast("success", tr("core.canvasImported"), doc.name);
   return doc;
 }
@@ -747,23 +941,31 @@ function reorderDoc(fromId, toId) {
   return true;
 }
 
+/* Native Comfy.RenameWorkflow: only persisted workflows can be renamed, the
+   file on disk is renamed in place and modified/baseline state is untouched. */
 async function renameDoc(id) {
   const doc = state.docs.find((entry) => entry.id === id);
-  if (!doc) return;
+  if (!doc || !doc.saved) return;
   const value = await promptDialog({
     title: tr("panel.renameCanvas"), message: tr("panel.canvasName"),
     defaultValue: doc.name || baseName(),
   });
   if (value === null || !String(value).trim()) return;
-  doc.name = String(value).trim();
-  doc.dirty = true;
-  /* If it was saved under the old name, renaming detaches it from that file
-     until the next explicit save — same as ComfyUI's Save As. */
-  if (doc.saved) doc.saved = false;
-  writeDraft(doc);
-  persistTabs();
-  NS.ui?.renderTabs();
-  NS.ui?.refreshPanels();
+  const entered = String(value).trim();
+  if (entered === doc.name) return;
+  const target = normalizeCanvasName(entered);
+  if (!target) {
+    toast("error", tr("panel.renameFailed"), tr("core.invalidCanvasName"));
+    return;
+  }
+  if (target === doc.name) return;
+  if (target !== entered) toast("info", tr("core.canvasNameAdjusted", { name: target }), "", 5000);
+  try {
+    await renameCanvas(doc.name, target);
+    NS.ui?.refreshPanels();
+  } catch (error) {
+    toast("error", tr("panel.renameFailed"), String(error?.message || error));
+  }
 }
 
 function duplicateDoc(id) {
@@ -781,7 +983,7 @@ function duplicateDoc(id) {
   });
   copy.name = name;
   copy.saved = false;
-  copy.dirty = true;
+  copy.dirty = false;
   state.docs.push(copy);
   writeDraft(copy);
   switchDoc(copy.id);
@@ -811,11 +1013,16 @@ function toggleBookmark(name) {
 /* Rename/duplicate a saved canvas by composing the existing GET/POST/DELETE
    canvas routes, so no Python change (and no ComfyUI restart) is required. */
 async function renameCanvas(oldName, newName) {
-  const target = String(newName || "").trim();
-  if (!target) throw new Error(tr("core.nameCannotEmpty"));
+  const target = normalizeCanvasName(newName);
+  if (!target) throw new Error(tr("core.invalidCanvasName"));
   if (target === oldName) return target;
   const response = await backend.canvas(oldName);
   if (!response.exists) throw new Error(tr("core.canvasDoesNotExist") + oldName);
+  /* Native renameWorkflow: a taken path is an error (pathInUse), never an
+     implicit overwrite. */
+  let existing = null;
+  try { existing = await backend.canvas(target); } catch (error) { existing = null; }
+  if (existing?.exists) throw new Error(tr("core.canvasNameInUse", { name: target }));
   const payload = {
     ...(response.data || {}), name: target, savedAt: new Date().toISOString(),
   };
@@ -832,9 +1039,10 @@ async function renameCanvas(oldName, newName) {
 }
 
 /* 复制 ≠ 保存. Duplicating a canvas only loads its content into a NEW
-   in-memory document (saved=false, dirty=true) and opens it — exactly like
-   duplicateDoc() for tabs. Nothing is written to disk until the user saves,
-   so no "<name> (Copy)" file appears in the canvas list.
+   in-memory document (saved=false, dirty=false — native duplicateWorkflow
+   creates a clean temporary workflow) and opens it, exactly like duplicateDoc()
+   for tabs. Nothing is written to disk until the user saves, so no
+   "<name> (Copy)" file appears in the canvas list.
    `takenNames` lets the caller fold in the on-disk names it already knows. */
 async function duplicateCanvas(name, newName, takenNames) {
   const response = await backend.canvas(name);
@@ -861,7 +1069,7 @@ async function duplicateCanvas(name, newName, takenNames) {
   });
   copy.name = target;
   copy.saved = false;
-  copy.dirty = true;
+  copy.dirty = false;
   state.docs.push(copy);
   writeDraft(copy);
   persistTabs();
@@ -898,6 +1106,7 @@ async function closeDocsAt(id, mode) {
     persistTabs,
     writeDraft,
     readDraft,
+    sameCanvasGraph,
     clearDraft,
     newNodeId,
     nodeFromSpec,
@@ -926,10 +1135,12 @@ async function closeDocsAt(id, mode) {
     toggleBookmark,
     renameCanvas,
     duplicateCanvas,
+    normalizeCanvasName,
     refreshNodeDefinitions,
     renameDoc,
     openByName,
     saveActive,
+    showsUnsavedIndicator,
     closeDoc,
     closeDocsAt
   };

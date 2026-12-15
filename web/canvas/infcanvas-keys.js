@@ -3,7 +3,7 @@
    helpers (state/flow/storage/dnd/genProgress via NS) are injected. The
    init() ordering -- await prefs.ready, genProgress.restore BEFORE controls
    subscribe -- is preserved verbatim. */
-export function createKeys({ NS, tr, backend, toast, confirmDialog, suppressPreexistingDialogs, state, TABS_KEY, META_KEY, storageRead, flow, absorbReason, absorbFiles, collectFiles, rememberPointer, setGraphClipboard, onCopy, onPaste, loraFromTransfer, hasLoraInTransfer, appendLoraToNode, onDrop, readDraft, writeDraft, persistTabs, createDoc, saveActive, markDirty, switchDoc, baseName, genProgress, syncDocFromFlow, importCanvasFile, refreshNodeDefinitions, runSelected, interruptSelected, toggleNodeFlag }) {
+export function createKeys({ NS, tr, backend, toast, confirmDialog, suppressPreexistingDialogs, state, TABS_KEY, META_KEY, storageRead, flow, absorbReason, absorbFiles, collectFiles, rememberPointer, setGraphClipboard, onCopy, onPaste, loraFromTransfer, hasLoraInTransfer, appendLoraToNode, onDrop, readDraft, sameCanvasGraph, writeDraft, persistTabs, createDoc, saveActive, markDirty, switchDoc, baseName, genProgress, syncDocFromFlow, importCanvasFile, refreshNodeDefinitions, runSelected, interruptSelected, toggleNodeFlag }) {
 /* --------------------------- enter / exit ---------------------------- */
 
 function ensureSurface(stage) {
@@ -156,20 +156,36 @@ async function enter() {
         let data = readDraft(id);
         let name = meta?.name || "";
         let saved = !!meta?.saved;
+        /* Clean temporary canvases stay clean across a reload; older metas
+           without the flag keep the previous always-dirty restore. */
+        let dirty = typeof meta?.dirty === "boolean" ? meta.dirty : true;
         if (saved && name) {
           try {
             const response = await backend.canvas(name);
-            if (response.exists) data = response.data;
-            else { /* file gone: fall back to draft if we have one */
+            if (response.exists) {
+              /* Native restore: a draft that still differs from the saved
+                 baseline comes back as a modified workflow; an identical
+                 draft is discarded in favour of the file on disk. */
+              if (data && !sameCanvasGraph(data, response.data)) dirty = true;
+              else { data = response.data; dirty = false; }
+            } else { /* file gone: fall back to draft if we have one */
               if (!data) continue;
               saved = false;
+              dirty = true;
             }
-          } catch (error) { if (!data) continue; }
+          } catch (error) {
+            if (!data) continue;
+            saved = false;
+            dirty = true;
+          }
         }
-        if (!data) continue;
-        const doc = createDoc(name || null, data, id);
+        /* A clean temporary canvas keeps no draft (native removes drafts of
+           clean workflows); restore it empty from its tab meta instead of
+           dropping the tab. Saved tabs without disk or draft cannot return. */
+        if (!data && (saved || !meta)) continue;
+        const doc = createDoc(name || null, data || null, id);
         doc.saved = saved;
-        doc.dirty = !saved;
+        doc.dirty = dirty;
         state.docs.push(doc);
       }
     }

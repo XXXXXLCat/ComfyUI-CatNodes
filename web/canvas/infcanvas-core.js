@@ -205,16 +205,22 @@ import { createKeys } from "./infcanvas-keys.js";
 
   const flow = () => NS.flow;
   const activeDoc = () => state.docs.find((doc) => doc.id === state.activeId) || null;
-  // Canvas autosave (sidebar Settings panel) — read from per-user prefs, off by default.
-  // The settings panel writes it as JSON, same format as storageRead/storageWrite.
-  const AUTO_SAVE_KEY = "InfCanvas.Setting.AutoSave";
-  const AUTO_SAVE_DELAY_KEY = "InfCanvas.Setting.AutoSaveDelay";
-  const autoSaveEnabled = () => storageRead(AUTO_SAVE_KEY) === true;
-  /* Autosave interval (ms). Settings stores it in seconds; multiply by 1000 here;
-     invalid/missing falls back to 3000ms. */
+  /* Canvas save/autosave follows ComfyUI workflow save logic and reads the
+     host's own settings (Settings → Workflow): Auto Save is 'off' | 'after
+     delay' and Auto Save Delay is milliseconds (default 1000). */
+  const hostSetting = (id) => {
+    try {
+      const app = NS.app || window.comfyAPI?.app?.app;
+      return app?.extensionManager?.setting?.get?.(id);
+    } catch (error) { return undefined; }
+  };
+  const autoSaveEnabled = () => {
+    const mode = hostSetting("Comfy.Workflow.AutoSave");
+    return mode === "after delay";
+  };
   const autoSaveDelay = () => {
-    const sec = Number(storageRead(AUTO_SAVE_DELAY_KEY));
-    return Number.isFinite(sec) && sec > 0 ? sec * 1000 : 3000;
+    const ms = Number(hostSetting("Comfy.Workflow.AutoSaveDelay"));
+    return Number.isFinite(ms) && ms >= 0 ? ms : 1000;
   };
 
   /* document model (infcanvas-model.js): node schema, draft/tab persistence
@@ -228,14 +234,14 @@ import { createKeys } from "./infcanvas-keys.js";
   });
   const { SPECS, TYPE_BY_KIND, SPEC_BY_TYPE, LEGACY_TYPE, TYPE_BY_LEGACY,
     specOf, TITLE_H, SLOT_IDS, baseName, BOOKMARKS_KEY, LEGACY_MODE_NAMES,
-    persistTabs, writeDraft, readDraft, clearDraft, newNodeId, nodeFromSpec,
+    persistTabs, writeDraft, readDraft, sameCanvasGraph, clearDraft, newNodeId, nodeFromSpec,
     migrateLegacyGraph, normalizeViewport, migrateMode, normalizeNodeData,
     foldResultNodes, hydrate, unconflictedName, createDoc, markDirty,
     syncDocFromFlow, switchDoc, openFromPayload, importCanvasFile,
     toggleNodeFlag, runSelected, interruptSelected, newCanvas, duplicateDoc, reorderDoc,
     readBookmarks, writeBookmarks, isBookmarked, toggleBookmark, renameCanvas,
-    duplicateCanvas, refreshNodeDefinitions, renameDoc, openByName, saveActive,
-    closeDoc, closeDocsAt } = _model;
+    duplicateCanvas, normalizeCanvasName, refreshNodeDefinitions, renameDoc, openByName,
+    saveActive, closeDoc, closeDocsAt, showsUnsavedIndicator } = _model;
 
   /* ----------------------------- placement ----------------------------- */
 
@@ -512,7 +518,7 @@ import { createKeys } from "./infcanvas-keys.js";
     TABS_KEY, META_KEY, storageRead, flow, absorbReason, absorbFiles,
     collectFiles, rememberPointer, setGraphClipboard, onCopy, onPaste,
     loraFromTransfer, hasLoraInTransfer, appendLoraToNode, onDrop,
-    readDraft, writeDraft, persistTabs, createDoc, saveActive, markDirty,
+    readDraft, sameCanvasGraph, writeDraft, persistTabs, createDoc, saveActive, markDirty,
     switchDoc, baseName, genProgress, syncDocFromFlow, importCanvasFile,
     refreshNodeDefinitions, runSelected, interruptSelected, toggleNodeFlag,
   });
@@ -536,6 +542,7 @@ import { createKeys } from "./infcanvas-keys.js";
   NS.api = {
     init, enter, exit, toast, confirmDialog, promptDialog, viewUrl, resolveMediaUrl,
     markDirty, saveActive, closeDoc, closeDocsAt, openByName, newCanvas,
+    showsUnsavedIndicator, normalizeCanvasName,
     copySelection: copyGraphSelection,
     copyLora: setLoraClipboard,
     refreshNodeDefinitions, importCanvasFile, openFromPayload, toggleNodeFlag, runSelected, interruptSelected,
