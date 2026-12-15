@@ -101,19 +101,14 @@ var infcanvas_tokens_default = "/* ---- 2. canvas mode root (fully owned by this
 
 // ../../web/canvas/css/infcanvas-layout.css
 var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar ------------------------------------------\r
-   ComfyUI: .workflow-tabs-container = h 38px, bg-background, border-b\r
-   border/50, shadow-md; inner flex gap 4px px 4px. TabsTrigger = full height,\r
-   radius 8px, no border, padding 8px 8px 8px 12px, gap 8px, 14px text,\r
-   active bg-secondary + text-foreground, inactive text-muted-foreground. */\r
+   Every tab-bar element carries the host's own class strings (WorkflowTabs.vue,\r
+   WorkflowTab.vue, tabsTriggerVariants, buttonVariants and the workflow menu),\r
+   applied in web/canvas/infcanvas-ui.js: .workflow-tabs-container, .workflow-tab,\r
+   .no-drag scrollbar-*, .workflow-label, the unsaved dot, the muted-textonly\r
+   close button, the overflow ellipsis and the add-canvas button. Only the\r
+   stacking layer stays local. */\r
 #infcanvas-tabbar {\r
-  display: flex; align-items: center; flex: 0 0 auto;\r
-  height: var(--workflow-tabs-height, 2.375rem);\r
-  padding: 0 4px; gap: 4px;\r
-  background: var(--ic-input, #171718);\r
-  border-bottom: 1px solid var(--ic-border-50);\r
-  /* Shadow comes from the native shadow-md class on the element (same one\r
-     ComfyUI's .workflow-tabs-container uses) -- no hard-coded box-shadow. */\r
-  overflow: hidden;\r
+  flex: 0 0 auto;\r
   /* The bar sits in normal flow, so #infcanvas-body (stage included) painted\r
      AFTER it and swallowed the whole shadow. Lift it into its own layer so the\r
      blur falls on the canvas. It must also sit ABOVE the drawer (z=12) and its\r
@@ -121,64 +116,6 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
      it meets the tab bar -- exactly the edge that must stay shadowed. */\r
   position: relative; z-index: 14;\r
 }\r
-#infcanvas-tabs { display: flex; align-items: center; gap: 4px; height: 100%; flex: 1 1 auto; min-width: 0; overflow: hidden; }\r
-.ic-tab-strip { display: flex; align-items: center; gap: 4px; height: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }\r
-/* WorkflowTab.vue: wrapper is min-w-22.5 + shrink (inactive) / shrink-0\r
-   (active) with NO fixed width \u2014 a tab is as wide as its label (max 150px) and\r
-   only shrinks when the strip runs out. The label is followed by a size-4\r
-   shrink-0 status slot; the close button is absolutely positioned over that\r
-   slot (right-2), so it never covers the label text. */\r
-.ic-tab {\r
-  position: relative; display: inline-flex; align-items: center; gap: 8px;\r
-  height: 100%; min-width: 90px; flex: 0 1 auto;\r
-  padding: 8px 8px 8px 12px;\r
-  border: 0; border-radius: 8px; background: transparent;\r
-  color: var(--ic-soft, #8a8a8a);\r
-  font-family: var(--font-inter, Inter, sans-serif); font-size: var(--text-sm, 14px); font-weight: var(--font-weight-normal, 400);\r
-  line-height: 1; white-space: nowrap;\r
-  transition: all .2s cubic-bezier(.4, 0, .2, 1);\r
-  cursor: pointer; user-select: none;\r
-}\r
-.ic-tab:hover { background: color-mix(in srgb, var(--ic-panel, #262729) 50%, transparent); }\r
-.ic-tab.is-active {\r
-  flex: 0 0 auto; min-width: 90px;\r
-  background: var(--ic-panel, #262729); color: var(--ic-text, #ffffff);\r
-}\r
-.ic-tab .ic-label {\r
-  display: inline-block; flex: 1 1 auto; min-width: 0; max-width: 150px;\r
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\r
-  font-family: var(--font-inter, Inter, sans-serif); font-size: var(--text-sm, 14px); font-weight: var(--font-weight-normal, 400); line-height: 1;\r
-}\r
-.ic-tab.is-active .ic-label { flex: 0 0 auto; max-width: none; }\r
-.ic-status {\r
-  position: relative; display: inline-flex; align-items: center; justify-content: center;\r
-  width: 16px; height: 16px; flex: 0 0 16px;\r
-}\r
-.ic-tab .ic-dot {\r
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);\r
-  width: 8px; height: 8px; border-radius: 50%;\r
-  background: var(--ic-soft, #8a8a8a);\r
-}\r
-.ic-tab.is-active .ic-dot { background: var(--ic-text, #ffffff); }\r
-.ic-tab:hover .ic-status, .ic-tab:focus-within .ic-status { visibility: hidden; }\r
-.ic-tab .ic-close {\r
-  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);\r
-  display: inline-flex; align-items: center; justify-content: center;\r
-  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 0;\r
-  background: transparent; color: var(--ic-soft, #8a8a8a);\r
-  font-size: var(--text-sm, 14px); opacity: 0; cursor: pointer;\r
-}\r
-/* Close glyph is the native one: WorkflowTab.vue renders <i class="icon-\r
-   [lucide--x] size-4">, i.e. a 16px lucide mask icon (not a 14px PrimeIcon). */\r
-/* closeButtonVisibility: active + no status dot is always visible; otherwise\r
-   hover/focus hides the dot and reveals the close button. */\r
-.ic-tab.is-active:not(.has-status) .ic-close,\r
-.ic-tab:hover .ic-close,\r
-.ic-tab:focus-within .ic-close { opacity: 1; }\r
-/* Button variant=muted-textonly: bg-transparent text-muted-foreground\r
-   hover:bg-accent (--accent = #313235). Text colour does NOT change. */\r
-.ic-tab .ic-close:hover { background: var(--accent, #313235); }\r
-/* Same muted-textonly hover as the close button: accent surface, no colour shift. */\r
 #infcanvas-body { display: flex; flex: 1 1 auto; min-height: 0; position: relative; }\r
 \r
 /* ---- 4. left rail: SideToolbar.vue / SidebarIcon.vue --------------------\r

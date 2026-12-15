@@ -731,6 +731,22 @@ function newCanvas() {
   NS.ui?.refreshPanels();
 }
 
+/* Drag-reorder a tab inside the tab strip (WorkflowTab.vue's pragmatic-dnd
+   drop calls workflowStore.reorderWorkflows(fromIndex, toIndex)). Splice the
+   dragged doc out and re-insert it at the target's original index, then
+   persist the new order so a refresh restores it. */
+function reorderDoc(fromId, toId) {
+  const from = state.docs.findIndex((entry) => entry.id === fromId);
+  const to = state.docs.findIndex((entry) => entry.id === toId);
+  if (from < 0 || to < 0 || from === to) return false;
+  const [doc] = state.docs.splice(from, 1);
+  state.docs.splice(to, 0, doc);
+  persistTabs();
+  NS.ui?.renderTabs();
+  NS.ui?.refreshPanels();
+  return true;
+}
+
 async function renameDoc(id) {
   const doc = state.docs.find((entry) => entry.id === id);
   if (!doc) return;
@@ -903,6 +919,7 @@ async function closeDocsAt(id, mode) {
     interruptSelected,
     newCanvas,
     duplicateDoc,
+    reorderDoc,
     readBookmarks,
     writeBookmarks,
     isBookmarked,

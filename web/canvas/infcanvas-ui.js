@@ -410,10 +410,11 @@
     root.id = "infcanvas-root";
     root.setAttribute("data-testid", "infcanvas-root");
 
-    /* Native .workflow-tabs-container carries `shadow-md`; hang the same class
-       here so the tab bar's shadow onto the rail/drawer/canvas is the host's
-       own token (dark/light following) instead of a hard-coded box-shadow. */
-    const tabbar = node("header", "shadow-md");
+    /* Native WorkflowTabs.vue / App.vue wrapper: .workflow-tabs-container with
+       the host's own height token, border, background and shadow classes. */
+    const tabbar = node("header",
+      "workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full " +
+      "border-b border-border/50 shadow-md");
     tabbar.id = "infcanvas-tabbar";
     root.appendChild(tabbar);
 
@@ -682,7 +683,12 @@
   }
 
   function unmountShell() {
-    document.querySelectorAll(".ic-menu").forEach((menu) => menu.remove());
+    if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
+    if (st().tabProgressUnsub) {
+      try { st().tabProgressUnsub(); } catch (error) { /* no-op */ }
+      st().tabProgressUnsub = null;
+    }
+    closeAllMenus();
     try { NS.canvasMonitor?.unmount?.(); } catch (error) { /* optional */ }
     try { NS.consolePanel?.unmount?.(); } catch (error) { /* optional */ }
     if (galleryCleanup) { galleryCleanup(); galleryCleanup = null; }
@@ -698,32 +704,224 @@
 
   /* ------------------------------ tab bar -------------------------------- */
 
+  let tabObserver = null;
+  let tabDragId = null;
+  let tabJustDragged = false;
+  /* Settled job signature each doc has already "seen" (viewed while active).
+     Mirrors useWorkflowStatusDismissal: an active workflow's finished status
+     is cleared, so switching away later never resurrects a stale badge. */
+  const tabSeenSettled = new Map();
+  /* WorkflowTabStatus.vue labels map onto the canvas job phases. */
+  const TAB_STATUS_LABEL = {
+    waiting: "core.queuedStatus",
+    busy: "core.runningStatus",
+    failed: "core.failed",
+    completed: "core.completed",
+  };
+  /* WorkflowTabStatus.vue ICON_CLASSES / DOT_CLASSES, verbatim. */
+  const TAB_STATUS_ICON = {
+    failed: "icon-[lucide--octagon-alert] text-destructive",
+    busy: "icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin",
+    completed: "icon-[lucide--circle-check] text-success",
+  };
+  const TAB_STATUS_DOT = {
+    waiting: "bg-warning",
+    unseen: "bg-primary",
+  };
+
+  function tabStatusElement(kind) {
+    if (Object.prototype.hasOwnProperty.call(TAB_STATUS_ICON, kind)) {
+      const icon = node("i", TAB_STATUS_ICON[kind]);
+      icon.setAttribute("role", "img");
+      icon.setAttribute("aria-label", t(TAB_STATUS_LABEL[kind] || kind));
+      icon.setAttribute("data-testid", "workflow-tab-status");
+      icon.dataset.status = kind;
+      return icon;
+    }
+    if (Object.prototype.hasOwnProperty.call(TAB_STATUS_DOT, kind)) {
+      const dot = node("span", "size-2 rounded-full " + TAB_STATUS_DOT[kind]);
+      dot.setAttribute("role", "img");
+      dot.setAttribute("aria-label", t(TAB_STATUS_LABEL[kind] || kind));
+      dot.setAttribute("data-testid", "workflow-tab-status");
+      dot.dataset.status = kind;
+      return dot;
+    }
+    return null;
+  }
+
+  /* resolvePrimaryTabStatus for the canvas job snapshot: queued jobs -> waiting
+     dot, running/sampling -> busy spinner, newest settled error/done -> failed
+     or completed, shown only on inactive tabs until that doc is viewed. */
+  function resolveTabStatus(doc, jobs, activeId) {
+    const own = jobs.filter((job) => job && job.docId === doc.id);
+    const running = own.some((job) => job.phase === "running" || job.phase === "sampling");
+    const queued = own.some((job) => job.phase === "queued");
+    const settled = own
+      .filter((job) => job.phase === "done" || job.phase === "error")
+      .sort((a, b) => (Number(b.endedAt) || Number(b.startedAt) || 0)
+        - (Number(a.endedAt) || Number(a.startedAt) || 0))[0];
+    const sig = settled ? settled.promptId + ":" + settled.phase : "";
+    if (doc.id === activeId && !running && !queued) {
+      if (sig) tabSeenSettled.set(doc.id, sig);
+      else tabSeenSettled.delete(doc.id);
+    }
+    if (doc.id === activeId) return null;
+    if (running) return "busy";
+    if (queued) return "waiting";
+    if (settled && sig !== tabSeenSettled.get(doc.id)) {
+      return settled.phase === "error" ? "failed" : "completed";
+    }
+    return null;
+  }
+
+  function syncTabStatuses(snapshot) {
+    const bar = st().tabsHost;
+    if (!bar) return;
+    const jobs = Array.isArray(snapshot) ? snapshot : (NS.genProgress?.snapshot?.() || []);
+    const activeId = st().activeId;
+    const tabs = new Map();
+    bar.querySelectorAll(".workflow-tab").forEach((tab) => tabs.set(tab.dataset.id, tab));
+    for (const doc of st().docs || []) {
+      const tab = tabs.get(doc.id);
+      if (!tab) continue;
+      const slot = tab.querySelector('[data-testid="workflow-tab-status-slot"]');
+      if (!slot) continue;
+      const kind = resolveTabStatus(doc, jobs, activeId) || "";
+      if ((slot.dataset.kind || "") === kind) continue;
+      slot.dataset.kind = kind;
+      slot.replaceChildren();
+      if (!kind) { slot.setAttribute("aria-hidden", "true"); continue; }
+      const el = tabStatusElement(kind);
+      slot.removeAttribute("aria-hidden");
+      if (el) slot.appendChild(el);
+    }
+  }
+
+  function syncOverflow() {
+    const bar = st().tabsHost;
+    if (!bar) return;
+    const strip = bar.querySelector('[data-testid="workflow-tab-strip"]');
+    const wrap = bar.querySelector(".ic-tab-overflow-wrap");
+    if (!strip || !wrap) return;
+    const overflowing = strip.scrollWidth > strip.clientWidth + 1;
+    wrap.style.display = overflowing ? "" : "none";
+    if (!overflowing) {
+      const open = document.querySelector('.ic-menu[data-kind="overflow"]');
+      if (open) closeMenu(open);
+    }
+  }
+
+  /* WorkflowTabs.revealActiveTab: keep the selected tab inside the strip. */
+  function revealActiveTab() {
+    const bar = st().tabsHost;
+    if (!bar) return;
+    const strip = bar.querySelector('[data-testid="workflow-tab-strip"]');
+    const activeTab = strip?.querySelector('[role="tab"][aria-selected="true"]');
+    if (!strip || !activeTab) return;
+    activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const stripRect = strip.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    if (tabRect.left < stripRect.left) {
+      strip.scrollLeft -= Math.ceil(stripRect.left - tabRect.left);
+    } else if (tabRect.right > stripRect.right) {
+      strip.scrollLeft += Math.ceil(tabRect.right - stripRect.right);
+    }
+  }
+
+  /* WorkflowOverflowMenu.vue: one entry per open doc, check on the active one,
+     status badge for the others. Re-clicking the button closes the menu. */
+  function showTabOverflowMenu(anchor) {
+    const open = document.querySelector('.ic-menu[data-kind="overflow"]');
+    if (open) { closeMenu(open); return; }
+    const snap = NS.genProgress?.snapshot?.() || [];
+    const activeId = st().activeId;
+    const items = (st().docs || []).map((doc) => ({
+      label: doc.name || t("core.unsavedCanvasName"),
+      icon: doc.id === activeId ? "icon-[lucide--check]" : undefined,
+      status: resolveTabStatus(doc, snap, activeId) || "",
+      command: () => api().switchDoc(doc.id),
+    }));
+    anchor.setAttribute("aria-expanded", "true");
+    openMenu(null, items, "ic-menu--overflow", {
+      anchorEl: anchor,
+      kind: "overflow",
+      onClose: () => anchor.setAttribute("aria-expanded", "false"),
+    });
+  }
+
   function mountTabs() {
     const shell = st().shell;
     if (!shell || document.querySelector("#infcanvas-tabs")) return;
-    const bar = node("div");
+    if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
+    if (st().tabProgressUnsub) {
+      try { st().tabProgressUnsub(); } catch (error) { /* no-op */ }
+      st().tabProgressUnsub = null;
+    }
+    /* WorkflowTabs.vue root: .workflow-tabs-container flex h-full flex-auto
+       flex-row gap-1 overflow-hidden bg-background px-1 max-w-full. */
+    const bar = node("div",
+      "workflow-tabs-container flex h-full flex-auto flex-row gap-1 overflow-hidden " +
+      "bg-background px-1 max-w-full");
     bar.id = "infcanvas-tabs";
     bar.setAttribute("data-testid", "infcanvas-tabs");
+    /* WorkflowTabs.handleWheel: a vertical wheel scrolls the strip sideways.
+       Ctrl/meta (zoom) and already-horizontal gestures stay untouched. */
+    bar.addEventListener("wheel", (event) => {
+      const strip = bar.querySelector('[data-testid="workflow-tab-strip"]');
+      if (!strip) return;
+      if (event.ctrlKey || event.metaKey) return;
+      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? (strip.clientWidth || 0) : 1;
+      strip.scrollBy({ left: event.deltaY * unit });
+    }, { passive: false });
     shell.tabbar.appendChild(bar);
     st().tabsHost = bar;
     renderTabs();
+    /* Live tab status badges (WorkflowTabStatus.vue). The canvas job snapshot
+       carries docId, so execution state maps onto the same tab slots. */
+    if (NS.genProgress?.subscribe) {
+      st().tabProgressUnsub = NS.genProgress.subscribe((snap) => syncTabStatuses(snap));
+    }
   }
 
   function removeTabs() {
+    if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
+    if (st().tabProgressUnsub) {
+      try { st().tabProgressUnsub(); } catch (error) { /* no-op */ }
+      st().tabProgressUnsub = null;
+    }
+    tabDragId = null;
+    tabJustDragged = false;
     const bar = st().tabsHost;
     if (bar) bar.remove();
     st().tabsHost = null;
-    document.querySelectorAll(".ic-menu").forEach((menu) => menu.remove());
+    closeAllMenus();
   }
 
   /* One menu surface for every context menu in the canvas: the tab menu, the
      canvas row menu and the node list all render through here, so they stay
      identical. Surface + items follow menuStyles.ts / MenuItemContent.vue /
      MenuSeparator.vue. */
-  function openMenu(event, items, extraClass) {
-    document.querySelectorAll(".ic-menu").forEach((menu) => menu.remove());
+  function closeMenu(menu) {
+    if (!menu) return;
+    const cleanup = menu._icCleanup;
+    menu._icCleanup = null;
+    if (cleanup) cleanup();
+    menu.remove();
+  }
+
+  function closeAllMenus() {
+    document.querySelectorAll(".ic-menu").forEach((menu) => closeMenu(menu));
+  }
+
+  function openMenu(event, items, extraClass, options) {
+    closeAllMenus();
+    const opts = options || {};
     const menu = node("div", NATIVE_MENU_CONTENT + " ic-menu" + (extraClass ? " " + extraClass : ""));
     menu.setAttribute("role", "menu");
+    if (opts.kind) menu.dataset.kind = opts.kind;
 
     for (const item of items) {
       if (item.separator) { menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep")); continue; }
@@ -735,8 +933,10 @@
         button.setAttribute("aria-disabled", "true");
       }
       /* MenuItemContent.vue: OverlayIcon (compound main + sub glyph) or a
-         direct <i>, then min-w-0 flex-1 > block truncate. */
-      let iconEl;
+         direct <i>, then min-w-0 flex-1 > block truncate. The leading icon is
+         optional (the workflow overflow menu only shows a check on the active
+         entry), matching MenuItem's `v-if="item.icon"`. */
+      let iconEl = null;
       if (item.overlayIcon) {
         const oi = item.overlayIcon;
         iconEl = node("span", "relative inline-flex size-[1em] items-center justify-center shrink-0");
@@ -748,17 +948,19 @@
         sub.style.fontSize = (oi.subIconScale || 0.6) + "em";
         sub.style.textShadow = OVERLAY_SUB_TEXT_SHADOW;
         iconEl.appendChild(sub);
-      } else {
+      } else if (item.icon) {
         iconEl = node("i", item.icon + " size-4 shrink-0");
         /* Native `text-[1em]` icons: glyph tracks the item's 14px font, not 16. */
         if (item.iconEm) iconEl.style.fontSize = "1em";
       }
+      if (iconEl) button.appendChild(iconEl);
+      if (item.status) button.appendChild(tabStatusElement(item.status));
       const labelWrap = node("span", "min-w-0 flex-1");
       labelWrap.appendChild(node("span", "block truncate", item.label));
-      button.append(iconEl, labelWrap);
+      button.appendChild(labelWrap);
       button.addEventListener("click", (clickEvent) => {
         clickEvent.stopPropagation();
-        menu.remove();
+        closeMenu(menu);
         if (!item.disabled) item.command();
       });
       menu.appendChild(button);
@@ -767,13 +969,34 @@
     (st().shell?.root || document.body).appendChild(menu);
     const rect = typeof menu.getBoundingClientRect === "function"
       ? menu.getBoundingClientRect() : { width: 224, height: 340 };
-    menu.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - rect.width - 4)) + "px";
-    menu.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - rect.height - 4)) + "px";
+    let x = event ? event.clientX : 0;
+    let y = event ? event.clientY : 0;
+    if (opts.anchorEl) {
+      /* Reka Menu default side=bottom / align=start with sideOffset 2. */
+      const anchorRect = opts.anchorEl.getBoundingClientRect();
+      x = anchorRect.left;
+      y = anchorRect.bottom + 2;
+    }
+    menu.style.left = Math.max(0, Math.min(x, window.innerWidth - rect.width - 4)) + "px";
+    menu.style.top = Math.max(0, Math.min(y, window.innerHeight - rect.height - 4)) + "px";
     const dismiss = (clickEvent) => {
-      if (!menu.contains(clickEvent.target)) menu.remove();
-      document.removeEventListener("click", dismiss, true);
+      if (opts.anchorEl && opts.anchorEl.contains(clickEvent.target)) return;
+      if (!menu.contains(clickEvent.target)) closeMenu(menu);
     };
-    setTimeout(() => document.addEventListener("click", dismiss, true), 0);
+    const onKey = (keyEvent) => {
+      if (keyEvent.key === "Escape") { keyEvent.stopPropagation(); closeMenu(menu); }
+    };
+    menu._icCleanup = () => {
+      document.removeEventListener("click", dismiss, true);
+      document.removeEventListener("keydown", onKey, true);
+      if (opts.onClose) { try { opts.onClose(); } catch (error) { /* no-op */ } }
+    };
+    setTimeout(() => {
+      if (!menu.isConnected) return;
+      document.addEventListener("click", dismiss, true);
+      document.addEventListener("keydown", onKey, true);
+    }, 0);
+    return menu;
   }
 
   /* Tab menu mirrors WorkflowTab.contextMenuItems + useWorkflowActionsMenu:
@@ -1014,35 +1237,99 @@
   function renderTabs() {
     const bar = st().tabsHost;
     if (!bar) return;
+    closeAllMenus();
+    if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
     bar.replaceChildren();
-    document.querySelectorAll(".ic-menu").forEach((menu) => menu.remove());
-    const strip = node("div", "ic-tab-strip");
+    /* WorkflowTabs.vue: scroll strip (no-drag scrollbar-thin ...) wrapping the
+       TabsList (.workflow-tabs flex-nowrap gap-1). */
+    const strip = node("div",
+      "no-drag scrollbar-thin scrollbar-thumb-smoke-500/50 scrollbar-track-transparent " +
+      "overflow-x-auto overflow-y-hidden");
+    strip.setAttribute("data-testid", "workflow-tab-strip");
+    const list = node("div", "workflow-tabs inline-flex h-full flex-nowrap items-center gap-1");
+    list.setAttribute("data-testid", "workflow-tabs-list");
     const docs = st().docs;
     for (let index = 0; index < docs.length; index += 1) {
       const doc = docs[index];
       const active = doc.id === st().activeId;
-      const tab = node("div", "ic-tab"
-        + (active ? " is-active" : "")
-        + (doc.dirty ? " has-status" : ""));
+      /* WorkflowTab.vue wrapper: group/tab + shrink-0 when active, shrink else. */
+      const tab = node("div",
+        "workflow-tab group/tab relative h-full min-w-22.5 " +
+        "motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out " +
+        (active ? "shrink-0" : "shrink"));
       tab.dataset.id = doc.id;
-      tab.appendChild(node("span", "ic-label", doc.name || t("core.unsavedCanvasName")));
-      /* WorkflowTab.vue: a size-4 shrink-0 status slot follows the label.
-         The close button is absolutely positioned over that slot, so it can
-         never overlap the label text. */
-      const status = node("span", "ic-status");
-      if (doc.dirty) status.appendChild(node("span", "ic-dot"));
-      tab.appendChild(status);
-      const close = node("button", "ic-close");
+      tab.setAttribute("data-testid", "workflow-tab");
+      tab.draggable = true;
+
+      /* TabsTrigger.vue + WorkflowTab's `h-full w-full gap-0 px-2 py-2`:
+         the trigger base classes with the size overrides cn() would keep. */
+      const trigger = node("button",
+        "inline-flex h-full w-full shrink-0 cursor-pointer items-center justify-center gap-0 " +
+        "rounded-lg border-none bg-transparent px-2 py-2 text-sm whitespace-nowrap " +
+        "text-muted-foreground transition-all duration-200 outline-none " +
+        "focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 " +
+        "data-[state=active]:bg-secondary data-[state=active]:text-foreground " +
+        "data-[state=inactive]:hover:bg-secondary/50");
+      trigger.type = "button";
+      trigger.setAttribute("role", "tab");
+      trigger.setAttribute("data-slot", "tabs-trigger");
+      trigger.dataset.state = active ? "active" : "inactive";
+      trigger.setAttribute("aria-selected", active ? "true" : "false");
+      trigger.tabIndex = active ? 0 : -1;
+
+      /* WorkflowTab.vue: leading flex-1, centred label group, trailing flex-1
+         close-space that holds the unsaved dot and sits under the close button. */
+      trigger.appendChild(node("span", "flex-1"));
+      const middle = node("span", "inline-flex min-w-0 items-center gap-2");
+      middle.appendChild(node("span",
+        "workflow-label inline-block max-w-[150px] truncate font-inter text-sm leading-none font-normal text-inherit",
+        doc.name || t("core.unsavedCanvasName")));
+      const statusSlot = node("span",
+        "order-first inline-flex size-4 shrink-0 items-center justify-center");
+      statusSlot.setAttribute("data-testid", "workflow-tab-status-slot");
+      statusSlot.setAttribute("aria-hidden", "true");
+      statusSlot.dataset.kind = "";
+      middle.appendChild(statusSlot);
+      middle.appendChild(node("span", "size-4 shrink-0"));
+      trigger.appendChild(middle);
+      const closeSpace = node("span", "@container/close-space relative flex-1 self-stretch");
+      if (doc.dirty) {
+        const dot = node("span",
+          "absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full " +
+          "group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] " +
+          "group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] " +
+          "@max-[0.25rem]/close-space:group-focus-within/tab:invisible " +
+          "@max-[0.25rem]/close-space:group-hover/tab:invisible " +
+          (active ? "bg-foreground" : "bg-muted-foreground"));
+        dot.setAttribute("data-testid", "workflow-dirty-indicator");
+        closeSpace.appendChild(dot);
+      }
+      trigger.appendChild(closeSpace);
+      tab.appendChild(trigger);
+
+      /* Button variant=muted-textonly size=unset with WorkflowTab's placement
+         overrides; closeButtonVisibility = active && !unsaved ? visible : invisible. */
+      const close = node("button",
+        NATIVE_BTN_BASE.replace("relative ", "") +
+        " absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 " +
+        "bg-transparent text-muted-foreground hover:bg-accent " +
+        "group-focus-within/tab:visible group-hover/tab:visible close-button " +
+        (active && !doc.dirty ? "visible" : "invisible"));
       close.type = "button";
       close.setAttribute("aria-label", t("panel.closeTab"));
+      close.setAttribute("data-testid", "close-workflow-button");
       bindTip(close, () => t("panel.closeTab"));
-      close.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
+      close.innerHTML = '<i data-testid="close-workflow-icon" class="icon-[lucide--x]" aria-hidden="true"></i>';
       close.addEventListener("click", (clickEvent) => {
         clickEvent.stopPropagation();
         api().closeDoc(doc.id);
       });
       tab.appendChild(close);
-      tab.addEventListener("click", () => api().switchDoc(doc.id));
+
+      tab.addEventListener("click", () => {
+        if (tabJustDragged) { tabJustDragged = false; return; }
+        api().switchDoc(doc.id);
+      });
       tab.addEventListener("auxclick", (auxEvent) => {
         if (auxEvent.button === 1) { auxEvent.preventDefault(); api().closeDoc(doc.id); }
       });
@@ -1050,12 +1337,58 @@
         menuEvent.preventDefault();
         showTabMenu(menuEvent, doc, index, docs.length);
       });
-      strip.appendChild(tab);
+      /* WorkflowTab.vue usePragmaticDraggable / Droppable -> reorderWorkflows. */
+      tab.addEventListener("dragstart", (dragEvent) => {
+        if (!dragEvent.dataTransfer) return;
+        tabDragId = doc.id;
+        tabJustDragged = false;
+        dragEvent.dataTransfer.effectAllowed = "move";
+        dragEvent.dataTransfer.setData("text/plain", doc.id);
+      });
+      tab.addEventListener("dragover", (dragEvent) => {
+        if (!tabDragId || tabDragId === doc.id) return;
+        dragEvent.preventDefault();
+        if (dragEvent.dataTransfer) dragEvent.dataTransfer.dropEffect = "move";
+      });
+      tab.addEventListener("drop", (dragEvent) => {
+        if (!tabDragId || tabDragId === doc.id) return;
+        dragEvent.preventDefault();
+        const from = tabDragId;
+        tabDragId = null;
+        tabJustDragged = true;
+        setTimeout(() => { tabJustDragged = false; }, 0);
+        api().reorderDoc?.(from, doc.id);
+      });
+      tab.addEventListener("dragend", () => { tabDragId = null; });
+      list.appendChild(tab);
     }
+    strip.appendChild(list);
     bar.appendChild(strip);
+
+    /* WorkflowOverflowMenu.vue: ellipsis button appears only when the strip
+       overflows; its menu lists every open doc with a check on the active one. */
+    const overflowWrap = node("div", "shrink-0 self-center ic-tab-overflow-wrap");
+    overflowWrap.style.display = "none";
+    const overflow = node("button",
+      NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent " +
+      "size-8 rounded-lg ic-tab-overflow");
+    overflow.type = "button";
+    overflow.setAttribute("aria-label", t("panel.moreCanvases"));
+    overflow.setAttribute("aria-haspopup", "menu");
+    overflow.setAttribute("aria-expanded", "false");
+    overflow.innerHTML = '<i class="icon-[lucide--ellipsis]" aria-hidden="true"></i>';
+    bindTip(overflow, () => t("panel.moreCanvases"));
+    overflow.addEventListener("click", (clickEvent) => {
+      clickEvent.stopPropagation();
+      showTabOverflowMenu(overflow);
+    });
+    overflowWrap.appendChild(overflow);
+    bar.appendChild(overflowWrap);
+
+    /* WorkflowTabs.vue: Button variant=muted-textonly size=icon + plus size-6. */
     const add = node("button",
       NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent " +
-      "size-8 rounded-lg shrink-0 self-center ic-tab-add");
+      "size-8 rounded-lg shrink-0 self-center no-drag new-blank-workflow-button");
     add.type = "button";
     add.innerHTML = '<i class="icon-[lucide--plus] size-6" aria-hidden="true"></i>';
     bindTip(add, () => t("panel.newCanvas"));
@@ -1063,7 +1396,23 @@
     bar.appendChild(add);
     /* The exit-canvas button moved to the far left of the top monitor bar (see
        infcanvas-monitor.js); the tab bar no longer keeps a second exit entry. */
+
+    syncTabStatuses();
+    if (typeof ResizeObserver === "function") {
+      tabObserver = new ResizeObserver(() => {
+        if (!st().tabsHost) return;
+        syncOverflow();
+        revealActiveTab();
+      });
+      tabObserver.observe(strip);
+    }
+    requestAnimationFrame(() => {
+      if (!st().tabsHost) return;
+      syncOverflow();
+      revealActiveTab();
+    });
   }
+
 
   /* --------------------------- drawer panels ----------------------------- */
 
@@ -1151,22 +1500,27 @@
     if (refresh) refresh.setAttribute("aria-label", t("panel.refreshCanvasList"));
     const sideClose = shell.root?.querySelector('[data-testid="sidebar-close-button"]');
     if (sideClose) sideClose.setAttribute("aria-label", t("panel.closeSidebar"));
-    shell.tabbar?.querySelectorAll(".ic-close").forEach((el) => {
+    shell.tabbar?.querySelectorAll('[data-testid="close-workflow-button"]').forEach((el) => {
       el.setAttribute("aria-label", t("panel.closeTab"));
     });
     /* Unnamed tabs show a localised fallback; named tabs keep their saved name. */
-    shell.tabbar?.querySelectorAll(".ic-tab .ic-label").forEach((el) => {
-      const doc = st().docs?.find((d) => d.id === el.parentElement?.dataset?.id);
+    shell.tabbar?.querySelectorAll(".workflow-tab .workflow-label").forEach((el) => {
+      const doc = st().docs?.find((d) => d.id === el.closest(".workflow-tab")?.dataset?.id);
       if (doc && !doc.name) el.textContent = t("core.unsavedCanvasName");
     });
     /* Re-render the currently open drawer so its static labels switch too. */
     if (st().panelKey) setPanel(st().panelKey);
-    /* Tab bar tooltips + add-canvas title. */
-    document.querySelectorAll(".ic-tabbar [title]").forEach((el) => {
-      /* titles set from t() at creation are refreshed by re-running mountTabs
-         below only when needed; tab labels are user data and stay as-is. */
+    /* Tab status badges carry a translated aria-label (WorkflowTabStatus.vue). */
+    shell.tabbar?.querySelectorAll('[data-testid="workflow-tab-status"]').forEach((el) => {
+      const key = TAB_STATUS_LABEL[el.dataset.status];
+      if (key) el.setAttribute("aria-label", t(key));
     });
-    const add = shell.tabbar?.querySelector(".ic-tab-add");
+    const overflow = shell.tabbar?.querySelector(".ic-tab-overflow");
+    if (overflow) {
+      overflow.setAttribute("aria-label", t("panel.moreCanvases"));
+      bindTip(overflow, () => t("panel.moreCanvases"));
+    }
+    const add = shell.tabbar?.querySelector(".new-blank-workflow-button");
     if (add) bindTip(add, () => t("panel.newCanvas"));
     /* Exit-button label / tooltip are refreshed by canvasMonitor.repaintLocale(). */
   }

@@ -232,7 +232,7 @@ import { createKeys } from "./infcanvas-keys.js";
     migrateLegacyGraph, normalizeViewport, migrateMode, normalizeNodeData,
     foldResultNodes, hydrate, unconflictedName, createDoc, markDirty,
     syncDocFromFlow, switchDoc, openFromPayload, importCanvasFile,
-    toggleNodeFlag, runSelected, interruptSelected, newCanvas, duplicateDoc,
+    toggleNodeFlag, runSelected, interruptSelected, newCanvas, duplicateDoc, reorderDoc,
     readBookmarks, writeBookmarks, isBookmarked, toggleBookmark, renameCanvas,
     duplicateCanvas, refreshNodeDefinitions, renameDoc, openByName, saveActive,
     closeDoc, closeDocsAt } = _model;
@@ -539,7 +539,7 @@ import { createKeys } from "./infcanvas-keys.js";
     copySelection: copyGraphSelection,
     copyLora: setLoraClipboard,
     refreshNodeDefinitions, importCanvasFile, openFromPayload, toggleNodeFlag, runSelected, interruptSelected,
-    renameDoc, duplicateDoc, switchDoc,
+    renameDoc, duplicateDoc, switchDoc, reorderDoc,
     renameCanvas, duplicateCanvas, isBookmarked, toggleBookmark,
     addNodeByType, removeNode, revealNode, freeSpot, pastePoint, activeDoc, kindFromFile, esc,
     readTextFile, pickFiles,
