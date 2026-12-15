@@ -25,10 +25,6 @@
   const api = () => NS.api;
   const backend = () => NS.backend;
   const esc = (value) => api()?.esc ? api().esc(value) : String(value ?? "");
-  /* The rail's top slot is the Infinite Canvas brand mark, not a control: the
-     same white/orange logo as the ComfyUI top-bar entry (canvas-logo.svg). */
-  const CANVAS_LOGO_URL = new URL("./canvas-logo.svg", import.meta.url).href;
-
   /* Native ComfyUI class strings, copied verbatim from the frontend sources
      (searchInput.variants.ts + SearchInput.vue + button.variants.ts). The shell
      is mounted in the host document (#infcanvas-root is a sibling of #vue-app),
@@ -254,12 +250,67 @@
   const SIDE_PANEL_SIZE = 20.4;
   const PANEL_WIDTH_KEY = "InfCanvas.Sidebar.LeftWidth";
   const HANDLE_CLASSES = [
-    "relative z-10 flex w-px shrink-0 items-center justify-center bg-border",
-    "outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-1",
-    "after:-translate-x-1/2 hover:bg-primary data-[state=drag]:bg-primary",
-    "focus-visible:ring-1 focus-visible:ring-ring cursor-ew-resize",
+    "relative z-10 flex w-px shrink-0 items-center justify-center outline-none",
+    "after:absolute after:inset-y-0 after:left-1/2 after:w-2.75 after:-translate-x-1/2 pointer-coarse:data-[orientation=horizontal]:after:w-7.75",
+    "hover:bg-primary data-[state=drag]:bg-primary",
+    "focus-visible:ring-1 focus-visible:ring-ring",
+    "data-[orientation=vertical]:h-px data-[orientation=vertical]:w-full",
+    "data-[orientation=vertical]:after:inset-x-0 data-[orientation=vertical]:after:top-1/2 data-[orientation=vertical]:after:h-2.75 data-[orientation=vertical]:after:w-full data-[orientation=vertical]:after:translate-x-0 data-[orientation=vertical]:after:-translate-y-1/2 pointer-coarse:data-[orientation=vertical]:after:h-7.75",
     "pointer-events-auto bg-border/50",
   ].join(" ");
+
+  /* SideToolbar.vue / SidebarIcon.vue / ComfyMenuButton.vue / SidebarTabTemplate.vue
+     / SidebarTabCloseButton.vue / BaseWorkflowsSidebarTab.vue — verbatim host
+     class strings. State classes (small/connected/floating/overflowing) are
+     recomputed by applySidebarState() from the host's Comfy.Sidebar.* settings,
+     the open drawer and vertical overflow. */
+  const SIDEBAR_NAV_BASE =
+    "side-tool-bar-container flex h-full flex-col items-center bg-transparent " +
+    "transition-[max-width,opacity,transform] duration-300 ease-in-out";
+  const SIDEBAR_GROUP_BASE = "sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden";
+  const NATIVE_SIDEBAR_BTN =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
+    "items-center justify-center gap-2 border-none font-inter font-medium " +
+    "whitespace-nowrap transition-colors focus-visible:ring-1 " +
+    "focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4 " +
+    "bg-transparent text-muted-foreground hover:bg-accent " +
+    "side-bar-button h-(--sidebar-item-height) w-(--sidebar-width) " +
+    "shrink-0 rounded-none p-2 text-xs";
+  const NATIVE_COMFY_MENU_BTN =
+    "relative cursor-pointer touch-manipulation appearance-none items-center " +
+    "justify-center gap-2 border-none font-inter text-sm font-medium " +
+    "whitespace-nowrap transition-colors focus-visible:ring-1 " +
+    "focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4 " +
+    "bg-transparent text-foreground hover:bg-accent " +
+    "flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col " +
+    "rounded-none p-2";
+  /* Button variant=muted-textonly size=icon (BaseWorkflowsSidebarTab refresh /
+     SidebarTabCloseButton). */
+  const NATIVE_BTN_MUTED_ICON =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
+    "items-center justify-center gap-2 border-none font-inter text-sm " +
+    "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
+    "focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4 " +
+    "bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg";
+  const NATIVE_TOOL_BUTTONS_WRAP =
+    "flex gap-2 overflow-hidden transition-all duration-200 " +
+    "has-aria-expanded:w-auto has-aria-expanded:opacity-100 " +
+    "motion-safe:w-0 motion-safe:opacity-0 " +
+    "motion-safe:group-focus-within/sidebar-tab:w-auto motion-safe:group-focus-within/sidebar-tab:opacity-100 " +
+    "motion-safe:group-hover/sidebar-tab:w-auto motion-safe:group-hover/sidebar-tab:opacity-100 " +
+    "touch:w-auto touch:opacity-100";
+  /* ComfyLogo.vue (mode="fill", color="currentColor"). */
+  const COMFY_LOGO_PATH =
+    "M14.8193 0.600586C15.1248 0.600586 15.3296 0.70893 15.459 0.881836C15.5914 1.05888 15.6471 1.33774 15.5527 1.66895L14.8037 4.30176C14.7063 4.64386 14.4729 4.97024 14.1641 5.21191C13.8544 5.45415 13.496 5.58984 13.1699 5.58984H13.1689L9.5791 5.59668H7.90625C7.52654 5.59668 7.19496 5.84986 7.09082 6.21289L5.69434 11.0889C5.63007 11.3133 5.66134 11.5534 5.77734 11.7529L5.83203 11.8359C5.99177 12.0491 6.24252 12.1758 6.50977 12.1758H6.51074L8.88281 12.1709H11.4971C11.7643 12.171 11.9541 12.254 12.084 12.3906L12.1357 12.4521C12.2685 12.6295 12.3249 12.9089 12.2305 13.2402L11.4805 15.8721C11.383 16.2144 11.1498 16.5415 10.8408 16.7832C10.5314 17.0252 10.1736 17.161 9.84766 17.1611H9.84668L6.25684 17.168H3.64258C3.33762 17.1679 3.13349 17.0588 3.00391 16.8857C2.87135 16.7087 2.81482 16.43 2.90918 16.0986L3.39551 14.3887C3.46841 14.1327 3.41794 13.8576 3.25879 13.6445V13.6436C3.09901 13.4303 2.84745 13.3037 2.58008 13.3037H1.18066C0.875088 13.3037 0.670398 13.1953 0.541016 13.0225C0.408483 12.8451 0.351891 12.5655 0.446289 12.2344L2.11914 6.38965L2.30371 5.74707V5.74609C2.40139 5.40341 2.63456 5.07671 2.94336 4.83496C3.25302 4.59258 3.61143 4.45705 3.9375 4.45703H5.6123C5.94484 4.45703 6.24083 4.26316 6.37891 3.9707L6.42773 3.83984L6.98145 1.89551C7.07894 1.55317 7.31212 1.22614 7.62109 0.984375C7.93074 0.742127 8.2892 0.606445 8.61523 0.606445H8.61621L12.1982 0.600586H14.8193Z";
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -357,7 +408,8 @@
     handle.addEventListener("pointermove", (event) => {
       if (!drag) return;
       event.preventDefault();
-      apply(drag.width + (event.clientX - drag.x));
+      const direction = shell.root.classList.contains("ic-sidebar-right") ? -1 : 1;
+      apply(drag.width + direction * (event.clientX - drag.x));
     });
     const finish = () => {
       if (!drag) return;
@@ -379,9 +431,10 @@
       const { min, max, group } = bounds();
       const step = (event.shiftKey ? 100 : 10) / 100 * group;
       let next;
+      const direction = shell.root.classList.contains("ic-sidebar-right") ? -1 : 1;
       switch (event.key) {
-        case "ArrowRight": next = width + step; break;
-        case "ArrowLeft": next = width - step; break;
+        case "ArrowRight": next = width + step * direction; break;
+        case "ArrowLeft": next = width - step * direction; break;
         case "End": next = max; break;
         case "Home": next = min; break;
         default: return;
@@ -399,6 +452,133 @@
       clearTimeout(saveTimer);
       save(); // onBeforeUnmount(flushLayouts) in LiteGraphCanvasSplitterOverlay.vue
       shell.root.classList.remove("is-resizing");
+    };
+  }
+
+  /* ----------------------- sidebar host-state binding -------------------- */
+  /* SideToolbar.vue reads three host settings; the canvas rail mirrors the
+     same values so Appearance → Sidebar (Location / Size / Style) behaves
+     identically in canvas mode. */
+  const sidebarHost = { size: "normal", location: "left", style: "connected", overflowing: false };
+  const hostSetting = (id) => {
+    try {
+      const app = NS.app || window.comfyAPI?.app?.app;
+      return app?.extensionManager?.setting?.get?.(id);
+    } catch (error) { return undefined; }
+  };
+  function applySidebarState() {
+    const shell = st().shell;
+    if (!shell || !shell.sidebar) return;
+    const { size, location, style, overflowing } = sidebarHost;
+    const small = size === "small";
+    const connected = style === "connected" || !!st().panelKey || overflowing;
+    let navClass = SIDEBAR_NAV_BASE;
+    if (small) navClass += " small-sidebar";
+    if (connected) {
+      navClass += " connected-sidebar pointer-events-auto";
+    } else {
+      navClass += " floating-sidebar py-(--comfy-canvas-gutter)";
+      navClass += location === "right" ? " mr-(--comfy-canvas-gutter)" : " ml-(--comfy-canvas-gutter)";
+    }
+    if (overflowing) navClass += " overflowing-sidebar";
+    if (connected) navClass += " overflow-hidden border-r border-border/50 shadow-md";
+    shell.sidebar.className = navClass;
+    if (shell.sidebarInner) {
+      shell.sidebarInner.className = overflowing
+        ? "side-tool-bar-container overflow-y-auto"
+        : "flex h-full flex-col";
+    }
+    const groupClass = SIDEBAR_GROUP_BASE + " "
+      + (connected ? "border border-transparent" : "pointer-events-auto floating-panel p-0");
+    if (shell.sidebarTop) shell.sidebarTop.className = groupClass;
+    if (shell.sidebarBottom) shell.sidebarBottom.className = "mt-auto " + groupClass;
+    shell.root.classList.toggle("ic-sidebar-right", location === "right");
+    shell.root.classList.toggle("ic-sidebar-small", small);
+    shell.root.classList.toggle("ic-sidebar-floating", style === "floating");
+    if (shell.sideRefs) {
+      for (const ref of shell.sideRefs.values()) {
+        if (small) {
+          if (ref.label.parentElement) ref.label.remove();
+        } else if (!ref.label.parentElement && ref.content) {
+          ref.content.appendChild(ref.label);
+        }
+      }
+    }
+  }
+  function syncSidebarHostSettings(force) {
+    const shell = st().shell;
+    if (!shell) return;
+    const next = {
+      size: hostSetting("Comfy.Sidebar.Size") === "small" ? "small" : "normal",
+      location: hostSetting("Comfy.Sidebar.Location") === "right" ? "right" : "left",
+      style: hostSetting("Comfy.Sidebar.Style") === "floating" ? "floating" : "connected",
+    };
+    const changed = force
+      || next.size !== sidebarHost.size
+      || next.location !== sidebarHost.location
+      || next.style !== sidebarHost.style;
+    if (!changed) return;
+    sidebarHost.size = next.size;
+    sidebarHost.location = next.location;
+    sidebarHost.style = next.style;
+    applySidebarState();
+  }
+  /* SideToolbar.vue overflow handling: ResizeObserver + 16ms debounce, with a
+     20px enter / 50px exit hysteresis; overflowing turns the inner wrapper
+     into a scroll container (side-tool-bar-container overflow-y-auto). */
+  function attachSidebarRuntime(shell) {
+    let overflowTimer = 0;
+    const scheduleOverflow = () => {
+      clearTimeout(overflowTimer);
+      overflowTimer = setTimeout(() => {
+        overflowTimer = 0;
+        const current = st().shell;
+        if (!current || current !== shell || !shell.sidebar.isConnected) return;
+        const navHeight = shell.sidebar.clientHeight;
+        if (!navHeight) return;
+        const contentHeight = (shell.sidebarTop?.scrollHeight || 0)
+          + (shell.sidebarBottom?.scrollHeight || 0);
+        const margin = sidebarHost.overflowing ? 50 : 20;
+        const next = navHeight < contentHeight + margin;
+        if (next !== sidebarHost.overflowing) {
+          sidebarHost.overflowing = next;
+          applySidebarState();
+        }
+      }, 16);
+    };
+    let ro = null;
+    if (typeof ResizeObserver === "function") {
+      ro = new ResizeObserver(() => scheduleOverflow());
+      ro.observe(shell.sidebar);
+    }
+    /* The hidden host SideToolbar keeps reacting to Comfy.Sidebar.* settings;
+       observing its nav class gives an immediate settings-change hook. */
+    let hostObserver = null;
+    const hostNav = document.querySelector("#vue-app nav.side-tool-bar-container");
+    if (hostNav && typeof MutationObserver === "function") {
+      hostObserver = new MutationObserver(() => syncSidebarHostSettings());
+      hostObserver.observe(hostNav, { attributes: true, attributeFilter: ["class"] });
+    }
+    const pollTimer = setInterval(() => {
+      if (st().shell !== shell) return;
+      syncSidebarHostSettings();
+    }, 700);
+    const onResize = () => { syncSidebarHostSettings(); scheduleOverflow(); };
+    const onFocus = () => syncSidebarHostSettings();
+    window.addEventListener("resize", onResize);
+    window.addEventListener("focus", onFocus);
+    sidebarHost.overflowing = false;
+    shell.rescheduleSidebarOverflow = scheduleOverflow;
+    syncSidebarHostSettings(true);
+    scheduleOverflow();
+    return () => {
+      clearTimeout(overflowTimer);
+      clearInterval(pollTimer);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("focus", onFocus);
+      if (ro) ro.disconnect();
+      if (hostObserver) hostObserver.disconnect();
+      shell.rescheduleSidebarOverflow = null;
     };
   }
 
@@ -421,52 +601,51 @@
     const body = node("div");
     body.id = "infcanvas-body";
 
-    /* SideToolbar.vue + SidebarIcon.vue: reuse the exact host classes so the
-       host's own stylesheet (button variants, --sidebar-* tokens, selected /
-       hover rules) styles the rail. No copied pixel values here. */
-    const sidebar = node("nav",
-      "side-tool-bar-container flex h-full flex-col items-center bg-transparent " +
-      "transition-[max-width,opacity,transform] duration-300 ease-in-out " +
-      "connected-sidebar pointer-events-auto overflow-hidden border-r border-border/50 shadow-md");
+    /* SideToolbar.vue + SidebarIcon.vue: every state class (small-sidebar,
+       connected-sidebar / floating-sidebar, overflowing-sidebar, sidebar-item-group
+       floating-panel) is recomputed by applySidebarState() from the host's
+       Comfy.Sidebar.* settings, the open drawer and vertical overflow. */
+    const sidebar = node("nav", SIDEBAR_NAV_BASE);
     sidebar.id = "infcanvas-sidebar";
-    sidebar.setAttribute("data-testid", "infcanvas-sidebar");
-    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }"
-       --ic-sidebar-width is our alias for the host's connected-width token, so
-       rail, panel and stage all resolve the same value as ComfyUI's own rail. */
-    sidebar.style.maxWidth = "var(--ic-sidebar-width)";
-    const group = node("div",
-      "sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden border border-transparent");
-    sidebar.appendChild(group);
-    /* Logo slot: plain <div>/<img>, never a <button>. No click, no tooltip,
-       no i18n label — it is branding only. In the top monitor strip the same
-       logo is merged with the "sidebar.exitCanvas" label into one exit chip. */
-    const logoSlot = node("div", "ic-side-logo");
-    logoSlot.setAttribute("aria-hidden", "true");
-    // Mask + currentColor (same as the top-bar canvas entry): the raw SVG has
-    // white strokes/fills that vanish on a light rail. A mask paints the whole
-    // mark with the host foreground, so it stays visible in dark AND light
-    // themes instead of shipping a fixed two-tone bitmap.
-    const logoMark = node("span");
-    logoMark.style.cssText =
-      "display:block;width:40px;height:24px;color:var(--foreground,#ffffff);" +
-      "background-color:currentColor;" +
-      "-webkit-mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;" +
-      "mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;";
-    logoSlot.appendChild(logoMark);
-    group.appendChild(logoSlot);
+    sidebar.setAttribute("data-testid", "side-toolbar");
+    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }" */
+    sidebar.style.maxWidth = "var(--sidebar-width)";
+    const sidebarInner = node("div", "flex h-full flex-col");
+    sidebar.appendChild(sidebarInner);
+    const topGroup = node("div", SIDEBAR_GROUP_BASE + " border border-transparent");
+    sidebarInner.appendChild(topGroup);
+
+    /* ComfyMenuButton.vue: native top-of-rail ComfyUI logo button (chevron +
+       ComfyLogo mark, right-side tooltip, menu anchored under the trigger). */
+    const logoBtn = node("button", NATIVE_COMFY_MENU_BTN);
+    logoBtn.type = "button";
+    logoBtn.setAttribute("data-testid", "comfy-menu-button");
+    logoBtn.setAttribute("data-variant", "textonly");
+    logoBtn.setAttribute("aria-haspopup", "menu");
+    logoBtn.setAttribute("aria-expanded", "false");
+    logoBtn.setAttribute("aria-label", t("panel.menu"));
+    logoBtn.setAttribute("data-state", "closed");
+    logoBtn.innerHTML =
+      '<div class="grid place-items-center-safe gap-0.5">' +
+      '<i class="col-span-full row-span-full icon-[lucide--chevron-down] size-3 translate-x-4 text-muted-foreground"></i>' +
+      '<svg class="comfyui-logo col-span-full row-span-full size-4.5" width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" alt="ComfyUI Logo">' +
+      '<path d="' + COMFY_LOGO_PATH + '" fill="currentColor"></path></svg></div>';
+    bindTip(logoBtn, () => t("panel.menu"), "right");
+    logoBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const shellNow = st().shell;
+      const existing = shellNow?.comfyMenu && shellNow.comfyMenu.isConnected ? shellNow.comfyMenu : null;
+      if (existing) { closeMenu(existing); if (shellNow) shellNow.comfyMenu = null; return; }
+      showComfyMenu(logoBtn);
+    });
+    topGroup.appendChild(logoBtn);
+
     const buttons = new Map();
-    const sideRefs = new Map();   // key -> { label, item, button } (tooltip is a live bindTip function)
+    const sideRefs = new Map();   // key -> { label, content, item, button }
     const makeSideButton = (item) => {
-      const button = node("button",
-        "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
-        "items-center justify-center gap-2 border-none font-inter font-medium " +
-        "whitespace-nowrap transition-colors focus-visible:ring-1 " +
-        "focus-visible:ring-ring focus-visible:outline-none " +
-        "disabled:pointer-events-none disabled:opacity-50 " +
-        "bg-transparent text-muted-foreground hover:bg-accent " +
-        "side-bar-button h-(--sidebar-item-height) w-(--sidebar-width) " +
-        "shrink-0 rounded-none p-2 text-xs ic-side-btn");
+      const button = node("button", NATIVE_SIDEBAR_BTN);
       button.type = "button";
+      button.setAttribute("data-variant", "muted-textonly");
       button.dataset.key = item.key;
       button.setAttribute("aria-label", displayOf(item.tip));
       const content = node("div", "side-bar-button-content flex flex-col items-center gap-2");
@@ -486,7 +665,7 @@
          "模板"-style bubble: themed + arrow. Function form keeps the label
          live across language switches without a repaint hook. */
       bindTip(button, () => displayOf(item.tip), "right");
-      sideRefs.set(item.key, { label: labelEl, item, button });
+      sideRefs.set(item.key, { label: labelEl, content, item, button });
       return button;
     };
     for (const item of SIDEBAR_ITEMS) {
@@ -495,49 +674,39 @@
         event.stopPropagation();
         togglePanel(item.key);
       });
-      group.appendChild(button);
+      topGroup.appendChild(button);
       buttons.set(item.key, button);
     }
 
     /* Bottom toolbar group: SideToolbar.vue's bottomToolbarRef — the second `sidebar-item-group`
-       with `mt-auto` in an h-full flex column, absorbing all remaining height. 2026-11-21: the
-       language switch moved into settings; config moved here from the main group, now at the
-       top. Order: config / console / shortcuts / settings. */
-    const langGroup = node("div",
-      "sidebar-item-group mt-auto flex shrink-0 flex-col items-center overflow-hidden border border-transparent");
-    sidebar.appendChild(langGroup);
+       with `mt-auto` in an h-full flex column, absorbing all remaining height. Order:
+       config / console / shortcuts / settings. */
+    const bottomGroup = node("div", "mt-auto " + SIDEBAR_GROUP_BASE + " border border-transparent");
+    sidebarInner.appendChild(bottomGroup);
 
-    /* Config: moved here from the main group, top of the bottom group (above console).
-       Icon changed to icon-[lucide--sliders-horizontal] per the user screenshot. Click opens it. */
+    /* Config: top of the bottom group (above console). Click opens it. */
     const apiItem = { key: "api", icon: "icon-[lucide--sliders-horizontal]", label: "sidebar.config", tip: () => t("sidebar.apiConfig") };
     const apiButton = makeSideButton(apiItem);
     apiButton.addEventListener("click", (event) => {
       event.stopPropagation();
       NS.apiConfig?.open?.();
     });
-    langGroup.appendChild(apiButton);
+    bottomGroup.appendChild(apiButton);
     /* makeSideButton already did sideRefs.set('api', ...), and language switches repaint;
        but the main group's buttons map no longer has api — add it back for key lookups. */
     buttons.set("api", apiButton);
 
-    /* Console: follows ComfyUI's sidebar-bottom terminal button (SidebarBottomPanelToggleButton,
-       icon-[ph--terminal-bold] / label 控制台 / tooltip toggles the bottom panel). Click toggles
-       the native-style log panel inside the canvas (infcanvas-console.js); selected state uses
-       the host's .side-bar-button-selected, identical to the host Console button. Position
-       follows the host bottomToolbar: console → shortcuts → settings. */
+    /* Console: follows ComfyUI's sidebar-bottom terminal button. Click toggles
+       the native-style log panel inside the canvas (infcanvas-console.js). */
     const consoleItem = { key: "console", icon: "icon-[ph--terminal-bold]", label: "console.title", tip: () => t("console.panel") };
     const consoleButton = makeSideButton(consoleItem);
     consoleButton.addEventListener("click", (event) => {
       event.stopPropagation();
       NS.consolePanel?.toggle?.("terminal");
     });
-    langGroup.appendChild(consoleButton);
+    bottomGroup.appendChild(consoleButton);
 
-    /* Shortcuts: 1:1 against ComfyUI's SidebarShortcutsToggleButton — icon
-       icon-[lucide--keyboard], label 快捷键, tooltip keyboard shortcuts. Click toggles
-       the bottom shortcuts panel (two tabs: basic shortcuts / view controls), matching
-       bottomPanelStore.togglePanel('shortcuts'). Sits right below the console and above
-       settings — the host bottomToolbar order. */
+    /* Shortcuts: 1:1 against ComfyUI's SidebarShortcutsToggleButton. */
     const shortcutsItem = {
       key: "shortcuts", icon: "icon-[lucide--keyboard]",
       label: "shortcuts.title", tip: () => t("shortcuts.keyboardShortcuts"),
@@ -547,18 +716,16 @@
       event.stopPropagation();
       NS.consolePanel?.toggle?.("shortcuts");
     });
-    langGroup.appendChild(shortcutsButton);
+    bottomGroup.appendChild(shortcutsButton);
 
-    /* Settings: follows ComfyUI, ordered below the language switch in the bottom toolbar.
-       Built separately (not in SIDEBAR_ITEMS / buttons map, since it opens its own dialog
-       rather than a drawer), but still via makeSideButton so repaintLocale refreshes text. */
+    /* Settings: follows ComfyUI, ordered below the shortcuts switch. */
     const settingsItem = { key: "settings", icon: "icon-[lucide--settings]", label: "settings.settings", tip: () => t("settings.settings") + " \u00a0(Ctrl + , )" };
     const settingsButton = makeSideButton(settingsItem);
     settingsButton.addEventListener("click", (event) => {
       event.stopPropagation();
       NS.settings?.open?.();
     });
-    langGroup.appendChild(settingsButton);
+    bottomGroup.appendChild(settingsButton);
 
     /* LiteGraphCanvasSplitterOverlay.vue + SidebarTabTemplate.vue +
        SidebarTabCloseButton.vue: the panel appears instantly (no width tween;
@@ -569,6 +736,8 @@
       "focus-visible:outline-hidden");
     panel.id = "infcanvas-panel";
     panel.setAttribute("data-testid", "infcanvas-panel");
+    panel.setAttribute("role", "complementary");
+    panel.setAttribute("aria-label", t("panel.sidebar"));
     const contentWrap = node("div",
       "sidebar-content-container size-full overflow-x-hidden overflow-y-auto " +
       "transition-opacity duration-200 ease-in-out");
@@ -580,25 +749,18 @@
     const panelTitle = node("span", "truncate font-bold", "");
     titleBox.appendChild(panelTitle);
     const actions = node("div", "flex items-center gap-2");
-    /* SidebarTabTemplate #tool-buttons: hover-revealed muted icon button.
-       Only the canvas panel shows it; renderCanvasList wires its handler. */
-    /* SidebarTabTemplate's tool-buttons wrapper: w-0 opacity-0, revealed by
-       group-hover/group-focus-within. The wrapper (not the button) animates,
-       so the 32px icon button never gets clipped. */
-    const toolButtons = node("div", "ic-tool-buttons");
-    const panelRefresh = node("button",
-      "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
-      "items-center justify-center gap-2 border-none font-inter text-sm " +
-      "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
-      "focus-visible:ring-ring focus-visible:outline-none " +
-      "disabled:pointer-events-none disabled:opacity-50 " +
-      "bg-transparent text-muted-foreground hover:bg-accent shrink-0 size-8 rounded-lg");
+    /* SidebarTabTemplate's tool-buttons wrapper: native long class string,
+       w-0 opacity-0 revealed by group-hover/sidebar-tab (parent container
+       carries group/sidebar-tab), plus aria-expanded / touch always-on. */
+    const toolButtons = node("div", NATIVE_TOOL_BUTTONS_WRAP);
+    /* BaseWorkflowsSidebarTab refresh: Button variant=muted-textonly size=icon. */
+    const panelRefresh = node("button", NATIVE_BTN_MUTED_ICON);
     panelRefresh.type = "button";
-    bindTip(panelRefresh, () => t("panel.refreshCanvasList"));
+    panelRefresh.setAttribute("data-variant", "muted-textonly");
+    bindTip(panelRefresh, () => t("panel.refreshCanvasList"), "bottom");
     panelRefresh.setAttribute("aria-label", t("panel.refreshCanvasList"));
     panelRefresh.setAttribute("data-testid", "workflows-refresh-button");
-    /* BaseWorkflowsSidebarTab: icon-[lucide--refresh-cw] size-4. */
-    panelRefresh.innerHTML = '<i class="icon-[lucide--refresh-cw] size-4"></i>';
+    panelRefresh.innerHTML = '<i aria-hidden="true" data-testid="workflows-refresh-icon" class="icon-[lucide--refresh-cw]"></i>';
     panelRefresh.style.display = "none";
     toolButtons.appendChild(panelRefresh);
     actions.appendChild(toolButtons);
@@ -606,18 +768,14 @@
        slot so they sit in the title row, immediately left of the close X. */
     const headSlot = node("div", "xog-head-slot");
     actions.appendChild(headSlot);
-    const panelClose = node("button",
-      "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
-      "items-center justify-center gap-2 border-none font-inter text-sm " +
-      "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
-      "focus-visible:ring-ring focus-visible:outline-none " +
-      "disabled:pointer-events-none disabled:opacity-50 " +
-      "bg-transparent text-muted-foreground hover:bg-accent shrink-0 size-8 rounded-lg");
+    /* SidebarTabCloseButton: variant=muted-textonly size=icon + shrink-0. */
+    const panelClose = node("button", NATIVE_BTN_MUTED_ICON + " shrink-0");
     panelClose.type = "button";
-    bindTip(panelClose, () => t("panel.closeSidebar"));
+    panelClose.setAttribute("data-variant", "muted-textonly");
+    bindTip(panelClose, () => t("panel.closeSidebar"), "bottom");
     panelClose.setAttribute("aria-label", t("panel.closeSidebar"));
     panelClose.setAttribute("data-testid", "sidebar-close-button");
-    panelClose.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
+    panelClose.innerHTML = '<i class="icon-[lucide--x]"></i>';
     panelClose.addEventListener("click", () => setPanel(null));
     actions.appendChild(panelClose);
     panelHead.append(titleBox, actions);
@@ -630,7 +788,7 @@
     panel.appendChild(contentWrap);
 
     /* SplitterResizeHandle.vue: hidden while no panel is mounted, 1px line,
-       4px ::after hit area, role=separator, keyboard resizable. */
+       native ::after hit area, role=separator, keyboard resizable. */
     const resizeHandle = node("div", HANDLE_CLASSES);
     resizeHandle.id = "infcanvas-panel-resize-handle";
     resizeHandle.setAttribute("data-testid", "infcanvas-panel-resize-handle");
@@ -663,11 +821,13 @@
     try { NS.consolePanel?.mount?.(body); } catch (error) { console.warn("[InfCanvas] console mount failed", error); }
 
     const shell = {
-      root, tabbar, sidebar, buttons, sideRefs,
+      root, tabbar, sidebar, sidebarInner, sidebarTop: topGroup, sidebarBottom: bottomGroup,
+      logoBtn, buttons, sideRefs,
       panel, panelTitle, panelBody, panelRefresh, headSlot, stage, resizeHandle,
     };
     shell.destroyResizer = attachPanelResizer(shell, resizeHandle);
     st().shell = shell;
+    shell.destroySidebar = attachSidebarRuntime(shell);
     /* Subscribe once for native-DOM locale repaint (Vue nodes react via $t). */
     if (!NS._i18nUiSubscribed && NS.i18n?.onChange) {
       NS.i18n.onChange(() => repaintLocale());
@@ -694,6 +854,7 @@
     try { NS.consolePanel?.unmount?.(); } catch (error) { /* optional */ }
     if (galleryCleanup) { galleryCleanup(); galleryCleanup = null; }
     const shell = st().shell;
+    try { shell?.destroySidebar?.(); } catch (error) { /* optional */ }
     try { shell?.destroyResizer?.(); } catch (error) { /* optional */ }
     if (shell?.root) shell.root.remove();
     st().shell = null;
@@ -1007,6 +1168,40 @@
       document.addEventListener("keydown", onKey, true);
     }, 0);
     return menu;
+  }
+
+  /* ComfyMenuButton.vue's menu surface: native menu content/item classes plus
+     the host's `.comfy-command-menu` class; anchored under the logo trigger. */
+  function showComfyMenu(button) {
+    const shell = st().shell;
+    const items = [
+      { label: t("panel.newCanvas"), icon: "icon-[lucide--plus]", command: () => api().newCanvas() },
+      { label: t("sidebar.canvasManage"), icon: "icon-[comfy--workflow]", command: () => togglePanel("canvases") },
+      { separator: true },
+      { label: t("panel.save"), icon: "icon-[lucide--save]", command: async () => { await api().saveActive(false); } },
+      { label: t("panel.saveAs"), icon: "icon-[lucide--save]", command: async () => { await api().saveActive(true); } },
+      { separator: true },
+      { label: t("settings.settings"), icon: "icon-[lucide--settings]", command: () => NS.settings?.open?.() },
+      { label: t("shortcuts.title"), icon: "icon-[lucide--keyboard]", command: () => NS.consolePanel?.toggle?.("shortcuts") },
+      { separator: true },
+      { label: t("sidebar.exitCanvas"), icon: "icon-[lucide--log-out]", command: () => api().exit() },
+    ];
+    const resetButton = () => {
+      button.dataset.state = "closed";
+      button.setAttribute("aria-expanded", "false");
+      button.classList.remove("bg-muted", "hover:bg-muted");
+    };
+    button.dataset.state = "open";
+    button.setAttribute("aria-expanded", "true");
+    button.classList.add("bg-muted", "hover:bg-muted");
+    if (!shell) { resetButton(); return; }
+    shell.comfyMenu = openMenu(null, items, "ic-menu--comfy comfy-command-menu", {
+      anchorEl: button,
+      onClose: () => {
+        resetButton();
+        if (shell.comfyMenu && !shell.comfyMenu.isConnected) shell.comfyMenu = null;
+      },
+    });
   }
 
   /* Tab menu mirrors WorkflowTab.contextMenuItems + useWorkflowActionsMenu:
@@ -1551,13 +1746,18 @@
     state.panelKey = key;
     state.panelToken = (state.panelToken || 0) + 1;
     shell.root.classList.toggle("has-panel", !!key);
+    applySidebarState();
+    shell.rescheduleSidebarOverflow?.();
     for (const [itemKey, button] of shell.buttons) {
       const selected = !!key && itemKey === key;
       /* .side-bar-button-selected is SidebarIcon.vue's own global rule */
       button.classList.toggle("side-bar-button-selected", selected);
       button.classList.toggle("is-active", selected);
     }
-    shell.panelTitle.textContent = key ? t(PANEL_TITLES[key] || "") : "";
+    const panelTitleText = key ? t(PANEL_TITLES[key] || "") : "";
+    shell.panelTitle.textContent = panelTitleText;
+    if (panelTitleText) shell.panelTitle.setAttribute("title", panelTitleText);
+    else shell.panelTitle.removeAttribute("title");
     shell.panelRefresh.style.display = key === "canvases" ? "" : "none";
     shell.panelRefresh.onclick = null;
     /* Gallery moved its count + refresh into the header slot; clear it on
@@ -1595,6 +1795,8 @@
       /* Tooltip text is a function (bindTip), so it re-reads displayOf() on
          each hover — no separate tip element to repaint. */
     }
+    if (shell.logoBtn) shell.logoBtn.setAttribute("aria-label", t("panel.menu"));
+    if (shell.panel) shell.panel.setAttribute("aria-label", t("panel.sidebar"));
     /* These aria-labels are set once at mount; unlike tooltips they never
        re-resolve, so a language switch leaves the old text behind. */
     const refresh = shell.root?.querySelector('[data-testid="workflows-refresh-button"]');

@@ -123,28 +123,23 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    variants, --sidebar-* tokens, hover and .side-bar-button-selected all come\r
    from the host stylesheet. Only the flex geometry belongs to us. */\r
 #infcanvas-sidebar {\r
-  flex: 0 0 var(--ic-sidebar-width, 56px);\r
-  width: var(--ic-sidebar-width, 56px);\r
+  /* Width tracks the host token on the nav itself: 48px floating / 56px\r
+     connected (also for small-sidebar). Padding, background, border, shadow,\r
+     overflow and the connected/floating/small/overflowing state classes all\r
+     come from SideToolbar.vue's own host classes applied in ui.js. */\r
+  flex: 0 0 var(--sidebar-width, var(--ic-sidebar-width, 56px));\r
+  width: var(--sidebar-width, var(--ic-sidebar-width, 56px));\r
   display: flex; flex-direction: column; align-items: center;\r
+  z-index: 5;\r
+}\r
+/* SideToolbar.vue's scoped .connected-sidebar rule (padding + background)\r
+   needs the Vue scope attribute on native nodes; restate it here for the canvas\r
+   rail. Floating-sidebar relies on its own py-(--comfy-canvas-gutter) class and\r
+   stays transparent. */\r
+#infcanvas-sidebar.connected-sidebar {\r
   padding: var(--sidebar-padding, 4px) 0;\r
-  background: var(--ic-input, #171718);\r
-  border-right: 1px solid var(--ic-border-50);\r
-  /* Shadow comes from the native shadow-md class already on the element\r
-     (identical to ComfyUI's .connected-sidebar); no hard-coded override. */\r
-  overflow: hidden; z-index: 5;\r
+  background-color: var(--background, var(--ic-input, #171718));\r
 }\r
-.ic-side-btn { position: relative; }\r
-/* Brand mark at the top of the rail: deliberately a div, not a side-bar-button\r
-   \u2014 no hover, no tooltip, no click handler. Exit lives in the tab bar. */\r
-#infcanvas-sidebar .ic-side-logo {\r
-  display: flex; align-items: center; justify-content: center;\r
-  flex: 0 0 var(--sidebar-item-height, 48px);\r
-  width: var(--ic-sidebar-width, 56px);\r
-  height: var(--sidebar-item-height, 48px);\r
-  pointer-events: none; user-select: none;\r
-}\r
-/* The mark is a span painted with mask + currentColor (set in infcanvas-ui.js),\r
-   so it inherits this theme's foreground and survives the light rail. */\r
 /* SidebarIcon.vue keeps its labels at leading-none (line-height:1). Keep it so\r
    the icon and label sit at exactly ComfyUI's vertical offsets - line-height\r
    1.2 grows the flex-col by 2px and shifts the icon 1px above native (the\r
@@ -242,6 +237,38 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
   left: var(--ic-sidebar-width, 56px);\r
   overflow: hidden;\r
 }\r
+/* ---- host sidebar settings: Location=right / Style=floating ---------------\r
+   SideToolbar + LiteGraphCanvasSplitterOverlay mirror the rail/panel for the\r
+   host's Comfy.Sidebar.* settings. Right placement flips the row (row-reverse)\r
+   and moves the drawer + resize handle to the rail's left edge; floating style\r
+   overlays the graph with gutter margins (native graph canvas stays full\r
+   width underneath). */\r
+#infcanvas-root.ic-sidebar-right #infcanvas-body { flex-direction: row-reverse; }\r
+#infcanvas-root.ic-sidebar-right #infcanvas-panel {\r
+  left: auto; right: var(--ic-sidebar-width, 56px);\r
+}\r
+#infcanvas-root.ic-sidebar-right #infcanvas-panel-resize-handle {\r
+  left: auto; right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px));\r
+}\r
+#infcanvas-root.ic-sidebar-right #infcanvas-stage {\r
+  left: 0; right: var(--ic-sidebar-width, 56px);\r
+}\r
+#infcanvas-root.ic-sidebar-floating #infcanvas-stage { left: 0; right: 0; }\r
+/* Console card follows the rail/panel on either side. */\r
+#infcanvas-root.ic-sidebar-right #infcanvas-console {\r
+  left: 8px; right: calc(var(--ic-sidebar-width, 56px) + 8px);\r
+}\r
+#infcanvas-root.ic-sidebar-right.has-panel #infcanvas-console {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px);\r
+}\r
+/* Top-right system monitor strip keeps its usual 8px gap to the graph's\r
+   right edge, so it shifts left past the right rail / open drawer. */\r
+#infcanvas-root.ic-sidebar-right #infcanvas-monitor {\r
+  right: calc(var(--ic-sidebar-width, 56px) + 8px) !important;\r
+}\r
+#infcanvas-root.ic-sidebar-right.has-panel #infcanvas-monitor {\r
+  right: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px) !important;\r
+}\r
 /* The graph surface itself is Vue Flow (#infcanvas-vueflow); its layout and the\r
    node chrome live in js/infcanvas-flow.js, next to the components they style. */\r
 `;
@@ -326,17 +353,9 @@ var infcanvas_panels_default = `/* ---- 6. panel content: ComfyUI palette for li
 .ic-search-clear { display: none; }\r
 .ic-search.has-value .ic-search-clear { display: inline-flex; }\r
 .ic-search.has-value .ic-search-glyph { display: none; }\r
-/* SidebarTabTemplate tool-buttons wrapper: flex gap-2 overflow-hidden\r
-   w-0 opacity-0 transition-all duration-200, revealed on sidebar hover /\r
-   focus-within. The wrapper collapses, the button keeps its 32px box. */\r
-#infcanvas-panel .ic-tool-buttons {\r
-  display: flex; gap: 8px; overflow: hidden;\r
-  width: 0; opacity: 0; transition: all .2s;\r
-}\r
-#infcanvas-panel:hover .ic-tool-buttons,\r
-#infcanvas-panel:focus-within .ic-tool-buttons { width: auto; opacity: 1; }\r
-/* Button variant=muted-textonly size=icon: size-8 rounded-lg, lucide 16px. */\r
-#infcanvas-panel [data-testid="workflows-refresh-button"] i { font-size: var(--text-base, 16px); }\r
+/* SidebarTabTemplate tool-buttons wrapper, refresh button and close button\r
+   carry the host's own class strings (NATIVE_TOOL_BUTTONS_WRAP /\r
+   NATIVE_BTN_MUTED_ICON in ui.js); no local restatement. */\r
 /* Header slot (immediately left of the close X). gallery's own CSS defines\r
    this too, but LORA doesn't inject that stylesheet \u2014 provide the same\r
    display:contents here so its refresh button sits directly in the title row. */\r
