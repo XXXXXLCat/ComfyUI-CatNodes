@@ -31,6 +31,7 @@ const SURFACE_HOVER = "var(--secondary-background-hover, #313235)";
 const INK = "var(--foreground, #ffffff)";
 const INK_MUTED = "var(--muted-foreground, #8a8a8a)";
 const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparent)";
+const SEPARATOR = "color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent)";
 const FONT_STACK = "var(--font-inter, Inter, sans-serif)";
 const TEXT_XS = "var(--text-xs, 12px)";
 const TEXT_2XS = "var(--text-2xs, 10px)";
@@ -83,13 +84,24 @@ function tempColor(ratio) {
         "%, var(--color-green-600, #00a544))";
 }
 
+function mkStatusGroup() {
+    const group = mk("div");
+    group.dataset.catnodesStatusGroup = "metrics";
+    group.style.cssText = [
+        "display:flex;flex-direction:row;align-items:stretch;flex-shrink:0;",
+        "height:" + BAR_H + "px;overflow:hidden;border-radius:" + BAR_RADIUS + "px;",
+        "background:" + SURFACE + ";border:0;box-shadow:none;",
+    ].join("");
+    return group;
+}
+
 function mkSeg(key, label, color) {
     const seg = mk("div");
     seg.dataset.catnodesStatus = key;
     seg.style.cssText = [
-        "position:relative;overflow:hidden;flex-shrink:0;",
-        "width:38px;height:" + BAR_H + "px;border-radius:" + BAR_RADIUS + "px;",
-        "background:" + SURFACE + ";border:0;box-shadow:none;",
+        "position:relative;overflow:hidden;flex:0 0 38px;",
+        "width:38px;height:" + BAR_H + "px;border-radius:0;",
+        "background:transparent;border:0;box-shadow:none;",
         "user-select:none;cursor:default;",
     ].join("");
 
@@ -397,12 +409,21 @@ function build() {
     }
     root.append(mkSeparator());
 
+    const statusGroup = mkStatusGroup();
     segs.cpu = mkSeg("cpu", "CPU", COLORS.cpu);
     segs.ram = mkSeg("ram", "RAM", COLORS.ram);
     segs.gpu = mkSeg("gpu", "GPU", COLORS.gpu);
     segs.vram = mkSeg("vram", "VRAM", COLORS.vram);
     segs.temp = mkSeg("temp", "TEMP", COLORS.temp);
-    for (const key of Object.keys(segs)) root.append(segs[key].seg);
+    const statusKeys = Object.keys(segs);
+    statusKeys.forEach((key, index) => {
+        const cell = segs[key].seg;
+        if (index < statusKeys.length - 1) {
+            cell.style.borderRight = "0.5px solid " + SEPARATOR;
+        }
+        statusGroup.append(cell);
+    });
+    root.append(statusGroup);
     return root;
 }
 
