@@ -42,12 +42,172 @@ import { makeIcEdge, makeIcConnectionLine } from "./flow-edges.js";
    infcanvas-flow.js. Vendor/rule/component deps are imported locally; the
    IIFE-closure symbols (state, t, helpers, history callbacks) are injected. */
 const { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } = VueNS;
-const { VueFlow: VueFlowComponent } = FlowNS;
+const { VueFlow: VueFlowComponent, getRectOfNodes, getBoundsofRects } = FlowNS;
 export function createRoot({ NS, t, MIN_ZOOM, MAX_ZOOM, state, bringToFront, groupForNewNode, IcNode, workflowAcceptsText, syncLivePositions, historySchedule, copySelection, pasteGraph }) {
 const Root = {
   components: { VueFlow: VueFlowComponent, MiniMap, Background, IcConnectionLine: makeIcConnectionLine(), IcIcon, TagMenu },
   setup() {
     const showMinimap = ref(state.minimap.value);
+    const showMinimapPanel = ref(false);
+    const flowReady = ref(false);
+    /* Native MiniMapPanel.vue options (renderer/extensions/minimap): defaults
+       mirror coreSettings.ts (NodeColors false, the other four true), stored in
+       the canvas prefs file next to the minimap visibility flag. */
+    const MINIMAP_WIDTH = 253;
+    const MINIMAP_HEIGHT = 200;
+    const MINIMAP_OFFSET_SCALE = 5;
+    const MINIMAP_PREFS = {
+      nodeColors: "InfCanvas.MinimapNodeColors",
+      showLinks: "InfCanvas.MinimapShowLinks",
+      showGroups: "InfCanvas.MinimapShowGroups",
+      renderBypass: "InfCanvas.MinimapRenderBypassState",
+      renderError: "InfCanvas.MinimapRenderErrorState",
+    };
+    const prefBool = (key, fallback) => {
+      const value = NS.prefs?.get?.(key, null);
+      return value === null || value === undefined ? fallback : !!value;
+    };
+    const minimapOpts = reactive({
+      nodeColors: prefBool(MINIMAP_PREFS.nodeColors, false),
+      showLinks: prefBool(MINIMAP_PREFS.showLinks, true),
+      showGroups: prefBool(MINIMAP_PREFS.showGroups, true),
+      renderBypass: prefBool(MINIMAP_PREFS.renderBypass, true),
+      renderError: prefBool(MINIMAP_PREFS.renderError, true),
+    });
+    const setMinimapOption = (key, value) => {
+      const on = !!value;
+      minimapOpts[key] = on;
+      NS.prefs?.set?.(MINIMAP_PREFS[key], on);
+    };
+    const minimapOptionRows = [
+      { key: "nodeColors", id: "ic-minimap-node-colors", iconClass: "icon-[lucide--palette]", labelKey: "minimap.nodeColors" },
+      { key: "showLinks", id: "ic-minimap-show-links", iconClass: "icon-[lucide--route]", labelKey: "minimap.showLinks" },
+      { key: "showGroups", id: "ic-minimap-show-groups", iconClass: "icon-[lucide--frame]", labelKey: "minimap.showGroups" },
+      { key: "renderBypass", id: "ic-minimap-render-bypass", iconClass: "icon-[lucide--circle-slash-2]", labelKey: "minimap.renderBypassState" },
+      { key: "renderError", id: "ic-minimap-render-error", iconClass: "icon-[lucide--message-circle-warning]", labelKey: "minimap.renderErrorState" },
+    ];
+    /* Checkbox.vue's class string, verbatim. The element is a
+       button[role=checkbox] like Reka's CheckboxRoot, because the host form
+       reset strips border/appearance from every <input> inside the canvas. */
+    const MINIMAP_CHECKBOX_CLASS =
+      "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border " +
+      "bg-transparent text-background transition-colors outline-none focus-visible:ring-1 " +
+      "focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed " +
+      "disabled:opacity-50 data-[state=checked]:border-foreground data-[state=checked]:bg-foreground " +
+      "data-[state=indeterminate]:border-foreground data-[state=indeterminate]:bg-foreground";
+    /* Vue Flow's MiniMap only draws nodes; groups, links and execution-state
+       outlines are mirrored in two SVG overlays using the exact viewBox
+       formula from @vue-flow/minimap, so every shape lands on the same graph
+       coordinates as the node rectangles. */
+    const minimapNodes = computed(() => {
+      void flowReady.value;
+      const live = state.flow?.getNodesInitialized?.value;
+      return Array.isArray(live) ? live : [];
+    });
+    const minimapGeometry = computed(() => {
+      const nodes = minimapNodes.value;
+      const vp = state.viewport.value || { x: 0, y: 0, zoom: 1 };
+      const zoom = vp.zoom || 1;
+      const storeDims = state.flow?.dimensions;
+      const dims = (storeDims && storeDims.value) || storeDims || {};
+      const stageW = dims.width || 1;
+      const stageH = dims.height || 1;
+      const viewBB = {
+        x: -vp.x / zoom,
+        y: -vp.y / zoom,
+        width: stageW / zoom,
+        height: stageH / zoom,
+      };
+      const visible = nodes.filter((node) => !node.hidden);
+      const bounds = visible.length
+        ? getBoundsofRects(getRectOfNodes(visible), viewBB)
+        : viewBB;
+      const scale = Math.max(bounds.width / MINIMAP_WIDTH, bounds.height / MINIMAP_HEIGHT);
+      const viewWidth = scale * MINIMAP_WIDTH;
+      const viewHeight = scale * MINIMAP_HEIGHT;
+      const offset = MINIMAP_OFFSET_SCALE * scale;
+      return {
+        scale,
+        viewBox: [
+          bounds.x - (viewWidth - bounds.width) / 2 - offset,
+          bounds.y - (viewHeight - bounds.height) / 2 - offset,
+          viewWidth + offset * 2,
+          viewHeight + offset * 2,
+        ].join(" "),
+        nodes: visible,
+      };
+    });
+    const minimapNodeColor = (node) => {
+      const data = node?.data || {};
+      if (minimapOpts.renderBypass && (data.muted || data.ignored)) return "#6a246a";
+      if (minimapOpts.nodeColors) {
+        return TAG_BY_NAME[data.tag]?.color || "var(--muted)";
+      }
+      return "color-mix(in srgb, var(--primary) 60%, transparent)";
+    };
+    const minimapGroupFill = (group) => {
+      if (minimapOpts.nodeColors) {
+        const color = group.color || TAG_BY_NAME[group.tag]?.color;
+        return color
+          ? "color-mix(in srgb, " + color + " 55%, transparent)"
+          : "color-mix(in srgb, var(--muted-foreground) 45%, transparent)";
+      }
+      return "color-mix(in srgb, var(--primary) 40%, transparent)";
+    };
+    const minimapGroups = computed(() => {
+      if (!minimapOpts.showGroups) return [];
+      return (state.groups.value || []).map((group) => ({
+        id: group.id,
+        x: group.x,
+        y: group.y,
+        width: group.w,
+        height: group.h,
+        fill: minimapGroupFill(group),
+      }));
+    });
+    const minimapLinks = computed(() => {
+      if (!minimapOpts.showLinks) return { lines: [], slots: [], radius: 0.5 };
+      const map = new Map(minimapGeometry.value.nodes.map((node) => [node.id, node]));
+      const lines = [];
+      const slots = [];
+      for (const edge of state.edges.value || []) {
+        const source = map.get(String(edge.source));
+        const target = map.get(String(edge.target));
+        if (!source || !target) continue;
+        const sp = source.computedPosition || source.position || { x: 0, y: 0 };
+        const tp = target.computedPosition || target.position || { x: 0, y: 0 };
+        const sw = source.dimensions?.width || 0;
+        const sh = source.dimensions?.height || 0;
+        const th = target.dimensions?.height || 0;
+        const x1 = sp.x + sw;
+        const y1 = sp.y + sh * 0.2;
+        const x2 = tp.x;
+        const y2 = tp.y + th * 0.2;
+        lines.push({ id: "l-" + edge.id, x1, y1, x2, y2 });
+        slots.push(
+          { id: "s1-" + edge.id, cx: x1, cy: y1 },
+          { id: "s2-" + edge.id, cx: x2, cy: y2 },
+        );
+      }
+      return { lines, slots, radius: Math.max(minimapGeometry.value.scale, 0.5) };
+    });
+    const minimapStrokes = computed(() => {
+      const list = [];
+      for (const node of minimapGeometry.value.nodes) {
+        const data = node.data || {};
+        let color = "";
+        if (minimapOpts.renderError && data.status === "error") color = "#FF0000";
+        else if (data.status === "running") color = "#00FF00";
+        if (!color) continue;
+        const pos = node.computedPosition || { x: 0, y: 0 };
+        const width = node.dimensions?.width || 0;
+        const height = node.dimensions?.height || 0;
+        if (!(width > 0 && height > 0)) continue;
+        list.push({ id: node.id, x: pos.x, y: pos.y, width, height, color });
+      }
+      return list;
+    });
+    const toggleMinimapPanel = () => { showMinimapPanel.value = !showMinimapPanel.value; };
     const zoomFar = ref(state.viewport.value.zoom < 0.6);   // <60% hides link dots
     const cutMode = ref(false);                             // Alt knife armed
     const groupingFrozen = ref(false);                      // hide node chrome during grouping
@@ -83,6 +243,7 @@ const Root = {
     const onInit = (instance) => {
       state.flow = instance;
       state.mounted = true;
+      flowReady.value = true;
       const vp = state.viewport.value;
       instance.setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom }, { duration: 0 });
       /* Selection is Vue Flow's own state (click, Ctrl+click, marquee,
@@ -828,6 +989,7 @@ const Root = {
     const attachMinimapFill = () => nextTick(() => requestAnimationFrame(syncMinimapViewportFill));
     watch(() => state.minimap.value, (value) => {
       showMinimap.value = value;
+      if (!value) showMinimapPanel.value = false;
       if (value) attachMinimapFill();
       else detachMinimapFill();
     });
@@ -2103,10 +2265,17 @@ const Root = {
       nodeTypes: VueNS.markRaw({ ic: IcNode }),
       edgeTypes: VueNS.markRaw({ ic: makeIcEdge(state, t, (ids) => NS.flow?.removeEdges?.(ids)) }),
       toggleMinimap: () => NS.flow?.minimap.toggle(),
-      /* Native MiniMap.vue colours nodes with color-mix(in srgb, primary 60%,
-         transparent) so they follow the ComfyUI palette/theme instead of a
-         hard-coded blue. SVG fill resolves var() + color-mix (verified live). */
-      miniColor: () => "color-mix(in srgb, var(--primary) 60%, transparent)",
+      toggleMinimapPanel,
+      showMinimapPanel,
+      minimapOpts,
+      minimapOptionRows,
+      MINIMAP_CHECKBOX_CLASS,
+      setMinimapOption,
+      minimapGeometry,
+      minimapGroups,
+      minimapLinks,
+      minimapStrokes,
+      minimapNodeColor,
       /* Native Button: muted-textonly + size icon (button.variants.ts). Kept
          here because flow-root.js builds its own template outside controls.js. */
       miniBtnClass: "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center justify-center gap-2 border-none font-inter text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4 bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg",
@@ -2189,13 +2358,61 @@ const Root = {
         </div>
       </template>
       <div v-if="showMinimap" class="ic-minimap-wrap nodrag">
+        <!-- Native MiniMapPanel.vue: 210x200 surface to the left of the map,
+             five checkbox rows, panelStyles (border + 8px radius) inline. -->
+        <div v-if="showMinimapPanel"
+             class="minimap-panel ic-minimap-panel flex flex-col gap-2 bg-background p-3 text-sm shadow-md mr-2"
+             :style="{ width: '210px', height: '200px', border: '1px solid var(--border)', borderRadius: '8px' }">
+          <div v-for="opt in minimapOptionRows" :key="opt.key" class="flex items-center gap-2">
+            <!-- Reka CheckboxRoot renders a button[role=checkbox] with
+                 data-state; our plain input was reset by the host form rules,
+                 so use the same element type the native Checkbox.vue emits. -->
+            <button :id="opt.id" type="button" role="checkbox" data-slot="checkbox"
+                    :aria-checked="minimapOpts[opt.key] ? 'true' : 'false'"
+                    :aria-label="$t(opt.labelKey)"
+                    :data-state="minimapOpts[opt.key] ? 'checked' : 'unchecked'"
+                    :class="MINIMAP_CHECKBOX_CLASS"
+                    @click.stop="setMinimapOption(opt.key, !minimapOpts[opt.key])">
+              <span v-show="minimapOpts[opt.key]" class="flex items-center justify-center">
+                <i class="size-3 icon-[lucide--check] text-background"></i>
+              </span>
+            </button>
+            <i :class="opt.iconClass"></i>
+            <label @click="setMinimapOption(opt.key, !minimapOpts[opt.key])">{{ $t(opt.labelKey) }}</label>
+          </div>
+        </div>
         <div class="ic-minimap">
-          <MiniMap :width="253" :height="200" :node-color="miniColor"
+          <!-- Groups + links sit under the node rectangles (native render order:
+               groups -> links -> nodes); state outlines sit above them. -->
+          <svg v-if="minimapGeometry.viewBox" class="ic-minimap__decor ic-minimap__decor--under"
+               :viewBox="minimapGeometry.viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <g v-if="minimapGroups.length">
+              <rect v-for="group in minimapGroups" :key="group.id" :x="group.x" :y="group.y"
+                    :width="group.width" :height="group.height" :fill="group.fill" />
+            </g>
+            <g v-if="minimapLinks.lines.length" class="ic-minimap__links">
+              <line v-for="line in minimapLinks.lines" :key="line.id"
+                    :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" />
+              <circle v-for="slot in minimapLinks.slots" :key="slot.id"
+                      :cx="slot.cx" :cy="slot.cy" :r="minimapLinks.radius" />
+            </g>
+          </svg>
+          <MiniMap :width="253" :height="200" :node-color="minimapNodeColor"
                  mask-color="transparent" mask-stroke-color="#fff" :mask-stroke-width="2"
                  pannable zoomable />
-          <!-- Native MiniMap.vue keeps only the close button here; the settings
-               button is intentionally omitted. The border rule sits below the
-               32px button row so it never crosses a control. -->
+          <svg v-if="minimapGeometry.viewBox" class="ic-minimap__decor ic-minimap__decor--over"
+               :viewBox="minimapGeometry.viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <rect v-for="item in minimapStrokes" :key="item.id" :x="item.x" :y="item.y"
+                  :width="item.width" :height="item.height" fill="none" :stroke="item.color"
+                  stroke-width="1.5" vector-effect="non-scaling-stroke" />
+          </svg>
+          <!-- Native MiniMap.vue header: settings top-left, close top-right.
+               The border rule sits below the 32px button row. -->
+          <button :class="miniBtnClass" class="ic-minimap__btn ic-minimap__settings"
+                  v-tip="$t('settings.settings')" :aria-label="$t('settings.settings')"
+                  @click.stop="toggleMinimapPanel">
+            <i class="icon-[lucide--settings-2]"></i>
+          </button>
           <button :class="miniBtnClass" class="ic-minimap__btn ic-minimap__close"
                   v-tip="$t('settings.close')" :aria-label="$t('settings.close')" @click.stop="toggleMinimap">
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
