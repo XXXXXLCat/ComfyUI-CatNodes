@@ -1931,43 +1931,14 @@ var infcanvas_vueflow_default = `\r
 .icn__rz--nw { left:-4px; top:-4px; cursor:nw-resize; }\r
 .icn__rz--nw svg { bottom:4px; right:4px; transform:scale(-1,-1); }\r
 \r
-/* The console panel publishes its live height as --ic-console-h on the shared\r
-   shell (infcanvas-console.js), so the minimap rides up above it when open. */\r
-.ic-minimap-wrap { position:absolute; right:8px; bottom:calc(54px + var(--ic-console-h, 0px)); z-index:1000; display:flex; flex-direction:row; }\r
-.ic-minimap { position:relative; width:253px; height:200px; border:1px solid var(--border,#333);\r
-  border-radius:8px; background:var(--background,#1a1a1a); box-shadow:0 4px 12px color-mix(in srgb, var(--color-black) 35%, transparent); overflow:hidden; }\r
-/* Vue Flow's Panel adds margin:15px + a -30px inset, which shifts the SVG\r
-   up/left inside our fixed container: the viewport box then reaches the left\r
-   and top edges but can never reach right/bottom. Cancel that offset so the\r
-   minimap fills the frame and the box tracks all four sides symmetrically. */\r
-.ic-minimap .vue-flow__minimap { background:transparent!important; margin:0!important; inset:0!important;\r
-  top:0!important; left:0!important; right:0!important; bottom:0!important; width:100%; height:100%; z-index:2; }\r
-.ic-minimap .vue-flow__minimap svg { display:block; width:100%; height:100%; }\r
-/* Native MiniMap.vue viewport: a foreground outline with no dimming mask\r
-   (the native one never darkens the outside; it draws the viewport rect).\r
-   Vue Flow paints the OUTSIDE via this path, so keep it transparent and only\r
-   keep the 2px foreground outline. CSS overrides the SVG presentation attrs. */\r
-.ic-minimap .vue-flow__minimap-mask { fill:transparent!important; stroke:var(--foreground, #fff)!important; stroke-width:1.5!important; vector-effect:non-scaling-stroke!important; }\r
-/* Native MiniMap paints the viewport rect with a 20% foreground fill over the\r
-   nodes; Vue Flow's evenodd mask fills the OUTSIDE, so a separate inner path\r
-   (kept in sync in flow-root.js) supplies the tint. */\r
-.ic-minimap .vue-flow__minimap .ic-minimap__viewport-fill { fill:color-mix(in srgb, var(--foreground, #fff) 20%, transparent); stroke:none; pointer-events:none; }\r
-/* Close button pinned to the top-right corner (class string on the element in\r
-   flow-root.js). The border rule sits below the 32px button row so it never\r
-   crosses the control. */\r
-/* Groups/links (under) and execution-state outlines (over) are SVG overlays\r
-   sharing the Vue Flow MiniMap viewBox; the minimap SVG sits between them so\r
-   stacking matches the native renderer (groups -> links -> nodes -> strokes). */\r
-.ic-minimap__decor { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }\r
-.ic-minimap__decor--under { z-index:1; }\r
-.ic-minimap__decor--over { z-index:3; }\r
-.ic-minimap__links line { stroke:var(--muted-foreground, #8a8a8a); stroke-width:.75; vector-effect:non-scaling-stroke; }\r
-.ic-minimap__links circle { fill:var(--muted-foreground, #8a8a8a); }\r
-.ic-minimap__btn { position:absolute; top:0; z-index:10; }\r
-.ic-minimap__settings { left:0; }\r
-.ic-minimap__close { right:0; }\r
-.ic-minimap__rule { position:absolute; top:32px; left:0; z-index:5; height:1px; width:100%;\r
-  margin:0; border:0; background:var(--border, #494a50); }\r
+/* Native MiniMap.vue: a 250x200 canvas inside a 253x200 frame; the viewport\r
+   is a transformed DOM box (20% foreground fill + 2px foreground edges). Node\r
+   rectangles scale with node extents only, never with the main viewport. */\r
+.ic-minimap-wrap { position:absolute; right:8px; bottom:calc(54px + var(--ic-console-h, 0px)); z-index:1000; display:flex; flex-direction:row; isolation:isolate; }\r
+.ic-minimap { overflow:hidden; }\r
+.ic-minimap__canvas { display:block; width:100%; height:100%; pointer-events:none; }\r
+.ic-minimap__viewport { position:absolute; top:0; left:0; pointer-events:none; }\r
+.ic-minimap__interaction { position:absolute; inset:0; touch-action:none; }\r
 \r
 /* ---- Two-row generator bottom bar -----------------------------------\r
    Row 1 = settings: the gear (opens the full API-param editor) followed by a\r

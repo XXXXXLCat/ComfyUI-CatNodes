@@ -5,7 +5,7 @@
    here. Node rendering itself is IcNode (flow-node-view.js); this module owns
    the stage around it and receives all cross-cutting helpers by injection. */
 import {
-  Vue as VueNS, VueFlow as FlowNS, MiniMap, Background,
+  Vue as VueNS, VueFlow as FlowNS, Background,
 } from "./vendor/vueflow.bundle.mjs";
 import { IcIcon } from "./flow-icons.js";
 import {
@@ -42,20 +42,19 @@ import { makeIcEdge, makeIcConnectionLine } from "./flow-edges.js";
    infcanvas-flow.js. Vendor/rule/component deps are imported locally; the
    IIFE-closure symbols (state, t, helpers, history callbacks) are injected. */
 const { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } = VueNS;
-const { VueFlow: VueFlowComponent, getRectOfNodes, getBoundsofRects } = FlowNS;
+const { VueFlow: VueFlowComponent } = FlowNS;
 export function createRoot({ NS, t, MIN_ZOOM, MAX_ZOOM, state, bringToFront, groupForNewNode, IcNode, workflowAcceptsText, syncLivePositions, historySchedule, copySelection, pasteGraph }) {
 const Root = {
-  components: { VueFlow: VueFlowComponent, MiniMap, Background, IcConnectionLine: makeIcConnectionLine(), IcIcon, TagMenu },
+  components: { VueFlow: VueFlowComponent, Background, IcConnectionLine: makeIcConnectionLine(), IcIcon, TagMenu },
   setup() {
     const showMinimap = ref(state.minimap.value);
     const showMinimapPanel = ref(false);
     const flowReady = ref(false);
+    const minimapCanvas = ref(null);
+    const minimapContainer = ref(null);
     /* Native MiniMapPanel.vue options (renderer/extensions/minimap): defaults
        mirror coreSettings.ts (NodeColors false, the other four true), stored in
        the canvas prefs file next to the minimap visibility flag. */
-    const MINIMAP_WIDTH = 253;
-    const MINIMAP_HEIGHT = 200;
-    const MINIMAP_OFFSET_SCALE = 5;
     const MINIMAP_PREFS = {
       nodeColors: "InfCanvas.MinimapNodeColors",
       showLinks: "InfCanvas.MinimapShowLinks",
@@ -95,117 +94,387 @@ const Root = {
       "focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed " +
       "disabled:opacity-50 data-[state=checked]:border-foreground data-[state=checked]:bg-foreground " +
       "data-[state=indeterminate]:border-foreground data-[state=indeterminate]:bg-foreground";
-    /* Vue Flow's MiniMap only draws nodes; groups, links and execution-state
-       outlines are mirrored in two SVG overlays using the exact viewBox
-       formula from @vue-flow/minimap, so every shape lands on the same graph
-       coordinates as the node rectangles. */
-    const minimapNodes = computed(() => {
-      void flowReady.value;
+    /* Native MiniMap.vue + minimapCanvasRenderer.ts: a 250x200 canvas whose
+       bounds come from node extents only (minimum 2500x2000, 0.9 fit padding),
+       so node rectangles keep a fixed size while the main canvas pans/zooms.
+       The viewport is a DOM overlay; the five panel options drive the paint. */
+    const MINIMAP_CANVAS_W = 250;
+    const MINIMAP_CANVAS_H = 200;
+    const MINIMAP_MIN_BOUNDS_W = 2500;
+    const MINIMAP_MIN_BOUNDS_H = 2000;
+    const MINIMAP_PADDING = 0.9;
+    const MINIMAP_BYPASS_COLOR = "#6a246a";
+    const minimapThemeRev = ref(0);
+    const minimapLayout = ref({
+      bounds: { minX: 0, minY: 0, maxX: 100, maxY: 100, width: 100, height: 100 },
+      scale: 1,
+    });
+    /* Theme tokens are CSS variables; canvas needs concrete colors, so expand
+       them through a probe span like the native renderer's resolveThemeColor.
+       Chrome's canvas parses color-mix()/color() directly, so only var() has
+       to be resolved. */
+    let minimapColorProbe = null;
+    const minimapResolveColor = (css) => {
+      if (!css) return "";
+      if (!minimapColorProbe) {
+        minimapColorProbe = document.createElement("span");
+        minimapColorProbe.style.cssText = "position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
+      }
+      if (!minimapColorProbe.isConnected) document.body.appendChild(minimapColorProbe);
+      minimapColorProbe.style.color = "";
+      minimapColorProbe.style.color = css;
+      return getComputedStyle(minimapColorProbe).color || css;
+    };
+    const minimapParseRgb = (css) => {
+      const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(css || "");
+      if (rgb) return [+rgb[1], +rgb[2], +rgb[3]];
+      const srgb = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i.exec(css || "");
+      if (srgb) return [+srgb[1] * 255, +srgb[2] * 255, +srgb[3] * 255];
+      return null;
+    };
+    /* adjustColor(color, { lightness: 0.5 }): palettes with nodeLightness
+       lighten node fills by 50 percentage points in HSL. */
+    const minimapLighten = (css, delta = 0.5) => {
+      const rgb = minimapParseRgb(css);
+      if (!rgb) return css;
+      const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6;
+      }
+      const nl = Math.max(0, Math.min(1, l + delta));
+      const hue = (p, q, t) => {
+        let v = t;
+        if (v < 0) v += 1;
+        if (v > 1) v -= 1;
+        if (v < 1 / 6) return p + (q - p) * 6 * v;
+        if (v < 1 / 2) return q;
+        if (v < 2 / 3) return p + (q - p) * (2 / 3 - v) * 6;
+        return p;
+      };
+      let nr = nl, ng = nl, nb = nl;
+      if (s !== 0) {
+        const q = nl < 0.5 ? nl * (1 + s) : nl + s - nl * s;
+        const p = 2 * nl - q;
+        nr = hue(p, q, h + 1 / 3);
+        ng = hue(p, q, h);
+        nb = hue(p, q, h - 1 / 3);
+      }
+      return "rgb(" + Math.round(nr * 255) + ", " + Math.round(ng * 255) + ", " + Math.round(nb * 255) + ")";
+    };
+    const minimapPalette = () => {
+      const read = (token) => minimapResolveColor("var(--" + token + ")");
+      const primary = read("primary");
+      const muted = read("muted");
+      const mutedForeground = read("muted-foreground");
+      const bg = minimapParseRgb(read("background"));
+      const lightBg = bg ? (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / 255 > 0.5 : false;
+      return {
+        nodeColor: "color-mix(in srgb, " + primary + " 60%, transparent)",
+        nodeColorDefault: muted,
+        linkColor: mutedForeground,
+        slotColor: mutedForeground,
+        groupColor: "color-mix(in srgb, " + primary + " 40%, transparent)",
+        groupColorDefault: mutedForeground,
+        bypassColor: MINIMAP_BYPASS_COLOR,
+        errorColor: "#FF0000",
+        runningColor: "#00FF00",
+        successColor: "#239B23",
+        lightensNodes: lightBg,
+      };
+    };
+    const minimapLiveNodes = () => {
       const live = state.flow?.getNodesInitialized?.value;
       return Array.isArray(live) ? live : [];
-    });
-    const minimapGeometry = computed(() => {
-      const nodes = minimapNodes.value;
-      const vp = state.viewport.value || { x: 0, y: 0, zoom: 1 };
-      const zoom = vp.zoom || 1;
+    };
+    const minimapBoundsOf = (rects) => {
+      if (!rects.length) return { minX: 0, minY: 0, maxX: 100, maxY: 100, width: 100, height: 100 };
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const rect of rects) {
+        minX = Math.min(minX, rect.x);
+        minY = Math.min(minY, rect.y);
+        maxX = Math.max(maxX, rect.x + rect.width);
+        maxY = Math.max(maxY, rect.y + rect.height);
+      }
+      return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+    };
+    const minimapEnforceMinimumBounds = (bounds) => {
+      let { minX, minY, maxX, maxY, width, height } = bounds;
+      if (width < MINIMAP_MIN_BOUNDS_W) {
+        const padding = (MINIMAP_MIN_BOUNDS_W - width) / 2;
+        minX -= padding; maxX += padding; width = MINIMAP_MIN_BOUNDS_W;
+      }
+      if (height < MINIMAP_MIN_BOUNDS_H) {
+        const padding = (MINIMAP_MIN_BOUNDS_H - height) / 2;
+        minY -= padding; maxY += padding; height = MINIMAP_MIN_BOUNDS_H;
+      }
+      return { minX, minY, maxX, maxY, width, height };
+    };
+    const minimapNodeFill = (node, palette) => {
+      const data = node.data || {};
+      if (minimapOpts.renderBypass && (data.muted || data.ignored)) return palette.bypassColor;
+      if (minimapOpts.nodeColors) {
+        const raw = TAG_BY_NAME[data.tag]?.color;
+        if (!raw) return palette.nodeColorDefault;
+        const color = minimapResolveColor(raw);
+        return palette.lightensNodes ? minimapLighten(color) : color;
+      }
+      return palette.nodeColor;
+    };
+    const minimapGroupFill = (group, palette) => {
+      if (!minimapOpts.nodeColors) return palette.groupColor;
+      const raw = TAG_BY_NAME[group.tag]?.color;
+      let color = raw ? minimapResolveColor(raw) : palette.groupColorDefault;
+      if (palette.lightensNodes) color = "color-mix(in srgb, " + color + " 50%, transparent)";
+      return color;
+    };
+    const minimapStage = () => {
       const storeDims = state.flow?.dimensions;
       const dims = (storeDims && storeDims.value) || storeDims || {};
-      const stageW = dims.width || 1;
-      const stageH = dims.height || 1;
-      const viewBB = {
-        x: -vp.x / zoom,
-        y: -vp.y / zoom,
-        width: stageW / zoom,
-        height: stageH / zoom,
-      };
-      const visible = nodes.filter((node) => !node.hidden);
-      const bounds = visible.length
-        ? getBoundsofRects(getRectOfNodes(visible), viewBB)
-        : viewBB;
-      const scale = Math.max(bounds.width / MINIMAP_WIDTH, bounds.height / MINIMAP_HEIGHT);
-      const viewWidth = scale * MINIMAP_WIDTH;
-      const viewHeight = scale * MINIMAP_HEIGHT;
-      const offset = MINIMAP_OFFSET_SCALE * scale;
-      return {
-        scale,
-        viewBox: [
-          bounds.x - (viewWidth - bounds.width) / 2 - offset,
-          bounds.y - (viewHeight - bounds.height) / 2 - offset,
-          viewWidth + offset * 2,
-          viewHeight + offset * 2,
-        ].join(" "),
-        nodes: visible,
-      };
-    });
-    const minimapNodeColor = (node) => {
-      const data = node?.data || {};
-      if (minimapOpts.renderBypass && (data.muted || data.ignored)) return "#6a246a";
-      if (minimapOpts.nodeColors) {
-        return TAG_BY_NAME[data.tag]?.color || "var(--muted)";
-      }
-      return "color-mix(in srgb, var(--primary) 60%, transparent)";
+      const width = Number((dims.width && dims.width.value) ?? dims.width) || 1;
+      const height = Number((dims.height && dims.height.value) ?? dims.height) || 1;
+      return { width, height };
     };
-    const minimapGroupFill = (group) => {
-      if (minimapOpts.nodeColors) {
-        const color = group.color || TAG_BY_NAME[group.tag]?.color;
-        return color
-          ? "color-mix(in srgb, " + color + " 55%, transparent)"
-          : "color-mix(in srgb, var(--muted-foreground) 45%, transparent)";
+    let minimapRaf = 0;
+    const minimapDraw = () => {
+      const canvas = minimapCanvas.value;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const W = MINIMAP_CANVAS_W;
+      const H = MINIMAP_CANVAS_H;
+      ctx.clearRect(0, 0, W, H);
+      const rects = minimapLiveNodes().map((node) => {
+        const pos = node.computedPosition || node.position || { x: 0, y: 0 };
+        return {
+          id: node.id,
+          x: pos.x,
+          y: pos.y,
+          width: node.dimensions?.width || 0,
+          height: node.dimensions?.height || 0,
+          data: node.data || {},
+        };
+      });
+      if (!rects.length) {
+        const empty = minimapBoundsOf([]);
+        minimapLayout.value = {
+          bounds: empty,
+          scale: Math.min(W / empty.width, H / empty.height) * MINIMAP_PADDING,
+        };
+        return;
       }
-      return "color-mix(in srgb, var(--primary) 40%, transparent)";
+      const bounds = minimapEnforceMinimumBounds(minimapBoundsOf(rects));
+      const scale = Math.min(W / bounds.width, H / bounds.height) * MINIMAP_PADDING;
+      minimapLayout.value = { bounds, scale };
+      const offsetX = (W - bounds.width * scale) / 2;
+      const offsetY = (H - bounds.height * scale) / 2;
+      const palette = minimapPalette();
+      /* Native render order: groups -> links -> nodes. */
+      if (minimapOpts.showGroups) {
+        for (const group of state.groups.value || []) {
+          const x = (group.x - bounds.minX) * scale + offsetX;
+          const y = (group.y - bounds.minY) * scale + offsetY;
+          ctx.fillStyle = minimapGroupFill(group, palette);
+          ctx.fillRect(x, y, group.w * scale, group.h * scale);
+        }
+      }
+      if (minimapOpts.showLinks) {
+        const byId = new Map(rects.map((rect) => [String(rect.id), rect]));
+        const links = [];
+        for (const edge of state.edges.value || []) {
+          const source = byId.get(String(edge.source));
+          const target = byId.get(String(edge.target));
+          if (!source || !target) continue;
+          const outputX = (source.x - bounds.minX) * scale + offsetX + source.width * scale;
+          const outputY = (source.y - bounds.minY) * scale + offsetY + source.height * scale * 0.2;
+          const inputX = (target.x - bounds.minX) * scale + offsetX;
+          const inputY = (target.y - bounds.minY) * scale + offsetY + target.height * scale * 0.2;
+          links.push([outputX, outputY, inputX, inputY]);
+        }
+        if (links.length) {
+          ctx.strokeStyle = palette.linkColor;
+          ctx.lineWidth = 0.3;
+          ctx.beginPath();
+          for (const [x1, y1, x2, y2] of links) {
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+          }
+          ctx.stroke();
+          const slotRadius = Math.max(scale, 0.5);
+          ctx.fillStyle = palette.slotColor;
+          for (const [x1, y1, x2, y2] of links) {
+            ctx.beginPath();
+            ctx.arc(x1, y1, slotRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x2, y2, slotRadius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      const byColor = new Map();
+      for (const rect of rects) {
+        const x = (rect.x - bounds.minX) * scale + offsetX;
+        const y = (rect.y - bounds.minY) * scale + offsetY;
+        const color = minimapNodeFill(rect, palette);
+        let list = byColor.get(color);
+        if (!list) { list = []; byColor.set(color, list); }
+        list.push({
+          x, y,
+          w: rect.width * scale,
+          h: rect.height * scale,
+          status: rect.data.status,
+        });
+      }
+      for (const [color, items] of byColor) {
+        ctx.fillStyle = color;
+        for (const item of items) ctx.fillRect(item.x, item.y, item.w, item.h);
+      }
+      /* Selective outlines: errors need RenderErrorState, running/finished
+         always paint (same precedence as the native renderer). */
+      ctx.lineWidth = 0.3;
+      for (const items of byColor.values()) {
+        for (const item of items) {
+          let stroke = "";
+          if (item.status === "error" && minimapOpts.renderError) stroke = palette.errorColor;
+          else if (item.status === "running") stroke = palette.runningColor;
+          else if (item.status === "done") stroke = palette.successColor;
+          if (!stroke) continue;
+          ctx.strokeStyle = stroke;
+          ctx.strokeRect(item.x, item.y, item.w, item.h);
+        }
+      }
     };
-    const minimapGroups = computed(() => {
-      if (!minimapOpts.showGroups) return [];
-      return (state.groups.value || []).map((group) => ({
-        id: group.id,
-        x: group.x,
-        y: group.y,
-        width: group.w,
-        height: group.h,
-        fill: minimapGroupFill(group),
-      }));
-    });
-    const minimapLinks = computed(() => {
-      if (!minimapOpts.showLinks) return { lines: [], slots: [], radius: 0.5 };
-      const map = new Map(minimapGeometry.value.nodes.map((node) => [node.id, node]));
-      const lines = [];
-      const slots = [];
-      for (const edge of state.edges.value || []) {
-        const source = map.get(String(edge.source));
-        const target = map.get(String(edge.target));
-        if (!source || !target) continue;
-        const sp = source.computedPosition || source.position || { x: 0, y: 0 };
-        const tp = target.computedPosition || target.position || { x: 0, y: 0 };
-        const sw = source.dimensions?.width || 0;
-        const sh = source.dimensions?.height || 0;
-        const th = target.dimensions?.height || 0;
-        const x1 = sp.x + sw;
-        const y1 = sp.y + sh * 0.2;
-        const x2 = tp.x;
-        const y2 = tp.y + th * 0.2;
-        lines.push({ id: "l-" + edge.id, x1, y1, x2, y2 });
-        slots.push(
-          { id: "s1-" + edge.id, cx: x1, cy: y1 },
-          { id: "s2-" + edge.id, cx: x2, cy: y2 },
-        );
-      }
-      return { lines, slots, radius: Math.max(minimapGeometry.value.scale, 0.5) };
-    });
-    const minimapStrokes = computed(() => {
-      const list = [];
-      for (const node of minimapGeometry.value.nodes) {
+    const minimapScheduleDraw = () => {
+      if (minimapRaf || !showMinimap.value) return;
+      minimapRaf = requestAnimationFrame(() => {
+        minimapRaf = 0;
+        minimapDraw();
+      });
+    };
+    /* Everything the canvas reads, reduced to a string so a single watcher
+       repaints only when the picture actually changes. */
+    const minimapInput = computed(() => {
+      if (!showMinimap.value) return "";
+      void flowReady.value;
+      void minimapThemeRev.value;
+      const nodes = minimapLiveNodes().map((node) => {
+        const pos = node.computedPosition || node.position || { x: 0, y: 0 };
         const data = node.data || {};
-        let color = "";
-        if (minimapOpts.renderError && data.status === "error") color = "#FF0000";
-        else if (data.status === "running") color = "#00FF00";
-        if (!color) continue;
-        const pos = node.computedPosition || { x: 0, y: 0 };
-        const width = node.dimensions?.width || 0;
-        const height = node.dimensions?.height || 0;
-        if (!(width > 0 && height > 0)) continue;
-        list.push({ id: node.id, x: pos.x, y: pos.y, width, height, color });
+        return [node.id, pos.x, pos.y, node.dimensions?.width, node.dimensions?.height,
+          data.muted ? 1 : 0, data.ignored ? 1 : 0, data.status || "", data.tag || ""].join("|");
+      }).join(";");
+      const edges = (state.edges.value || []).map((edge) => edge.id + "|" + edge.source + "|" + edge.target).join(";");
+      const groups = (state.groups.value || []).map((group) =>
+        [group.id, group.x, group.y, group.w, group.h, group.tag || ""].join("|")).join(";");
+      return nodes + "#" + edges + "#" + groups + "#" + JSON.stringify(minimapOpts) + "#" + minimapThemeRev.value;
+    });
+    watch(minimapInput, () => { minimapScheduleDraw(); }, { flush: "post" });
+    /* Viewport box: same transform-native formula as useMinimapViewport:
+       position/size in minimap pixels from the main viewport, then scaled and
+       translated as a 250x200 box; the four 2px edges counter-scale so they
+       stay 2px at any box size. */
+    const minimapViewportTransform = computed(() => {
+      const layout = minimapLayout.value;
+      const bounds = layout.bounds;
+      const scale = layout.scale || 1;
+      const vp = state.viewport.value || { x: 0, y: 0, zoom: 1 };
+      const zoom = vp.zoom || 1;
+      const stage = minimapStage();
+      const worldX = -vp.x / zoom;
+      const worldY = -vp.y / zoom;
+      const centerOffsetX = (MINIMAP_CANVAS_W - bounds.width * scale) / 2;
+      const centerOffsetY = (MINIMAP_CANVAS_H - bounds.height * scale) / 2;
+      const x = (worldX - bounds.minX) * scale + centerOffsetX;
+      const y = (worldY - bounds.minY) * scale + centerOffsetY;
+      const width = (stage.width / zoom) * scale;
+      const height = (stage.height / zoom) * scale;
+      const scaleX = width / MINIMAP_CANVAS_W;
+      const scaleY = height / MINIMAP_CANVAS_H;
+      return {
+        box: "translate(" + x + "px, " + y + "px) scale(" + scaleX + ", " + scaleY + ")",
+        horizontalEdge: "scaleY(" + (1 / (scaleY || 1)) + ")",
+        verticalEdge: "scaleX(" + (1 / (scaleX || 1)) + ")",
+      };
+    });
+    const minimapPointerToWorld = (event) => {
+      const box = minimapContainer.value?.getBoundingClientRect?.();
+      const layout = minimapLayout.value;
+      const x = event.clientX - (box?.left || 0);
+      const y = event.clientY - (box?.top || 0);
+      const offsetX = (MINIMAP_CANVAS_W - layout.bounds.width * layout.scale) / 2;
+      const offsetY = (MINIMAP_CANVAS_H - layout.bounds.height * layout.scale) / 2;
+      return {
+        x: (x - offsetX) / layout.scale + layout.bounds.minX,
+        y: (y - offsetY) / layout.scale + layout.bounds.minY,
+      };
+    };
+    const minimapCenterOn = (worldX, worldY, zoom) => {
+      const stage = minimapStage();
+      const next = {
+        x: stage.width / 2 - worldX * zoom,
+        y: stage.height / 2 - worldY * zoom,
+        zoom,
+      };
+      state.viewport.value = next;
+      state.flow?.setViewport(next, { duration: 0 });
+      NS.flow?.onViewport?.(next);
+    };
+    const minimapDragging = { active: false };
+    const onMinimapPointerDown = (event) => {
+      minimapDragging.active = true;
+      const el = event.currentTarget;
+      if (el?.setPointerCapture) {
+        try { el.setPointerCapture(event.pointerId); } catch (error) { /* synthetic pointer */ }
       }
-      return list;
+      onMinimapPointerMove(event);
+    };
+    const onMinimapPointerMove = (event) => {
+      if (!minimapDragging.active || !state.flow) return;
+      const world = minimapPointerToWorld(event);
+      minimapCenterOn(world.x, world.y, state.viewport.value.zoom || 1);
+    };
+    const onMinimapPointerUp = (event) => {
+      minimapDragging.active = false;
+      const el = event?.currentTarget;
+      if (el?.hasPointerCapture?.(event.pointerId)) {
+        try { el.releasePointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+      }
+    };
+    const onMinimapWheel = (event) => {
+      event.preventDefault();
+      if (!minimapLayout.value.scale) return;
+      const zoom = state.viewport.value.zoom || 1;
+      const nextZoom = zoom * (event.deltaY > 0 ? 0.9 : 1.1);
+      if (nextZoom < MIN_ZOOM || nextZoom > MAX_ZOOM) return;
+      const world = minimapPointerToWorld(event);
+      minimapCenterOn(world.x, world.y, nextZoom);
+    };
+    /* Theme switches flip classes/style on <html>/<body>; repaint so the CSS
+       token colors on the canvas follow the host palette. */
+    let minimapThemeObserver = null;
+    onMounted(() => {
+      if (typeof MutationObserver !== "undefined") {
+        minimapThemeObserver = new MutationObserver(() => { minimapThemeRev.value += 1; });
+        minimapThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+        if (document.body) minimapThemeObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+      }
+      if (showMinimap.value) nextTick(() => minimapScheduleDraw());
+    });
+    onBeforeUnmount(() => {
+      if (minimapThemeObserver) minimapThemeObserver.disconnect();
+      minimapThemeObserver = null;
+      if (minimapRaf) cancelAnimationFrame(minimapRaf);
+      minimapRaf = 0;
+      minimapColorProbe?.remove?.();
+      minimapColorProbe = null;
     });
     const toggleMinimapPanel = () => { showMinimapPanel.value = !showMinimapPanel.value; };
     const zoomFar = ref(state.viewport.value.zoom < 0.6);   // <60% hides link dots
@@ -947,54 +1216,11 @@ const Root = {
       NS.flow?.onSelection?.(payload?.nodes || []);
     };
 
-    /* Native MiniMap draws the viewport rect as a 2px foreground outline PLUS a
-       20% foreground fill over the nodes. Vue Flow's minimap mask is an evenodd
-       path whose fill covers the OUTSIDE, so mirror its inner subpath into a
-       second path to tint the inside. The mask `d` changes on pan/zoom, so keep
-       the mirror synced (and re-insert after Vue patches the node rects). */
-    let minimapFillObserver = null;
-    let minimapFillSvg = null;
-    const detachMinimapFill = () => {
-      if (minimapFillObserver) minimapFillObserver.disconnect();
-      minimapFillObserver = null;
-      minimapFillSvg = null;
-    };
-    const syncMinimapViewportFill = () => {
-      const mask = document.querySelector(".ic-minimap .vue-flow__minimap-mask");
-      const svg = mask && mask.ownerSVGElement;
-      if (!svg) return;
-      let fill = svg.querySelector(".ic-minimap__viewport-fill");
-      if (!fill) {
-        fill = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        fill.setAttribute("class", "ic-minimap__viewport-fill");
-        fill.setAttribute("pointer-events", "none");
-      }
-      /* Paint above the node rects but below the mask outline. */
-      if (fill.nextSibling !== mask) svg.insertBefore(fill, mask);
-      const d = mask.getAttribute("d") || "";
-      const second = d.indexOf("M", d.indexOf("M") + 1);
-      if (second >= 0) {
-        const inner = d.slice(second).trim();
-        if (fill.getAttribute("d") !== inner) fill.setAttribute("d", inner);
-      }
-      /* Toggling the minimap rebuilds the SVG, so re-bind when it changes. */
-      if (!minimapFillObserver || minimapFillSvg !== svg) {
-        detachMinimapFill();
-        minimapFillSvg = svg;
-        minimapFillObserver = new MutationObserver(syncMinimapViewportFill);
-        minimapFillObserver.observe(svg, { childList: true, subtree: true,
-          attributes: true, attributeFilter: ["d"] });
-      }
-    };
-    const attachMinimapFill = () => nextTick(() => requestAnimationFrame(syncMinimapViewportFill));
     watch(() => state.minimap.value, (value) => {
       showMinimap.value = value;
       if (!value) showMinimapPanel.value = false;
-      if (value) attachMinimapFill();
-      else detachMinimapFill();
+      else nextTick(() => minimapScheduleDraw());
     });
-    onMounted(() => { if (showMinimap.value) attachMinimapFill(); });
-    onBeforeUnmount(() => { detachMinimapFill(); });
     /* Selection order drives stacking: newly selected nodes/groups move to
        the front of their own kind. Groups stay below all nodes by using
        negative layers only (see groupLayerStyle). */
@@ -2271,14 +2497,18 @@ const Root = {
       minimapOptionRows,
       MINIMAP_CHECKBOX_CLASS,
       setMinimapOption,
-      minimapGeometry,
-      minimapGroups,
-      minimapLinks,
-      minimapStrokes,
-      minimapNodeColor,
+      minimapCanvas,
+      minimapContainer,
+      MINIMAP_CANVAS_W,
+      MINIMAP_CANVAS_H,
+      minimapViewportTransform,
+      onMinimapPointerDown,
+      onMinimapPointerMove,
+      onMinimapPointerUp,
+      onMinimapWheel,
       /* Native Button: muted-textonly + size icon (button.variants.ts). Kept
          here because flow-root.js builds its own template outside controls.js. */
-      miniBtnClass: "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center justify-center gap-2 border-none font-inter text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4 bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg",
+      miniBtnClass: "inline-flex cursor-pointer touch-manipulation appearance-none items-center justify-center gap-2 border-none font-inter text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4 bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg",
     };
   },
   template: `
@@ -2357,67 +2587,67 @@ const Root = {
           </div>
         </div>
       </template>
-      <div v-if="showMinimap" class="ic-minimap-wrap nodrag">
+      <div v-if="showMinimap" class="ic-minimap-wrap minimap-main-container nodrag">
         <!-- Native MiniMapPanel.vue: 210x200 surface to the left of the map,
              five checkbox rows, panelStyles (border + 8px radius) inline. -->
         <div v-if="showMinimapPanel"
              class="minimap-panel ic-minimap-panel flex flex-col gap-2 bg-background p-3 text-sm shadow-md mr-2"
              :style="{ width: '210px', height: '200px', border: '1px solid var(--border)', borderRadius: '8px' }">
           <div v-for="opt in minimapOptionRows" :key="opt.key" class="flex items-center gap-2">
-            <!-- Reka CheckboxRoot renders a button[role=checkbox] with
-                 data-state; our plain input was reset by the host form rules,
-                 so use the same element type the native Checkbox.vue emits. -->
+            <!-- Same DOM as the native Reka CheckboxRoot: button[role=checkbox]
+                 with id, data-state and aria attributes. -->
             <button :id="opt.id" type="button" role="checkbox" data-slot="checkbox"
                     :aria-checked="minimapOpts[opt.key] ? 'true' : 'false'"
+                    aria-required="false"
                     :aria-label="$t(opt.labelKey)"
                     :data-state="minimapOpts[opt.key] ? 'checked' : 'unchecked'"
                     :class="MINIMAP_CHECKBOX_CLASS"
                     @click.stop="setMinimapOption(opt.key, !minimapOpts[opt.key])">
-              <span v-show="minimapOpts[opt.key]" class="flex items-center justify-center">
-                <i class="size-3 icon-[lucide--check] text-background"></i>
+              <span v-if="minimapOpts[opt.key]" data-state="checked"
+                    class="flex items-center justify-center" style="pointer-events: none;">
+                <i class="size-3 icon-[lucide--check]"></i>
               </span>
             </button>
             <i :class="opt.iconClass"></i>
-            <label @click="setMinimapOption(opt.key, !minimapOpts[opt.key])">{{ $t(opt.labelKey) }}</label>
+            <label :for="opt.id" @click.prevent="setMinimapOption(opt.key, !minimapOpts[opt.key])">{{ $t(opt.labelKey) }}</label>
           </div>
         </div>
-        <div class="ic-minimap">
-          <!-- Groups + links sit under the node rectangles (native render order:
-               groups -> links -> nodes); state outlines sit above them. -->
-          <svg v-if="minimapGeometry.viewBox" class="ic-minimap__decor ic-minimap__decor--under"
-               :viewBox="minimapGeometry.viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-            <g v-if="minimapGroups.length">
-              <rect v-for="group in minimapGroups" :key="group.id" :x="group.x" :y="group.y"
-                    :width="group.width" :height="group.height" :fill="group.fill" />
-            </g>
-            <g v-if="minimapLinks.lines.length" class="ic-minimap__links">
-              <line v-for="line in minimapLinks.lines" :key="line.id"
-                    :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" />
-              <circle v-for="slot in minimapLinks.slots" :key="slot.id"
-                      :cx="slot.cx" :cy="slot.cy" :r="minimapLinks.radius" />
-            </g>
-          </svg>
-          <MiniMap :width="253" :height="200" :node-color="minimapNodeColor"
-                 mask-color="transparent" mask-stroke-color="#fff" :mask-stroke-width="2"
-                 pannable zoomable />
-          <svg v-if="minimapGeometry.viewBox" class="ic-minimap__decor ic-minimap__decor--over"
-               :viewBox="minimapGeometry.viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-            <rect v-for="item in minimapStrokes" :key="item.id" :x="item.x" :y="item.y"
-                  :width="item.width" :height="item.height" fill="none" :stroke="item.color"
-                  stroke-width="1.5" vector-effect="non-scaling-stroke" />
-          </svg>
-          <!-- Native MiniMap.vue header: settings top-left, close top-right.
-               The border rule sits below the 32px button row. -->
-          <button :class="miniBtnClass" class="ic-minimap__btn ic-minimap__settings"
+        <!-- Native MiniMap.vue: litegraph-minimap frame + canvas + viewport box. -->
+        <div ref="minimapContainer"
+             class="ic-minimap litegraph-minimap relative border bg-background shadow-md"
+             data-testid="minimap-container"
+             :aria-label="$t('minimap.label') + '. ' + $t('minimap.highlightedNodes', { count: 0 })"
+             :style="{ width: '253px', height: '200px', border: '1px solid var(--border)', borderRadius: '8px' }">
+          <button :class="miniBtnClass" class="absolute top-0 left-0 z-10"
                   v-tip="$t('settings.settings')" :aria-label="$t('settings.settings')"
                   @click.stop="toggleMinimapPanel">
             <i class="icon-[lucide--settings-2]"></i>
           </button>
-          <button :class="miniBtnClass" class="ic-minimap__btn ic-minimap__close"
+          <button :class="miniBtnClass" class="absolute top-0 right-0 z-10"
+                  data-testid="close-minimap-button"
                   v-tip="$t('settings.close')" :aria-label="$t('settings.close')" @click.stop="toggleMinimap">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <i class="icon-[lucide--x]"></i>
           </button>
-          <hr class="ic-minimap__rule" />
+          <hr class="absolute top-8 h-px border-0 bg-border" :style="{ width: '253px' }" />
+          <canvas ref="minimapCanvas" :width="MINIMAP_CANVAS_W" :height="MINIMAP_CANVAS_H"
+                  class="minimap-canvas ic-minimap__canvas" data-testid="minimap-canvas"></canvas>
+          <div class="minimap-viewport ic-minimap__viewport" data-testid="minimap-viewport"
+               :style="{
+                 width: MINIMAP_CANVAS_W + 'px', height: MINIMAP_CANVAS_H + 'px',
+                 transformOrigin: '0 0',
+                 backgroundColor: 'color-mix(in srgb, var(--foreground) 20%, transparent)',
+                 willChange: 'transform', pointerEvents: 'none',
+                 transform: minimapViewportTransform.box,
+               }">
+            <div class="absolute inset-x-0 top-0 h-0.5 origin-top bg-foreground" :style="{ transform: minimapViewportTransform.horizontalEdge }"></div>
+            <div class="absolute inset-x-0 bottom-0 h-0.5 origin-bottom bg-foreground" :style="{ transform: minimapViewportTransform.horizontalEdge }"></div>
+            <div class="absolute inset-y-0 left-0 w-0.5 origin-left bg-foreground" :style="{ transform: minimapViewportTransform.verticalEdge }"></div>
+            <div class="absolute inset-y-0 right-0 w-0.5 origin-right bg-foreground" :style="{ transform: minimapViewportTransform.verticalEdge }"></div>
+          </div>
+          <div class="ic-minimap__interaction absolute inset-0 touch-none" data-testid="minimap-interaction-overlay"
+               @pointerdown.stop="onMinimapPointerDown" @pointermove.stop="onMinimapPointerMove"
+               @pointerup.stop="onMinimapPointerUp" @pointerleave.stop="onMinimapPointerUp"
+               @pointercancel.stop="onMinimapPointerUp" @wheel.prevent.stop="onMinimapWheel"></div>
         </div>
       </div>
     </VueFlow>
