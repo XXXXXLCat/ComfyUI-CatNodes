@@ -429,9 +429,9 @@
       "connected-sidebar pointer-events-auto overflow-hidden border-r border-border/50 shadow-md");
     sidebar.id = "infcanvas-sidebar";
     sidebar.setAttribute("data-testid", "infcanvas-sidebar");
-    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--ic-sidebar-width)' }"
-       Use our private width token: the host's --sidebar-width is 48px on
-       html/body but 56px on its own rail, which desynced rail from panel. */
+    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }"
+       --ic-sidebar-width is our alias for the host's connected-width token, so
+       rail, panel and stage all resolve the same value as ComfyUI's own rail. */
     sidebar.style.maxWidth = "var(--ic-sidebar-width)";
     const group = node("div",
       "sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden border border-transparent");
@@ -470,7 +470,9 @@
       button.setAttribute("aria-label", displayOf(item.tip));
       const content = node("div", "side-bar-button-content flex flex-col items-center gap-2");
       const iconWrap = node("div", "sidebar-icon-wrapper relative");
-      iconWrap.appendChild(node("i", item.icon + " side-bar-button-icon"));
+      /* SidebarIcon.vue: icon-[...] side-bar-button-icon size-5 (20px box;
+         .side-bar-button-icon pins the glyph font-size to --sidebar-icon-size). */
+      iconWrap.appendChild(node("i", item.icon + " side-bar-button-icon size-5"));
       content.appendChild(iconWrap);
       const labelEl = node("span",
         "side-bar-button-label line-clamp-2 w-max " +
@@ -1649,6 +1651,15 @@
         currentGrid.dataset.view = mode;
         currentGrid.style.gridTemplateColumns =
           mode === "list" ? "minmax(0, 1fr)" : loraGridColumns(mode);
+        /* Native icon sizes: grid empty/broken glyph is size-8 (32px), the
+           list view reuses the compact size-4 (16px) row icon. */
+        const addSize = mode === "list" ? "size-4" : "size-8";
+        const dropSize = mode === "list" ? "size-8" : "size-4";
+        for (const icon of currentGrid.querySelectorAll(
+          ".ic-lora-thumb.is-empty i, .ic-lora-thumb.is-broken i")) {
+          icon.classList.remove(dropSize);
+          icon.classList.add(addSize);
+        }
       }
       for (const btn of viewMenu.querySelectorAll(".ic-lora-viewitem")) {
         const active = btn.dataset.mode === mode;
@@ -1759,7 +1770,8 @@
           }
         } else {
           thumb.classList.add("is-empty");
-          thumb.appendChild(node("i", "icon-[lucide--image-off]"));
+          thumb.appendChild(node("i", "icon-[lucide--image-off] "
+            + (getLoraViewMode() === "list" ? "size-4" : "size-8")));
         }
         card.appendChild(thumb);
         /* Pinned badge: the exact same native bookmark glyph the 画布管理

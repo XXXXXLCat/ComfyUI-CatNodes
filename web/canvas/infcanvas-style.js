@@ -97,7 +97,7 @@ html.infcanvas-mode .litegraph-contextmenu {\r
 `;
 
 // ../../web/canvas/css/infcanvas-tokens.css
-var infcanvas_tokens_default = "/* ---- 2. canvas mode root (fully owned by this extension) ---------------- */\r\n#infcanvas-root {\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  position: fixed; inset: 0; z-index: var(--ic-z-canvas, 20000);\r\n  pointer-events: auto !important;\r\n  display: flex; flex-direction: column;\r\n  background: var(--ic-input, #171718);\r\n  color: var(--ic-text, #ffffff);\r\n  font-family: var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif));\r\n  font-size: var(--text-base, 16px);\r\n  box-sizing: border-box;\r\n}\r\n#infcanvas-root *, #infcanvas-root *::before, #infcanvas-root *::after { box-sizing: border-box; }\r\n#infcanvas-root button { font-family: inherit; }\r\n/* ComfyUI's border/50 (used on the tab bar, rail and panel header) */\r\n#infcanvas-root {\r\n  --ic-border-50: color-mix(in srgb, var(--border, #494a50) 50%, transparent);\r\n  --ic-shadow: 1px 1px 8px 0 var(--shadow-color, rgba(0, 0, 0, .4));\r\n\r\n  /* ---- ONE shared palette for every surface in canvas mode ----\r\n     All aliases resolve to ComfyUI's own design tokens, so the canvas follows\r\n     the host theme (dark/light) instead of shipping a second hardcoded theme.\r\n     Dialogs, side panels, tool windows and node widgets all reference these. */\r\n  /* Hairlines are translucent (ComfyUI's own border/50 pattern). A solid\r\n     #494a50 1px line around EVERY control reads as a spreadsheet, not a UI. */\r\n  --ic-line: color-mix(in srgb, var(--border, #494a50) 42%, transparent);\r\n  --ic-panel: var(--secondary-background, #262729);\r\n  --ic-input: var(--background, #171718);\r\n  /* Rail width is private: the host defines --sidebar-width:48px on html/body\r\n     but overrides it to calc(48px + 2*padding)=56px on its own rail element.\r\n     Reusing that token made our panel/stage start at 48px while the rail drew\r\n     56px, so the panel overlapped the rail's right 8px. Pin one value here. */\r\n  --ic-sidebar-width: 56px;\r\n  --ic-text: var(--base-foreground, #ffffff);\r\n  --ic-soft: var(--muted-foreground, #8a8a8a);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  --ic-hover: color-mix(in srgb, var(--muted, #3c3d42) 55%, transparent);\r\n  --ic-brand-soft: color-mix(in srgb, var(--primary, #0b8ce9) 14%, transparent);\r\n  --ic-brand-ring: color-mix(in srgb, var(--primary, #0b8ce9) 26%, transparent);\r\n  --ic-danger-soft: color-mix(in srgb, var(--destructive, #b33a3a) 16%, transparent);\r\n\r\n  /* Flat panels need a hint of depth: a 1px top highlight + a soft shadow. */\r\n  --ic-hi: inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 4.5%, transparent);\r\n  --ic-shadow-card: 0 8px 26px color-mix(in srgb, var(--color-black, #000) 32%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 3.5%, transparent);\r\n  --ic-shadow-pop: 0 18px 48px color-mix(in srgb, var(--color-black, #000) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 5%, transparent);\r\n\r\n  /* ---- ONE shared control spec ---- */\r\n  --ic-ctrl-h: 30px;       /* buttons, inputs, selects, chips */\r\n  --ic-ctrl-r: 8px;        /* control corner radius */\r\n  --ic-ctrl-fs: 12px;      /* control font size */\r\n  --ic-radius: 12px;       /* cards / blocks (matches the 12px node card) */\r\n  --ic-radius-lg: 16px;    /* dialog shells */\r\n}\r\n@supports not (color: color-mix(in srgb, red 50%, transparent)) {\r\n  #infcanvas-root { --ic-border-50: rgba(73, 74, 80, .5); }\r\n}\r\n";
+var infcanvas_tokens_default = "/* ---- 2. canvas mode root (fully owned by this extension) ---------------- */\r\n#infcanvas-root {\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  position: fixed; inset: 0; z-index: var(--ic-z-canvas, 20000);\r\n  pointer-events: auto !important;\r\n  display: flex; flex-direction: column;\r\n  background: var(--ic-input, #171718);\r\n  color: var(--ic-text, #ffffff);\r\n  font-family: var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif));\r\n  font-size: var(--text-base, 16px);\r\n  box-sizing: border-box;\r\n}\r\n#infcanvas-root *, #infcanvas-root *::before, #infcanvas-root *::after { box-sizing: border-box; }\r\n#infcanvas-root button { font-family: inherit; }\r\n/* ComfyUI's border/50 (used on the tab bar, rail and panel header) */\r\n#infcanvas-root {\r\n  --ic-border-50: color-mix(in srgb, var(--border, #494a50) 50%, transparent);\r\n  --ic-shadow: 1px 1px 8px 0 var(--shadow-color, rgba(0, 0, 0, .4));\r\n\r\n  /* ---- ONE shared palette for every surface in canvas mode ----\r\n     All aliases resolve to ComfyUI's own design tokens, so the canvas follows\r\n     the host theme (dark/light) instead of shipping a second hardcoded theme.\r\n     Dialogs, side panels, tool windows and node widgets all reference these. */\r\n  /* Hairlines are translucent (ComfyUI's own border/50 pattern). A solid\r\n     #494a50 1px line around EVERY control reads as a spreadsheet, not a UI. */\r\n  --ic-line: color-mix(in srgb, var(--border, #494a50) 42%, transparent);\r\n  --ic-panel: var(--secondary-background, #262729);\r\n  --ic-input: var(--background, #171718);\r\n  /* Rail width alias: :root's --sidebar-width is the 48px floating width and only\r\n     .side-tool-bar-container.connected-sidebar resolves it to 48px + 2*padding.\r\n     The panel/stage are siblings outside the rail, so they cannot inherit that\r\n     override; bind the alias to the host's own connected-width token instead. */\r\n  --ic-sidebar-width: var(--sidebar-default-connected-width, 56px);\r\n  --ic-text: var(--base-foreground, #ffffff);\r\n  --ic-soft: var(--muted-foreground, #8a8a8a);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  --ic-hover: color-mix(in srgb, var(--muted, #3c3d42) 55%, transparent);\r\n  --ic-brand-soft: color-mix(in srgb, var(--primary, #0b8ce9) 14%, transparent);\r\n  --ic-brand-ring: color-mix(in srgb, var(--primary, #0b8ce9) 26%, transparent);\r\n  --ic-danger-soft: color-mix(in srgb, var(--destructive, #b33a3a) 16%, transparent);\r\n\r\n  /* Flat panels need a hint of depth: a 1px top highlight + a soft shadow. */\r\n  --ic-hi: inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 4.5%, transparent);\r\n  --ic-shadow-card: 0 8px 26px color-mix(in srgb, var(--color-black, #000) 32%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 3.5%, transparent);\r\n  --ic-shadow-pop: 0 18px 48px color-mix(in srgb, var(--color-black, #000) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 5%, transparent);\r\n\r\n  /* ---- ONE shared control spec ---- */\r\n  --ic-ctrl-h: 30px;       /* buttons, inputs, selects, chips */\r\n  --ic-ctrl-r: 8px;        /* control corner radius */\r\n  --ic-ctrl-fs: 12px;      /* control font size */\r\n  --ic-radius: 12px;       /* cards / blocks (matches the 12px node card) */\r\n  --ic-radius-lg: 16px;    /* dialog shells */\r\n}\r\n@supports not (color: color-mix(in srgb, red 50%, transparent)) {\r\n  #infcanvas-root { --ic-border-50: rgba(73, 74, 80, .5); }\r\n}\r\n";
 
 // ../../web/canvas/css/infcanvas-layout.css
 var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar ------------------------------------------\r
@@ -170,7 +170,6 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
 }\r
 /* Close glyph is the native one: WorkflowTab.vue renders <i class="icon-\r
    [lucide--x] size-4">, i.e. a 16px lucide mask icon (not a 14px PrimeIcon). */\r
-.ic-tab .ic-close i { width: 16px; height: 16px; }\r
 /* closeButtonVisibility: active + no status dot is always visible; otherwise\r
    hover/focus hides the dot and reveals the close button. */\r
 .ic-tab.is-active:not(.has-status) .ic-close,\r
@@ -497,8 +496,6 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
 .ic-lora-grid[data-view="list"] .ic-lora-thumb {\r
   flex: none; width: 32px; height: 32px; aspect-ratio: auto; border-radius: 4px;\r
 }\r
-.ic-lora-grid[data-view="list"] .ic-lora-thumb.is-empty i,\r
-.ic-lora-grid[data-view="list"] .ic-lora-thumb.is-broken i { width: 16px; height: 16px; }\r
 .ic-lora-grid[data-view="list"] .ic-lora-play-badge { display: none; }\r
 .ic-lora-grid[data-view="list"] .ic-lora-name { font-size: var(--text-xs, 12px); line-height: 16px; }\r
 /* Card matches the \u8D44\u4EA7 panel's .xog-card: 8px padding + 8px gap between\r
@@ -531,7 +528,6 @@ img.ic-lora-thumb-img { transition: transform 0.3s ease; }\r
   display: flex; align-items: center; justify-content: center;\r
   color: var(--muted-foreground, #8a8a8a);\r
 }\r
-.ic-lora-thumb.is-empty i, .ic-lora-thumb.is-broken i { width: 32px; height: 32px; }\r
 /* Pin badge: the same native bookmark glyph the \u753B\u5E03\u7BA1\u7406 sidebar uses \u2014\r
    pi-bookmark-fill at size-3.5 (14px box, 16px glyph, per .ic-bookmark i), no\r
    custom plate. Coloured like the LoRA name (text-primary) so it reads white\r
@@ -710,7 +706,6 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
   transition: background-color .15s;\r
 }\r
 .ic-console-close:hover { background: var(--accent, #313236); }\r
-.ic-console-close .pi { font-size:var(--text-sm, 14px); }\r
 /* ---- BaseTerminal.vue ---------------------------------------------------\r
    root = relative size-full overflow-hidden bg-neutral-900; inner = size-full\r
    p-2 with xterm host; copy = absolute top-2 right-8, Button secondary/sm,\r
@@ -738,7 +733,6 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
 }\r
 .ic-console-terminal.is-hovered .ic-console-copy { opacity: 1; pointer-events: auto; }\r
 .ic-console-copy:hover { background: var(--accent, #313236); }\r
-.ic-console-copy .pi { font-size:var(--text-sm, 14px); }\r
 .ic-console-screen::-webkit-scrollbar { width: 10px; height: 10px; }\r
 .ic-console-screen::-webkit-scrollbar-track { background: transparent; }\r
 .ic-console-screen::-webkit-scrollbar-thumb {\r
@@ -2812,7 +2806,7 @@ var infcanvas_tools_default = `\r
   transition:background-color .12s ease; }\r
 .ict-num > button:hover:not(:disabled) { background:var(--icn2-mutedbg, #3c3d42); }\r
 .ict-num > button:disabled { opacity:.3; cursor:default; pointer-events:none; }\r
-.ict-num > button svg, .ict-num > button i { display:block; width:16px; height:16px; }\r
+.ict-num > button svg, .ict-num > button i { display:block; }\r
 .ict-num > .ict-num-cell { position:relative; flex:1 1 auto; min-width:4ch;\r
   margin:1px 0; padding:6px 0; }\r
 .ict-num > .ict-num-cell > input { position:absolute; inset:0; width:100%; height:100%;\r

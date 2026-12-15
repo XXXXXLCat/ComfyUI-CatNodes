@@ -376,7 +376,7 @@
     closeBtn = mk("button");
     closeBtn.type = "button";
     closeBtn.className = "ic-console-close";
-    closeBtn.innerHTML = '<i class="pi pi-times"></i>';
+    closeBtn.innerHTML = '<i class="icon-[lucide--x] size-3.5"></i>';
     closeBtn.addEventListener("click", () => hide());
     rightOps.appendChild(closeBtn);
 
@@ -398,7 +398,7 @@
     copyBtn = mk("button");
     copyBtn.type = "button";
     copyBtn.className = "ic-console-copy";
-    copyBtn.innerHTML = '<i class="pi pi-copy"></i>';
+    copyBtn.innerHTML = '<i class="icon-[lucide--copy] size-3.5"></i>';
     copyBtn.addEventListener("click", copyAll);
     terminalView.append(termInner, copyBtn);
     /* Hover state drives the copy button's opacity, exactly like useElementHover
