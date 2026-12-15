@@ -2700,7 +2700,7 @@
     async function load(force = false) {
       loading = true;
       loadingError = "";
-      const refresh = shell?.headSlot?.querySelector(".ic-lora-refresh");
+      const refresh = shell?.panelToolSlot?.querySelector(".ic-lora-refresh");
       if (refresh) {
         refresh.disabled = true;
         refresh.setAttribute("aria-busy", "true");
@@ -2811,11 +2811,10 @@
       else openLoraViewMenu();
     });
 
-    /* Title-row slot (.xog-head-slot is display:contents inside the always-
-       visible actions row): unlike the hover-only #tool-buttons wrapper, this
-       keeps the refresh button visible at all times. The workflows panel puts
-       its count + refresh here too. */
-    if (shell?.headSlot) {
+    /* SidebarTabTemplate's #tool-buttons slot — the same native hover-only
+       wrapper the 资产 panel uses for its refresh (immediately left of the
+       close X, revealed on sidebar hover/focus-within). */
+    if (shell?.panelToolSlot) {
       const refresh = node("button", NATIVE_BTN_MUTED_ICON + " ic-lora-refresh");
       refresh.type = "button";
       refresh.setAttribute("data-variant", "muted-textonly");
@@ -2823,7 +2822,8 @@
       refresh.setAttribute("aria-label", t("panel.refreshLoraList"));
       refresh.innerHTML = '<i aria-hidden="true" class="icon-[lucide--refresh-cw]"></i>';
       refresh.addEventListener("click", () => { if (!refresh.disabled) load(true); });
-      shell.headSlot.replaceChildren(refresh);
+      shell.panelToolSlot.hidden = false;
+      shell.panelToolSlot.replaceChildren(refresh);
     }
 
     try { searchInput.focus({ preventScroll: true }); } catch { searchInput.focus(); }
