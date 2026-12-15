@@ -81,8 +81,9 @@ class CatVRAMSweep(io.ComfyNode):
             comfy.model_management.unload_all_models()
             gc.collect()
             comfy.model_management.soft_empty_cache()
-            if PromptServer is not None and PromptServer.instance is not None:
-                PromptServer.instance.prompt_queue.set_flag("free_memory", True)
+            server = getattr(PromptServer, "instance", None) if PromptServer else None
+            if server is not None:
+                server.prompt_queue.set_flag("free_memory", True)
             after = torch.cuda.memory_allocated() if torch.cuda.is_available() else None
             if before is not None and after is not None:
                 freed = (before - after) / (1024 ** 3)
