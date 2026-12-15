@@ -185,9 +185,15 @@ function hideTip() {
 /* Bind a native tooltip to any element; returns the anchor. `getText` may be a
    function so dynamic labels stay live. Idempotent: re-binding replaces the
    text source rather than stacking listeners. `title` is removed so the
-   browser bubble can never show through. */
+   browser bubble can never show through.
+
+   `delayMs` mirrors Reka's `delayDuration`: the host's own tooltips wait 700ms
+   before opening. Canvas callers leave it at 0 (immediate, their established
+   behaviour); the main-UI status bar passes 700 so its timing matches the
+   native controls exactly. A pending open is cancelled on leave/blur. */
 const TIP_TEXT = Symbol("xcatTipText");
-function bindTip(anchor, getText, side = "top") {
+const TIP_SHOW_TIMER = Symbol("xcatTipShowTimer");
+function bindTip(anchor, getText, side = "top", delayMs = 0) {
     if (!anchor) return anchor;
     anchor.removeAttribute("title");
     const textOf = () => (typeof getText === "function" ? getText() : getText);
@@ -196,10 +202,31 @@ function bindTip(anchor, getText, side = "top") {
         return anchor; // already bound — just refresh the dynamic text source
     }
     anchor[TIP_TEXT] = textOf;
-    anchor.addEventListener("mouseenter", () => showTip(anchor, anchor[TIP_TEXT](), side));
-    anchor.addEventListener("mouseleave", hideTip);
-    anchor.addEventListener("focus", () => showTip(anchor, anchor[TIP_TEXT](), side));
-    anchor.addEventListener("blur", hideTip);
+    const open = () => {
+        if (anchor[TIP_SHOW_TIMER]) {
+            window.clearTimeout(anchor[TIP_SHOW_TIMER]);
+            anchor[TIP_SHOW_TIMER] = 0;
+        }
+        if (delayMs > 0) {
+            anchor[TIP_SHOW_TIMER] = window.setTimeout(() => {
+                anchor[TIP_SHOW_TIMER] = 0;
+                showTip(anchor, anchor[TIP_TEXT](), side);
+            }, delayMs);
+        } else {
+            showTip(anchor, anchor[TIP_TEXT](), side);
+        }
+    };
+    const close = () => {
+        if (anchor[TIP_SHOW_TIMER]) {
+            window.clearTimeout(anchor[TIP_SHOW_TIMER]);
+            anchor[TIP_SHOW_TIMER] = 0;
+        }
+        hideTip();
+    };
+    anchor.addEventListener("mouseenter", open);
+    anchor.addEventListener("mouseleave", close);
+    anchor.addEventListener("focus", open);
+    anchor.addEventListener("blur", close);
     return anchor;
 }
 

@@ -11,12 +11,16 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { t, langCode, loadTranslations } from "./i18n.js";
-// Native-style tooltip engine already shipped with the canvas (host utility
-// classes, no custom CSS). Native `title` bubbles are suppressed by this
-// frontend, so bind the shared engine instead; getText runs on every hover.
+// Native-style tooltip engine already shipped with the canvas: it reuses the
+// host's own theme classes, so the bubble looks identical to ComfyUI's native
+// tooltip. getText runs on every hover, keeping live readings and locale fresh.
+import { bindTip } from "./platform/native-tip.js";
 
 const ROOT_ID = "catnodes-monitor";
 const REFRESH_MS = 500;
+// Reka's TooltipProvider delayDuration, read from the host bundle. Passing this
+// to bindTip makes our bubble open on the same 700ms cadence as native controls.
+const NATIVE_TIP_DELAY_MS = 700;
 const BAR_H = 32;
 const BAR_RADIUS = 8;
 
@@ -94,10 +98,6 @@ let cleanupParts = null;
 let importParts = null;
 let maxVRAM = 0;
 let lastLang = null;
-// Buttons whose native `title` comes from a getter (locale-dependent). Kept so
-// refreshLabels() can re-apply them when the UI language changes, matching the
-// host's native tooltip behaviour instead of a custom bubble engine.
-const tipGetters = [];
 
 function mk(tag) {
     return document.createElement(tag);
@@ -177,11 +177,10 @@ function setSeg(segment, pct, text, tip, colorIndex) {
         colorIndex === undefined ? usageIndex(pct) : colorIndex
     );
     segment.value.textContent = text;
-    // Native `title`: exactly what the host's own ComfyButton uses for its
-    // tooltip. The frontend renders it with the host theme + native timing, so
-    // our status segments match every native control (no custom bubble engine).
-    // Re-assigned every tick so the reading stays live.
-    if (tip) segment.seg.title = tip;
+    // Reference layout: every live segment carries a native tooltip with its
+    // current reading. bindTip is idempotent and re-reads a function-form text
+    // source on each hover, so the bubble reflects both live data and locale.
+    if (tip) bindTip(segment.seg, tip, "bottom", NATIVE_TIP_DELAY_MS);
 }
 
 function render(data) {
@@ -344,13 +343,11 @@ function mkBarButton(top, bottom, tipGetter, palette) {
     const ink = skin.ink || INK;
     const button = mk("button");
     button.type = "button";
-    // Use the native `title` tooltip, the same mechanism the host's own
-    // ComfyButton uses. The frontend renders it with host theme + native timing,
-    // so these buttons behave identically to every native control. Store the
-    // getter so refreshLabels() can re-apply the localised text on lang change.
+    // Bind the shared native-style tooltip engine. getText is a function, so
+    // bindTip re-evaluates it on each hover — the bubble follows the live
+    // locale without a repaint hook. Passed by cleanup / import / logo buttons.
     if (typeof tipGetter === "function") {
-        button.title = tipGetter();
-        tipGetters.push({ button, get: tipGetter });
+        bindTip(button, tipGetter, "bottom", NATIVE_TIP_DELAY_MS);
     }
     button.style.cssText = [
         "display:flex;flex-direction:column;align-items:center;justify-content:center;",
@@ -434,18 +431,13 @@ function refreshLabels() {
     const lang = langCode();
     if (lang === lastLang) return;
     lastLang = lang;
-    // Icon-only buttons have no text to repaint, but their native `title`
-    // tooltips are locale-dependent — re-apply them from the stored getters.
-    for (const entry of tipGetters) {
-        if (entry.button.isConnected) entry.button.title = entry.get();
-    }
+    // Both the cleanup and import buttons are icon-only now; their tooltips are
+    // function-form text sources re-read on every hover, so there are no labels
+    // to repaint here.
 }
 
 function build() {
     document.getElementById(ROOT_ID)?.remove();
-    // The DOM is rebuilt from scratch, so drop title getters bound to detached
-    // buttons; the buttons created below re-register themselves.
-    tipGetters.length = 0;
     root = mk("div");
     root.id = ROOT_ID;
     // gap:8px mirrors the native menu bar's gap-2 (0.5rem) spacing. The bar
