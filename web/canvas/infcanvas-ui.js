@@ -35,12 +35,14 @@
     "relative flex shrink-0 w-full cursor-text items-center rounded-lg bg-secondary text-foreground " +
     "focus-within:ring-1 focus-within:ring-ring h-8 px-2 py-1.5";
   const NATIVE_SEARCH_ICON =
-    "pointer-events-none absolute left-2.5 size-4 icon-[lucide--search]";
+    "pointer-events-none absolute left-3 size-4 icon-[lucide--search]";
   const NATIVE_SEARCH_INPUT =
-    "size-full border-none bg-transparent outline-none pl-8 text-xs";
-  /* Button variant=textonly size=icon-sm, used by SearchInput's clear slot. */
+    "size-full border-none bg-transparent outline-none pl-7 text-xs";
+  /* Button variant=textonly size=icon-sm, used by SearchInput's clear slot.
+     No Button base `relative`: callers add `absolute left-2.5`, and the two
+     position utilities would collide (as cn() merges them in the host). */
   const NATIVE_BTN_TEXTONLY_ICON =
-    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center justify-center " +
+    "inline-flex cursor-pointer touch-manipulation appearance-none items-center justify-center " +
     "gap-2 rounded-md border-none font-inter text-sm font-medium whitespace-nowrap transition-colors " +
     "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none " +
     "disabled:opacity-50 bg-transparent text-foreground hover:bg-accent size-5 p-0";
@@ -2644,26 +2646,52 @@
     await load();
   }
 
+  /* Native node library (NodeLibrarySidebarTab.vue + TreeExplorerV2Node.vue):
+     SearchInput + SidebarTopArea in the SidebarTabTemplate #header slot, body
+     = flex column > scrollbar-custom scroller > tabpanel > section h3 +
+     ul[role=tree] with treeItemClass leaf rows (icon + truncating label).
+     This drawer is the canvas node palette, so it keeps its own groups and
+     lucide glyphs while following the native tree layout and keyboard model. */
   function renderNodeLibrary(container) {
     if (!isCurrent(container, "nodes")) return;
-    const panel = panelHeader(null);
-    /* One flat list, no role subheadings / row descriptions / footer hint:
-       the drawer follows the same fixed order and lucide glyphs as the
-       double-click menu (showNodePickMenu), with the same 5 / 4 divider. */
-    const ORDER = ["text", "image", "video", "audio", "omni", "lora", "cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"];
-    const list = node("div", "ic-list");
-    for (const kind of ORDER) {
-      const spec = (NS.SPECS || []).find((entry) => entry.kind === kind);
-      if (!spec) continue;
-      /* LoRA stack is its own group; mirror the double-click menu exactly. */
-      if ((kind === "lora" || kind === "cleanup_vram") && list.childElementCount) {
-        list.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
-      }
-      const button = node("button", NATIVE_TREE_ITEM + " border-0 bg-transparent text-left ic-node-item");
-      button.type = "button";
-      button.innerHTML = nodeIconHtml(spec.kind, "text-muted-foreground")
-        + `<span class="flex-1 truncate">${esc(t(spec.title))}</span>`;
-      button.addEventListener("click", () => {
+    const GROUPS = [
+      { title: "panel.nodeGroupGenerate", kinds: ["text", "image", "video", "audio", "omni"] },
+      { title: "panel.nodeGroupLora", kinds: ["lora"] },
+      { title: "panel.nodeGroupTools", kinds: ["cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"] },
+    ];
+    const allSpecs = NS.SPECS || [];
+
+    const root = node("div", "flex h-full flex-col");
+    const scroller = node("div", "scrollbar-custom min-h-0 flex-1 scrollbar-gutter-stable overscroll-none pb-2");
+    const tabpanel = node("div", "ic-node-tabpanel");
+    tabpanel.id = "ic-node-tabpanel";
+    tabpanel.setAttribute("role", "tabpanel");
+    tabpanel.setAttribute("tabindex", "0");
+    tabpanel.setAttribute("aria-label", t("shortcuts.addNode"));
+    const view = node("div", "h-full flex-1 overflow-y-auto");
+    tabpanel.appendChild(view);
+    scroller.appendChild(tabpanel);
+    root.appendChild(scroller);
+    container.replaceChildren(root);
+
+    let query = "";
+
+    function nodeRow(spec) {
+      /* TreeExplorerV2Node leaf: treeItemClass + overflow-hidden, inline
+         level-1 indent (8px), icon + span.min-w-0.flex-1.truncate. Rows are
+         focusable programmatically (tabindex=-1) like Reka's collection items.
+         .ic-canvas-item restores the build-time-only treeItemClass utilities
+         (py-(--tree-item-padding) + data-selected:bg-muted). */
+      const row = node("div", NATIVE_TREE_ITEM + " overflow-hidden ic-canvas-item ic-node-item");
+      row.setAttribute("role", "treeitem");
+      row.setAttribute("aria-level", "1");
+      row.setAttribute("aria-selected", "false");
+      row.dataset.indent = "1";
+      row.tabIndex = -1;
+      row.style.paddingLeft = "8px";
+      row.innerHTML = nodeIconHtml(spec.kind, "text-muted-foreground")
+        + `<span class="min-w-0 flex-1 truncate">${esc(t(spec.title))}</span>`;
+      row.addEventListener("click", () => {
         /* Same placement contract as the canvas menu: start at the last
            canvas pointer (or viewport centre), then let the user move and
            left-click to commit both the position and the group. */
@@ -2675,10 +2703,157 @@
         }
         api().addNodeByType(spec.type);
       });
-      list.appendChild(button);
+      return row;
     }
-    panel.appendChild(list);
-    container.replaceChildren(panel);
+
+    function wireTree(ul, rows) {
+      /* Reka Tree keyboard contract: Up/Down walk the items, Home/End jump
+         to the ends, Enter/Space activate. The tree owns the tab stop; rows
+         keep tabindex=-1 and receive focus programmatically, with
+         aria-selected + data-selected marking the active row. */
+      const setActive = (index) => {
+        rows.forEach((row, i) => {
+          const on = i === index;
+          row.toggleAttribute("data-selected", on);
+          row.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        const row = rows[index];
+        if (row) row.focus();
+      };
+      ul.addEventListener("focusin", (ev) => {
+        const index = rows.indexOf(ev.target.closest?.('[role="treeitem"]'));
+        if (index >= 0) setActive(index);
+      });
+      ul.addEventListener("focusout", (ev) => {
+        if (ev.relatedTarget && ul.contains(ev.relatedTarget)) return;
+        rows.forEach((row) => {
+          row.removeAttribute("data-selected");
+          row.setAttribute("aria-selected", "false");
+        });
+      });
+      ul.addEventListener("keydown", (ev) => {
+        const current = rows.indexOf(document.activeElement);
+        let next = -1;
+        if (ev.key === "ArrowDown") next = current < 0 ? 0 : Math.min(rows.length - 1, current + 1);
+        else if (ev.key === "ArrowUp") next = current < 0 ? rows.length - 1 : Math.max(0, current - 1);
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = rows.length - 1;
+        else if (ev.key === "Enter" || ev.key === " ") {
+          if (current >= 0) {
+            ev.preventDefault();
+            rows[current].click();
+          }
+          return;
+        }
+        if (next < 0 || !rows.length) return;
+        ev.preventDefault();
+        setActive(next);
+      });
+    }
+
+    function emptyState() {
+      /* NoResultsPlaceholder.vue: h-full p-8 > centered column with the
+         text-5xl glyph, title and pre-line message. */
+      const box = node("div", NATIVE_EMPTY);
+      const inner = node("div", NATIVE_EMPTY_INNER);
+      inner.append(
+        node("i", "icon-[lucide--info] mb-4 size-12 text-5xl"),
+        node("h3", NATIVE_EMPTY_TITLE, t("panel.noMatchingNodes")),
+        node("p", NATIVE_EMPTY_MSG, t("panel.noMatchingNodesHint"))
+      );
+      box.appendChild(inner);
+      return box;
+    }
+
+    function draw() {
+      view.replaceChildren();
+      const q = query.trim().toLowerCase();
+      let shown = 0;
+      for (const group of GROUPS) {
+        const specs = group.kinds
+          .map((kind) => allSpecs.find((entry) => entry.kind === kind))
+          .filter(Boolean)
+          .filter((spec) => !q
+            || t(spec.title).toLowerCase().includes(q)
+            || String(spec.kind).toLowerCase().includes(q));
+        if (!specs.length) continue;
+        shown += specs.length;
+        /* Native node library section: plain div > h3.mb-0.px-4.py-2.text-xs
+           tracking-wide uppercase + ul[role=tree].m-0.min-w-0.p-0.px-2.pb-2
+           tabindex=0. Each section is its own tree, like the native panel. */
+        const section = node("div", "");
+        section.appendChild(node(
+          "h3",
+          "mb-0 px-4 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase",
+          t(group.title)
+        ));
+        const ul = node("ul", "m-0 min-w-0 p-0 px-2 pb-2 ic-node-tree");
+        ul.setAttribute("role", "tree");
+        ul.setAttribute("tabindex", "0");
+        ul.setAttribute("dir", "ltr");
+        ul.setAttribute("data-orientation", "vertical");
+        ul.setAttribute("aria-label", t(group.title));
+        const rows = specs.map((spec) => {
+          const row = nodeRow(spec);
+          ul.appendChild(row);
+          return row;
+        });
+        wireTree(ul, rows);
+        section.appendChild(ul);
+        view.appendChild(section);
+      }
+      if (!shown) view.appendChild(emptyState());
+    }
+
+    /* SearchInput md inside SidebarTopArea (px-4 py-2), mounted in #header. */
+    const headerSlot = st().shell?.panelHeaderSlot;
+    if (headerSlot) {
+      const area = node("div", "flex items-center gap-2 px-4 py-2");
+      const cell = node("div", "min-w-0 flex-1");
+      const anchor = node("div", NATIVE_SEARCH_ANCHOR);
+      const glyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
+      const input = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
+      input.type = "text";
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-expanded", "false");
+      input.setAttribute("aria-autocomplete", "list");
+      input.setAttribute("aria-controls", "");
+      input.setAttribute("autocomplete", "off");
+      input.placeholder = t("panel.searchNodes");
+      input.setAttribute("aria-label", t("panel.searchNodesInput"));
+      const clear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-search-clear");
+      clear.type = "button";
+      clear.style.display = "none";
+      bindTip(clear, () => t("panel.clearSearch"));
+      clear.setAttribute("aria-label", t("panel.clearSearch"));
+      clear.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
+      const syncClear = () => {
+        const has = !!input.value;
+        /* .ic-search-clear is display:none in panels.css until .has-value,
+           so set the resolved display inline (clear stays inline-flex when
+           shown, matching SearchInput.vue's clear Button slot). */
+        glyph.style.display = has ? "none" : "";
+        clear.style.display = has ? "inline-flex" : "none";
+      };
+      input.addEventListener("input", () => {
+        query = input.value;
+        syncClear();
+        draw();
+      });
+      clear.addEventListener("click", () => {
+        input.value = "";
+        query = "";
+        syncClear();
+        draw();
+        input.focus();
+      });
+      anchor.append(glyph, input, clear);
+      cell.appendChild(anchor);
+      area.appendChild(cell);
+      headerSlot.replaceChildren(area);
+    }
+
+    draw();
   }
 
   async function renderCanvasList(container) {
