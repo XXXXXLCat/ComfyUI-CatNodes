@@ -1247,7 +1247,15 @@
     const pop = el("div", side
       ? "ic-tasklist ic-tasklist-side flex h-full min-h-0 w-full flex-col"
       : "ic-tasklist z-1300 pointer-events-auto absolute flex max-h-[60vh] w-[350px] min-w-[310px] flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-md");
-    if (!side) pop.style.minWidth = "310px";
+    if (!side) {
+      pop.style.minWidth = "310px";
+      /* The native z-1300 utility is not emitted by the host's UnoCSS scanner
+         for this dynamically-built class string, so the computed z-index fell
+         back to auto and Vue Flow's dot grid (z=2) painted over the queue
+         panel. Pin it inline — same pattern as the run-progress card — keeping
+         it above the canvas but below our teleported overlays. */
+      pop.style.zIndex = "1300";
+    }
     const host = side
       ? sideHost
       : (document.getElementById("infcanvas-root") || ui.stage || document.body);
@@ -1698,6 +1706,9 @@
     const pop = el("div",
       "absolute z-1300 w-auto min-w-39 max-w-full select-none overflow-y-auto " +
       "rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none");
+    /* z-1300 is not generated for dynamic class strings; without an inline
+       z-index the popup computes to auto and the dot grid paints through it. */
+    pop.style.zIndex = "1300";
     pop.setAttribute("role", "menu");
     pop.setAttribute("aria-label", t("controls.canvasMode"));
 
@@ -1802,6 +1813,9 @@
        { border: 1px solid var(--border); border-radius: 8px }. */
     const pop = el("div",
       "absolute z-1300 flex w-[250px] justify-center border-0! bg-inherit!");
+    /* z-1300 is absent from the host stylesheet for this dynamic class string;
+       pin it inline so the zoom card sits above the canvas dot grid. */
+    pop.style.zIndex = "1300";
     pop.style.right = GUTTER;
     pop.style.bottom = "calc(62px + " + GUTTER + ")";
     pop.setAttribute("data-testid", "zoom-controls-popup");
