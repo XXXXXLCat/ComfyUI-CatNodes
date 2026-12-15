@@ -1911,12 +1911,21 @@
     if (!isCurrent(container, "prompts")) return;
     /* No .ic-panel here: its hand-written padding/gap/font would override
        the native utilities below (our injected CSS comes after the host's). */
-    const panel = node("div", "ic-prompt-panel flex h-full min-h-0 flex-col gap-2 pt-2 pb-4 text-sm text-foreground");
+    const panel = node("div", "ic-prompt-panel flex h-full min-h-0 flex-col gap-2 pb-4 text-sm text-foreground");
 
-    const addBtn = node("button", NATIVE_BTN + " mx-4");
+    /* SidebarTabTemplate's #header slot in SidebarTopArea form (flex
+       items-center gap-2 px-4 py-2 > min-w-0 flex-1): native tabs keep their
+       fixed top controls above the scrolling body instead of inside it. */
+    const shell = st().shell;
+    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const headerCell = node("div", "min-w-0 flex-1");
+    const addBtn = node("button", NATIVE_BTN + " w-full");
     addBtn.type = "button";
     addBtn.textContent = t("media.addPrompt");
-    panel.appendChild(addBtn);
+    headerCell.appendChild(addBtn);
+    header.appendChild(headerCell);
+    if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
+    else panel.appendChild(header);
 
     /* The editor is created lazily and toggled, so the list stays put. */
     const editor = node("div", "mx-4 flex flex-col gap-2 hidden");
