@@ -2110,7 +2110,7 @@ var infcanvas_api_config_default = `\r
    What remains is the graph-preview canvas and the overlay masks, which have\r
    no host equivalent. */\r
 .ac-config, .ac-config * { box-sizing:border-box; }\r
-.ac-config { display:flex; height:100%; min-height:0; }\r
+.ac-config { display:grid; grid-template-columns:14rem 1fr; flex:1 1 auto; min-height:0; }\r
 /* The host sheet does NOT make [hidden] win over a utility like .flex (it lost\r
    to inline-flex on the save button and to .flex on the field mask), so the\r
    attribute is restored here for the whole dialog. */\r

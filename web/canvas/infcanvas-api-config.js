@@ -196,8 +196,7 @@ import {
   const BTN_LG_PRIMARY = BTN_LG + " bg-primary text-foreground hover:bg-primary/90";
   const BTN_ICON = BTN + " size-8 rounded-lg bg-transparent text-muted-foreground hover:bg-accent";
   /* BaseModalLayout's close button (headerPadding=symmetric): <Button size="lg"
-     class="w-10" variant="secondary">, measured at 40x40 / rounded-lg with a
-     16px `pi pi-times` glyph and a solid bg-secondary square (rgb 38,39,41). */
+     class="w-10"> with the default secondary variant and icon-[lucide--x]. */
   const BTN_CLOSE = BTN + " h-10 rounded-lg px-4 py-2 text-sm "
     + "bg-secondary text-foreground hover:bg-accent w-10";
   /* 2026-11-21：分类下拉照 infcanvas-settings.js 的语言下拉改，真值来自
@@ -358,12 +357,11 @@ import {
     body.classList.add("ac-host");
     body.classList.add("flex", "flex-col", "overflow-hidden", "p-0", "min-h-0");
 
-    const config = el("div", "ac-config");
-    const left = el("nav", "flex h-full shrink-0 flex-col overflow-hidden bg-card");
-    /* 2026-11-21 用户要求左栏与设置弹窗 / 原生 BaseModalLayout 默认一致：
-       14rem = 224px = host w-56（原为 w-60/240px）。 */
-    left.classList.add("w-56"); /* 14rem = host w-56 */
-    const right = el("section", "relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background");
+    const config = el("div", "ac-config grid min-h-0 flex-1");
+    config.style.gridTemplateColumns = "14rem 1fr";
+    /* BaseModalLayout: nav 占 14rem（bg-card），右栏 1fr（bg-background）。 */
+    const left = el("nav", "flex h-full min-h-0 flex-col overflow-hidden bg-card");
+    const right = el("section", "flex min-w-0 flex-col overflow-hidden bg-background");
     config.append(left, right);
     body.appendChild(config);
 
@@ -375,7 +373,7 @@ import {
        回到与设置弹窗一致的裸 19px sliders 图标。 */
     const brand = el("i", "icon-[lucide--sliders-horizontal]");
     brand.setAttribute("aria-hidden", "true");
-    listHead.append(brand, el("h2", "text-base font-semibold text-foreground", t("api.apiConfig")));
+    listHead.append(brand, el("h2", "text-base text-foreground", t("api.apiConfig")));
     left.appendChild(listHead);
 
     /* ---- left: upload action, directly under the "API 配置" header ----
@@ -399,7 +397,7 @@ import {
     /* ---- left: workflow list (LeftSidePanel + NavItem) ----
        ComfyUI 插件直接跑在 ComfyUI 内部，没有可填的后端地址；参考项目的
        「COMFYUI 后端地址」是 import.meta.env.DEV 才显示的调试项，上线形态省略。 */
-    D.list = el("div", "scrollbar-hide flex min-h-0 w-full flex-auto flex-col gap-2 overflow-y-auto bg-card px-3 pb-2");
+    D.list = el("div", "scrollbar-hide flex min-h-0 w-full flex-auto flex-col gap-1 overflow-y-auto bg-card px-3 pt-1 pb-4");
     left.appendChild(D.list);
 
     /* ---- right: header, BaseModalLayout #header (headerPadding=symmetric →
@@ -478,12 +476,12 @@ import {
     /* Fixed-positioned, so it is not clipped by the panel; kept inside the
        dialog so the [hidden] rule above applies. */
     config.appendChild(D.catMenu);
-    /* Host close button: 40x40, textonly, pi pi-times, last child of the header. */
+    /* BaseModalLayout 关闭按钮：同设置弹窗，size=lg + w-10 + icon-[lucide--x]。 */
     const closeBtn = el("button", BTN_CLOSE);
     closeBtn.type = "button";
     bindTip(closeBtn, () => t("settings.close"));
     closeBtn.setAttribute("aria-label", t("settings.close"));
-    const closeGlyph = el("i", "pi pi-times");
+    const closeGlyph = el("i", "icon-[lucide--x]");
     closeGlyph.setAttribute("aria-hidden", "true");
     closeBtn.appendChild(closeGlyph);
     closeBtn.addEventListener("click", () => close());
@@ -496,10 +494,9 @@ import {
     actions.append(D.catBtn, D.rename, D.favorite, D.danger, actionsSpacer);
     right.appendChild(actions);
 
-    /* ---- right: content (BaseModalLayout #content, px-6 pb-10) ----
-       pb is matched to the horizontal px (24px each) so the preview frame
-       sits with equal right/bottom breathing room instead of floating high. */
-    const content = el("main", "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6");
+    /* ---- right: content (BaseModalLayout #content, default padding) ----
+       px-6 pt-0 pb-10 + scrollbar-custom, matching the settings dialog. */
+    const content = el("main", "flex scrollbar-custom min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pt-0 pb-10");
     right.appendChild(content);
 
     /* Graph preview on the left, exposed-parameter order panel on the right. */
@@ -638,7 +635,7 @@ import {
        the same Button recipes, so it reads as one more host dialog. */
     D.nfMask = el("div", "absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-6");
     D.nfMask.hidden = true;
-    D.nfCard = el("div", "flex max-h-full max-w-full flex-col overflow-hidden rounded-xl border bg-background shadow-lg");
+    D.nfCard = el("div", "flex max-h-full max-w-full flex-col overflow-hidden rounded-2xl border bg-background shadow-lg");
     /* w-[520px] is an arbitrary value the host never emits, so it is not in the
        prebuilt sheet; the width is set inline instead. */
     D.nfCard.style.width = "520px";
@@ -2489,7 +2486,7 @@ import {
        what this rewrite is getting rid of. */
     const mask = el("div", "fixed inset-0 flex items-center justify-center bg-black/70 p-6");
     mask.style.zIndex = "9999";
-    const panel = el("div", "relative flex h-[80vh] w-[90vw] max-w-[1400px] flex-col overflow-hidden rounded-xl border bg-background shadow-lg");
+    const panel = el("div", "relative flex h-[80vh] w-[90vw] max-w-[1400px] flex-col overflow-hidden rounded-2xl border bg-background shadow-lg");
     /* 同设置弹窗：原生对话框挂 body 继承 Inter, Arial, sans-serif；本弹窗挂
        #infcanvas-root，root 的 var(--font-inter,...) 命中宿主无-Arial 定义 →
        丢 Arial。显式写回原生真值覆盖继承，不改挂载层级。 */

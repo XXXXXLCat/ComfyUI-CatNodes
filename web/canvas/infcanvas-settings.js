@@ -34,31 +34,34 @@
   };
 
   /* ---- 原生 class 常量：逐字抄自宿主前端（见 sourcemap）---- */
-  /* buttonVariants() base + size md / lg（api-config.js 已验证的同款串）。 */
+  /* buttonVariants() base（packages/design-system/src/button.variants.ts）。 */
   const BTN = "relative inline-flex cursor-pointer touch-manipulation appearance-none "
-    + "items-center justify-center gap-2 border-none font-inter font-medium "
+    + "items-center justify-center gap-2 rounded-md border-none font-inter text-sm font-medium "
     + "whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring "
-    + "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50";
-  /* BaseModalLayout 关闭按钮真值（实测 40×40 / rounded-lg / bg-secondary 实心
-     方块 / pi pi-times 16px）：variant=secondary(默认) + size=lg + w-10。 */
+    + "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 "
+    + "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4";
+  /* BaseModalLayout 关闭按钮：variant=secondary（默认）+ size=lg + class w-10，
+     默认图标 icon-[lucide--x]。 */
   const BTN_CLOSE = BTN + " h-10 rounded-lg px-4 py-2 text-sm "
     + "bg-secondary text-foreground hover:bg-accent w-10";
-  /* SearchInput.vue md（searchInput.variants.ts base + size.md）。 */
-  const SEARCH_ANCHOR = "relative flex w-full cursor-text items-center rounded-lg "
+  /* SearchInput.vue md（searchInput.variants.ts base + size.md）+ SettingDialog
+     传入的 `rounded-lg ring-1 ring-border/50`。 */
+  const SEARCH_ANCHOR = "relative flex w-full cursor-text items-center rounded-lg ring-1 ring-border/50 "
     + "bg-secondary text-foreground focus-within:ring-1 focus-within:ring-ring h-8 px-2 py-1.5";
-  /* sizeConfig.md: icon size-4 / iconPos left-2.5 / inputPl pl-8 / inputText text-xs。
+  /* sizeConfig.md: icon size-4 / iconPos left-3 / inputPl pl-7 / inputText text-xs
+     / clearPos left-2.5。
      注意 icon 与 clear 互斥：有输入时左侧放大镜换成 X 按钮，不是右侧另放一个。 */
-  const SEARCH_ICON = "pointer-events-none absolute left-2.5 size-4 icon-[lucide--search]";
-  const SEARCH_ICON_POS = "absolute left-2.5";
-  const SEARCH_INPUT = "size-full border-none bg-transparent outline-none pl-8 text-xs";
-  /* Button variant=textonly + size=icon-sm（size-5 p-0）落成清除按钮。
+  const SEARCH_ICON = "pointer-events-none absolute left-3 size-4 icon-[lucide--search]";
+  const SEARCH_ICON_POS = "absolute left-3";
+  const SEARCH_INPUT = "size-full border-none bg-transparent outline-none pl-7 text-xs";
+  /* Button variant=textonly + size=icon-sm（size-5 p-0）+ clearPos left-2.5。
      刻意不用 BTN 常量：其 base 带 `relative`，会压掉这里的 `absolute`。 */
-  const BTN_ICON_SM = "absolute inline-flex cursor-pointer touch-manipulation appearance-none "
+  const BTN_ICON_SM = "absolute left-2.5 inline-flex cursor-pointer touch-manipulation appearance-none "
     + "items-center justify-center border-none rounded-md bg-transparent text-foreground "
     + "font-inter text-sm font-medium transition-colors hover:bg-accent "
     + "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none size-5 p-0";
   /* NavItem.vue（active → bg-muted，否则 hover:bg-accent）。 */
-  const NAV_ITEM = "flex cursor-pointer items-center-safe gap-2 rounded-md px-4 py-3 "
+  const NAV_ITEM = "flex cursor-pointer items-center-safe gap-2 rounded-md p-3 "
     + "text-sm text-foreground transition-colors select-none";
   /* 设置项 name-prefix 图标（Comfy.Locale 的 pi pi-language）：原生是 Tag
      severity=primary，实测 30x22 / rounded-md px-2 py-1 / text-sm font-bold /
@@ -84,7 +87,7 @@
     + "text-foreground transition-all duration-200 ease-in-out outline-none "
     + "select-none hover:bg-accent focus-within:border-border "
     + "data-[state=open]:border-border";
-  const SELECT_DROPDOWN = "flex shrink-0 cursor-pointer items-center justify-center pl-3";
+  const SELECT_DROPDOWN = "flex shrink-0 cursor-pointer items-center justify-center pl-3 [&_i]:size-5";
   /* SingleSelect.vue → SelectPortal/SelectContent（selectContentClass + 原生
      min-w-(--reka-select-trigger-width)）：popper sideOffset=8 / align=start，
      z-overlay + rounded-lg p-2 bg-background border shadow-md，条目 layout=single。
@@ -100,14 +103,11 @@
     + "relative w-full justify-between gap-3 rounded-sm py-3 text-sm select-none "
     + "focus:bg-accent data-[state=checked]:bg-muted data-[state=checked]:hover:bg-muted";
   const SELECT_ITEM_CHECK = "flex shrink-0 items-center justify-center";
-  /* NavIcon.vue：尺寸来自 text-sm(14px)，不是 size-3.5。 */
-  const NAV_ICON = "shrink-0 text-sm text-foreground";
-  /* NavTitle.vue：外层 div 承担 px-3/pt-5 与排布，h3 只负责字号字重。 */
+  /* NavIcon.vue：size-4 shrink-0 text-foreground。 */
+  const NAV_ICON = "size-4 shrink-0 text-foreground";
+  /* NavTitle.vue：外层 div 承担 px-3/pt-5 与排布，h3 自带 m-0。 */
   const NAV_TITLE_WRAP = "m-0 flex items-center justify-between px-3 py-0 pt-5";
-  /* NavTitle.vue 的 h3。真机实测（未进画布打开原生 SettingDialog）：原生 h3
-     保留浏览器默认样式——12px/700 + margin 12px 上下，故外层 wrap 高 60px。
-     画布内 DOM 环境与原生一致，**不要**再补 m-0 / font-normal。 */
-  const NAV_TITLE = "text-xs font-bold text-muted-foreground uppercase";
+  const NAV_TITLE = "m-0 text-xs font-bold text-muted-foreground uppercase";
 
   /* 读的是内存缓存、写的是 per-user prefs.json，键名不变。 */
   const readVal = (id, def) => (NS.prefs ? NS.prefs.get(id, def) : def);
@@ -233,7 +233,7 @@
     btn.setAttribute("aria-label", t(item.label));
     btn.dataset.state = on ? "checked" : "unchecked";
     const track = el("span", "pointer-events-none inline-flex h-5 w-9 items-center rounded-full "
-      + "border border-transparent bg-border px-0.5 transition-colors group-data-[state=checked]:bg-primary");
+      + "border border-transparent bg-border px-0.5 transition-colors group-data-[state=checked]:bg-foreground");
     const knob = el("span", "pointer-events-none block size-4 rounded-full bg-background shadow-sm "
       + "transition-transform data-[state=checked]:translate-x-3.5 data-[state=unchecked]:translate-x-0");
     knob.dataset.state = on ? "checked" : "unchecked";
@@ -262,9 +262,10 @@
     const fallback = item.def ?? 3;
     const clamp = (value) => Math.max(min, Math.min(max, value));
     const wrap = el("div", "flex h-10 w-32 items-center rounded-lg bg-secondary "
-      + "text-foreground focus-within:ring-1 focus-within:ring-ring hover:bg-accent");
+      + "text-foreground focus-within:ring-1 focus-within:ring-ring hover:bg-accent "
+      + "data-disabled:pointer-events-none data-disabled:opacity-50");
     const input = el("input", "min-w-0 flex-1 border-none bg-transparent text-center "
-      + "text-base text-foreground outline-none focus-visible:outline-none");
+      + "text-base outline-none focus-visible:outline-none");
     /* 原生 NumberFieldInput 用的是 text，不是 number（避免浏览器自带步进箭头）。 */
     input.type = "text";
     input.inputMode = "numeric";
@@ -286,7 +287,8 @@
       const btn = el("button", "flex h-full w-6 shrink-0 cursor-pointer items-center "
         + "justify-center border-none bg-transparent text-muted-foreground "
         + "hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring "
-        + "focus-visible:outline-none focus-visible:ring-inset " + radius);
+        + "focus-visible:outline-none focus-visible:ring-inset "
+        + "disabled:pointer-events-none disabled:opacity-30 " + radius);
       btn.type = "button";
       btn.setAttribute("aria-label", t(label));
       btn.appendChild(el("i", "icon-[lucide--" + icon + "] size-4"));
@@ -480,7 +482,7 @@
       const inner = el("div", "flex flex-col items-center text-center");
       inner.style.background = "var(--surface-ground, transparent)";
       inner.append(
-        el("i", "pi pi-search mb-4 text-5xl"),
+        el("i", "icon-[lucide--search] mb-4 size-12 text-5xl"),
         /* 原生 NoResultsPlaceholder 的 h3/p 没有尺寸 class，保留浏览器默认
            （h3 = 1.17em/700 + 默认 margin）——与原生一致，勿补 m-0。 */
         el("h3", "mb-2 text-foreground", t("settings.noMatchingSettingsFound")),
@@ -583,7 +585,7 @@
     mask.appendChild(panel);
 
     /* grid size-full; gridTemplateColumns = 14rem 1fr (leftPanelWidth 默认). */
-    const grid = el("div", "grid size-full");
+    const grid = el("div", "grid size-full transition-[grid-template-columns] duration-300 ease-out");
     grid.style.gridTemplateColumns = "14rem 1fr";
     panel.appendChild(grid);
 
@@ -638,7 +640,7 @@
     searchWrap.appendChild(search);
     left.appendChild(searchWrap);
 
-    const nav = el("div", "scrollbar-hide flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4");
+    const nav = el("div", "scrollbar-hide flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1 pb-4");
     left.appendChild(nav);
 
     /* ---- 右栏 ---- */
@@ -652,7 +654,7 @@
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", t("settings.close"));
     bindTip(closeBtn, () => t("settings.close"));
-    closeBtn.appendChild(el("i", "pi pi-times"));
+    closeBtn.appendChild(el("i", "icon-[lucide--x]"));
     closeBtn.addEventListener("click", (event) => { event.stopPropagation(); close(); });
     head.appendChild(closeBtn);
     right.appendChild(head);
