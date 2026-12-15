@@ -1927,6 +1927,23 @@
     if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
     else panel.appendChild(header);
 
+    /* SidebarTabTemplate's #tool-buttons slot — same native hover-only wrapper
+       the LoRA and 资产 panels use for refresh (revealed on sidebar hover or
+       focus-within). No backend cache: load() re-reads prompts.json each call. */
+    const refresh = shell?.panelToolSlot
+      ? node("button", NATIVE_BTN_MUTED_ICON + " ic-prompt-refresh")
+      : null;
+    if (refresh) {
+      refresh.type = "button";
+      refresh.setAttribute("data-variant", "muted-textonly");
+      bindTip(refresh, () => t("panel.refreshPromptList"), "bottom");
+      refresh.setAttribute("aria-label", t("panel.refreshPromptList"));
+      refresh.innerHTML = '<i aria-hidden="true" class="icon-[lucide--refresh-cw]"></i>';
+      refresh.addEventListener("click", () => { if (!refresh.disabled) load(); });
+      shell.panelToolSlot.hidden = false;
+      shell.panelToolSlot.replaceChildren(refresh);
+    }
+
     /* The editor is created lazily and toggled, so the list stays put. */
     const editor = node("div", "mx-4 flex flex-col gap-2 hidden");
     const titleInput = node("input", NATIVE_INPUT + " ic-prompt-title");
@@ -1995,13 +2012,28 @@
 
     const load = async () => {
       if (!isCurrent(container, "prompts")) return;
+      if (refresh) {
+        refresh.disabled = true;
+        refresh.setAttribute("aria-busy", "true");
+        refresh.querySelector("i")?.classList.add("animate-spin");
+      }
       let items = [];
       try {
         const data = await api().listPrompts();
         items = Array.isArray(data?.items) ? data.items : [];
       } catch (error) {
+        if (refresh) {
+          refresh.disabled = false;
+          refresh.removeAttribute("aria-busy");
+          refresh.querySelector("i")?.classList.remove("animate-spin");
+        }
         list.replaceChildren(promptPlaceholder(t("media.couldNotLoadPrompts"), "exclamation-triangle"));
         return;
+      }
+      if (refresh) {
+        refresh.disabled = false;
+        refresh.removeAttribute("aria-busy");
+        refresh.querySelector("i")?.classList.remove("animate-spin");
       }
       if (!isCurrent(container, "prompts")) return;
       if (!items.length) {
