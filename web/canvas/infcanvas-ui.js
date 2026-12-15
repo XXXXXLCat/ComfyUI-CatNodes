@@ -696,7 +696,7 @@
     /* Shortcuts: 1:1 against ComfyUI's SidebarShortcutsToggleButton. */
     const shortcutsItem = {
       key: "shortcuts", icon: "icon-[lucide--keyboard]",
-      label: "shortcuts.title", tip: () => t("shortcuts.keyboardShortcuts"),
+      label: "shortcuts.shortcuts", tip: () => t("shortcuts.keyboardShortcuts"),
     };
     const shortcutsButton = makeSideButton(shortcutsItem);
     shortcutsButton.addEventListener("click", (event) => {

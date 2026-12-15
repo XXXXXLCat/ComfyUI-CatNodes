@@ -534,162 +534,58 @@ img.ic-lora-thumb-img { transition: transform 0.3s ease; }\r
 `;
 
 // ../../web/canvas/css/infcanvas-console.css
-var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel (infcanvas-console.js) -------\r
-   Mirrors the native BottomPanel -> LogsTerminal/xterm. Native geometry comes\r
-   from LiteGraphCanvasSplitterOverlay.vue: the bottom panel is a card inside\r
-   the graph's vertical splitter with rounded-lg / border / bg-background, and\r
-   the surrounding SplitterGroup carries ml-/mr-/mb-(--comfy-canvas-gutter)\r
-   where --comfy-canvas-gutter = calc(var(--spacing) * 2) = 8px (spacing .25rem).\r
-   So the native panel is a rounded, fully-bordered card floating 8px off the\r
-   left/right/bottom edges of the graph area \u2014 NOT a borderless edge-hugging\r
-   bar. Reproduce that exact geometry here (border color = --border full, no\r
-   shadow \u2014 the native card relies on its hairline border, not a drop shadow). */\r
-#infcanvas-console {\r
-  position: absolute;\r
-  left: calc(var(--ic-sidebar-width, 56px) + 8px); right: 8px; bottom: 8px;\r
-  z-index: var(--ic-z-console, 900); display: none; flex-direction: column; overflow: hidden;\r
-  height: 50vh; min-height: 120px; max-height: 70%;\r
-  background: var(--background, #171718);\r
-  border: 1px solid var(--border, #494a50);\r
-  border-radius: 8px;\r
-  color: var(--ic-text, #ffffff);\r
-  font-family: inherit;\r
-}\r
-#infcanvas-console.is-open { display: flex; }\r
-/* Native vertical SplitterResizeHandle (LiteGraphCanvasSplitterOverlay):\r
-   relative / z-10 / flex / w-px / shrink-0 / bg-border, plus vertical\r
-   h-px w-full, a 4px hit area (after:h-1), hover/drag bg-primary, and the\r
-   overlay's translate-y-1 rounded-t-lg. It sits on the panel's top edge;\r
-   dragging it up grows the console (see onResizeMove in console.js). */\r
-.ic-console-resize-handle {\r
-  position: absolute; z-index: 10; top: 0; left: 0; right: 0;\r
-  height: 2px; flex: 0 0 auto;\r
-  background: var(--border, #494a50);\r
-  border-radius: 8px 8px 0 0;\r
-  cursor: ns-resize; touch-action: none;\r
-  transition: background-color .12s;\r
-}\r
-/* Hit area grows downward (the panel is overflow:hidden, so an upward\r
-   pseudo-element would be clipped). */\r
-.ic-console-resize-handle::after {\r
-  content: ""; position: absolute; left: 0; right: 0; top: 0;\r
-  height: 8px;\r
-}\r
-.ic-console-resize-handle:hover,\r
-.ic-console-resize-handle.is-dragging { background: var(--primary, #0b8ce9); }\r
-.ic-console-resize-handle:focus-visible { outline: 1px solid var(--ring, var(--primary, #0b8ce9)); }\r
-/* The side panel is an overlay (has-panel on #infcanvas-root) that covers the\r
-   stage's left edge; shift the console right by the live panel width so it is\r
-   never hidden under the drawer. Both vars live on the root, inherited here. */\r
-#infcanvas-root.has-panel #infcanvas-console {\r
-  left: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px);\r
-}\r
-/* ---- BottomPanel.vue / TabsList variant="panel" -------------------------\r
-   Native classes: TabsList panel = border-b border-solid bg-transparent py-2;\r
-   TabsTrigger panel = h-8 ... rounded-lg px-2.5 text-sm text-muted-foreground\r
-   data-[state=active]:bg-secondary data-[state=active]:text-foreground, plus\r
-   panel m-1 mx-2 p-3. So the tab is a padded secondary pill with 8px side /\r
-   4px vertical margins on a transparent, bottom-bordered strip (~60px tall). */\r
-.ic-console-bar {\r
-  display: flex; align-items: center; justify-content: space-between;\r
-  flex: 0 0 auto; padding: 8px 0; gap: 8px;\r
-  border-bottom: 1px solid var(--border, #494a50);\r
-  background: transparent;\r
-}\r
-.ic-console-tabs-container { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }\r
-/* TabsTrigger variant="panel": h-8 rounded-lg px-2.5 text-sm text-muted-foreground\r
-   + panel m-1 mx-2 p-3, active gets bg-secondary + text-foreground. A LONE tab\r
-   (the terminal/LOGS panel) is forced pointer-events-none + transparent + muted\r
-   by BottomPanel.vue's bottomPanelTabs.length === 1 branch \u2014 no active pill. */\r
-/* Console tabs use the host TabsTrigger variant=panel classes (rendered\r
-   in infcanvas-console.js); .ic-console-tab is only a query hook. */\r
-/* Right-side close button: Button variant="muted-textonly" size="sm"\r
-   = bg-transparent text-muted-foreground hover:bg-accent + h-6 px-2 py-1\r
-   rounded-sm text-xs. */\r
-.ic-console-ops { display: flex; align-items: center; gap: 8px; padding-right: 8px; }\r
-/* ---- BaseTerminal.vue ---------------------------------------------------\r
-   root = relative size-full overflow-hidden bg-neutral-900; inner = size-full\r
-   p-2 with xterm host; copy = absolute top-2 right-8, Button secondary/sm,\r
-   hidden until root hover (useElementHover). xterm default: monospace 14px,\r
-   foreground #ffffff on the neutral-900 screen. */\r
-.ic-console-terminal { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--color-neutral-900); }\r
-.ic-console-terminal-inner { height: 100%; padding: 8px; }\r
-.ic-console-screen {\r
-  height: 100%; min-height: 0; overflow: auto;\r
-  color:var(--foreground, #ffffff);\r
-  font-family: var(--font-mono, "DejaVu Sans Mono", Menlo, Consolas, "Liberation Mono", monospace);\r
-  font-size:var(--text-sm, 14px); line-height: 1.2;\r
-  white-space: pre; overflow-wrap: normal;\r
-  scrollbar-width: thin;\r
-  scrollbar-color: var(--muted, #3c3d42) transparent;\r
-}\r
-.ic-console-copy {\r
-  position: absolute; top: 8px; right: 32px;\r
-  opacity: 0; pointer-events: none; transition: opacity .15s;\r
-}\r
-.ic-console-terminal.is-hovered .ic-console-copy { opacity: 1; pointer-events: auto; }\r
-.ic-console-screen::-webkit-scrollbar { width: 10px; height: 10px; }\r
-.ic-console-screen::-webkit-scrollbar-track { background: transparent; }\r
-.ic-console-screen::-webkit-scrollbar-thumb {\r
-  background: var(--muted, #3c3d42); background-clip: padding-box;\r
-  border: 2px solid transparent; border-radius: 9999px;\r
-}\r
-/* ---- Shortcuts panel: EssentialsPanel / ViewControlsPanel ----------------\r
-   Both mount ShortcutsList.vue: outer flex justify-center, grid w-[90%] with\r
-   3 columns (gap-4 / md:gap-24), each subcategory a column. Subcategory title\r
-   = mb-4 text-xs font-bold tracking-wide uppercase text-muted-foreground.\r
-   Shortcut row = py-2 flex items-center justify-between; name = text-sm\r
-   font-medium; each key badge = min-w-6 rounded-sm bg-muted px-2 py-1\r
-   text-center font-mono text-xs. The panel root (p-4 + scroll) mirrors\r
-   EssentialsPanel.vue's flex h-full flex-col p-4 > min-h-0 flex-1 overflow-auto. */\r
-.ic-console-shortcuts {\r
-  display: none; flex: 1 1 auto; min-height: 0;\r
-  padding: 16px; overflow: auto;\r
-  background: var(--background, #171718);\r
-}\r
-.ic-shortcuts-pane { height: 100%; }\r
-.ic-shortcuts-list { display: flex; justify-content: center; }\r
-.ic-shortcuts-columns {\r
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));\r
-  gap: 16px 96px; width: 90%; height: 100%;\r
-}\r
-.ic-shortcuts-group { display: flex; flex-direction: column; min-width: 0; }\r
-.ic-shortcuts-subtitle {\r
-  display: block; margin-bottom: 16px;\r
-  color: var(--muted-foreground, #8a8a8a);\r
-  font-family: var(--font-inter, Inter, sans-serif);\r
-  font-size: var(--text-xs, 12px); font-weight: var(--font-weight-bold, 700);\r
-  letter-spacing: var(--tracking-wide, 0.025em); line-height: 1.2;\r
-  text-transform: uppercase;\r
-}\r
-.ic-shortcuts-items { display: flex; flex-direction: column; gap: 4px; }\r
-.ic-shortcut-item {\r
-  display: flex; align-items: center; justify-content: space-between;\r
-  gap: 8px; padding: 8px 0; border-radius: 4px;\r
-  transition: background-color .2s;\r
-}\r
-.ic-shortcut-name {\r
-  flex: 1 1 auto; min-width: 0; padding-right: 16px;\r
-  color: var(--foreground, #ffffff);\r
-  font-family: var(--font-inter, Inter, sans-serif);\r
-  font-size: var(--text-sm, 14px); font-weight: var(--font-weight-medium, 500);\r
-  line-height: 1.3;\r
-}\r
-.ic-keybinding-combo { display: flex; flex: 0 0 auto; gap: 4px; }\r
-.ic-key-badge {\r
-  display: inline-flex; align-items: center; justify-content: center;\r
-  min-width: 24px; padding: 4px 8px;\r
-  border-radius: 4px; background: var(--muted, #3c3d42);\r
-  color: var(--muted-foreground, #8a8a8a);\r
-  font-family: var(--font-mono, monospace);\r
-  font-size: var(--text-xs, 12px); line-height: 1; text-align: center;\r
-}\r
-/* The bottom-right floating controls (mouse/zoom/minimap/grid row) is pinned\r
-   with the Tailwind bottom-0 utility. Ride it above the open console too,\r
-   using the same --ic-console-h the console publishes on #infcanvas-body.\r
-   ID selector wins over the single-class utility regardless of sheet order. */\r
-#infcanvas-controls {\r
-  bottom: var(--ic-console-h, 0px);\r
+var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel (infcanvas-console.js) -------
+   Mirrors native BottomPanel -> LogsTerminal/xterm inside the canvas. Panel
+   chrome (card, TabsList/TabsTrigger, BaseTerminal, copy/close buttons,
+   EssentialsPanel/ShortcutsList grid) is built in infcanvas-console.js with
+   the host's own utility class strings, so this sheet keeps only the overlay
+   geometry: docked position/size, absolute splitter-handle placement, the
+   xterm-replacing log viewport and the floating controls clearance. */
+#infcanvas-console {
+  position: absolute;
+  left: calc(var(--ic-sidebar-width, 56px) + 8px); right: 8px; bottom: 8px;
+  z-index: var(--ic-z-console, 900);
+  display: none; flex-direction: column; overflow: hidden;
+  height: 50vh; min-height: 120px; max-height: 70%;
+}
+#infcanvas-console.is-open { display: flex; }
+/* SplitterResizeHandle classes sit on the element (bg-border hairline,
+   hover/data-[state=drag] bg-primary, native ::after hit area). Only the
+   absolute overlay placement and interaction cursors stay local. */
+.ic-console-resize-handle {
+  position: absolute; top: 0; left: 0; right: 0;
+  cursor: ns-resize; touch-action: none;
+}
+/* Side panel overlay (has-panel on #infcanvas-root) covers the stage's left
+   edge; shift the console right by the live panel width so it is never hidden
+   under the drawer. */
+#infcanvas-root.has-panel #infcanvas-console {
+  left: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px);
+}
+/* Log viewport replaces xterm's canvas: xterm default monospace 14px,
+   foreground #ffffff on the neutral-900 terminal surface, 1.2 line-height,
+   preformatted ANSI lines and the native thin scrollbar tokens. */
+.ic-console-screen {
+  min-height: 0; overflow: auto;
+  color: var(--foreground, #ffffff);
+  font-family: var(--font-mono, "DejaVu Sans Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--text-sm, 14px); line-height: 1.2;
+  white-space: pre; overflow-wrap: normal;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted, #3c3d42) transparent;
+}
+.ic-console-screen::-webkit-scrollbar { width: 10px; height: 10px; }
+.ic-console-screen::-webkit-scrollbar-track { background: transparent; }
+.ic-console-screen::-webkit-scrollbar-thumb {
+  background: var(--muted, #3c3d42); background-clip: padding-box;
+  border: 2px solid transparent; border-radius: 9999px;
+}
+/* The bottom-right floating controls (mouse/zoom/minimap/grid row) is pinned
+   with the Tailwind bottom-0 utility. Ride it above the open console too,
+   using the same --ic-console-h the console publishes on #infcanvas-body.
+   ID selector wins over the single-class utility regardless of sheet order. */
+#infcanvas-controls {
+  bottom: var(--ic-console-h, 0px);
 }`;
 
 // ../../web/canvas/css/infcanvas-vueflow.css
