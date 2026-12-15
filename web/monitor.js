@@ -415,14 +415,6 @@ function mkBarButton(top, bottom, tipGetter, palette) {
     return { button, line1, line2 };
 }
 
-function mkSeparator() {
-    const separator = mk("div");
-    separator.style.cssText =
-        "width:1px;height:20px;flex:0 0 auto;margin:0 3px;" +
-        "background:color-mix(in srgb, var(--border, #494a50) 50%, transparent);";
-    return separator;
-}
-
 function refreshLabels() {
     const lang = langCode();
     if (lang === lastLang) return;
@@ -436,12 +428,14 @@ function build() {
     document.getElementById(ROOT_ID)?.remove();
     root = mk("div");
     root.id = ROOT_ID;
+    // gap:8px mirrors the native menu bar's gap-2 (0.5rem) spacing.
     root.style.cssText =
-        "display:flex;flex-direction:row;gap:4px;flex-wrap:wrap;align-items:center;" +
+        "display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:center;" +
         "user-select:none;cursor:default;";
 
     // Canvas entry (logo) and its import button sit together on the left,
-    // matching the reference layout; a divider separates them from cleanup.
+    // matching the reference layout. Spacing alone separates the three icons
+    // and the metrics, as in the native menu bar (no custom dividers).
     root.append(mkCanvasButton());
 
     /* Import-to-canvas: inline square-arrow-down-left-enter icon at native
@@ -457,7 +451,6 @@ function build() {
     importParts.button.id = "catnodes-import-canvas-entry";
     importParts.button.addEventListener("click", () => importWorkflowWithWait());
     root.append(importParts.button);
-    root.append(mkSeparator());
 
     // Single combined cleanup button: an inline brush-cleaning icon at native
     // size-4 on a square size-8 button, replacing the old "ALL / Cleanup" text.
@@ -471,7 +464,6 @@ function build() {
     cleanupParts.button.dataset.catnodesCleanup = "all";
     cleanupParts.button.addEventListener("click", () => queueCleanup("all", cleanupParts.button));
     root.append(cleanupParts.button);
-    root.append(mkSeparator());
 
     const statusGroup = mkStatusGroup();
     segs.cpu = mkSeg("cpu", "CPU", COLORS.cpu);
