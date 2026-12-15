@@ -2439,7 +2439,7 @@
     openTaskList(NS.genProgress?.snapshot?.() || [], { side: true, host });
   }
   NS.controls = {
-    mount, unmount, tick, fitView, toggleMinimap,
+    mount, unmount, tick, fitView, toggleMinimap, syncMapButton,
     snapEnabled, setSnapEnabled, syncSnapButton, repaintLocale,
     renderJobHistoryPanel, closeTaskList,
   };
