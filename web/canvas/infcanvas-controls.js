@@ -1254,14 +1254,26 @@
       sel.className = BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_MD_TAB;
       other.className = BTN_BASE + " " + BTN_VARIANT_MUTED_TEXT + " " + BTN_SIZE_MD_TAB;
     }
-    const day = el("div", "px-3 pb-2 text-xs leading-none text-muted-foreground");
-    day.textContent = t("core.today");
-    body.appendChild(day);
     if (!tasks.length) {
-      const empty = el("div", "px-3 py-6 text-center text-xs text-muted-foreground");
-      empty.textContent = t("core.noTasks");
-      body.appendChild(empty);
+      /* NoResultsPlaceholder.vue without icon/button: h-full p-8 wrapping a
+         centered flex column on --surface-ground, with h3 title + p message.
+         JobAssetsList renders group headers only when rows exist, so the
+         "Today" label is skipped for the empty state. */
+      const wrap = el("div", "h-full p-8");
+      const inner = el("div",
+        "flex flex-col items-center bg-(--surface-ground) text-center");
+      const title = el("h3", "mb-2 text-foreground");
+      title.textContent = t("core.noTasks");
+      const message = el("p",
+        "mb-4 text-center whitespace-pre-line text-xs text-muted-foreground");
+      message.textContent = t("core.noTasksMessage");
+      inner.append(title, message);
+      wrap.appendChild(inner);
+      body.appendChild(wrap);
     } else {
+      const day = el("div", "px-3 pb-2 text-xs leading-none text-muted-foreground");
+      day.textContent = t("core.today");
+      body.appendChild(day);
       for (const job of tasks) body.appendChild(taskRow(job));
     }
   }
