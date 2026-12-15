@@ -1809,7 +1809,7 @@
     else if (key === "lora") renderLoraLibrary(shell.panelBody);
     else if (key === "prompts") renderPrompts(shell.panelBody);
     else if (key === "canvases") renderCanvasList(shell.panelBody);
-    else if (key === "job-history") NS.controls?.renderJobHistoryPanel?.(shell.panelBody);
+    else if (key === "job-history") NS.controls?.renderJobHistoryPanel?.(shell.panelBody, { headerSlot: shell.panelHeaderSlot, toolSlot: shell.panelToolSlot });
   }
 
   /* Repaint every native-DOM string in the shell when language changes.
