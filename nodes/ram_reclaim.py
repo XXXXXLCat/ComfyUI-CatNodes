@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Reclaim RAM 🐈‍⬛ — own ComfyUI cache by default, optional system file-cache reset."""
+"""Reclaim RAM 🐈‍⬛ — single switch for the full physical-RAM cleanup pass."""
 
 import time
 
@@ -7,21 +7,14 @@ from comfy_api.latest import io
 
 from ..resources import reclaim_ram
 
-try:
-    from server import PromptServer
-except Exception:  # pragma: no cover - only when imported outside ComfyUI
-    PromptServer = None
-
 
 class CatRAMReclaim(io.ComfyNode):
-    """Clear ComfyUI's own caches, or reset the Windows system file cache.
+    """Run the complete RAM reclamation sequence when the switch is on.
 
-    By default the node sets the same queue flags as ComfyUI's ``/free``
-    endpoint with ``free_memory=true`` and ``unload_models=false``, so the
-    executor resets its caches after the current prompt while models stay
-    loaded. With ``clean_file_cache=True`` it instead resets the system-wide
-    file cache through the Windows API (one pass). The node re-runs on every
-    queue so the cleanup is never skipped by caching.
+    One boolean controls everything: file-cache reset, accessible process
+    working-set trimming, ComfyUI's own working-set shrink, and three passes
+    with a one-second gap. No granular controls are exposed in the UI. The
+    node re-runs on every queue so the cleanup is never skipped by caching.
     """
 
     @classmethod
@@ -31,25 +24,25 @@ class CatRAMReclaim(io.ComfyNode):
             display_name="Reclaim RAM 🐈‍⬛",
             category="🐈‍⬛CatNodes/Memory",
             description=(
-                "By default, clear ComfyUI's execution cache after the current prompt "
-                "finishes, leaving models loaded. Enable Clean file cache to reset the "
-                "Windows system file cache instead (single pass, system-wide; requires "
-                "privileges and may silently do nothing without them). The node re-runs "
-                "on every queue so the cleanup is never skipped by caching. An optional "
-                "input is passed through unchanged; details are written to the ComfyUI log."
+                "Extreme RAM cleanup: reset the system file cache, trim accessible "
+                "process working sets, shrink ComfyUI's own working set, and repeat "
+                "for three passes. The single switch is on by default. Trimming "
+                "other processes can briefly slow the whole system and needs "
+                "elevated privileges for some processes. The node re-runs on every "
+                "queue so cleanup is never skipped by caching. An optional input is "
+                "passed through unchanged; details are written to the ComfyUI log."
             ),
             is_output_node=True,
             not_idempotent=True,
             inputs=[
                 io.Boolean.Input(
-                    "clean_file_cache",
-                    default=False,
+                    "extreme_cleanup",
+                    default=True,
                     optional=True,
-                    display_name="Clean file cache",
+                    display_name="Extreme RAM cleanup",
                     tooltip=(
-                        "Off (default): clear ComfyUI's execution cache. On: reset the "
-                        "Windows system file cache (system-wide; Windows only, requires "
-                        "privileges)."
+                        "On (default): full cleanup, three passes. Off: no cleanup; "
+                        "the optional input is passed through unchanged."
                     ),
                 ),
                 io.AnyType.Input(
@@ -68,30 +61,25 @@ class CatRAMReclaim(io.ComfyNode):
 
     @classmethod
     def fingerprint_inputs(cls, **kwargs):
-        # Both modes are side effects and must never be skipped by caching.
+        # Cleanup is a side effect and must never be skipped by caching.
         return time.monotonic()
 
     @classmethod
-    def execute(cls, clean_file_cache=False, anything=None, **kwargs):
+    def execute(cls, extreme_cleanup=True, anything=None, **kwargs):
+        if not extreme_cleanup:
+            print("[CatNodes] RAM cleanup off — pass-through only")
+            return io.NodeOutput(anything)
         try:
-            if not clean_file_cache:
-                if PromptServer is None or PromptServer.instance is None:
-                    print("[CatNodes] RAM mode=own-cache — cache clear unavailable (no server)")
-                else:
-                    queue = PromptServer.instance.prompt_queue
-                    queue.set_flag("unload_models", False)
-                    queue.set_flag("free_memory", True)
-                    print("[CatNodes] RAM mode=own-cache — execution cache queued for clearing")
+            before, after, skipped = reclaim_ram()
+            if before and after:
+                freed = round(before["used_gb"] - after["used_gb"], 1)
+                print(
+                    f"[CatNodes] RAM extreme cleanup — "
+                    f"[{before['percent']}% -> {after['percent']}%, "
+                    f"~{freed:.1f} GB freed, {skipped} process(es) skipped]"
+                )
             else:
-                before, after = reclaim_ram(trim_cache=True, passes=1)
-                if before and after:
-                    freed = round(before["used_gb"] - after["used_gb"], 1)
-                    print(
-                        f"[CatNodes] RAM mode=clean-file-cache — "
-                        f"[{before['percent']}% -> {after['percent']}%, ~{freed:.1f} GB freed]"
-                    )
-                else:
-                    print("[CatNodes] RAM mode=clean-file-cache — finished (no sensor data)")
+                print(f"[CatNodes] RAM extreme cleanup finished — {skipped} skipped")
         except Exception as exc:
-            print(f"[CatNodes] RAM release failed: {exc}")
+            print(f"[CatNodes] RAM cleanup failed: {exc}")
         return io.NodeOutput(anything)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Sweep VRAM 🐈‍⬛ — ComfyUI-core VRAM release, without extra knobs."""
+"""Sweep VRAM 🐈‍⬛ — one switch for the full ComfyUI-core release sequence."""
 
 import gc
 import time
@@ -8,14 +8,19 @@ import comfy.model_management
 import torch
 from comfy_api.latest import io
 
+try:
+    from server import PromptServer
+except Exception:  # pragma: no cover - only when imported outside ComfyUI
+    PromptServer = None
+
 
 class CatVRAMSweep(io.ComfyNode):
     """Release VRAM through ComfyUI's own core path.
 
-    ComfyUI defines a canonical cleanup sequence; this node runs that sequence
-    in full and re-runs on every queue so the release is never skipped by
-    caching. An optional input is passed through so the node can sit inside an
-    execution chain; release details are written to the ComfyUI log.
+    The single switch runs the full sequence: unload every loaded model,
+    collect garbage, soft-empty the cache, and flag the prompt queue to free
+    memory after the current prompt. Turning it off makes the node a plain
+    pass-through. The node re-runs on every queue submission.
     """
 
     @classmethod
@@ -25,15 +30,27 @@ class CatVRAMSweep(io.ComfyNode):
             display_name="Clear VRAM 🐈‍⬛",
             category="🐈‍⬛CatNodes/Memory",
             description=(
-                "Release VRAM through ComfyUI's own cleanup sequence: unload all loaded "
-                "models, run garbage collection, then soft-empty the cache. The node "
-                "re-runs on every queue so the release is never skipped by caching. An "
-                "optional input is passed through unchanged; release details are "
-                "written to the ComfyUI log."
+                "Extreme VRAM release: unload all loaded models, run garbage "
+                "collection, soft-empty the cache, and set ComfyUI's free-memory "
+                "queue flag. The single switch is on by default. The node re-runs "
+                "on every queue so release is never skipped by caching. An optional "
+                "input is passed through unchanged; release details are written to "
+                "the ComfyUI log."
             ),
             is_output_node=True,
             not_idempotent=True,
             inputs=[
+                io.Boolean.Input(
+                    "extreme_release",
+                    default=True,
+                    optional=True,
+                    display_name="Extreme VRAM release",
+                    tooltip=(
+                        "On (default): unload models, collect garbage, soft-empty "
+                        "the cache and flag the queue to free memory. Off: no "
+                        "release; the optional input is passed through unchanged."
+                    ),
+                ),
                 io.AnyType.Input(
                     "anything",
                     optional=True,
@@ -55,18 +72,23 @@ class CatVRAMSweep(io.ComfyNode):
         return time.monotonic()
 
     @classmethod
-    def execute(cls, anything=None, **kwargs):
+    def execute(cls, extreme_release=True, anything=None, **kwargs):
+        if not extreme_release:
+            print("[CatNodes] VRAM release off — pass-through only")
+            return io.NodeOutput(anything)
         try:
             before = torch.cuda.memory_allocated() if torch.cuda.is_available() else None
             comfy.model_management.unload_all_models()
             gc.collect()
             comfy.model_management.soft_empty_cache()
+            if PromptServer is not None and PromptServer.instance is not None:
+                PromptServer.instance.prompt_queue.set_flag("free_memory", True)
             after = torch.cuda.memory_allocated() if torch.cuda.is_available() else None
             if before is not None and after is not None:
                 freed = (before - after) / (1024 ** 3)
-                print(f"[CatNodes] VRAM release (ComfyUI core): ~{freed:.1f} GB")
+                print(f"[CatNodes] VRAM extreme release: ~{freed:.1f} GB")
             else:
-                print("[CatNodes] VRAM release finished via ComfyUI core")
+                print("[CatNodes] VRAM extreme release finished via ComfyUI core")
         except Exception as exc:
             print(f"[CatNodes] VRAM release failed: {exc}")
         return io.NodeOutput(anything)
