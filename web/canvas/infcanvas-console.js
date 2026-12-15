@@ -130,6 +130,19 @@
 
   const mk = (tag) => document.createElement(tag);
 
+  /* Button variant=muted-textonly/secondary + size=sm, verbatim from the host
+     button.variants.ts (base text-sm dropped by cn() because size sm sets
+     text-xs). Shared by the bar close button and the terminal copy button. */
+  const NATIVE_BTN_SM_BASE =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
+    "justify-center gap-2 border-none font-inter font-medium whitespace-nowrap " +
+    "transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 h-6 rounded-sm px-2 py-1 text-xs";
+  const NATIVE_BTN_MUTED_SM =
+    NATIVE_BTN_SM_BASE + " bg-transparent text-muted-foreground hover:bg-accent";
+  const NATIVE_BTN_SECONDARY_SM =
+    NATIVE_BTN_SM_BASE + " bg-secondary text-foreground hover:bg-accent";
+
   /* Publish the distance from the console's TOP edge to the viewport bottom
      so floating widgets pinned bottom-right (minimap / control toolbar) ride
      above it instead of overlapping. This equals height + the 8px bottom
@@ -375,7 +388,7 @@
     rightOps.className = "ic-console-ops";
     closeBtn = mk("button");
     closeBtn.type = "button";
-    closeBtn.className = "ic-console-close";
+    closeBtn.className = NATIVE_BTN_MUTED_SM + " ic-console-close";
     closeBtn.innerHTML = '<i class="icon-[lucide--x] size-3.5"></i>';
     closeBtn.addEventListener("click", () => hide());
     rightOps.appendChild(closeBtn);
@@ -397,7 +410,7 @@
 
     copyBtn = mk("button");
     copyBtn.type = "button";
-    copyBtn.className = "ic-console-copy";
+    copyBtn.className = NATIVE_BTN_SECONDARY_SM + " ic-console-copy";
     copyBtn.innerHTML = '<i class="icon-[lucide--copy] size-3.5"></i>';
     copyBtn.addEventListener("click", copyAll);
     terminalView.append(termInner, copyBtn);

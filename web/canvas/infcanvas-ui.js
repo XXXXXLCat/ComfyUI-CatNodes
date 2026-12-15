@@ -1053,7 +1053,9 @@
       strip.appendChild(tab);
     }
     bar.appendChild(strip);
-    const add = node("button", "ic-tab-add");
+    const add = node("button",
+      NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent " +
+      "size-8 rounded-lg shrink-0 self-center ic-tab-add");
     add.type = "button";
     add.innerHTML = '<i class="icon-[lucide--plus] size-6" aria-hidden="true"></i>';
     bindTip(add, () => t("panel.newCanvas"));
