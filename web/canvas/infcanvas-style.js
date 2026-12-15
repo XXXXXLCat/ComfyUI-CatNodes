@@ -185,7 +185,6 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
   color: var(--ic-soft, #8a8a8a); font-size: var(--text-sm, 14px); cursor: pointer;\r
   transition: background-color .1s cubic-bezier(.4, 0, .2, 1), color .1s cubic-bezier(.4, 0, .2, 1);\r
 }\r
-.ic-tab-add i { font-size: var(--text-sm, 14px); }\r
 /* Same muted-textonly hover as the close button: accent surface, no colour shift. */\r
 .ic-tab-add:hover { background: var(--accent, #313235); }\r
 #infcanvas-body { display: flex; flex: 1 1 auto; min-height: 0; position: relative; }\r
@@ -692,7 +691,6 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
   background: transparent; color: var(--muted-foreground, #8a8a8a);\r
 }\r
 .ic-console-tab[data-state="inactive"]:hover { background: var(--accent, #313236); }\r
-.ic-console-tab .pi { font-size:var(--text-sm, 14px); }\r
 /* Right-side close button: Button variant="muted-textonly" size="sm"\r
    = bg-transparent text-muted-foreground hover:bg-accent + h-6 px-2 py-1\r
    rounded-sm text-xs. */\r

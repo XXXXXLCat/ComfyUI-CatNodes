@@ -783,20 +783,20 @@
     const isFirst = index === 0;
     const isLast = index === count - 1;
     const items = [
-      { label: t("panel.rename"), icon: "pi pi-file-edit", command: () => api().renameDoc(doc.id) },
-      { label: t("panel.copyCanvas"), icon: "pi pi-copy", command: () => api().duplicateDoc(doc.id) },
+      { label: t("panel.rename"), icon: "icon-[lucide--pencil]", command: () => api().renameDoc(doc.id) },
+      { label: t("panel.copyCanvas"), icon: "icon-[lucide--copy]", command: () => api().duplicateDoc(doc.id) },
       { separator: true },
-      { label: t("panel.save"), icon: "pi pi-save", command: () => api().saveActive(false, doc) },
-      { label: t("panel.saveAs"), icon: "pi pi-save", command: () => api().saveActive(true, doc) },
+      { label: t("panel.save"), icon: "icon-[lucide--save]", command: () => api().saveActive(false, doc) },
+      { label: t("panel.saveAs"), icon: "icon-[lucide--save]", command: () => api().saveActive(true, doc) },
       { separator: true },
-      { label: t("panel.closeTab"), icon: "pi pi-times", command: () => api().closeDoc(doc.id) },
-      /* WorkflowTab.vue: close-left/right/others use `overlayIcon` — a pi-times
+      { label: t("panel.closeTab"), icon: "icon-[lucide--x]", command: () => api().closeDoc(doc.id) },
+      /* WorkflowTab.vue: close-left/right/others use `overlayIcon` — a lucide x
          cross with a 0.5em direction arrow pinned bottom-right (arrow-left /
-         arrow-right / arrows-h), outlined for legibility. Mirrored verbatim. */
+         arrow-right / move-horizontal), outlined for legibility. Mirrored verbatim. */
       {
         label: t("panel.closeTabsLeft"),
         overlayIcon: {
-          mainIcon: "pi pi-times", subIcon: "pi pi-arrow-left",
+          mainIcon: "icon-[lucide--x]", subIcon: "icon-[lucide--arrow-left]",
           positionX: "right", positionY: "bottom", subIconScale: 0.5,
         },
         disabled: isFirst, command: () => api().closeDocsAt(doc.id, "left"),
@@ -804,7 +804,7 @@
       {
         label: t("panel.closeTabsRight"),
         overlayIcon: {
-          mainIcon: "pi pi-times", subIcon: "pi pi-arrow-right",
+          mainIcon: "icon-[lucide--x]", subIcon: "icon-[lucide--arrow-right]",
           positionX: "right", positionY: "bottom", subIconScale: 0.5,
         },
         disabled: isLast, command: () => api().closeDocsAt(doc.id, "right"),
@@ -812,7 +812,7 @@
       {
         label: t("panel.closeOtherTabs"),
         overlayIcon: {
-          mainIcon: "pi pi-times", subIcon: "pi pi-arrows-h",
+          mainIcon: "icon-[lucide--x]", subIcon: "icon-[lucide--move-horizontal]",
           positionX: "right", positionY: "bottom", subIconScale: 0.5,
         },
         disabled: isFirst && isLast, command: () => api().closeDocsAt(doc.id, "others"),
@@ -838,7 +838,7 @@
       return name;
     };
     const items = [
-      { label: t("panel.rename"), icon: "pi pi-file-edit", command: async () => {
+      { label: t("panel.rename"), icon: "icon-[lucide--pencil]", command: async () => {
         const value = await api().promptDialog({
           title: t("panel.renameCanvas"), message: t("panel.canvasName"), defaultValue: canvas.name,
         });
@@ -850,7 +850,7 @@
           await reload();
         } catch (error) { api().toast("error", t("panel.renameFailed"), String(error)); }
       } },
-      { label: t("panel.delete"), icon: "pi pi-trash", command: async () => {
+      { label: t("panel.delete"), icon: "icon-[lucide--trash-2]", command: async () => {
         const ok = await api().confirmDialog({
           title: t("panel.deleteCanvas"), message: t("panel.confirmDeleteNamed", { name: canvas.name }), hint: t("panel.actionCannotUndone"),
           type: "delete", key: "infcanvas-delete-canvas",
@@ -863,7 +863,7 @@
       } },
       /* 复制 ≠ 保存: the copy opens as an unsaved tab, nothing is written to
          disk, and the canvas list therefore gains no new row. */
-      { label: t("panel.copyCanvas"), icon: "pi pi-copy", command: async () => {
+      { label: t("panel.copyCanvas"), icon: "icon-[lucide--copy]", command: async () => {
         const base = String(canvas.name).replace(/\s*\(\d+\)$/, "");
         const name = uniqueCanvasName(base + " (Copy)");
         try {
@@ -1055,7 +1055,7 @@
     bar.appendChild(strip);
     const add = node("button", "ic-tab-add");
     add.type = "button";
-    add.innerHTML = '<i class="pi pi-plus"></i>';
+    add.innerHTML = '<i class="icon-[lucide--plus] size-6" aria-hidden="true"></i>';
     bindTip(add, () => t("panel.newCanvas"));
     add.addEventListener("click", () => api().newCanvas());
     bar.appendChild(add);
@@ -1362,9 +1362,9 @@
           event.preventDefault();
           event.stopPropagation();
           openMenu(event, [
-            { label: t("media.copyPrompt"), icon: "pi pi-copy", command: copyPrompt },
-            { label: t("media.editPrompt"), icon: "pi pi-file-edit", command: editPrompt },
-            { label: t("media.deletePrompt"), icon: "pi pi-trash", command: deletePrompt },
+            { label: t("media.copyPrompt"), icon: "icon-[lucide--copy]", command: copyPrompt },
+            { label: t("media.editPrompt"), icon: "icon-[lucide--pencil]", command: editPrompt },
+            { label: t("media.deletePrompt"), icon: "icon-[lucide--trash-2]", command: deletePrompt },
           ]);
         });
         list.appendChild(row);
@@ -1800,7 +1800,7 @@
           closeLoraFolderMenu();
           const pinned = isLoraPinned(it.name);
           openMenu(ev, [
-            { label: t("panel.copyCanvas"), icon: "pi pi-copy", command: () => {
+            { label: t("panel.copyCanvas"), icon: "icon-[lucide--copy]", command: () => {
               try {
                 api().copyLora(it);
                 api().toast("success", t("panel.loraCopied"), t("panel.pasteCanvasCreateLoraStack"));
