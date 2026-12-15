@@ -273,7 +273,7 @@ function cleanupTip(kind) {
             ? "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory."
             : kind === "ram"
                 ? "Reclaim RAM: full cleanup of file cache and process working sets, three passes."
-                : "Clear VRAM then reclaim RAM in one queue: three-pass full cleanup of cache and process working sets.");
+                : "Clear VRAM then reclaim RAM in one queue");
 }
 
 /* Save the active ComfyUI workflow into the embedded canvas' workflow library.

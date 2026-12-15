@@ -10,7 +10,7 @@
         "cleanup": {
           "vram": "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory.",
           "ram": "Reclaim RAM: full cleanup of file cache and process working sets, three passes.",
-          "all": "Full cleanup in one queue: release VRAM (unload models and reclaim cache) first, then reclaim RAM (file cache and process working sets, three passes)."
+          "all": "Clear VRAM then reclaim RAM in one queue"
         },
         "status": {
           "cpu": "CPU {value}% · processor usage",
