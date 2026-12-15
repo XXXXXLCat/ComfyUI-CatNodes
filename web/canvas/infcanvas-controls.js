@@ -2279,7 +2279,7 @@
          floating panel exactly as far from the canvas edge as ComfyUI's own
          (measured: 8px right, 8px bottom). */
       ui.wrap = el("div",
-        "ic-controls pointer-events-none absolute inset-x-0 bottom-0 z-1200 flex");
+        "ic-controls font-inter pointer-events-none absolute inset-x-0 bottom-0 z-1200 flex");
       ui.wrap.id = "infcanvas-controls";
       ui.wrap.setAttribute("data-testid", "infcanvas-controls");
       /* The native z-1200 utility is not present in every host build (dynamic
