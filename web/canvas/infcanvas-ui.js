@@ -684,6 +684,7 @@
 
   function unmountShell() {
     if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
+    tabDocsSig = "";
     if (st().tabProgressUnsub) {
       try { st().tabProgressUnsub(); } catch (error) { /* no-op */ }
       st().tabProgressUnsub = null;
@@ -707,6 +708,8 @@
   let tabObserver = null;
   let tabDragId = null;
   let tabJustDragged = false;
+  /* Last docs/name signature the open tab menus were built for. */
+  let tabDocsSig = "";
   /* Settled job signature each doc has already "seen" (viewed while active).
      Mirrors useWorkflowStatusDismissal: an active workflow's finished status
      is cleared, so switching away later never resurrects a stale badge. */
@@ -801,10 +804,16 @@
     const bar = st().tabsHost;
     if (!bar) return;
     const strip = bar.querySelector('[data-testid="workflow-tab-strip"]');
+    const list = strip?.querySelector('[data-testid="workflow-tabs-list"]');
     const wrap = bar.querySelector(".ic-tab-overflow-wrap");
     if (!strip || !wrap) return;
     const overflowing = strip.scrollWidth > strip.clientWidth + 1;
     wrap.style.display = overflowing ? "" : "none";
+    /* WorkflowTabs.vue TabsList: while overflowing, append a zero-size
+       after: pseudo element so the last compact tab keeps its left gap. */
+    if (list) {
+      for (const cls of TAB_LIST_AFTER) list.classList.toggle(cls, overflowing);
+    }
     if (!overflowing) {
       const open = document.querySelector('.ic-menu[data-kind="overflow"]');
       if (open) closeMenu(open);
@@ -894,6 +903,7 @@
     }
     tabDragId = null;
     tabJustDragged = false;
+    tabDocsSig = "";
     const bar = st().tabsHost;
     if (bar) bar.remove();
     st().tabsHost = null;
@@ -1234,139 +1244,70 @@
     });
   }
 
-  function renderTabs() {
-    const bar = st().tabsHost;
-    if (!bar) return;
-    closeAllMenus();
-    if (tabObserver) { tabObserver.disconnect(); tabObserver = null; }
-    bar.replaceChildren();
+  /* WorkflowTab.vue markup. Tabs are reconciled in place like Vue's keyed
+     v-for so the surviving DOM keeps its class/attribute patches: when a tab
+     is added or activated, the old active tab flips shrink-0 -> shrink and
+     `transition-[flex-shrink]` compresses the strip over 200ms instead of
+     snapping after a full rebuild. */
+  const TAB_WRAP_CLASS =
+    "workflow-tab group/tab relative h-full min-w-22.5 " +
+    "motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out";
+  const TAB_TRIGGER_CLASS =
+    "inline-flex h-full w-full shrink-0 cursor-pointer items-center justify-center gap-0 " +
+    "rounded-lg border-none bg-transparent px-2 py-2 text-sm whitespace-nowrap " +
+    "text-muted-foreground transition-all duration-200 outline-none " +
+    "focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 " +
+    "data-[state=active]:bg-secondary data-[state=active]:text-foreground " +
+    "data-[state=inactive]:hover:bg-secondary/50";
+  const TAB_CLOSE_CLASS =
+    NATIVE_BTN_BASE.replace("relative ", "") +
+    " absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 " +
+    "bg-transparent text-muted-foreground hover:bg-accent " +
+    "group-focus-within/tab:visible group-hover/tab:visible close-button";
+  /* WorkflowTabs.vue TabsList overflow tail pseudo element. */
+  const TAB_LIST_AFTER = [
+    "after:-ml-1", "after:h-px", "after:w-px", "after:shrink-0", "after:content-['']",
+  ];
+
+  function createDirtyIndicator() {
+    const dot = node("span",
+      "absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full " +
+      "group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] " +
+      "group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] " +
+      "@max-[0.25rem]/close-space:group-focus-within/tab:invisible " +
+      "@max-[0.25rem]/close-space:group-hover/tab:invisible");
+    dot.setAttribute("data-testid", "workflow-dirty-indicator");
+    return dot;
+  }
+
+  /* Create the static tab bar scaffold once (strip, list, overflow menu
+     button, new-tab button); later renders only reconcile the tab nodes. */
+  function ensureTabShell(bar) {
+    let strip = bar.querySelector('[data-testid="workflow-tab-strip"]');
+    if (strip) {
+      return { strip, list: strip.querySelector('[data-testid="workflow-tabs-list"]') };
+    }
     /* WorkflowTabs.vue: scroll strip (no-drag scrollbar-thin ...) wrapping the
-       TabsList (.workflow-tabs flex-nowrap gap-1). */
-    const strip = node("div",
+       TabsList (.workflow-tabs flex flex-nowrap gap-1). */
+    strip = node("div",
       "no-drag scrollbar-thin scrollbar-thumb-smoke-500/50 scrollbar-track-transparent " +
       "overflow-x-auto overflow-y-hidden");
     strip.setAttribute("data-testid", "workflow-tab-strip");
-    const list = node("div", "workflow-tabs inline-flex h-full flex-nowrap items-center gap-1");
+    /* WorkflowTabs.vue @transitionend=handleTabResize: once the flex-shrink
+       animation settles, re-check overflow and keep the active tab visible. */
+    strip.addEventListener("transitionend", (event) => {
+      if (event.propertyName !== "flex-shrink") return;
+      syncOverflow();
+      revealActiveTab();
+    });
+    /* Block-level flex container: item flex-shrink compresses tabs down to
+       min-w-22.5 before anything overflows into the strip's scrollbar. */
+    const list = node("div", "workflow-tabs flex h-full flex-nowrap items-center gap-1");
     list.setAttribute("data-testid", "workflow-tabs-list");
-    const docs = st().docs;
-    for (let index = 0; index < docs.length; index += 1) {
-      const doc = docs[index];
-      const active = doc.id === st().activeId;
-      /* WorkflowTab.vue wrapper: group/tab + shrink-0 when active, shrink else. */
-      const tab = node("div",
-        "workflow-tab group/tab relative h-full min-w-22.5 " +
-        "motion-safe:transition-[flex-shrink] motion-safe:duration-200 motion-safe:ease-out " +
-        (active ? "shrink-0" : "shrink"));
-      tab.dataset.id = doc.id;
-      tab.setAttribute("data-testid", "workflow-tab");
-      tab.draggable = true;
-
-      /* TabsTrigger.vue + WorkflowTab's `h-full w-full gap-0 px-2 py-2`:
-         the trigger base classes with the size overrides cn() would keep. */
-      const trigger = node("button",
-        "inline-flex h-full w-full shrink-0 cursor-pointer items-center justify-center gap-0 " +
-        "rounded-lg border-none bg-transparent px-2 py-2 text-sm whitespace-nowrap " +
-        "text-muted-foreground transition-all duration-200 outline-none " +
-        "focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 " +
-        "data-[state=active]:bg-secondary data-[state=active]:text-foreground " +
-        "data-[state=inactive]:hover:bg-secondary/50");
-      trigger.type = "button";
-      trigger.setAttribute("role", "tab");
-      trigger.setAttribute("data-slot", "tabs-trigger");
-      trigger.dataset.state = active ? "active" : "inactive";
-      trigger.setAttribute("aria-selected", active ? "true" : "false");
-      trigger.tabIndex = active ? 0 : -1;
-
-      /* WorkflowTab.vue: leading flex-1, centred label group, trailing flex-1
-         close-space that holds the unsaved dot and sits under the close button. */
-      trigger.appendChild(node("span", "flex-1"));
-      const middle = node("span", "inline-flex min-w-0 items-center gap-2");
-      middle.appendChild(node("span",
-        "workflow-label inline-block max-w-[150px] truncate font-inter text-sm leading-none font-normal text-inherit",
-        doc.name || t("core.unsavedCanvasName")));
-      const statusSlot = node("span",
-        "order-first inline-flex size-4 shrink-0 items-center justify-center");
-      statusSlot.setAttribute("data-testid", "workflow-tab-status-slot");
-      statusSlot.setAttribute("aria-hidden", "true");
-      statusSlot.dataset.kind = "";
-      middle.appendChild(statusSlot);
-      middle.appendChild(node("span", "size-4 shrink-0"));
-      trigger.appendChild(middle);
-      const closeSpace = node("span", "@container/close-space relative flex-1 self-stretch");
-      if (doc.dirty) {
-        const dot = node("span",
-          "absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full " +
-          "group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] " +
-          "group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] " +
-          "@max-[0.25rem]/close-space:group-focus-within/tab:invisible " +
-          "@max-[0.25rem]/close-space:group-hover/tab:invisible " +
-          (active ? "bg-foreground" : "bg-muted-foreground"));
-        dot.setAttribute("data-testid", "workflow-dirty-indicator");
-        closeSpace.appendChild(dot);
-      }
-      trigger.appendChild(closeSpace);
-      tab.appendChild(trigger);
-
-      /* Button variant=muted-textonly size=unset with WorkflowTab's placement
-         overrides; closeButtonVisibility = active && !unsaved ? visible : invisible. */
-      const close = node("button",
-        NATIVE_BTN_BASE.replace("relative ", "") +
-        " absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 " +
-        "bg-transparent text-muted-foreground hover:bg-accent " +
-        "group-focus-within/tab:visible group-hover/tab:visible close-button " +
-        (active && !doc.dirty ? "visible" : "invisible"));
-      close.type = "button";
-      close.setAttribute("aria-label", t("panel.closeTab"));
-      close.setAttribute("data-testid", "close-workflow-button");
-      bindTip(close, () => t("panel.closeTab"));
-      close.innerHTML = '<i data-testid="close-workflow-icon" class="icon-[lucide--x]" aria-hidden="true"></i>';
-      close.addEventListener("click", (clickEvent) => {
-        clickEvent.stopPropagation();
-        api().closeDoc(doc.id);
-      });
-      tab.appendChild(close);
-
-      tab.addEventListener("click", () => {
-        if (tabJustDragged) { tabJustDragged = false; return; }
-        api().switchDoc(doc.id);
-      });
-      tab.addEventListener("auxclick", (auxEvent) => {
-        if (auxEvent.button === 1) { auxEvent.preventDefault(); api().closeDoc(doc.id); }
-      });
-      tab.addEventListener("contextmenu", (menuEvent) => {
-        menuEvent.preventDefault();
-        showTabMenu(menuEvent, doc, index, docs.length);
-      });
-      /* WorkflowTab.vue usePragmaticDraggable / Droppable -> reorderWorkflows. */
-      tab.addEventListener("dragstart", (dragEvent) => {
-        if (!dragEvent.dataTransfer) return;
-        tabDragId = doc.id;
-        tabJustDragged = false;
-        dragEvent.dataTransfer.effectAllowed = "move";
-        dragEvent.dataTransfer.setData("text/plain", doc.id);
-      });
-      tab.addEventListener("dragover", (dragEvent) => {
-        if (!tabDragId || tabDragId === doc.id) return;
-        dragEvent.preventDefault();
-        if (dragEvent.dataTransfer) dragEvent.dataTransfer.dropEffect = "move";
-      });
-      tab.addEventListener("drop", (dragEvent) => {
-        if (!tabDragId || tabDragId === doc.id) return;
-        dragEvent.preventDefault();
-        const from = tabDragId;
-        tabDragId = null;
-        tabJustDragged = true;
-        setTimeout(() => { tabJustDragged = false; }, 0);
-        api().reorderDoc?.(from, doc.id);
-      });
-      tab.addEventListener("dragend", () => { tabDragId = null; });
-      list.appendChild(tab);
-    }
     strip.appendChild(list);
     bar.appendChild(strip);
 
-    /* WorkflowOverflowMenu.vue: ellipsis button appears only when the strip
-       overflows; its menu lists every open doc with a check on the active one. */
+    /* WorkflowOverflowMenu.vue: rendered only while the strip overflows. */
     const overflowWrap = node("div", "shrink-0 self-center ic-tab-overflow-wrap");
     overflowWrap.style.display = "none";
     const overflow = node("button",
@@ -1396,9 +1337,153 @@
     bar.appendChild(add);
     /* The exit-canvas button moved to the far left of the top monitor bar (see
        infcanvas-monitor.js); the tab bar no longer keeps a second exit entry. */
+    return { strip, list };
+  }
+
+  /* WorkflowTab.vue DOM for one doc; handlers read dataset.id live so nodes
+     survive reorder/rename without rebinding. */
+  function createTab(doc) {
+    /* WorkflowTab.vue wrapper: group/tab + shrink-0 when active, shrink else. */
+    const tab = node("div", TAB_WRAP_CLASS);
+    tab.dataset.id = doc.id;
+    tab.setAttribute("data-testid", "workflow-tab");
+    tab.draggable = true;
+
+    /* TabsTrigger.vue + WorkflowTab's `h-full w-full gap-0 px-2 py-2`:
+       the trigger base classes with the size overrides cn() would keep. */
+    const trigger = node("button", TAB_TRIGGER_CLASS);
+    trigger.type = "button";
+    trigger.setAttribute("role", "tab");
+    trigger.setAttribute("data-slot", "tabs-trigger");
+
+    /* WorkflowTab.vue: leading flex-1, centred label group, trailing flex-1
+       close-space that holds the unsaved dot and sits under the close button. */
+    trigger.appendChild(node("span", "flex-1"));
+    const middle = node("span", "inline-flex min-w-0 items-center gap-2");
+    middle.appendChild(node("span",
+      "workflow-label inline-block max-w-[150px] truncate font-inter text-sm leading-none font-normal text-inherit"));
+    const statusSlot = node("span",
+      "order-first inline-flex size-4 shrink-0 items-center justify-center");
+    statusSlot.setAttribute("data-testid", "workflow-tab-status-slot");
+    statusSlot.setAttribute("aria-hidden", "true");
+    statusSlot.dataset.kind = "";
+    middle.appendChild(statusSlot);
+    middle.appendChild(node("span", "size-4 shrink-0"));
+    trigger.appendChild(middle);
+    trigger.appendChild(node("span", "@container/close-space relative flex-1 self-stretch"));
+    tab.appendChild(trigger);
+
+    /* Button variant=muted-textonly size=unset with WorkflowTab's placement
+       overrides; closeButtonVisibility = active && !unsaved ? visible : invisible. */
+    const close = node("button", TAB_CLOSE_CLASS);
+    close.type = "button";
+    close.setAttribute("data-testid", "close-workflow-button");
+    bindTip(close, () => t("panel.closeTab"));
+    close.innerHTML = '<i data-testid="close-workflow-icon" class="icon-[lucide--x]" aria-hidden="true"></i>';
+    close.addEventListener("click", (clickEvent) => {
+      clickEvent.stopPropagation();
+      api().closeDoc(tab.dataset.id);
+    });
+    tab.appendChild(close);
+
+    tab.addEventListener("click", () => {
+      if (tabJustDragged) { tabJustDragged = false; return; }
+      api().switchDoc(tab.dataset.id);
+    });
+    tab.addEventListener("auxclick", (auxEvent) => {
+      if (auxEvent.button === 1) { auxEvent.preventDefault(); api().closeDoc(tab.dataset.id); }
+    });
+    tab.addEventListener("contextmenu", (menuEvent) => {
+      menuEvent.preventDefault();
+      const docs = st().docs || [];
+      const index = docs.findIndex((entry) => entry.id === tab.dataset.id);
+      if (index < 0) return;
+      showTabMenu(menuEvent, docs[index], index, docs.length);
+    });
+    /* WorkflowTab.vue usePragmaticDraggable / Droppable -> reorderWorkflows. */
+    tab.addEventListener("dragstart", (dragEvent) => {
+      if (!dragEvent.dataTransfer) return;
+      tabDragId = tab.dataset.id;
+      tabJustDragged = false;
+      dragEvent.dataTransfer.effectAllowed = "move";
+      dragEvent.dataTransfer.setData("text/plain", tab.dataset.id);
+    });
+    tab.addEventListener("dragover", (dragEvent) => {
+      if (!tabDragId || tabDragId === tab.dataset.id) return;
+      dragEvent.preventDefault();
+      if (dragEvent.dataTransfer) dragEvent.dataTransfer.dropEffect = "move";
+    });
+    tab.addEventListener("drop", (dragEvent) => {
+      if (!tabDragId || tabDragId === tab.dataset.id) return;
+      dragEvent.preventDefault();
+      const from = tabDragId;
+      tabDragId = null;
+      tabJustDragged = true;
+      setTimeout(() => { tabJustDragged = false; }, 0);
+      api().reorderDoc?.(from, tab.dataset.id);
+    });
+    tab.addEventListener("dragend", () => { tabDragId = null; });
+    return tab;
+  }
+
+  /* Vue-style patch for an existing tab node: only the classes/attributes that
+     differ from the previous state are flipped, so the wrapper's flex-shrink
+     transition runs between active and inactive. */
+  function updateTab(tab, doc, active) {
+    const wrapClass = TAB_WRAP_CLASS + (active ? " shrink-0" : " shrink");
+    if (tab.className !== wrapClass) tab.className = wrapClass;
+    const trigger = tab.querySelector('[role="tab"]');
+    trigger.dataset.state = active ? "active" : "inactive";
+    trigger.setAttribute("aria-selected", active ? "true" : "false");
+    trigger.tabIndex = active ? 0 : -1;
+
+    const label = tab.querySelector(".workflow-label");
+    const name = doc.name || t("core.unsavedCanvasName");
+    if (label.textContent !== name) label.textContent = name;
+
+    const closeSpace = trigger.querySelector('[class*="@container/close-space"]');
+    let dot = closeSpace.querySelector('[data-testid="workflow-dirty-indicator"]');
+    if (doc.dirty) {
+      if (!dot) { dot = createDirtyIndicator(); closeSpace.appendChild(dot); }
+      dot.classList.toggle("bg-foreground", active);
+      dot.classList.toggle("bg-muted-foreground", !active);
+    } else if (dot) {
+      dot.remove();
+    }
+
+    const close = tab.querySelector('[data-testid="close-workflow-button"]');
+    const showClose = active && !doc.dirty;
+    close.classList.toggle("visible", showClose);
+    close.classList.toggle("invisible", !showClose);
+    close.setAttribute("aria-label", t("panel.closeTab"));
+  }
+
+  function renderTabs() {
+    const bar = st().tabsHost;
+    if (!bar) return;
+    const { strip, list } = ensureTabShell(bar);
+    const docs = st().docs || [];
+    const activeId = st().activeId;
+    const docsSig = docs.map((doc) => doc.id + ":" + (doc.name || "")).join("|");
+    if (docsSig !== tabDocsSig) {
+      closeAllMenus();
+      tabDocsSig = docsSig;
+    }
+    const existing = new Map();
+    for (const tab of [...list.children]) existing.set(tab.dataset.id, tab);
+    for (let index = 0; index < docs.length; index += 1) {
+      const doc = docs[index];
+      let tab = existing.get(doc.id);
+      if (tab) existing.delete(doc.id);
+      else tab = createTab(doc);
+      updateTab(tab, doc, doc.id === activeId);
+      const current = list.children[index] || null;
+      if (current !== tab) list.insertBefore(tab, current);
+    }
+    for (const tab of existing.values()) tab.remove();
 
     syncTabStatuses();
-    if (typeof ResizeObserver === "function") {
+    if (typeof ResizeObserver === "function" && !tabObserver) {
       tabObserver = new ResizeObserver(() => {
         if (!st().tabsHost) return;
         syncOverflow();
