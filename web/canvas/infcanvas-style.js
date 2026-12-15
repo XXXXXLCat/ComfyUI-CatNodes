@@ -430,13 +430,13 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
    Geometry only; colours/spacing tokens come from the host stylesheet. The\r
    grid is two columns so each card reads as a preview poster + truncated name. */\r
 .ic-panel--lora { gap: 8px; padding: 8px 0 16px; height: 100%; min-height: 0; }\r
-/* Search sits first (just under the title bar), folder Select below it. */\r
-.ic-lora-folder { flex: 0 0 auto; margin: 0 16px 8px; }\r
-/* Search row: native SearchInput + view switcher side by side, mirroring the\r
-   \u8D44\u4EA7 panel's .xog-searchrow (flex, gap 8). Outer margins move to the row so\r
-   the box and button share one 16px inset and align with the folder Select. */\r
-.ic-lora-searchrow { display: flex; align-items: center; gap: 8px; margin: 0 16px; }\r
-.ic-lora-searchrow > .ic-search.ic-search { flex: 1 1 auto; min-width: 0; margin: 0; width: auto; }\r
+/* SearchInput + view button live in the native #header slot (SidebarTopArea).\r
+   Body starts with the folder Select; the count sits just above the grid. */\r
+.ic-lora-folder { flex: 0 0 auto; margin: 0 16px 0; }\r
+/* Native SearchInput clear slot is a Button (inline-flex); the host sheet\r
+   does not let [hidden] beat a utility class, so pin it here. */\r
+.ic-lora-search-clear[hidden] { display: none !important; }\r
+.ic-lora-count-wrap { flex: 0 0 auto; }\r
 /* View switcher: surface/items/arrow visuals are native classes on the DOM\r
    (NATIVE_POPOVER_CONTENT / NATIVE_VIEW_ITEM / arrow SVG). Only placement stays.\r
    Menu is right-aligned to the 32px trigger; Popover sideOffset=5 + arrow 5px\r
@@ -463,7 +463,7 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
 }\r
 .ic-lora-divider { margin-top: 8px; }\r
 .ic-lora-count {\r
-  flex: 0 0 auto; margin-left: calc(var(--spacing, 4px) * 2); font-size: var(--text-xs, 12px); line-height: 16px;\r
+  font-size: var(--text-xs, 12px); line-height: 16px;\r
   color: var(--muted-foreground, #8a8a8a);\r
 }\r
 .ic-lora-grid {\r
@@ -546,47 +546,6 @@ img.ic-lora-thumb-img { transition: transform 0.3s ease; }\r
 .ic-lora-card:hover {\r
   background: color-mix(in oklab, var(--modal-card-background-hovered, var(--secondary-background-hover, #313235)) 20%, transparent);\r
 }\r
-\r
-/* Browse-only lightbox. Overlay / close / media carry MediaLightbox.vue's\r
-   native classes (same as the \u8D44\u4EA7 panel); only the high z-index stays custom\r
-   (native z-overlay=1700 is far below the 20000 canvas root). The stage centres\r
-   a bare preview; a compact caption bar keeps the LoRA name/category. */\r
-.ic-lora-lb { z-index: var(--ic-z-lora-lightbox, 30000); padding: 40px; }\r
-.ic-lora-lb-card {\r
-  display: flex; flex-direction: column; align-items: center; gap: 12px;\r
-  max-width: 90vw; max-height: 90vh; min-width: 0;\r
-}\r
-.ic-lora-lb-stage {\r
-  display: flex; align-items: center; justify-content: center;\r
-  min-width: 0; min-height: 0;\r
-}\r
-.ic-lora-lb-img { display: block; }\r
-/* MediaLightbox prev/next: secondary icon-lg rounded-full (mounted on DOM).\r
-   Overlay is a full-screen fixed stage, so absolute at 50%/16px mirrors the\r
-   native fixed top-1/2 left-4 -translate-y-1/2; translate via margin trick\r
-   keeps it independent of UnoCSS translate-property ordering. */\r
-.ic-lora-lb-prev,\r
-.ic-lora-lb-next { position: absolute; top: 50%; z-index: 2; margin-top: -20px; }\r
-.ic-lora-lb-prev { left: 16px; }\r
-.ic-lora-lb-next { right: 16px; }\r
-.ic-lora-lb-noimg {\r
-  display: flex; align-items: center; justify-content: center;\r
-  width: 480px; max-width: 100%; height: 320px; border-radius: 8px;\r
-  background: var(--secondary-background, #262729);\r
-  color: var(--muted-foreground, #8a8a8a);\r
-}\r
-.ic-lora-lb-noimg::before { width: 48px; height: 48px; }\r
-/* Caption is pinned to the bottom of the full-screen overlay (out of flex\r
-   flow), so the image in the centred card keeps equal top/bottom breathing\r
-   space. Text visuals come from NATIVE_LB_NAME on the DOM (native classes);\r
-   only placement + ellipsis sizing stay here. */\r
-.ic-lora-lb-caption {\r
-  position: absolute; inset-inline: 0; bottom: 24px;\r
-  display: flex; justify-content: center;\r
-  min-width: 0; pointer-events: none;\r
-}\r
-.ic-lora-lb-name { max-width: 90vw; min-width: 0; pointer-events: auto; }\r
-\r
 `;
 
 // ../../web/canvas/css/infcanvas-console.css

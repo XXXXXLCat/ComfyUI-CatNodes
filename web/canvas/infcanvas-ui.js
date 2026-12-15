@@ -55,29 +55,14 @@
     "data-[state=open]:border-border focus:outline-none " +
     "disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-secondary";
   const NATIVE_SELECT_CHEVRON = "icon-[lucide--chevron-down] shrink-0 text-muted-foreground";
-  /* Browse lightbox follows MediaLightbox.vue (same one the 资产 panel uses):
-     overlay bg-black/90, secondary icon-lg close rounded-full, bare media. */
+  /* Button.vue base, verbatim from button.variants.ts. The LoRA lightbox now
+     reuses the 资产 panel's MediaLightbox singleton, so no separate close/nav
+     button classes are needed here. */
   const NATIVE_BTN_BASE =
     "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
     "justify-center gap-2 border-none font-inter text-sm font-medium whitespace-nowrap " +
     "transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none " +
     "disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
-  /* cn() in the host drops Button base's `relative` when placement adds
-     `absolute`; do the same here or the two collide and CSS order leaves the
-     button in normal flow instead of top-4 right-4. */
-  const NATIVE_BTN_CLOSE_LG =
-    NATIVE_BTN_BASE.replace("relative ", "") +
-    " size-10 rounded-full bg-secondary text-foreground hover:bg-accent";
-  /* MediaLightbox.vue prev/next use the same secondary icon-lg rounded-full
-     Button as close; only placement differs (handled by .ic-lora-lb-prev/next). */
-  const NATIVE_BTN_NAV =
-    NATIVE_BTN_BASE.replace("relative ", "") +
-    " size-10 rounded-full bg-secondary text-foreground hover:bg-accent";
-  /* Lightbox scrim is the fixed bg-black/90 from MediaLightbox.vue, so its
-     caption must use text-white (as ComfyUI does for text on dark surfaces,
-     e.g. BoundingBoxesEditor bg-black/90 text-white). text-foreground would
-     turn black under the light theme and vanish against the black scrim. */
-  const NATIVE_LB_NAME = "truncate text-sm/normal font-normal text-white";
 
   /* Canvas manager (workflows sidebar) native class strings, verbatim from the
      host sources: treeStyles.ts + TreeItem.vue + TreeExplorer.vue +
@@ -2090,12 +2075,10 @@
   function isLoraVideo(preview) {
     return !!preview && /\.(mp4|webm)$/i.test(preview);
   }
-  let loraLightbox = null;
+  /* LoRA previews reuse the 资产 panel's MediaLightbox singleton, so panel
+     switches only need to close that shared dialog — no LoRA-owned overlay. */
   function closeLoraLightbox() {
-    if (!loraLightbox) return;
-    loraLightbox.remove();
-    document.removeEventListener("keydown", loraLightbox._onKey, true);
-    loraLightbox = null;
+    NS.galleryPanel?.closeLightbox?.();
   }
   /* Folder dropdown is portaled to #infcanvas-root (fixed) so the panel's
      overflow never clips it. Track it module-wide so setPanel / lightbox can
@@ -2151,101 +2134,53 @@
     const minWidth = mode === "grid-small" ? 128 : 240;
     return `repeat(auto-fill, minmax(min(${minWidth}px, 30vw), 1fr))`;
   }
+  /* LoRA items have no /xcat/gallery/prompt metadata, so the shared lightbox
+     gets a native info column supplied by this panel and hides the gallery's
+     delete action. Preview URLs are minted by the same backend proxy. */
+  function loraLightboxFile(it) {
+    const preview = it.preview || "";
+    const previewName = preview.split("/").pop().split("\\").pop() || (it.stem || "preview");
+    return {
+      id: it.name,
+      title: it.name,
+      filename: previewName,
+      metaText: it.category || t("panel.lora"),
+      kind: isLoraVideo(preview) ? "video" : (preview ? "image" : "other"),
+      url: preview ? backend().loraPreviewUrl(preview) : "",
+    };
+  }
   function openLoraLightbox(item, list) {
     closeLoraFolderMenu();
     closeLoraViewMenu();
-    closeLoraLightbox();
-    /* Follows MediaLightbox.vue — same native lightbox the 资产 panel uses.
-       `list` is the panel's current (filtered) visible order, so prev/next step
-       through exactly what the user sees. Only the high z-index stays custom
-       (native z-overlay=1700 is far below the 20000 canvas root). */
     const navItems = Array.isArray(list) && list.length ? list : [item];
-    let navIndex = Math.max(0, navItems.indexOf(item));
-    const overlay = node("div", "fixed inset-0 z-overlay flex items-center justify-center bg-black/90 outline-none ic-lora-lb");
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    /* Button variant=secondary size=icon-lg rounded-full, MediaLightbox close. */
-    const close = node("button", NATIVE_BTN_CLOSE_LG + " absolute top-4 right-4 z-10 ic-lora-lb-close");
-    close.type = "button";
-    bindTip(close, () => t("settings.close"));
-    close.innerHTML = '<i class="icon-[lucide--x] size-5"></i>';
-    close.addEventListener("click", closeLoraLightbox);
-    overlay.appendChild(close);
-    /* Media sits in a bare centred stage, exactly like MediaLightbox. The full
-       path name rides in a bottom caption that is absolutely positioned, so it
-       never steals vertical space from the image — top/bottom gaps stay even. */
-    const card = node("div", "ic-lora-lb-card");
-    const stage = node("div", "ic-lora-lb-stage");
-    card.appendChild(stage);
-    overlay.appendChild(card);
-    const caption = node("div", "ic-lora-lb-caption");
-    const pathName = node("span", NATIVE_LB_NAME + " ic-lora-lb-name");
-    caption.appendChild(pathName);
-    overlay.appendChild(caption);
-
-    /* Prev/next — MediaLightbox.vue: only when hasMultiple, wrap-around,
-       secondary icon-lg rounded-full, chevron-left/right size-6. Repaint the
-       same stage/caption on every step instead of rebuilding the dialog. */
-    function show(it) {
-      stage.replaceChildren();
-      if (it.preview) {
-        const url = backend().loraPreviewUrl(it.preview);
-        if (isLoraVideo(it.preview)) {
-          const vid = node("video", "size-auto max-h-[90vh] max-w-[90vw] object-contain ic-lora-lb-img");
-          vid.src = url;
-          vid.controls = true;
-          vid.autoplay = true;
-          vid.loop = true;
-          vid.muted = true;
-          vid.playsInline = true;
-          vid.preload = "metadata";
-          stage.appendChild(vid);
-        } else {
-          const img = node("img", "size-auto max-h-[90vh] max-w-[90vw] object-contain ic-lora-lb-img");
-          img.src = url;
-          img.alt = it.stem;
-          stage.appendChild(img);
-        }
-      } else {
-        stage.appendChild(node("div", "ic-lora-lb-noimg icon-[lucide--image-off]"));
-      }
-      pathName.textContent = it.name;
-    }
-    function step(delta) {
-      navIndex = (navIndex + delta + navItems.length) % navItems.length;
-      show(navItems[navIndex]);
-    }
-    bindTip(pathName, () => navItems[navIndex]?.name || "");
-    if (navItems.length > 1) {
-      const prev = node("button", NATIVE_BTN_NAV + " ic-lora-lb-prev");
-      prev.type = "button";
-      prev.innerHTML = '<i class="icon-[lucide--chevron-left] size-6"></i>';
-      bindTip(prev, () => t("panel.previous"));
-      prev.setAttribute("aria-label", t("panel.previous"));
-      prev.addEventListener("click", (ev) => { ev.stopPropagation(); step(-1); });
-      const next = node("button", NATIVE_BTN_NAV + " ic-lora-lb-next");
-      next.type = "button";
-      next.innerHTML = '<i class="icon-[lucide--chevron-right] size-6"></i>';
-      bindTip(next, () => t("panel.next"));
-      next.setAttribute("aria-label", t("panel.next"));
-      next.addEventListener("click", (ev) => { ev.stopPropagation(); step(1); });
-      overlay.append(prev, next);
-    }
-    show(navItems[navIndex]);
-    overlay.addEventListener("click", (event) => {
-      if (event.target === overlay) closeLoraLightbox();
+    const files = navItems.map(loraLightboxFile).filter((f) => f.url);
+    const file = files.find((f) => f.id === item.name) || files[0];
+    if (!file) return;
+    NS.galleryPanel?.openLightbox?.(file, files, {
+      hideDelete: true,
+      info: (body, active) => {
+        const src = navItems.find((it) => it.name === active.id) || item;
+        const box = node("div", "xog-lb-prompts");
+        const card = node("div", "xog-lb-prompt");
+        const head = node("div", "xog-lb-prompts-head");
+        head.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.lora")));
+        card.appendChild(head);
+        const addRow = (label, value) => {
+          const row = node("div", "xog-lb-prompt-text text-xs/normal");
+          row.appendChild(node("span", "text-muted-foreground", label + ": "));
+          row.appendChild(document.createTextNode(value));
+          card.appendChild(row);
+        };
+        addRow(t("panel.loraFolder"), src.category || t("panel.allLora"));
+        addRow(t("panel.loraFile"), src.name);
+        box.appendChild(card);
+        body.appendChild(box);
+      },
     });
-    overlay._onKey = (event) => {
-      if (event.key === "Escape") { event.stopPropagation(); closeLoraLightbox(); }
-      else if (event.key === "ArrowLeft") { event.preventDefault(); event.stopPropagation(); step(-1); }
-      else if (event.key === "ArrowRight") { event.preventDefault(); event.stopPropagation(); step(1); }
-    };
-    document.addEventListener("keydown", overlay._onKey, true);
-    (document.getElementById("infcanvas-root") || document.body).appendChild(overlay);
-    loraLightbox = overlay;
   }
 
   async function renderLoraLibrary(container) {
+    let countEl = null;
     if (!isCurrent(container, "lora")) return;
     closeLoraLightbox();
     closeLoraViewMenu();
@@ -2272,17 +2207,33 @@
     const folderWrap = node("div", "ic-lora-folder");
     folderWrap.appendChild(folderBtn);
 
-    /* Search row: native SearchInput md + the 资产 panel's view switcher on
-       its right (MediaAssetSettingsButton -> settings-2 icon + Popover menu). */
-    const searchRow = node("div", "ic-lora-searchrow");
+    /* SidebarTabTemplate's #header slot: SidebarTopArea (flex items-center
+       gap-2 px-4 py-2) with a native SearchInput md (clear button + debounced
+       search) and the 资产 panel's view-settings button in its actions slot.
+       The body keeps only the folder Select, count and preview grid. */
+    const shell = st().shell;
+    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const searchCell = node("div", "min-w-0 flex-1");
     const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-search ic-lora-search");
     search.appendChild(node("i", NATIVE_SEARCH_ICON + " ic-search-glyph"));
     const searchInput = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
     searchInput.type = "text";
+    searchInput.setAttribute("role", "combobox");
     searchInput.placeholder = t("panel.searchLora");
     searchInput.setAttribute("aria-label", t("panel.searchLoraInput"));
-    search.appendChild(searchInput);
+    searchInput.setAttribute("aria-expanded", "false");
+    searchInput.autocomplete = "off";
+    searchInput.spellcheck = false;
+    const searchClear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-lora-search-clear");
+    searchClear.type = "button";
+    searchClear.hidden = true;
+    bindTip(searchClear, () => t("panel.clearSearch"));
+    searchClear.setAttribute("aria-label", t("panel.clearSearch"));
+    searchClear.appendChild(node("i", "icon-[lucide--x] size-4"));
+    search.append(searchInput, searchClear);
+    searchCell.appendChild(search);
 
+    const actions = node("div", "flex shrink-0 items-center gap-2");
     const viewWrap = node("div", "ic-lora-viewwrap");
     const viewBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-lora-viewbtn");
     viewBtn.type = "button";
@@ -2295,9 +2246,16 @@
     viewMenu.setAttribute("role", "menu");
     viewMenu.hidden = true;
     viewWrap.append(viewBtn, viewMenu);
-    searchRow.append(search, viewWrap);
-    panel.appendChild(searchRow);
+    actions.appendChild(viewWrap);
+    header.append(searchCell, actions);
+    if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
+    else panel.appendChild(header);
     panel.appendChild(folderWrap);
+    const countWrap = node("div", "ic-lora-count-wrap px-4 pt-1");
+    countEl = node("span", "text-xs text-muted-foreground whitespace-nowrap ic-lora-count");
+    countEl.setAttribute("aria-label", t("panel.loraCount"));
+    countWrap.appendChild(countEl);
+    panel.appendChild(countWrap);
 
     const listWrap = node("div", "ic-lora-list scrollbar-custom");
     panel.appendChild(listWrap);
@@ -2308,7 +2266,6 @@
     let loadingError = "";
     let selectedFolder = "";   /* "" = 全部 */
     let currentGrid = null;
-    let countEl = null;        /* head-slot N/N count; set when the header is built */
 
     /* Header count: N = the currently listed LoRAs (after folder + search
        filters, i.e. matched.length), N = library total. Driven from render()
@@ -2323,15 +2280,16 @@
        textonly Button h-8 p-2, icon size-4, trailing check ml-auto. Same three
        modes / glyphs / wording as the 资产 panel, resolved through our i18n. */
     const VIEW_ITEMS = [
-      { mode: "list", icon: "list", label: "panel.listView" },
-      { mode: "grid-small", icon: "grid-2x2", label: "panel.gridSmall" },
-      { mode: "grid", icon: "grid-3x3", label: "panel.gridLarge" },
+      { mode: "list", icon: "table-of-contents", label: "panel.listView" },
+      { mode: "grid-small", icon: "grid-3x3", label: "panel.gridSmall" },
+      { mode: "grid", icon: "layout-grid", label: "panel.gridLarge" },
     ];
     for (const spec of VIEW_ITEMS) {
       const btn = node("button", NATIVE_VIEW_ITEM + " ic-lora-viewitem");
       btn.type = "button";
       btn.dataset.mode = spec.mode;
       btn.setAttribute("role", "menuitemradio");
+      btn.setAttribute("aria-checked", "false");
       const label = node("span", "flex min-w-0 items-center gap-2");
       label.appendChild(node("i", "icon-[lucide--" + spec.icon + "] size-4 shrink-0"));
       label.appendChild(node("span", undefined, t(spec.label)));
@@ -2371,6 +2329,7 @@
         btn.dataset.active = String(active);
         const check = btn.querySelector(".ic-lora-viewcheck");
         if (check) check.classList.toggle("opacity-0", !active);
+        btn.setAttribute("aria-checked", String(active));
       }
     }
     function setLoraView(mode) {
@@ -2379,20 +2338,45 @@
       applyViewToGrid(mode);
     }
 
+    const NATIVE_SKELETON = "animate-pulse rounded-md bg-secondary";
+    function showSkeleton() {
+      const grid = node("div", "ic-lora-grid gap-2 p-2");
+      grid.style.gridTemplateColumns = getLoraViewMode() === "list"
+        ? "minmax(0, 1fr)" : loraGridColumns(getLoraViewMode());
+      for (let i = 0; i < 8; i += 1) {
+        const card = node("div", "flex flex-col gap-2 rounded-lg p-2");
+        card.append(
+          node("div", "aspect-square w-full rounded-lg " + NATIVE_SKELETON),
+          node("div", "h-4 w-3/4 " + NATIVE_SKELETON),
+          node("div", "h-3 w-1/2 " + NATIVE_SKELETON));
+        grid.appendChild(card);
+      }
+      listWrap.appendChild(grid);
+    }
+    function showState(title, message, glyph) {
+      const root = node("div", "h-full p-8");
+      const inner = node("div", "flex flex-col items-center bg-(--surface-ground) text-center");
+      inner.appendChild(node("i", "icon-[lucide--" + glyph + "] mb-4 size-12 text-5xl"));
+      inner.appendChild(node("h3", "mb-2 text-foreground", title));
+      inner.appendChild(node("p", "mb-4 text-center whitespace-pre-line", message));
+      root.appendChild(inner);
+      listWrap.appendChild(root);
+    }
+
     function render() {
       if (!isCurrent(container, "lora")) return;
       listWrap.replaceChildren();
       syncLoraCount(0);   /* default; overwritten with matched.length below */
       if (loading) {
-        listWrap.appendChild(node("div", "ic-empty", t("panel.loadingLoraModels")));
+        showSkeleton();
         return;
       }
       if (loadingError) {
-        listWrap.appendChild(node("div", "ic-empty", loadingError));
+        showState(t("panel.loraErrorTitle"), loadingError, "info");
         return;
       }
       if (!items.length) {
-        listWrap.appendChild(node("div", "ic-empty", t("panel.noLoraModelsFound")));
+        showState(t("panel.loraEmptyTitle"), t("panel.loraEmptyHint"), "info");
         return;
       }
       const query = (searchInput.value || "").trim().toLowerCase();
@@ -2414,7 +2398,7 @@
         return pa - pb;
       });
       if (!matched.length) {
-        listWrap.appendChild(node("div", "ic-empty", t("panel.noMatchingLora")));
+        showState(t("panel.loraNoMatchTitle"), t("panel.loraNoMatchHint"), "info");
         return;
       }
       /* One flat grid — the folder dropdown already provides the grouping,
@@ -2522,11 +2506,32 @@
       listWrap.appendChild(grid);
     }
 
-    searchInput.addEventListener("input", render);
+    let searchTimer = 0;
+    searchInput.addEventListener("input", () => {
+      searchClear.hidden = !searchInput.value;
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => {
+        if (isCurrent(container, "lora")) render();
+      }, 300);
+    });
+    searchClear.addEventListener("click", (event) => {
+      event.stopPropagation();
+      searchInput.value = "";
+      searchClear.hidden = true;
+      window.clearTimeout(searchTimer);
+      render();
+      searchInput.focus();
+    });
 
     async function load(force = false) {
       loading = true;
       loadingError = "";
+      const refresh = shell?.panelToolSlot?.querySelector(".ic-lora-refresh");
+      if (refresh) {
+        refresh.disabled = true;
+        refresh.setAttribute("aria-busy", "true");
+        refresh.querySelector("i")?.classList.add("animate-spin");
+      }
       render();
       try {
         const data = await backend().loras(force);
@@ -2536,6 +2541,11 @@
         loadingError = t("panel.failedLoadLora") + esc(error?.message || error);
       }
       loading = false;
+      if (refresh) {
+        refresh.disabled = false;
+        refresh.setAttribute("aria-busy", "false");
+        refresh.querySelector("i")?.classList.remove("animate-spin");
+      }
       render();
     }
 
@@ -2627,32 +2637,22 @@
       else openLoraViewMenu();
     });
 
-    /* Header refresh immediately left of the native close X, matching the
-       资产 panel's refresh. Use the SHELL's native button classes (identical
-       to the close button) instead of .xog-* — the gallery stylesheet is only
-       injected once a gallery panel opens, so LoRA cannot rely on it. */
-    const shell = st().shell;
-    if (shell?.headSlot) {
-      const refresh = node("button",
-        "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
-        "items-center justify-center gap-2 border-none font-inter text-sm " +
-        "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
-        "focus-visible:ring-ring focus-visible:outline-none " +
-        "disabled:pointer-events-none disabled:opacity-50 " +
-        "bg-transparent text-muted-foreground hover:bg-accent shrink-0 size-8 rounded-lg");
+    /* SidebarTabTemplate's #tool-buttons slot — the same native wrapper the
+       资产 panel uses for its refresh. Kept out of headSlot so LoRA follows
+       ModelLibrarySidebarTab.vue's muted-textonly icon Button placement. */
+    if (shell?.panelToolSlot) {
+      const refresh = node("button", NATIVE_BTN_MUTED_ICON + " ic-lora-refresh");
       refresh.type = "button";
-      bindTip(refresh, () => t("panel.refreshLoraList"));
+      refresh.setAttribute("data-variant", "muted-textonly");
+      bindTip(refresh, () => t("panel.refreshLoraList"), "bottom");
       refresh.setAttribute("aria-label", t("panel.refreshLoraList"));
-      refresh.innerHTML = '<i class="icon-[lucide--refresh-cw] size-4"></i>';
-      refresh.addEventListener("click", () => { load(true); });
-      /* Folder-scoped LoRA count, left of the refresh button. Uses the host's
-         native text classes (same as the 资产 panel's .xog-count); the gallery
-         stylesheet is not injected for this panel, so no .xog-* dependency. */
-      countEl = node("span", "text-xs text-muted-foreground whitespace-nowrap shrink-0 ic-lora-count-head");
-      countEl.setAttribute("aria-label", t("panel.loraCount"));
-      shell.headSlot.replaceChildren(countEl, refresh);
+      refresh.innerHTML = '<i aria-hidden="true" class="icon-[lucide--refresh-cw]"></i>';
+      refresh.addEventListener("click", () => { if (!refresh.disabled) load(true); });
+      shell.panelToolSlot.hidden = false;
+      shell.panelToolSlot.replaceChildren(refresh);
     }
 
+    try { searchInput.focus({ preventScroll: true }); } catch { searchInput.focus(); }
     await load();
   }
 

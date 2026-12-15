@@ -755,8 +755,11 @@ function ensureLightbox() {
     const nameEl = el.querySelector(".xog-lb-name");
     const metaEl = el.querySelector(".xog-lb-meta");
 
+    let infoBuilder = null;
+
     const close = () => {
         infoSeq++;
+        infoBuilder = null;
         currentLbFile = null;
         el.hidden = true;
         el.querySelector(".xog-lb-body").replaceChildren();
@@ -1005,11 +1008,13 @@ function ensureLightbox() {
 
     lightbox = {
         el,
+        close,
         open(file, files, options) {
             // Task-result previews are read-only: hide the gallery "delete"
             // action (it would POST a fake source/path to the asset delete
             // route). The 资产 grid calls open() without options → unchanged.
             deleteBtn.hidden = !!(options && options.hideDelete);
+            infoBuilder = typeof options?.info === "function" ? options.info : null;
             navFiles = Array.isArray(files) && files.length ? files : [file];
             navIndex = navFiles.findIndex((f) => sameFile(f, file));
             if (navIndex < 0) {
@@ -1035,9 +1040,16 @@ function ensureLightbox() {
             currentLbFile = file;
             const url = fileUrl(file, false);
             const seq = ++lbSeq;
-            nameEl.textContent = file.filename || "";
-            nameEl.title = file.filename || "";
-            const baseMeta = `${fmtSize(file.size)} · ${fmtTime(file.mtime)}`;
+            const displayName = file.title || file.filename || "";
+            nameEl.textContent = displayName;
+            nameEl.title = displayName;
+            const metaParts = [];
+            if (file.metaText) metaParts.push(file.metaText);
+            else {
+                if (Number(file.size)) metaParts.push(fmtSize(file.size));
+                if (Number(file.mtime)) metaParts.push(fmtTime(file.mtime));
+            }
+            const baseMeta = metaParts.join(" · ");
             metaEl.textContent = baseMeta;
             const setDims = (w, h) => {
                 if (seq !== lbSeq || !w || !h) return;
@@ -1103,7 +1115,14 @@ function ensureLightbox() {
             // Images, videos and audio saved by ComfyUI all carry the same
             // prompt/workflow graph in their metadata; textual/other files do
             // not, so show the info column's empty message straight away.
-            if (["image", "video", "audio"].includes(file.kind)) loadInfo(file);
+            if (infoBuilder) {
+                infoBody.replaceChildren();
+                try {
+                    infoBuilder(infoBody, file);
+                } catch {
+                    showInfoMessage(t("noMetadata"));
+                }
+            } else if (["image", "video", "audio"].includes(file.kind)) loadInfo(file);
             else showInfoMessage(t("noMetadata"));
         },
     };
@@ -1136,7 +1155,10 @@ function ensureLightbox() {
             prevBtn.setAttribute("aria-label", t("prevAsset"));
             nextBtn.setAttribute("aria-label", t("nextAsset"));
             if (currentLbFile && !el.hidden) {
-                if (["image", "video", "audio"].includes(currentLbFile.kind)) {
+                if (infoBuilder) {
+                    infoBody.replaceChildren();
+                    infoBuilder(infoBody, currentLbFile);
+                } else if (["image", "video", "audio"].includes(currentLbFile.kind)) {
                     void loadInfo(currentLbFile);
                 } else {
                     showInfoMessage(t("noMetadata"));
@@ -3011,5 +3033,8 @@ function buildPanel(host, options = {}) {
     openLightbox(file, files, options) {
         if (!file || !file.url) return;
         ensureLightbox().open(file, files, options);
+    },
+    closeLightbox() {
+        if (lightbox) lightbox.close();
     },
 };
