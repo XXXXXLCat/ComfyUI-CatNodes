@@ -2149,6 +2149,164 @@
       url: preview ? backend().loraPreviewUrl(preview) : "",
     };
   }
+
+  /* Sidecar metadata (``<stem>.metadata.json``) is richer than the gallery's
+     PNG prompt graph. Cache it per lora name so paging back is instant and a
+     single request is shared by repeated opens. Failures are not cached so a
+     later open retries. */
+  const loraDetailCache = new Map();
+  const loraDetailPending = new Map();
+  function ensureLoraDetail(name) {
+    const key = String(name || "");
+    if (!key || loraDetailCache.has(key)) return Promise.resolve(loraDetailCache.get(key) || null);
+    if (loraDetailPending.has(key)) return loraDetailPending.get(key);
+    const job = Promise.resolve()
+      .then(() => backend()?.loraMeta?.([key]))
+      .then((res) => {
+        const info = (res && res.items && res.items[key] && res.items[key].info) || null;
+        loraDetailCache.set(key, info);
+        return info;
+      })
+      .catch(() => null)
+      .finally(() => loraDetailPending.delete(key));
+    loraDetailPending.set(key, job);
+    return job;
+  }
+  function fmtLoraSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (!n) return "";
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + " GB";
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
+    return n + " B";
+  }
+  function fmtLoraDate(ts) {
+    const n = Number(ts) || 0;
+    if (!n) return "";
+    try {
+      return new Date(n * 1000).toLocaleString();
+    } catch {
+      return "";
+    }
+  }
+  function fmtLoraCount(n) {
+    const v = Number(n) || 0;
+    return v >= 10000 ? (v / 10000).toFixed(1) + "w" : v ? String(v) : "";
+  }
+
+  /* Build the rich info column. Every rebuild is idempotent: media_assets.js
+     calls this again on locale change, and step() calls it on each page turn. */
+  function renderLoraInfo(body, src, active) {
+    body.dataset.loraName = src.name;
+    const name = src.name;
+    const info = loraDetailCache.get(name) || null;
+    const box = node("div", "xog-lb-prompts xog-lb-lora-info");
+
+    const card = node("div", "xog-lb-prompt");
+    const head = node("div", "xog-lb-prompts-head");
+    head.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.loraInfoTitle")));
+    card.appendChild(head);
+    const addRow = (label, value) => {
+      if (value === undefined || value === null || value === "") return;
+      const row = node("div", "xog-lb-prompt-text text-xs/normal");
+      row.appendChild(node("span", "text-muted-foreground", label + ": "));
+      row.appendChild(document.createTextNode(String(value)));
+      card.appendChild(row);
+    };
+    addRow(t("panel.loraFolder"), src.category || t("panel.allLora"));
+    addRow(t("panel.loraFile"), src.name);
+    box.appendChild(card);
+
+    const badges = node("div", "xog-lb-badges");
+    const addBadge = (tag, value) => {
+      if (value === undefined || value === null || value === "") return;
+      const b = node("div", "xog-lb-badge");
+      b.appendChild(node("span", "xog-lb-badge-tag text-xs/normal", tag));
+      b.appendChild(node("span", "xog-lb-badge-val text-xs/normal", String(value)));
+      badges.appendChild(b);
+    };
+    box.appendChild(badges);
+
+    if (!info) {
+      box.appendChild(node("div", "xog-lb-info-empty text-xs", t("panel.loraInfoLoading")));
+      const loadSeq = (body.dataset.loraInfoSeq = String((Number(body.dataset.loraInfoSeq) || 0) + 1));
+      body.replaceChildren(box);
+      ensureLoraDetail(name).then((fresh) => {
+        if (!body.isConnected || body.dataset.loraName !== name) return;
+        if (body.dataset.loraInfoSeq !== loadSeq || !fresh) return;
+        renderLoraInfo(body, src, active);
+      });
+      return;
+    }
+
+    addBadge(t("panel.loraInfoModel"), info.modelName || info.versionName || src.stem || "");
+    addBadge(t("panel.loraInfoVersion"), info.versionName);
+    addBadge(t("panel.loraInfoBase"), info.baseModel);
+    addBadge(t("panel.loraInfoCreator"), info.creator);
+    const stats = [];
+    const dl = fmtLoraCount(info.downloads);
+    const like = fmtLoraCount(info.thumbsUp);
+    if (dl) stats.push(t("panel.loraInfoDownloads") + " " + dl);
+    if (like) stats.push(t("panel.loraInfoLikes") + " " + like);
+    if (stats.length) addBadge(t("panel.loraInfoTitle"), stats.join(" · "));
+    addBadge(t("panel.loraInfoFormat"), fmtLoraSize(info.size));
+    addBadge(t("panel.loraInfoModified"), fmtLoraDate(info.modified));
+
+    const triggers = Array.isArray(info.triggers) ? info.triggers.filter(Boolean) : [];
+    const trigCard = node("div", "xog-lb-prompt");
+    const trigHead = node("div", "xog-lb-prompts-head");
+    trigHead.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.loraInfoTriggers")));
+    if (triggers.length) {
+      const copyBtn = node("button", NATIVE_BTN_MUTED_ICON_SM + " size-6", "");
+      copyBtn.type = "button";
+      copyBtn.appendChild(node("span", "icon-[lucide--copy] size-3.5"));
+      bindTip(copyBtn, () => t("panel.loraInfoCopyTip"));
+      copyBtn.setAttribute("aria-label", t("panel.loraInfoCopyTip"));
+      copyBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(triggers.join(", "));
+          api()?.toast?.("success", t("panel.loraInfoCopyTip"));
+        } catch (error) {
+          api()?.toast?.("error", String(error?.message || error));
+        }
+      });
+      trigHead.appendChild(copyBtn);
+    }
+    trigCard.appendChild(trigHead);
+    if (triggers.length) {
+      const chips = node("div", "xog-lora-triggers");
+      for (const word of triggers) chips.appendChild(node("span", "xog-lora-trigger", word));
+      trigCard.appendChild(chips);
+    } else {
+      trigCard.appendChild(node("div", "xog-lb-prompt-text text-xs/normal text-muted-foreground", t("panel.loraInfoNoTriggers")));
+    }
+    box.appendChild(trigCard);
+
+    const tags = Array.isArray(info.tags) ? info.tags.filter(Boolean) : [];
+    if (tags.length) {
+      const tagCard = node("div", "xog-lb-prompt");
+      const tagHead = node("div", "xog-lb-prompts-head");
+      tagHead.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.loraInfoTags")));
+      tagCard.appendChild(tagHead);
+      const tagChips = node("div", "xog-lora-triggers");
+      for (const tag of tags) tagChips.appendChild(node("span", "xog-lora-tag", tag));
+      tagCard.appendChild(tagChips);
+      box.appendChild(tagCard);
+    }
+
+    if (info.description) {
+      const descCard = node("div", "xog-lb-prompt");
+      const descHead = node("div", "xog-lb-prompts-head");
+      descHead.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.loraInfoDescription")));
+      descCard.appendChild(descHead);
+      descCard.appendChild(node("div", "xog-lb-prompt-text text-xs/normal", info.description));
+      box.appendChild(descCard);
+    }
+
+    body.replaceChildren(box);
+  }
+
   function openLoraLightbox(item, list) {
     closeLoraFolderMenu();
     closeLoraViewMenu();
@@ -2160,21 +2318,7 @@
       hideDelete: true,
       info: (body, active) => {
         const src = navItems.find((it) => it.name === active.id) || item;
-        const box = node("div", "xog-lb-prompts");
-        const card = node("div", "xog-lb-prompt");
-        const head = node("div", "xog-lb-prompts-head");
-        head.appendChild(node("span", "xog-lb-prompts-title text-2xs font-bold tracking-wider", t("panel.lora")));
-        card.appendChild(head);
-        const addRow = (label, value) => {
-          const row = node("div", "xog-lb-prompt-text text-xs/normal");
-          row.appendChild(node("span", "text-muted-foreground", label + ": "));
-          row.appendChild(document.createTextNode(value));
-          card.appendChild(row);
-        };
-        addRow(t("panel.loraFolder"), src.category || t("panel.allLora"));
-        addRow(t("panel.loraFile"), src.name);
-        box.appendChild(card);
-        body.appendChild(box);
+        renderLoraInfo(body, src, active);
       },
     });
   }

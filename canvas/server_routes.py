@@ -2796,12 +2796,101 @@ def _lora_triggers(path: str) -> list[str]:
     return out
 
 
+def _lora_strip_html(value: Any) -> str:
+    """Turn a Civitai HTML description into a short plain-text summary.
+
+    Sidecar descriptions are model-card HTML (``<p>``/``<br>``/entities). The
+    canvas info strip renders plain text, so strip tags here and cap length.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    text = re.sub(r"<br\s*/?>", " ", value, flags=re.I)
+    text = re.sub(r"</p\s*>", " ", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    try:
+        import html as _html
+        text = _html.unescape(text)
+    except Exception:
+        pass
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:600]
+
+
+def _lora_info(path: str | None) -> dict:
+    """Rich sidecar summary for the LoRA lightbox info column.
+
+    Reads the ``<stem>.metadata.json`` once and returns the fields a user wants
+    to inspect in the lightbox, normalised so missing/unreadable data yields
+    empty values rather than errors. ``triggers`` is always present (same
+    de-dup rules as _lora_triggers) so existing consumers keep working.
+    """
+    info: dict[str, Any] = {
+        "triggers": [], "modelName": "", "versionName": "", "baseModel": "",
+        "creator": "", "size": 0, "modified": 0, "sha256": "", "quantization": "",
+        "tags": [], "description": "", "downloads": 0, "thumbsUp": 0,
+        "nsfwLevel": 0, "air": "", "modelType": "", "fromCivitai": False,
+    }
+    if not path:
+        return info
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except Exception:
+        return info
+    if not isinstance(raw, dict):
+        return info
+
+    civitai = raw.get("civitai") if isinstance(raw.get("civitai"), dict) else {}
+    words: list[Any] = []
+    for source in (raw.get("trainedWords"), civitai.get("trainedWords")):
+        if isinstance(source, list):
+            words.extend(source)
+    seen: set[str] = set()
+    triggers: list[str] = []
+    for word in words:
+        text = str(word or "").strip()
+        if text and text not in seen:
+            seen.add(text)
+            triggers.append(text)
+
+    model = civitai.get("model") if isinstance(civitai.get("model"), dict) else {}
+    creator = civitai.get("creator") if isinstance(civitai.get("creator"), dict) else {}
+    stats = civitai.get("stats") if isinstance(civitai.get("stats"), dict) else {}
+    tags = raw.get("tags")
+    if not isinstance(tags, list):
+        tags = model.get("tags")
+    clean_tags = [str(x).strip() for x in (tags or []) if str(x or "").strip()][:24]
+
+    info.update({
+        "triggers": triggers,
+        "modelName": str(raw.get("model_name") or model.get("name") or "").strip(),
+        "versionName": str(civitai.get("name") or "").strip(),
+        "baseModel": str(raw.get("base_model") or civitai.get("baseModel") or "").strip(),
+        "creator": str(creator.get("username") or "").strip(),
+        "size": int(raw.get("size") or 0),
+        "modified": float(raw.get("modified") or 0),
+        "sha256": str(raw.get("sha256") or "").strip(),
+        "quantization": str(raw.get("quantization") or "").strip(),
+        "tags": clean_tags,
+        "description": _lora_strip_html(civitai.get("description") or raw.get("modelDescription")),
+        "downloads": int(stats.get("downloadCount") or 0),
+        "thumbsUp": int(stats.get("thumbsUpCount") or 0),
+        "nsfwLevel": int(civitai.get("nsfwLevel") or raw.get("preview_nsfw_level") or 0),
+        "air": str(civitai.get("air") or "").strip(),
+        "modelType": str(model.get("type") or "").strip(),
+        "fromCivitai": bool(raw.get("from_civitai")),
+    })
+    return info
+
+
 async def lora_meta(request) -> web.Response:
-    """Return each requested LoRA's trigger words.
+    """Return each requested LoRA's metadata.
 
     ``?name=<lora name>`` may be repeated (the stack asks for every name it is
-    currently using in one round trip). A LoRA without a sidecar, or with an
-    empty ``trainedWords``, simply comes back with ``triggers: []``.
+    currently using in one round trip). Each item carries ``triggers`` (the
+    activation words, as before) plus ``info``: a rich summary of the sidecar
+    json for the canvas lightbox. A LoRA without a sidecar comes back with
+    empty values, never an error.
     """
     names = request.query.getall("name", [])
     if not names:
@@ -2810,7 +2899,8 @@ async def lora_meta(request) -> web.Response:
     for name in names[:200]:
         key = str(name)
         path = _lora_meta_abs(key)
-        items[key] = {"triggers": _lora_triggers(path) if path else []}
+        info = _lora_info(path)
+        items[key] = {"triggers": info["triggers"], "info": info}
     return web.json_response({"items": items})
 
 
