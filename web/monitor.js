@@ -57,13 +57,14 @@ const TEXT_XS = "var(--text-xs, 12px)";
 const TEXT_2XS = "var(--text-2xs, 10px)";
 const FW_MEDIUM = "var(--font-weight-medium, 500)";
 
-const COLORS = {
-    cpu: "var(--color-green-600, #00a544)",
-    ram: "var(--color-green-600, #00a544)",
-    gpu: "var(--color-blue-500, #3080ff)",
-    vram: "var(--color-blue-500, #3080ff)",
-    temp: "var(--destructive, #b33a3a)",
-};
+// Ten-step ramp shared by all five metrics. CPU/RAM/GPU/VRAM pick a step by
+// usage (every 10%), TEMP by temperature (every 5C from 40C); both index this
+// one table. Hex literals are intentional: the supplied palette must render
+// exactly, so no theme mix is applied to the fill.
+const RAMP = [
+    "#0B8CE9", "#168FCB", "#2698B0", "#3DA08F", "#60A36F",
+    "#849D58", "#A18B4B", "#B57948", "#BD5945", "#B33A3A",
+];
 const TEMP_MIN = 40;
 const TEMP_MAX = 85;
 
@@ -107,14 +108,19 @@ function fmtGB(gb) {
     return gb >= 100 ? gb.toFixed(0) : gb.toFixed(1);
 }
 
-function fillTone(color) {
-    return "color-mix(in srgb, " + color + " 70%, " + SURFACE + ")";
+// Usage -> step: every 10% advances one colour, 100% saturates at step 10.
+function usageIndex(pct) {
+    return Math.floor(clamp(pct, 0, 100) / 10);
 }
 
-function tempColor(ratio) {
-    const pct = Math.round(clamp(ratio, 0, 1) * 100);
-    return "color-mix(in srgb, var(--destructive, #b33a3a) " + pct +
-        "%, var(--color-green-600, #00a544))";
+// Temperature -> step: below 40C is step 1, then every +5C advances one colour
+// until 80C+ saturates at step 10. Returns a zero-based RAMP index.
+function tempIndex(temp) {
+    return clamp(Math.floor((temp - 40) / 5) + 1, 0, 9);
+}
+
+function rampColor(index) {
+    return RAMP[clamp(index, 0, 9)];
 }
 
 function mkStatusGroup() {
@@ -128,7 +134,7 @@ function mkStatusGroup() {
     return group;
 }
 
-function mkSeg(key, label, color) {
+function mkSeg(key, label) {
     const seg = mk("div");
     seg.dataset.catnodesStatus = key;
     seg.style.cssText = [
@@ -141,7 +147,7 @@ function mkSeg(key, label, color) {
     const fill = mk("i");
     fill.style.cssText =
         "position:absolute;left:0;right:0;bottom:0;height:0%;" +
-        "background:" + fillTone(color) + ";transition:height .5s;z-index:0;";
+        "background:" + RAMP[0] + ";transition:height .5s;z-index:0;";
 
     const value = mk("div");
     value.style.cssText =
@@ -161,9 +167,12 @@ function mkSeg(key, label, color) {
     return { seg, fill, value };
 }
 
-function setSeg(segment, pct, text, tip, color) {
+function setSeg(segment, pct, text, tip, colorIndex) {
     segment.fill.style.height = clamp(pct, 0, 100).toFixed(1) + "%";
-    if (color) segment.fill.style.background = fillTone(color);
+    // Usage metrics omit colorIndex and derive it from pct; TEMP passes its own.
+    segment.fill.style.background = rampColor(
+        colorIndex === undefined ? usageIndex(pct) : colorIndex
+    );
     segment.value.textContent = text;
     // Reference layout: every live segment carries a native tooltip with its
     // current reading. bindTip is idempotent and re-reads a function-form text
@@ -206,7 +215,7 @@ function render(data) {
         setSeg(segs.temp, ratio * 100, temp + "°C",
             t("catnodes.monitor.tip.status.temp", { value: temp, name: gpu.name },
                 "Temperature " + temp + "°C · " + gpu.name),
-            tempColor(ratio));
+            tempIndex(gpu.temp));
     } else {
         for (const key of ["gpu", "vram", "temp"]) {
             setSeg(segs[key], 0, "N/A",
@@ -468,11 +477,11 @@ function build() {
     root.append(cleanupParts.button);
 
     const statusGroup = mkStatusGroup();
-    segs.cpu = mkSeg("cpu", "CPU", COLORS.cpu);
-    segs.ram = mkSeg("ram", "RAM", COLORS.ram);
-    segs.gpu = mkSeg("gpu", "GPU", COLORS.gpu);
-    segs.vram = mkSeg("vram", "VRAM", COLORS.vram);
-    segs.temp = mkSeg("temp", "TEMP", COLORS.temp);
+    segs.cpu = mkSeg("cpu", "CPU");
+    segs.ram = mkSeg("ram", "RAM");
+    segs.gpu = mkSeg("gpu", "GPU");
+    segs.vram = mkSeg("vram", "VRAM");
+    segs.temp = mkSeg("temp", "TEMP");
     const statusKeys = Object.keys(segs);
     statusKeys.forEach((key, index) => {
         const cell = segs[key].seg;

@@ -57,13 +57,13 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
   const TEXT_XS = "var(--text-xs, 12px)";
   const TEXT_2XS = "var(--text-2xs, 10px)";
   const FW_MEDIUM = "var(--font-weight-medium, 500)";
-  const COLORS = {
-    cpu: "var(--color-green-600, #00a544)",
-    ram: "var(--color-green-600, #00a544)",
-    gpu: "var(--color-blue-500, #3080ff)",
-    vram: "var(--color-blue-500, #3080ff)",
-    temp: "var(--destructive, #b33a3a)",
-  };
+  /* Ten-step ramp shared by all five metrics, identical to web/monitor.js.
+     Usage metrics pick a step every 10%, TEMP every 5C from 40C. Hex literals
+     are intentional: the supplied palette must render exactly. */
+  const RAMP = [
+    "#0B8CE9", "#168FCB", "#2698B0", "#3DA08F", "#60A36F",
+    "#849D58", "#A18B4B", "#B57948", "#BD5945", "#B33A3A",
+  ];
   const TEMP_MIN = 40, TEMP_MAX = 85;
   /* Outer frame replicates ComfyUI's native .floating-panel verbatim (host CSS truth:
      border-radius:var(--radius-xl); padding:var(--spacing);
@@ -108,16 +108,19 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
   const fmtGB = (gb) => (gb >= 100 ? gb.toFixed(0) : gb.toFixed(1));
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-  /* green-600 -> destructive, both host tokens (no hex literals). */
-  function tempColor(ratio) {
-    const pct = Math.round(clamp(ratio, 0, 1) * 100);
-    return "color-mix(in srgb, var(--destructive, #b33a3a) " + pct + "%, var(--color-green-600, #00a544))";
+  /* Usage -> step: every 10% advances one colour, 100% saturates at step 10. */
+  function usageIndex(pct) {
+    return Math.floor(clamp(pct, 0, 100) / 10);
   }
 
-  /* Occupancy tone: metric colour blended into the current surface, so the
-     label stays legible in both themes. */
-  function fillTone(color) {
-    return "color-mix(in srgb, " + color + " 70%, " + SURFACE + ")";
+  /* Temperature -> step: below 40C is step 1, then every +5C advances one
+     colour until 80C+ saturates at step 10. Zero-based RAMP index. */
+  function tempIndex(temp) {
+    return clamp(Math.floor((temp - 40) / 5) + 1, 0, 9);
+  }
+
+  function rampColor(index) {
+    return RAMP[clamp(index, 0, 9)];
   }
 
   /* All five metrics share one frame (parity with web/monitor.js): the outer
@@ -133,7 +136,7 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     return group;
   }
 
-  function mkSeg(key, label, color) {
+  function mkSeg(key, label) {
     const seg = mk("div");
     seg.className = "ic-cm-seg";
     seg.dataset.key = key;
@@ -148,7 +151,7 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     const fill = mk("i");
     fill.style.cssText =
       "position:absolute;left:0;right:0;bottom:0;height:0%;" +
-      "background:" + fillTone(color) + ";transition:height .5s;z-index:0;";
+      "background:" + RAMP[0] + ";transition:height .5s;z-index:0;";
     const val = mk("div");
     val.style.cssText =
       "position:absolute;top:3px;left:0;right:0;text-align:center;" +
@@ -165,9 +168,12 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     return { seg, val, fill };
   }
 
-  function setSeg(s, pct, text, title, fillColor) {
+  function setSeg(s, pct, text, title, colorIndex) {
     s.fill.style.height = clamp(pct, 0, 100).toFixed(1) + "%";
-    if (fillColor) s.fill.style.background = fillTone(fillColor);
+    /* Usage metrics omit colorIndex and derive it from pct; TEMP passes its own. */
+    s.fill.style.background = rampColor(
+      colorIndex === undefined ? usageIndex(pct) : colorIndex
+    );
     s.val.textContent = text;
     if (title) bindTip(s.seg, title, "bottom");
   }
@@ -280,11 +286,11 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     /* The five metrics share one frame; internal hairlines come from build(). */
     const statusGroup = mkStatusGroup();
     segs = {
-      cpu: mkSeg("cpu", "CPU", COLORS.cpu),
-      ram: mkSeg("ram", "RAM", COLORS.ram),
-      gpu: mkSeg("gpu", "GPU", COLORS.gpu),
-      vram: mkSeg("vram", "VRAM", COLORS.vram),
-      temp: mkSeg("temp", "TEMP", COLORS.temp),
+      cpu: mkSeg("cpu", "CPU"),
+      ram: mkSeg("ram", "RAM"),
+      gpu: mkSeg("gpu", "GPU"),
+      vram: mkSeg("vram", "VRAM"),
+      temp: mkSeg("temp", "TEMP"),
     };
     const statusKeys = Object.keys(segs);
     statusKeys.forEach((key, index) => {
@@ -321,7 +327,7 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
       if (maxVRAM > 0) vramTitle += " · Max " + fmtGB(maxVRAM) + "G";
       setSeg(segs.vram, vramP, fmtGB(gpu.vram_used_gb) + "G", vramTitle);
       const ratio = clamp((gpu.temp - TEMP_MIN) / (TEMP_MAX - TEMP_MIN), 0, 1);
-      setSeg(segs.temp, ratio * 100, Math.round(gpu.temp) + "°C", "TEMP " + Math.round(gpu.temp) + "°C · " + gpu.name, tempColor(ratio));
+      setSeg(segs.temp, ratio * 100, Math.round(gpu.temp) + "°C", "TEMP " + Math.round(gpu.temp) + "°C · " + gpu.name, tempIndex(gpu.temp));
     } else {
       ["gpu", "vram", "temp"].forEach((key) => setSeg(segs[key], 0, "N/A", key.toUpperCase() + " N/A"));
     }
