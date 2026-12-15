@@ -429,8 +429,10 @@
       "connected-sidebar pointer-events-auto overflow-hidden border-r border-border/50 shadow-md");
     sidebar.id = "infcanvas-sidebar";
     sidebar.setAttribute("data-testid", "infcanvas-sidebar");
-    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }" */
-    sidebar.style.maxWidth = "var(--sidebar-width)";
+    /* SideToolbar.vue: :style="{ maxWidth: isHidden ? '0px' : 'var(--ic-sidebar-width)' }"
+       Use our private width token: the host's --sidebar-width is 48px on
+       html/body but 56px on its own rail, which desynced rail from panel. */
+    sidebar.style.maxWidth = "var(--ic-sidebar-width)";
     const group = node("div",
       "sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden border border-transparent");
     sidebar.appendChild(group);

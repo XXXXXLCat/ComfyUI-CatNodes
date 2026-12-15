@@ -97,7 +97,7 @@ html.infcanvas-mode .litegraph-contextmenu {\r
 `;
 
 // ../../web/canvas/css/infcanvas-tokens.css
-var infcanvas_tokens_default = "/* ---- 2. canvas mode root (fully owned by this extension) ---------------- */\r\n#infcanvas-root {\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  position: fixed; inset: 0; z-index: var(--ic-z-canvas, 20000);\r\n  pointer-events: auto !important;\r\n  display: flex; flex-direction: column;\r\n  background: var(--ic-input, #171718);\r\n  color: var(--ic-text, #ffffff);\r\n  font-family: var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif));\r\n  font-size: var(--text-base, 16px);\r\n  box-sizing: border-box;\r\n}\r\n#infcanvas-root *, #infcanvas-root *::before, #infcanvas-root *::after { box-sizing: border-box; }\r\n#infcanvas-root button { font-family: inherit; }\r\n/* ComfyUI's border/50 (used on the tab bar, rail and panel header) */\r\n#infcanvas-root {\r\n  --ic-border-50: color-mix(in srgb, var(--border, #494a50) 50%, transparent);\r\n  --ic-shadow: 1px 1px 8px 0 var(--shadow-color, rgba(0, 0, 0, .4));\r\n\r\n  /* ---- ONE shared palette for every surface in canvas mode ----\r\n     All aliases resolve to ComfyUI's own design tokens, so the canvas follows\r\n     the host theme (dark/light) instead of shipping a second hardcoded theme.\r\n     Dialogs, side panels, tool windows and node widgets all reference these. */\r\n  /* Hairlines are translucent (ComfyUI's own border/50 pattern). A solid\r\n     #494a50 1px line around EVERY control reads as a spreadsheet, not a UI. */\r\n  --ic-line: color-mix(in srgb, var(--border, #494a50) 42%, transparent);\r\n  --ic-panel: var(--secondary-background, #262729);\r\n  --ic-input: var(--background, #171718);\r\n  --ic-text: var(--base-foreground, #ffffff);\r\n  --ic-soft: var(--muted-foreground, #8a8a8a);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  --ic-hover: color-mix(in srgb, var(--muted, #3c3d42) 55%, transparent);\r\n  --ic-brand-soft: color-mix(in srgb, var(--primary, #0b8ce9) 14%, transparent);\r\n  --ic-brand-ring: color-mix(in srgb, var(--primary, #0b8ce9) 26%, transparent);\r\n  --ic-danger-soft: color-mix(in srgb, var(--destructive, #b33a3a) 16%, transparent);\r\n\r\n  /* Flat panels need a hint of depth: a 1px top highlight + a soft shadow. */\r\n  --ic-hi: inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 4.5%, transparent);\r\n  --ic-shadow-card: 0 8px 26px color-mix(in srgb, var(--color-black, #000) 32%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 3.5%, transparent);\r\n  --ic-shadow-pop: 0 18px 48px color-mix(in srgb, var(--color-black, #000) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 5%, transparent);\r\n\r\n  /* ---- ONE shared control spec ---- */\r\n  --ic-ctrl-h: 30px;       /* buttons, inputs, selects, chips */\r\n  --ic-ctrl-r: 8px;        /* control corner radius */\r\n  --ic-ctrl-fs: 12px;      /* control font size */\r\n  --ic-radius: 12px;       /* cards / blocks (matches the 12px node card) */\r\n  --ic-radius-lg: 16px;    /* dialog shells */\r\n}\r\n@supports not (color: color-mix(in srgb, red 50%, transparent)) {\r\n  #infcanvas-root { --ic-border-50: rgba(73, 74, 80, .5); }\r\n}\r\n";
+var infcanvas_tokens_default = "/* ---- 2. canvas mode root (fully owned by this extension) ---------------- */\r\n#infcanvas-root {\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  position: fixed; inset: 0; z-index: var(--ic-z-canvas, 20000);\r\n  pointer-events: auto !important;\r\n  display: flex; flex-direction: column;\r\n  background: var(--ic-input, #171718);\r\n  color: var(--ic-text, #ffffff);\r\n  font-family: var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif));\r\n  font-size: var(--text-base, 16px);\r\n  box-sizing: border-box;\r\n}\r\n#infcanvas-root *, #infcanvas-root *::before, #infcanvas-root *::after { box-sizing: border-box; }\r\n#infcanvas-root button { font-family: inherit; }\r\n/* ComfyUI's border/50 (used on the tab bar, rail and panel header) */\r\n#infcanvas-root {\r\n  --ic-border-50: color-mix(in srgb, var(--border, #494a50) 50%, transparent);\r\n  --ic-shadow: 1px 1px 8px 0 var(--shadow-color, rgba(0, 0, 0, .4));\r\n\r\n  /* ---- ONE shared palette for every surface in canvas mode ----\r\n     All aliases resolve to ComfyUI's own design tokens, so the canvas follows\r\n     the host theme (dark/light) instead of shipping a second hardcoded theme.\r\n     Dialogs, side panels, tool windows and node widgets all reference these. */\r\n  /* Hairlines are translucent (ComfyUI's own border/50 pattern). A solid\r\n     #494a50 1px line around EVERY control reads as a spreadsheet, not a UI. */\r\n  --ic-line: color-mix(in srgb, var(--border, #494a50) 42%, transparent);\r\n  --ic-panel: var(--secondary-background, #262729);\r\n  --ic-input: var(--background, #171718);\r\n  /* Rail width is private: the host defines --sidebar-width:48px on html/body\r\n     but overrides it to calc(48px + 2*padding)=56px on its own rail element.\r\n     Reusing that token made our panel/stage start at 48px while the rail drew\r\n     56px, so the panel overlapped the rail's right 8px. Pin one value here. */\r\n  --ic-sidebar-width: 56px;\r\n  --ic-text: var(--base-foreground, #ffffff);\r\n  --ic-soft: var(--muted-foreground, #8a8a8a);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  --ic-hover: color-mix(in srgb, var(--muted, #3c3d42) 55%, transparent);\r\n  --ic-brand-soft: color-mix(in srgb, var(--primary, #0b8ce9) 14%, transparent);\r\n  --ic-brand-ring: color-mix(in srgb, var(--primary, #0b8ce9) 26%, transparent);\r\n  --ic-danger-soft: color-mix(in srgb, var(--destructive, #b33a3a) 16%, transparent);\r\n\r\n  /* Flat panels need a hint of depth: a 1px top highlight + a soft shadow. */\r\n  --ic-hi: inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 4.5%, transparent);\r\n  --ic-shadow-card: 0 8px 26px color-mix(in srgb, var(--color-black, #000) 32%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 3.5%, transparent);\r\n  --ic-shadow-pop: 0 18px 48px color-mix(in srgb, var(--color-black, #000) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-white, #fff) 5%, transparent);\r\n\r\n  /* ---- ONE shared control spec ---- */\r\n  --ic-ctrl-h: 30px;       /* buttons, inputs, selects, chips */\r\n  --ic-ctrl-r: 8px;        /* control corner radius */\r\n  --ic-ctrl-fs: 12px;      /* control font size */\r\n  --ic-radius: 12px;       /* cards / blocks (matches the 12px node card) */\r\n  --ic-radius-lg: 16px;    /* dialog shells */\r\n}\r\n@supports not (color: color-mix(in srgb, red 50%, transparent)) {\r\n  #infcanvas-root { --ic-border-50: rgba(73, 74, 80, .5); }\r\n}\r\n";
 
 // ../../web/canvas/css/infcanvas-layout.css
 var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar ------------------------------------------\r
@@ -196,8 +196,8 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    variants, --sidebar-* tokens, hover and .side-bar-button-selected all come\r
    from the host stylesheet. Only the flex geometry belongs to us. */\r
 #infcanvas-sidebar {\r
-  flex: 0 0 var(--sidebar-width, 56px);\r
-  width: var(--sidebar-width, 56px);\r
+  flex: 0 0 var(--ic-sidebar-width, 56px);\r
+  width: var(--ic-sidebar-width, 56px);\r
   display: flex; flex-direction: column; align-items: center;\r
   padding: var(--sidebar-padding, 4px) 0;\r
   background: var(--ic-input, #171718);\r
@@ -212,7 +212,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
 #infcanvas-sidebar .ic-side-logo {\r
   display: flex; align-items: center; justify-content: center;\r
   flex: 0 0 var(--sidebar-item-height, 48px);\r
-  width: var(--sidebar-width, 56px);\r
+  width: var(--ic-sidebar-width, 56px);\r
   height: var(--sidebar-item-height, 48px);\r
   pointer-events: none; user-select: none;\r
 }\r
@@ -244,7 +244,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    is absolutely positioned and never resized by the panel. */\r
 #infcanvas-panel {\r
   position: absolute; top: 0; bottom: 0;\r
-  left: var(--sidebar-width, 56px);\r
+  left: var(--ic-sidebar-width, 56px);\r
   width: var(--infcanvas-panel-width, 312px);\r
   display: none; overflow: hidden;\r
   background: var(--ic-input, #171718);\r
@@ -294,7 +294,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    It sits on the overlay too, at the panel's right edge. */\r
 #infcanvas-panel-resize-handle {\r
   position: absolute; top: 0; bottom: 0;\r
-  left: calc(var(--sidebar-width, 56px) + var(--infcanvas-panel-width, 312px));\r
+  left: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px));\r
   width: 1px; display: none; z-index: 13;\r
 }\r
 #infcanvas-root.has-panel #infcanvas-panel-resize-handle { display: flex; }\r
@@ -312,7 +312,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    changes its rect (nor triggers resizeSurface / shifts graph coordinates). */\r
 #infcanvas-stage {\r
   position: absolute; top: 0; right: 0; bottom: 0;\r
-  left: var(--sidebar-width, 56px);\r
+  left: var(--ic-sidebar-width, 56px);\r
   overflow: hidden;\r
 }\r
 /* The graph surface itself is Vue Flow (#infcanvas-vueflow); its layout and the\r
@@ -624,7 +624,7 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
    shadow \u2014 the native card relies on its hairline border, not a drop shadow). */\r
 #infcanvas-console {\r
   position: absolute;\r
-  left: calc(var(--sidebar-width, 56px) + 8px); right: 8px; bottom: 8px;\r
+  left: calc(var(--ic-sidebar-width, 56px) + 8px); right: 8px; bottom: 8px;\r
   z-index: var(--ic-z-console, 900); display: none; flex-direction: column; overflow: hidden;\r
   height: 50vh; min-height: 120px; max-height: 70%;\r
   background: var(--background, #171718);\r
@@ -660,7 +660,7 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
    stage's left edge; shift the console right by the live panel width so it is\r
    never hidden under the drawer. Both vars live on the root, inherited here. */\r
 #infcanvas-root.has-panel #infcanvas-console {\r
-  left: calc(var(--sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px);\r
+  left: calc(var(--ic-sidebar-width, 56px) + var(--infcanvas-panel-width, 312px) + 8px);\r
 }\r
 /* ---- BottomPanel.vue / TabsList variant="panel" -------------------------\r
    Native classes: TabsList panel = border-b border-solid bg-transparent py-2;\r
