@@ -389,7 +389,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         ${genBarHtml({ barClass: "icn__gpa-bar", wfTip: "$t('core.apiWorkflow') + wfLabel", sendClass: "icn__gp-send icn__gpa-send" })}
       </div>
 
-      <div v-else-if="isGen" class="icn__genpanel nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+      <div v-else-if="isGen" class="icn__genpanel nodrag nopan" :class="{ 'icn__gpv--studio': studioMode }" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <!-- Universal node groups user workflows by the 7 top categories. -->
         <div v-if="isGenOmni && omniCategories.length > 1" class="icn__gpv-tops">
           <button v-for="g in omniCategories" :key="g" class="icn__gpv-top"
@@ -408,7 +408,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->
         <MediaSlots :slots="assetSlots" />
-        <label v-if="promptTextFields.length || studioMode" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
+        <label v-if="(promptTextFields.length && !studioMode) || (studioMode && boxWiredAt(0))" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
         <div class="icn__gpv-input">
           <!-- "@" picker + rich prompt box: identical to the video generator
                (same markup, same handlers, same chip hover card). -->
@@ -427,7 +427,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </div>
           <div ref="promptEl" class="icn__gpv-rich" :contenteditable="!boxDisabledAt(0)"
                :class="{ 'is-wired': !!boxWiredAt(0), 'is-disabled': boxDisabledAt(0) }" spellcheck="false"
-               :data-placeholder="wiredTextAt(0) || (noTextWorkflow ? $t('core.noWorkflowConnectedNoText') : $t('core.describeWhatWantGenerateAdjust'))"
+               :data-placeholder="wiredTextAt(0) || (noTextWorkflow ? $t('core.noWorkflowConnectedNoText') : (studioMode ? $t('core.describeWhatWantGenerate') : $t('core.describeWhatWantGenerateAdjust')))"
                @input="onPromptInput" @keydown="onPromptKeydown" @blur="closeMention"
                @compositionstart="onComposeStart" @compositionend="onComposeEnd"
                @paste.prevent="onPromptPaste"
@@ -471,43 +471,55 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         </div>
         <template v-if="studioMode">
           <div class="icn__studio-bar">
-            <div class="icn__studio-row">
-              <label class="icn__studio-field">
-                <span class="icn__studio-label">{{ $t('field.model') }}</span>
-                <select class="icn__studio-select" :value="studioModel"
-                        @change="setStudioModel($event.target.value)"
-                        @pointerdown.stop @mousedown.stop @dblclick.stop>
+            <div class="icn__studio-row" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+              <label class="icn__studio-chip icn__studio-chip--model" v-tip="$t('field.model')">
+                <span class="icn__studio-logo" aria-hidden="true">{{ studioInfo.maker.slice(0, 1) }}</span>
+                <span class="icn__studio-chip-text">{{ studioInfo.name }}</span>
+                <IcIcon name="chevron-down" :size="14" class="icn__studio-chev" />
+                <select class="icn__studio-over" :value="studioModel" :aria-label="$t('field.model')"
+                        @change="setStudioModel($event.target.value)">
                   <option v-for="m in studioModels" :key="m.id" :value="m.id">{{ m.name }}</option>
                 </select>
               </label>
-              <label class="icn__studio-field">
-                <span class="icn__studio-label">{{ $t('core.ratio') }}</span>
-                <select class="icn__studio-select icn__studio-select--sm" :value="studioRatio"
-                        @change="setStudioRatio($event.target.value)"
-                        @pointerdown.stop @mousedown.stop @dblclick.stop>
+              <label class="icn__studio-chip" v-tip="$t('core.ratio')">
+                <svg class="icn__studio-ico" width="14" height="14" viewBox="0 0 18 18" fill="none"
+                     stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect :x="studioRatioRect.x" :y="studioRatioRect.y" :width="studioRatioRect.w" :height="studioRatioRect.h" rx="1.5" />
+                </svg>
+                <span class="icn__studio-chip-text">{{ studioRatio }}</span>
+                <select class="icn__studio-over" :value="studioRatio" :aria-label="$t('core.ratio')"
+                        @change="setStudioRatio($event.target.value)">
                   <option v-for="r in studioRatios" :key="r" :value="r">{{ r }}</option>
                 </select>
               </label>
-              <label class="icn__studio-field">
-                <span class="icn__studio-label">{{ $t('studio.size') }}</span>
-                <select class="icn__studio-select icn__studio-select--sm" :value="studioSize"
-                        @change="setStudioSize($event.target.value)"
-                        @pointerdown.stop @mousedown.stop @dblclick.stop>
-                  <option v-for="sz in studioInfo.sizes" :key="sz" :value="sz">{{ sz }}</option>
+              <label class="icn__studio-chip" v-tip="$t('studio.size')">
+                <svg class="icn__studio-ico" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 3h12l4 6-10 13L2 9Z" /><path d="M11 3 8 9l4 13 4-13-3-6" /><path d="M2 9h20" />
+                </svg>
+                <span class="icn__studio-chip-text">{{ studioSize.toUpperCase() }}</span>
+                <select class="icn__studio-over" :value="studioSize" :aria-label="$t('studio.size')"
+                        @change="setStudioSize($event.target.value)">
+                  <option v-for="sz in studioInfo.sizes" :key="sz" :value="sz">{{ sz.toUpperCase() }}</option>
                 </select>
               </label>
-              <label class="icn__studio-field">
-                <span class="icn__studio-label">{{ $t('studio.count') }}</span>
-                <input class="icn__studio-input icn__studio-input--num" type="number" min="1" :max="studioInfo.maxCount"
-                       :value="studioCount" @change="setStudioCount($event.target.value)"
-                       @pointerdown.stop @mousedown.stop @dblclick.stop />
-              </label>
-              <label class="icn__studio-field">
-                <span class="icn__studio-label">{{ $t('field.seed') }}</span>
-                <input class="icn__studio-input icn__studio-input--seed" type="text" inputmode="numeric"
-                       :value="studioSeed" :placeholder="$t('studio.random')"
-                       @input="setStudioSeed($event.target.value)"
-                       @pointerdown.stop @mousedown.stop @dblclick.stop />
+              <div class="icn__studio-stepper" role="group" :aria-label="$t('studio.count')">
+                <button class="icn__studio-step" type="button" :disabled="studioCount <= 1"
+                        :aria-label="$t('studio.fewer')" @click.stop="setStudioCount(studioCount - 1)">
+                  <IcIcon name="minus" :size="14" />
+                </button>
+                <span>{{ studioCount }}/{{ studioInfo.maxCount }}</span>
+                <button class="icn__studio-step" type="button" :disabled="studioCount >= studioInfo.maxCount"
+                        :aria-label="$t('studio.more')" @click.stop="setStudioCount(studioCount + 1)">
+                  <IcIcon name="plus" :size="14" />
+                </button>
+              </div>
+              <label class="icn__studio-chip icn__studio-seed" v-tip="$t('field.seed')">
+                <IcIcon name="shuffle" :size="14" class="icn__studio-ico" />
+                <input class="icn__studio-seedinput" type="text" inputmode="numeric" spellcheck="false"
+                       :value="studioSeed" :placeholder="$t('field.seed')" :aria-label="$t('field.seed')"
+                       :style="{ width: (studioSeed ? studioSeed.length : 4) + 'ch' }"
+                       @input="setStudioSeed($event.target.value)" />
               </label>
             </div>
             <div class="icn__bar2-row icn__bar2-runrow">

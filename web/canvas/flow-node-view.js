@@ -413,6 +413,19 @@ const IcNode = {
     const studioModel = computed(() => (STUDIO_MODELS[data.studioModel] ? data.studioModel : STUDIO_DEFAULT_MODEL));
     const studioInfo = computed(() => studioModelOf(studioModel.value));
     const studioRatio = computed(() => studioRatioOf(data.studioRatio));
+    /* Native ratioShape(): a 14px-max outline inside the 18px icon box. */
+    const studioRatioRect = computed(() => {
+      const [a, b] = studioRatio.value.split(":").map(Number);
+      const scale = 14 / Math.max(a || 1, b || 1);
+      const w = Math.max(5, (a || 1) * scale);
+      const h = Math.max(5, (b || 1) * scale);
+      return {
+        x: ((18 - w) / 2).toFixed(2),
+        y: ((18 - h) / 2).toFixed(2),
+        w: w.toFixed(2),
+        h: h.toFixed(2),
+      };
+    });
     const studioSize = computed(() => (studioInfo.value.sizes.includes(data.studioSize)
       ? data.studioSize : studioInfo.value.size));
     const studioCount = computed(() => Math.max(1, Math.min(studioInfo.value.maxCount, Number(data.studioCount) || 1)));
@@ -1895,7 +1908,7 @@ const IcNode = {
       enabledTriggers, setTriggerEl,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
-      studioMode, studioModels, studioRatios, studioModel, studioInfo, studioRatio, studioSize,
+      studioMode, studioModels, studioRatios, studioModel, studioInfo, studioRatio, studioRatioRect, studioSize,
       studioCount, studioSeed, studioSizeLabel, setStudioModel, setStudioRatio, setStudioSize,
       setStudioCount, setStudioSeed,
       sizePresets, sizeValue, setSize,
