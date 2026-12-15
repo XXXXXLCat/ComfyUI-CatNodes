@@ -369,25 +369,13 @@ var infcanvas_panels_default = `/* ---- 6. panel content: ComfyUI palette for li
    Header: min-h-16 border-b px-4 -> measured 64px tall, 16px side padding. */\r
 #infcanvas-panel .font-bold { font-family: var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif)); font-size: var(--text-base, 16px); font-weight: var(--font-weight-bold, 700); line-height: normal; color: var(--foreground, #ffffff); }\r
 \r
-/* Search box: native SearchInput md classes live on the DOM itself\r
-   (NATIVE_SEARCH_ANCHOR / ICON / INPUT / BTN_TEXTONLY_ICON in ui.js). This\r
-   block keeps only the two things UnoCSS cannot express here: the 8px/16px\r
-   outer inset (native gets it from SidebarTopArea's px-4 py-2 wrapper, which\r
-   we do not mount) and the Vue v-if clear/glyph swap (we toggle .has-value).\r
-   Do NOT restyle ::placeholder -- the native SearchInput.vue sets no colour,\r
-   so the host/UA default (rgb 117,117,117) applies. Forcing muted-foreground\r
-   here made our placeholder visibly darker than every native search box. */\r
-/* Native SearchInput carries w-full (100%). We mount it in a panel that\r
-   supplies 16px side insets via margin (instead of the native px-4 wrapper),\r
-   so subtract those 32px from the width \u2014 otherwise the box is 100%+32px and\r
-   its right edge overflows 16px past the panel while the folder Select above\r
-   (no w-full, shrinks to 280px) leaves a correct 16px. Double class wins over\r
-   UnoCSS's single-class .w-full regardless of stylesheet order. */\r
-.ic-search.ic-search { width: calc(100% - 32px); }\r
-.ic-search { margin: 8px 16px; }\r
-.ic-search-clear { display: none; }\r
-.ic-search.has-value .ic-search-clear { display: inline-flex; }\r
-.ic-search.has-value .ic-search-glyph { display: none; }\r
+/* Search box: native SearchInput md classes live on the DOM itself inside\r
+   SidebarTopArea's own wrapper (flex items-center gap-2 px-4 py-2 > min-w-0\r
+   flex-1), the exact native slot structure \u2014 no local margin/width rules.\r
+   Only the Vue v-if clear/glyph swap needs a hook: the clear slot is a native\r
+   Button (inline-flex), and the host sheet does not let [hidden] beat a\r
+   utility class, so pin it here (same rule as the LoRA search). */\r
+.ic-canvas-search-clear[hidden] { display: none !important; }\r
 /* SidebarTabTemplate tool-buttons wrapper, refresh button and close button\r
    carry the host's own class strings (NATIVE_TOOL_BUTTONS_WRAP /\r
    NATIVE_BTN_MUTED_ICON in ui.js); no local restatement. */\r

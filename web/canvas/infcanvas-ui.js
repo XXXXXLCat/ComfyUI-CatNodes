@@ -2360,9 +2360,8 @@
     const header = node("div", "flex flex-col gap-2 px-4 py-2");
     const searchRow = node("div", "flex items-center gap-2");
     const searchCell = node("div", "min-w-0 flex-1");
-    /* No `ic-search` class here: the canvases-panel search adds its own
-       16px margins/width, which would stack on top of this header's px-4
-       wrapper and inset the box 32px from the panel edge. */
+    /* Native SearchInput md sits directly in SidebarTopArea's wrapper; no
+       local margin/width hook (that lived on the old .ic-search class). */
     const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-lora-search");
     const searchGlyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
     search.appendChild(searchGlyph);
@@ -3068,9 +3067,8 @@
       clear.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
       const syncClear = () => {
         const has = !!input.value;
-        /* .ic-search-clear is display:none in panels.css until .has-value,
-           so set the resolved display inline (clear stays inline-flex when
-           shown, matching SearchInput.vue's clear Button slot). */
+        /* Swap glyph/clear with inline display (matching SearchInput.vue's
+           v-if/v-else clear Button slot). */
         glyph.style.display = has ? "none" : "";
         clear.style.display = has ? "inline-flex" : "none";
       };
@@ -3140,33 +3138,52 @@
     /* Native sidebar body has no padding/gap wrapper (see .ic-panel--canvases). */
     panel.classList.add("ic-panel--canvases");
 
-    /* BaseWorkflowsSidebarTab puts a SearchInput in the header slot; its
-       TextDivider is a left label followed by a growing dashed rule.
-       SearchInput.vue md: icon-[lucide--search] size-4 at left-2.5, and the
-       clear Button (variant=textonly, size=icon-sm) REPLACES it at the same
-       left-2.5 spot — it does not sit on the right. */
-    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-search");
-    search.appendChild(node("i", NATIVE_SEARCH_ICON + " ic-search-glyph"));
+    /* BaseWorkflowsSidebarTab mounts its SearchInput in SidebarTabTemplate's
+       #header slot inside SidebarTopArea (flex items-center gap-2 px-4 py-2
+       > min-w-0 flex-1). SearchInput.vue md: icon-[lucide--search] size-4 at
+       left-3, and the clear Button (variant=textonly, size=icon-sm) REPLACES
+       it at the same spot (v-if/v-else). The body starts flush with the tree. */
+    const shell = st().shell;
+    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const searchCell = node("div", "min-w-0 flex-1");
+    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-canvas-search");
+    const searchGlyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
+    search.appendChild(searchGlyph);
     const searchInput = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
     searchInput.type = "text";
     /* Native: $t('g.searchPlaceholder', { subject }) -> "搜索 {subject}…"
        with the space; subject for this tab is 画布. */
     searchInput.placeholder = t("panel.searchCanvases");
     searchInput.setAttribute("aria-label", t("panel.searchCanvasInput"));
-    searchInput.addEventListener("input", render);
     search.appendChild(searchInput);
-    const clear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-search-clear");
+    const clear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-canvas-search-clear");
     clear.type = "button";
+    clear.hidden = true;
     bindTip(clear, () => t("panel.clearSearch"));
+    clear.setAttribute("aria-label", t("panel.clearSearch"));
     clear.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
+    search.appendChild(clear);
+    const syncSearch = () => {
+      const has = !!searchInput.value;
+      clear.hidden = !has;
+      /* Native SearchInput swaps the magnifier for the clear X (v-if/v-else). */
+      searchGlyph.style.display = has ? "none" : "";
+    };
+    searchInput.addEventListener("input", () => {
+      syncSearch();
+      render();
+    });
     clear.addEventListener("click", () => {
       searchInput.value = "";
+      syncSearch();
       render();
       searchInput.focus();
     });
-    search.appendChild(clear);
-    panel.appendChild(search);
-    const refreshBtn = st().shell?.panelRefresh;
+    searchCell.appendChild(search);
+    header.appendChild(searchCell);
+    if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
+    else panel.appendChild(header);
+    const refreshBtn = shell?.panelRefresh;
     if (refreshBtn) refreshBtn.onclick = load;
 
     const list = node("div", "ic-list ic-canvas-list scrollbar-custom");
@@ -3249,7 +3266,6 @@
     }
 
     function render() {
-      search.classList.toggle("has-value", !!searchInput.value);
       const query = String(searchInput.value || "").trim().toLocaleLowerCase();
       const filtered = canvases.filter(
         (canvas) => String(canvas.name).toLocaleLowerCase().includes(query));
