@@ -97,6 +97,11 @@ function ensureSurface(stage) {
        (LGraphCanvas.ts:2843), so a double click in hand mode never opens the
        node menu in ComfyUI either. */
     if (NS.flow?.state?.mode?.value === "drag") return;
+    /* Only the empty pane is the canvas background. Popups, dialogs, toolbars,
+       minimap, side panels and form controls all bubble to the host too, so
+       require the double-click target to actually land on the pane before
+       opening the add-node list. */
+    if (!event.target.closest?.(".vue-flow__pane")) return;
     if (event.target.closest?.(".vue-flow__node")) return;
     /* Groups and the multi-select toolbox are real controls on the canvas:
        double-clicking a group title renames it, and the toolbox buttons
