@@ -2369,8 +2369,11 @@
     if (!isCurrent(container, "lora")) return;
     closeLoraLightbox();
     closeLoraViewMenu();
-    const panel = panelHeader(null);
-    panel.classList.add("ic-panel--lora");
+    /* Same scroll chain as the prompts/node panels: native flex utilities on
+       the panel root (h-full min-h-0 flex-col) and a single inner scroller
+       (min-h-0 flex-1 overflow-y-auto, overscroll contained). No .ic-panel
+       base here — its fixed height/padding would fight these utilities. */
+    const panel = node("div", "ic-lora-panel flex h-full min-h-0 flex-col gap-2 pb-4 text-sm text-foreground");
     /* Folder Select — native SelectTrigger.vue size=md (text + SelectIcon
        chevron), opens a fixed menu of all lora folders in alphabetical order.
        First entry 全部 clears the filter and shows every lora. */
@@ -2447,7 +2450,7 @@
     countWrap.appendChild(countEl);
     panel.appendChild(countWrap);
 
-    const listWrap = node("div", "ic-lora-list scrollbar-custom");
+    const listWrap = node("div", "ic-lora-list scrollbar-custom min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-gutter-stable overscroll-none");
     panel.appendChild(listWrap);
     container.replaceChildren(panel);
 

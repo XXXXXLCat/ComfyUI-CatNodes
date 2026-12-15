@@ -418,7 +418,11 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
    Geometry only; colours/spacing tokens come from the host stylesheet. The\r
    grid is two columns so each card reads as a preview poster + name (same\r
    two-line title + muted meta line as the \u8D44\u4EA7 MediaAssetCard). */\r
-.ic-panel--lora { gap: 8px; padding: 0 0 16px; height: 100%; min-height: 0; }\r
+/* Panel root + list scroller now carry native flex utilities on the DOM\r
+   (mirroring the prompts / node-library chains): root is flex h-full min-h-0\r
+   flex-col gap-2 pb-4 text-sm text-foreground; list is min-h-0 flex-1\r
+   overflow-x-hidden overflow-y-auto scrollbar-gutter-stable overscroll-none.\r
+   Only spacing hooks that utilities don't express live here. */\r
 /* #header slot stacks two rows: folder Select above, SearchInput row below;\r
    both use the header's px-4 inset, so the folder wrapper adds none. The body\r
    starts with the count row above the grid. */\r
@@ -447,10 +451,7 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
    the first thumbnail 16px from the panel edge (aligned with the 16px search\r
    box), while the card padding gives 24px between adjacent thumbnails\r
    (8 right + 8 gap + 8 left) exactly like .xog-grid/.xog-card. */\r
-.ic-lora-list {\r
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;\r
-  padding: 0 8px 12px;\r
-}\r
+.ic-lora-list { padding: 0 8px 12px; }\r
 .ic-lora-divider { margin-top: 8px; }\r
 .ic-lora-count {\r
   font-size: var(--text-xs, 12px); line-height: 16px;\r
