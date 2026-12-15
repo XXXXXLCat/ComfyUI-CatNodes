@@ -109,6 +109,10 @@ const STRINGS = {
         copyFailed: "复制失败",
         prevAsset: "上一个素材",
         nextAsset: "下一个素材",
+        gallery: "画廊",
+        clear: "清除",
+        insertAsNode: "插入为节点",
+        insertAll: "全部插入为节点",
         badgeWeightOpen: "（",
         badgeWeightClose: "）",
     },
@@ -172,6 +176,10 @@ const STRINGS = {
         copyFailed: "Could not copy prompt",
         prevAsset: "Previous asset",
         nextAsset: "Next asset",
+        gallery: "Gallery",
+        clear: "Clear",
+        insertAsNode: "Insert as node",
+        insertAll: "Insert all as nodes",
         badgeWeightOpen: "(",
         badgeWeightClose: ")",
     },
@@ -189,32 +197,82 @@ function activeLang() {
 }
 const t = (key) => (STRINGS[activeLang()] || STRINGS.en)[key] ?? key;
 
+// Small convenience wrapper over the canvas toast API for module-level
+// helpers (deleteFiles / download failures) that run outside the panel.
+function notify(message, options = {}) {
+    const text = options.detail ? `${message}: ${options.detail}` : message;
+    window.InfCanvas?.api?.toast?.(options.severity || "error", text);
+}
+
 // --------------------------------------------------- native class strings
-// Copied byte-for-byte from the shipped ComfyUI sources (sourcemap):
-//   components/tab/Tab.vue + tab/tab.variants.ts  -> generated/imported tabs
-//   components/search-input/searchInput.variants.ts (md) -> search anchor/input
-// The panel lives in the host DOM (there is no canvas iframe: #infcanvas-stage
-// is a <main> under #infcanvas-root), so the host's UnoCSS rules apply
-// directly. Mounting these classes lets ComfyUI own the typography
-// (weight/line-height/colour) instead of our hand-drawn CSS.
+// Copied from the shipped ComfyUI frontend sources (sourcemap):
+//   Tab.vue / TabList.vue / tab.variants.ts
+//   SearchInput.vue / searchInput.variants.ts (md)
+//   SidebarTopArea.vue
+//   MediaAssetFilterBar.vue / MediaAssetSettingsMenu.vue
+//   MediaAssetCard.vue / MediaTitle.vue / MediaImageTop.vue / MediaVideoTop.vue
+//   MediaAudioTop.vue / MediaTextTop.vue / Media3DTop.vue / MediaOtherTop.vue
+//   AssetsSidebarListView.vue / AssetsListItem.vue / AssetsListItemPreview.vue
+//   MediaAssetSelectionBar.vue
+//   MediaLightbox.vue / ResultVideo.vue / ResultAudio.vue / ResultText.vue
+// The host's UnoCSS rules live in the same document as the canvas panel, so
+// mounting these strings lets ComfyUI own the typography, spacing and colours
+// instead of hand-written replica CSS.
+const NATIVE_TAB_LIST = "flex w-full items-center gap-2";
 const NATIVE_TAB_BASE =
     "flex h-8 shrink-0 items-center justify-center px-2.5 cursor-pointer " +
     "rounded-lg border-none text-sm outline-hidden transition-all duration-200 " +
     "focus-visible:ring-1 focus-visible:ring-ring";
 const NATIVE_TAB_ON = "bg-accent text-foreground";
 const NATIVE_TAB_OFF = "bg-transparent text-muted-foreground hover:bg-accent focus:bg-accent";
+
+// MediaAssetFilterBar.vue: SidebarTopArea (px-4 py-2) + SearchInput + actions.
+const NATIVE_FILTER_ROW = "flex items-center gap-2 px-4 py-2";
+const NATIVE_FILTER_SEARCH = "min-w-0 flex-1";
+const NATIVE_FILTER_ACTIONS = "flex shrink-0 items-center gap-2";
 const NATIVE_SEARCH_ANCHOR =
     "relative flex w-full cursor-text items-center rounded-lg bg-secondary " +
     "text-foreground focus-within:ring-1 focus-within:ring-ring h-8 px-2 py-1.5";
 const NATIVE_SEARCH_INPUT =
-    "size-full border-none bg-transparent outline-none pl-8 text-xs";
-// SearchInput.vue md icon slot: pointer-events-none absolute + left-2.5 +
-// size-4; colour is inherited from the anchor's text-foreground.
-const NATIVE_SEARCH_ICON = "pointer-events-none absolute left-2.5 size-4 text-foreground";
+    "size-full border-none bg-transparent outline-none pl-7 text-xs";
+const NATIVE_SEARCH_ICON = "pointer-events-none absolute left-3 size-4";
 
-// Menu surface / items — menuStyles.ts verbatim (same as NS.NATIVE_MENU in
-// infcanvas-ui.js). Used for BOTH the view switcher and the context menu so the
-// two menus can never drift apart from ComfyUI's own dropdowns.
+// Button.vue + button.variants.ts base; per-use variant/size appended.
+const NATIVE_BTN_BASE =
+    "inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
+    "justify-center gap-2 border-none font-inter text-sm font-medium " +
+    "whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring " +
+    "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4";
+const NATIVE_BTN_CLEAR =
+    NATIVE_BTN_BASE + " rounded-md bg-transparent text-foreground hover:bg-accent size-5 p-0 absolute left-2.5";
+const NATIVE_BTN_SECONDARY_ICON =
+    NATIVE_BTN_BASE + " rounded-lg bg-secondary text-foreground hover:bg-accent size-8";
+const NATIVE_BTN_MUTED_ICON =
+    NATIVE_BTN_BASE + " rounded-lg bg-transparent text-muted-foreground hover:bg-accent size-8";
+const NATIVE_BTN_SECONDARY_LG =
+    NATIVE_BTN_BASE + " size-10 rounded-full bg-secondary text-foreground hover:bg-accent";
+const NATIVE_BTN_INVERTED_LG =
+    NATIVE_BTN_BASE + " size-10 rounded-lg bg-foreground text-background hover:bg-background/10";
+const NATIVE_BTN_OVERLAY_BASE =
+    NATIVE_BTN_BASE;
+const NATIVE_BTN_OVERLAY_WHITE =
+    NATIVE_BTN_OVERLAY_BASE + " bg-white text-gray-600 hover:bg-white/90";
+const NATIVE_BTN_OVERLAY_ON =
+    NATIVE_BTN_OVERLAY_WHITE + " size-8 rounded-lg";
+const NATIVE_BTN_COPY_SM =
+    NATIVE_BTN_BASE + " size-7 shrink-0 rounded-md bg-transparent p-0 " +
+    "text-muted-foreground hover:bg-accent hover:text-foreground " +
+    "focus-visible:ring-inset";
+// MediaAssetSettingsMenu.vue entries are Button variant=textonly class=w-full.
+const NATIVE_VIEW_ITEM =
+    "w-full bg-transparent text-foreground hover:bg-accent h-8 rounded-lg p-2 " +
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
+    "justify-between gap-2 border-none font-inter text-xs font-medium whitespace-nowrap " +
+    "transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50";
+
+// Menu surface / items — menuStyles.ts verbatim (context menu).
 const NATIVE_MENU_CONTENT =
     "min-w-48 overflow-y-auto rounded-lg border bg-background p-1 text-foreground shadow-lg outline-none";
 const NATIVE_MENU_ITEM =
@@ -223,104 +281,8 @@ const NATIVE_MENU_ITEM =
     "w-full justify-start border-0 bg-transparent text-left hover:bg-accent " +
     "focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50";
 const NATIVE_MENU_SEP = "my-1 h-px bg-border/50";
-// View switcher items are plain textonly Buttons (MediaAssetSettingsMenu.vue),
-// not menu items: h-8 p-2 text-xs, icon size-4, trailing check ml-auto.
-const NATIVE_VIEW_ITEM =
-    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
-    "justify-between gap-2 rounded-lg border-none font-inter text-xs font-medium " +
-    "whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring " +
-    "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 " +
-    "w-full bg-transparent text-foreground hover:bg-accent h-8 p-2";
-// Card root (MediaAssetCard.vue). Selected = grey inset ring, idle = faint
-// accent hover; `.xog-card` / data-selected stay as behaviour hooks only.
-const NATIVE_CARD_BASE =
-    "flex cursor-pointer flex-col overflow-hidden rounded-lg p-2 transition-colors " +
-    "duration-200 group gap-2 select-none";
-const NATIVE_CARD_IDLE = "hover:bg-accent/20";
-const NATIVE_CARD_SELECTED = "ring-3 ring-muted-foreground ring-inset";
-// List row (AssetsSidebarListView.getAssetCardClass): full-width accent row,
-// selected adds the same 1px grey inset ring.
-const NATIVE_ROW_BASE =
-    "w-full text-foreground transition-colors hover:bg-accent cursor-pointer";
-const NATIVE_ROW_SELECTED = "bg-accent ring-1 ring-muted-foreground ring-inset";
-// overlay-white icon Button (button.variants.ts) used by the check circle and
-// the download/delete pair. Size/rounding are appended per-use so size-6 and
-// size-8 never collide (UnoCSS resolves equal-specificity utilities by sheet
-// order, not by the order classes appear on the element).
-const NATIVE_BTN_OVERLAY_BASE =
-    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
-    "justify-center gap-2 border-none font-inter text-sm font-medium " +
-    "whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring " +
-    "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50";
-const NATIVE_BTN_OVERLAY_ON = NATIVE_BTN_OVERLAY_BASE + " rounded-lg bg-white text-gray-600 hover:bg-white/90 size-8";
-// List-row actions are secondary icon Buttons (bg-secondary + hover:bg-accent).
-const NATIVE_BTN_SECONDARY = NATIVE_BTN_OVERLAY_BASE + " rounded-lg bg-secondary text-foreground hover:bg-accent size-8";
-// Unselected check circle adds the transparent + white ring treatment.
-const NATIVE_CHECK_BASE = NATIVE_BTN_OVERLAY_BASE + " rounded-full size-6";
-const NATIVE_CHECK_OFF = "bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20";
-// Selected check keeps the overlay-white fill but stays a 24px circle.
-const NATIVE_CHECK_ON = "bg-white text-gray-600 hover:bg-white/90";
-// MediaAssetCard.vue toggles opacity-0 on the check SVG itself when unselected.
-const NATIVE_CHECK_ICON_OFF = "size-4 shrink-0 opacity-0";
-const NATIVE_CHECK_ICON_ON = "size-4 shrink-0";
-// IconGroup(background-class="bg-white") — the white plate behind the actions.
-const NATIVE_ICON_GROUP =
-    "flex shrink-0 items-center justify-center rounded-lg border-none bg-white p-0 " +
-    "shadow-sm outline-hidden transition-all duration-200";
-// Hover/focus reveal (MediaAssetCard.vue): overlays stay invisible until the
-// card is hovered or focused. `.xog-card` now carries the native `group` class.
-const NATIVE_REVEAL =
-    "pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto " +
-    "group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100";
-// Button.vue + button.variants.ts — mounted on every toolbar / lightbox /
-// selection-bar button so hover, focus ring and typography come from the host.
-const NATIVE_BTN_BASE =
-    "relative inline-flex cursor-pointer touch-manipulation appearance-none items-center " +
-    "justify-center gap-2 border-none font-inter text-sm font-medium " +
-    "whitespace-nowrap transition-colors focus-visible:ring-1 focus-visible:ring-ring " +
-    "focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 " +
-    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([width]):not([height])]:size-4";
-const NATIVE_BTN_ICON = NATIVE_BTN_BASE + " size-8 rounded-lg";
-const NATIVE_BTN_SECONDARY_ICON = NATIVE_BTN_ICON + " bg-secondary text-foreground hover:bg-accent";
-const NATIVE_BTN_MUTED_ICON = NATIVE_BTN_ICON + " bg-transparent text-muted-foreground hover:bg-accent";
-// ErrorNodeCard.vue header copy: Button(variant=muted-textonly, size=icon-sm,
-// class="size-7 shrink-0 hover:text-foreground focus-visible:ring-inset").
-// Used by the lightbox "Prompt" row's copy action.
-const NATIVE_BTN_COPY_SM =
-    NATIVE_BTN_BASE + " size-7 shrink-0 rounded-md bg-transparent p-0 " +
-    "text-muted-foreground hover:bg-accent hover:text-foreground " +
-    "focus-visible:ring-inset";
-// MediaAssetSelectionBar.vue: inverted icon-lg plus the bar's own
-// hover:bg-background/10 (cn() drops the inverted hover:bg-foreground/80).
-const NATIVE_BTN_INVERTED_LG =
-    NATIVE_BTN_BASE + " size-10 rounded-lg bg-foreground text-background hover:bg-background/10";
-// MediaLightbox.vue prev/next: secondary icon-lg, rounded-full after cn() merge.
-const NATIVE_BTN_NAV =
-    NATIVE_BTN_BASE + " size-10 rounded-full bg-secondary text-foreground hover:bg-accent";
-// MediaAssetCard.vue info row / MediaImageTop.vue preview plate.
-const NATIVE_CARD_META = "flex min-w-0 flex-col gap-1";
-const NATIVE_CARD_NAME = "truncate text-sm text-foreground";
-const NATIVE_CARD_SUB = "flex items-center gap-1.5 text-xs text-muted-foreground";
-// AssetsListItem.vue (list view) text stack: the row itself is text-xs
-// leading-none, with plain block/truncate lines inside. This is the native
-// reason the old CSS override used 12px/12px in list mode.
-const NATIVE_LIST_META = "flex min-w-0 flex-1 flex-col gap-1 text-xs leading-none";
-const NATIVE_LIST_NAME = "block truncate text-foreground";
-const NATIVE_LIST_SUB = "block truncate text-muted-foreground";
-// AssetsListItem.vue actions slot carries no IconGroup plate — just a flex row.
-const NATIVE_LIST_ACTIONS = "flex shrink-0 items-center gap-2";
-// JobDetailsPopover.vue header/value rows — the closest native typography for
-// our canvas-only lightbox header (MediaLightbox.vue itself has no title bar).
-const NATIVE_LB_TITLE = "truncate text-sm/normal font-normal text-foreground";
-const NATIVE_LB_META = "truncate text-xs text-muted-foreground";
-// Generic muted helper text (loading/error rows).
-const NATIVE_TEXT_SM_MUTED = "text-sm text-muted-foreground";
-// MediaAssetSettingsButton.vue wraps MediaAssetSettingsMenu.vue in Popover.vue
-// (NOT a DropdownMenu). Popover.vue content class + its PopoverArrow (default
-// width=10 height=5, side=bottom, sideOffset=5) are the real source of the
-// view-switcher menu. Distinct from NATIVE_MENU_CONTENT (menuStyles.ts) which
-// stays for the bulk context menu. p-2 / border-border/50 / shadow-sm, and no
-// min-width — the surface hugs its widest item.
+
+// MediaAssetSettingsButton.vue: PopoverContent + PopoverArrow.
 const NATIVE_POPOVER_CONTENT =
     "z-overlay rounded-lg border border-border/50 bg-background p-2 shadow-sm " +
     "will-change-[transform,opacity] text-foreground";
@@ -328,15 +290,63 @@ const NATIVE_POPOVER_ARROW_SVG =
     '<svg width="10" height="5" viewBox="0 0 12 6" preserveAspectRatio="none" ' +
     'class="fill-background stroke-border/50" style="display:block">' +
     '<path d="M0 0L6 6L12 0"></path></svg>';
-// MediaImageTop.vue plate (bg-muted) and MediaVideoTop.vue (bg-black) differ
-// only in the plate colour — pick by kind so the black is a native class,
-// never a hard-coded #000.
-const NATIVE_PREVIEW_PLATE = "relative aspect-square overflow-hidden rounded-sm bg-muted";
-// MediaAudioTop.vue placeholder + WaveAudioPlayer.vue compact (bar-count 40,
-// height 32, align=bottom). The host's own tokens drive every colour.
+
+// MediaAssetCard.vue (grid card).
+const NATIVE_CARD_BASE =
+    "flex cursor-pointer flex-col overflow-hidden rounded-lg p-2 transition-colors " +
+    "duration-200 group gap-2 select-none";
+const NATIVE_CARD_IDLE = "hover:bg-accent/20";
+const NATIVE_CARD_SELECTED = "ring-3 ring-muted-foreground ring-inset";
+const NATIVE_CARD_PREVIEW = "relative aspect-square overflow-hidden";
+const NATIVE_CARD_BOTTOM = "flex-1";
+const NATIVE_CARD_ROW = "flex items-end justify-between gap-1.5";
+const NATIVE_CARD_INFO = "flex min-w-0 flex-col gap-1";
+const NATIVE_CARD_TITLE = "m-0 line-clamp-2 text-sm/tight break-all text-foreground";
+const NATIVE_CARD_META = "flex items-center gap-1.5 text-xs text-muted-foreground";
+const NATIVE_CARD_TIME = "text-xs text-muted-foreground tabular-nums whitespace-nowrap";
+const NATIVE_CARD_CHECK_WRAP =
+    "pointer-events-none absolute top-2 left-2 z-1 size-6 rounded-full opacity-0 transition-opacity " +
+    "group-hover:pointer-events-auto group-hover:opacity-100 " +
+    "focus-visible:pointer-events-auto focus-visible:opacity-100";
+const NATIVE_CARD_CHECK_OFF =
+    "bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20";
+const NATIVE_CARD_ACTIONS_WRAP =
+    "absolute top-2 right-2 z-1 flex flex-wrap justify-end gap-2 " +
+    "pointer-events-none opacity-0 transition-opacity " +
+    "group-hover:pointer-events-auto group-hover:opacity-100 " +
+    "[.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100 " +
+    "touch:pointer-events-auto touch:opacity-100";
+const NATIVE_ICON_GROUP =
+    "flex shrink-0 cursor-pointer items-center justify-center rounded-lg border-none bg-white p-0 " +
+    "shadow-sm outline-hidden transition-all duration-200";
+
+// AssetsSidebarListView.vue + AssetsListItem.vue (list row).
+const NATIVE_ROW_BASE =
+    "w-full text-foreground transition-colors hover:bg-accent cursor-pointer";
+const NATIVE_ROW_SELECTED = "bg-accent ring-1 ring-muted-foreground ring-inset";
+const NATIVE_LIST_ITEM =
+    "relative flex items-center gap-2 overflow-hidden rounded-lg p-2 select-none";
+const NATIVE_LIST_THUMB =
+    "relative z-1 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-secondary";
+const NATIVE_LIST_META = "relative z-1 flex min-w-0 flex-1 flex-col gap-1 text-xs leading-none";
+const NATIVE_LIST_TITLE_WRAP = "min-w-0 text-foreground";
+const NATIVE_LIST_TITLE_TEXT = "block truncate";
+const NATIVE_LIST_SUB_WRAP = "min-w-0 text-muted-foreground";
+const NATIVE_LIST_SUB_TEXT = "block truncate";
+const NATIVE_LIST_ACTIONS = "relative z-1 flex shrink-0 items-center gap-2";
+
+// Media*Top.vue preview plates inside the square preview wrapper.
+const NATIVE_PREVIEW_IMAGE = "relative size-full overflow-hidden rounded-sm bg-muted";
+const NATIVE_PREVIEW_VIDEO = "relative size-full overflow-hidden rounded-sm bg-black";
+const NATIVE_PREVIEW_PLAIN = "relative size-full overflow-hidden rounded-sm";
+const NATIVE_PREVIEW_IMG =
+    "size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105";
+const NATIVE_IMAGE_FAILED =
+    "flex size-full items-center justify-center bg-muted";
+// MediaAudioTop.vue + WaveAudioPlayer compact (bar-count 40, height 32).
 const NATIVE_AUDIO_FACE =
-    "xog-fill absolute inset-0 flex flex-col items-center justify-center gap-2 " +
-    "bg-muted text-foreground transition-transform duration-300 group-hover:scale-105";
+    "flex size-full flex-col items-center justify-center gap-2 bg-muted text-foreground " +
+    "transition-transform duration-300 group-hover:scale-105";
 const NATIVE_AUDIO_PLAYER = "flex w-full gap-2 items-end";
 const NATIVE_AUDIO_BTN =
     NATIVE_BTN_BASE + " size-7 shrink-0 rounded-full p-0 " +
@@ -346,18 +356,50 @@ const NATIVE_AUDIO_BAR = "min-h-0.5 flex-1 rounded-full bg-muted-foreground/20";
 const NATIVE_AUDIO_BAR_READY = "min-h-0.5 flex-1 rounded-full bg-muted-foreground/40";
 const NATIVE_AUDIO_BAR_PLAYED = "min-h-0.5 flex-1 rounded-full bg-foreground";
 const NATIVE_AUDIO_TIME = "shrink-0 text-xs text-muted-foreground tabular-nums";
-const NATIVE_VIDEO_PLATE = "relative aspect-square overflow-hidden rounded-sm bg-black";
-const NATIVE_PREVIEW_IMG =
-    "size-full object-contain transition-transform duration-300 group-hover:scale-105";
-// NoResultsPlaceholder.vue / MediaAssetSelectionBar.vue / MediaLightbox.vue.
-const NATIVE_EMPTY_ROOT = "h-full p-8 flex flex-col items-center text-center";
-const NATIVE_EMPTY_ICON = "mb-4 text-5xl";
+// MediaTextTop.vue
+const NATIVE_TEXT_FILL =
+    "size-full bg-muted transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105";
+const NATIVE_TEXT_BODY =
+    "m-0 size-full overflow-hidden p-2 text-left text-xs/4 wrap-break-word whitespace-pre-wrap text-foreground";
+// Media3DTop.vue / MediaOtherTop.vue fallback faces.
+const NATIVE_FACE_3D =
+    "flex size-full flex-col items-center justify-center gap-2 bg-muted transition-transform duration-300 group-hover:scale-105";
+const NATIVE_FACE_OTHER =
+    "flex size-full items-center justify-center bg-muted transition-transform duration-300 group-hover:scale-105";
+// VideoPlayOverlay.vue
+const NATIVE_PLAY_OVERLAY = "pointer-events-none absolute inset-0 bg-black/15";
+const NATIVE_PLAY_CENTER = "pointer-events-none absolute inset-0 flex items-center justify-center";
+
+// NoResultsPlaceholder.vue
+const NATIVE_EMPTY_ROOT = "h-full p-8";
+const NATIVE_EMPTY_INNER = "flex flex-col items-center bg-(--surface-ground) text-center";
+const NATIVE_EMPTY_ICON = "mb-4 size-12 text-5xl";
 const NATIVE_EMPTY_TITLE = "mb-2 text-foreground";
+const NATIVE_EMPTY_MESSAGE = "mb-4 text-center whitespace-pre-line";
+// Skeleton.vue
+const NATIVE_SKELETON = "animate-pulse rounded-md bg-secondary";
+
+// MediaAssetSelectionBar.vue (outer wrapper + floating bar).
+const NATIVE_SEL_ROOT = "relative mx-2 xog-selbar";
 const NATIVE_SELBAR =
-    "flex items-center gap-2 rounded-lg bg-foreground p-2 text-background shadow-md";
+    "absolute bottom-6 left-1/2 z-40 flex w-full max-w-78 -translate-x-1/2 items-center gap-2 " +
+    "rounded-lg bg-foreground p-2 text-background shadow-md";
 const NATIVE_SELCOUNT = "pr-6 text-sm font-bold whitespace-nowrap tabular-nums";
 const NATIVE_SELRIGHT = "ml-auto flex shrink-0 items-center gap-1";
 const NATIVE_SELDIV = "h-6 w-px bg-background/20";
+
+// MediaLightbox.vue / ResultVideo.vue / ResultAudio.vue / ResultText.vue
+const NATIVE_LB_ROOT = "fixed inset-0 z-overlay flex items-center justify-center bg-black/90 outline-none";
+const NATIVE_LB_CONTENT = "flex max-h-full max-w-full items-center justify-center";
+const NATIVE_LB_IMG = "size-auto max-h-[90vh] max-w-[90vw] object-contain";
+const NATIVE_LB_VIDEO = "max-h-[90vh] max-w-[90vw]";
+const NATIVE_LB_AUDIO =
+    "m-auto w-[min(90vw,42rem)] rounded-2xl bg-background/80 p-8 backdrop-blur-sm";
+const NATIVE_LB_TEXT =
+    "m-auto max-h-[80vh] w-[min(90vw,42rem)] scroll-shadows-secondary overflow-y-auto " +
+    "rounded-lg bg-secondary p-4 whitespace-pre-wrap";
+const NATIVE_LB_TITLE = "truncate text-sm/normal font-normal text-foreground";
+const NATIVE_LB_META = "truncate text-xs text-muted-foreground";
 
 // ------------------------------------------------------------------- icons
 
@@ -370,10 +412,12 @@ const NATIVE_SELDIV = "h-6 w-px bg-background/20";
 const LUCIDE_NAME = {
     search: "search",
     settings: "settings-2",
-    list: "list",
-    gridSmall: "grid-2x2",
-    gridLarge: "grid-3x3",
+    list: "table-of-contents",
+    gridSmall: "grid-3x3",
+    gridLarge: "layout-grid",
     check: "check",
+    checkCheck: "check-check",
+    info: "info",
     refresh: "refresh-cw",
     play: "play",
     pause: "pause",
@@ -392,7 +436,6 @@ const LUCIDE_NAME = {
     ellipsis: "ellipsis",
     chevronLeft: "chevron-left",
     chevronRight: "chevron-right",
-    zoomIn_face: "zoom-in",
 };
 function svgIcon(name, cls) {
     const el = document.createElement("i");
@@ -400,6 +443,9 @@ function svgIcon(name, cls) {
     // management context menus draw, so all delete actions look alike.
     if (name === "trash") {
         el.className = "pi pi-trash" + (cls ? " " + cls : "");
+    } else if (name === "insertNode") {
+        // MediaAssetCard / AssetsSidebarTab context menu: icon-[comfy--node].
+        el.className = "icon-[comfy--node]" + (cls ? " " + cls : "");
     } else {
         const glyph = LUCIDE_NAME[name] || "file";
         el.className = "icon-[lucide--" + glyph + "]" + (cls ? " " + cls : "");
@@ -414,17 +460,6 @@ function svgIcon(name, cls) {
 // two sidebars can be set independently.
 const VIEW_KEY = "xcat.gallery.view";
 const VIEW_MODES = ["list", "grid-small", "grid"];
-
-// Five media chips: 全部 / 文本 / 图像 / 视频 / 音频 (All / Text / Image / Video / Audio).
-// `all` is the default and maps to null (no kind restriction), so 3D and other
-// files that have no dedicated chip stay reachable there.
-const FILTER_GROUPS = {
-    all: null,
-    text: ["text"],
-    image: ["image"],
-    video: ["video"],
-    audio: ["audio"],
-};
 
 // Marquee constants, straight from useAssetGridSelection.ts.
 const DRAG_THRESHOLD_PX = 4;
@@ -444,6 +479,54 @@ function gridColumns(mode) {
 }
 
 // ------------------------------------------------------------------ helpers
+
+const APP_JSON_SUFFIX = "app.json";
+const APP_JSON_EXT = "." + APP_JSON_SUFFIX;
+
+// formatUtil.ts getFilenameDetails(), verbatim: "x.app.json" keeps the full
+// "app.json" suffix; dot-less names have no suffix.
+function getFilenameDetails(fullFilename) {
+    const name = String(fullFilename || "");
+    const lower = name.toLowerCase();
+    if (lower.endsWith(APP_JSON_EXT) && name.length > APP_JSON_EXT.length) {
+        return { filename: name.slice(0, -APP_JSON_EXT.length), suffix: APP_JSON_SUFFIX };
+    }
+    const dotIndex = name.lastIndexOf(".");
+    if (dotIndex <= 0) return { filename: name, suffix: null };
+    return { filename: name.slice(0, dotIndex), suffix: name.slice(dotIndex + 1) };
+}
+
+// formatUtil.ts truncateFilename(), verbatim: keep the extension and put the
+// ellipsis in the middle of an over-long base name.
+function truncateFilename(filename, maxLength = 20) {
+    if (!filename || filename.length <= maxLength) return filename;
+    const lastDotIndex = filename.lastIndexOf(".");
+    const nameWithoutExt =
+        lastDotIndex > -1 ? filename.substring(0, lastDotIndex) : filename;
+    const extension = lastDotIndex > -1 ? filename.substring(lastDotIndex) : "";
+    if (nameWithoutExt.length <= maxLength) return filename;
+    const halfLength = Math.floor((maxLength - 3) / 2);
+    const start = nameWithoutExt.substring(0, halfLength);
+    const end = nameWithoutExt.substring(nameWithoutExt.length - halfLength);
+    return `${start}...${end}${extension}`;
+}
+
+function displayName(file) {
+    return file?.filename || file?.name || "";
+}
+
+// MediaAssetCard's metaInfo compares against the capitalised '3D' media type;
+// the backend manifest uses lowercase '3d'.
+function kindKey(file) {
+    const kind = file?.kind || "other";
+    return kind === "3d" ? "3D" : kind;
+}
+
+// MediaAssetCard.vue: format = suffix.toUpperCase() (empty when dot-less).
+function formatLabel(file) {
+    const details = getFilenameDetails(displayName(file));
+    return details.suffix ? details.suffix.toUpperCase() : "";
+}
 
 function fmtSize(bytes) {
     const n = Number(bytes) || 0;
@@ -600,30 +683,35 @@ function ensureLightbox() {
     ensureStyle();
 
     const el = document.createElement("div");
-    el.className = "xog-lb fixed inset-0 flex items-center justify-center bg-black/90";
+    el.className = "xog-lb " + NATIVE_LB_ROOT;
     el.hidden = true;
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", t("gallery"));
+    el.setAttribute("tabindex", "-1");
+    el.setAttribute("data-mask", "");
     el.innerHTML = `
-        <div class="xog-lb-panel">
-            <div class="xog-lb-head">
-                <div class="xog-lb-titles">
-                    <span class="xog-lb-name ${NATIVE_LB_TITLE}"></span>
-                    <span class="xog-lb-meta ${NATIVE_LB_META}"></span>
-                </div>
-                <div class="xog-lb-actions">
-                    <button class="xog-btn xog-lb-open ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
-                    <button class="xog-btn xog-lb-download ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
-                    <button class="xog-btn xog-lb-delete ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
-                    <button class="xog-btn xog-lb-close ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
-                </div>
+        <div class="xog-lb-main">
+            <div class="xog-lb-stage" data-mask>
+                <button class="xog-btn xog-lb-close ${NATIVE_BTN_SECONDARY_LG} absolute top-4 right-4 z-10" type="button"></button>
+                <button class="xog-lb-nav xog-lb-prev ${NATIVE_BTN_SECONDARY_LG} absolute top-1/2 left-4 z-10 -translate-y-1/2" type="button" hidden></button>
+                <div class="xog-lb-body ${NATIVE_LB_CONTENT}"></div>
+                <button class="xog-lb-nav xog-lb-next ${NATIVE_BTN_SECONDARY_LG} absolute top-1/2 right-4 z-10 -translate-y-1/2" type="button" hidden></button>
             </div>
-            <div class="xog-lb-main">
-                <div class="xog-lb-stage">
-                    <button class="xog-lb-nav xog-lb-prev ${NATIVE_BTN_NAV}" type="button" hidden></button>
-                    <div class="xog-lb-body bg-black"></div>
-                    <button class="xog-lb-nav xog-lb-next ${NATIVE_BTN_NAV}" type="button" hidden></button>
+            <aside class="xog-lb-info">
+                <div class="xog-lb-info-head">
+                    <div class="xog-lb-info-titles">
+                        <span class="xog-lb-name line-clamp-2 text-sm/tight break-all text-foreground"></span>
+                        <span class="xog-lb-meta text-xs text-muted-foreground"></span>
+                    </div>
+                    <div class="xog-lb-actions">
+                        <button class="xog-btn xog-lb-open ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
+                        <button class="xog-btn xog-lb-download ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
+                        <button class="xog-btn xog-lb-delete ${NATIVE_BTN_SECONDARY_ICON}" type="button"></button>
+                    </div>
                 </div>
-                <div class="xog-lb-info" hidden></div>
-            </div>
+                <div class="xog-lb-info-body"></div>
+            </aside>
         </div>`;
     document.body.appendChild(el);
 
@@ -632,14 +720,17 @@ function ensureLightbox() {
     const deleteBtn = el.querySelector(".xog-lb-delete");
     const closeBtn = el.querySelector(".xog-lb-close");
     bindTip(openBtn, () => t("open"));
+    openBtn.setAttribute("aria-label", t("open"));
     openBtn.appendChild(svgIcon("externalLink", "size-4"));
     bindTip(downloadBtn, () => t("download"));
+    downloadBtn.setAttribute("aria-label", t("download"));
     downloadBtn.appendChild(svgIcon("download", "size-4"));
     bindTip(deleteBtn, () => t("delete"));
     deleteBtn.setAttribute("aria-label", t("delete"));
     deleteBtn.appendChild(svgIcon("trash", "size-4"));
     bindTip(closeBtn, () => t("close"));
-    closeBtn.appendChild(svgIcon("x", "size-4"));
+    closeBtn.setAttribute("aria-label", t("close"));
+    closeBtn.appendChild(svgIcon("x", "size-5"));
 
     deleteBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -657,35 +748,51 @@ function ensureLightbox() {
         }
     });
 
+    const infoEl = el.querySelector(".xog-lb-info");
+    const infoBody = el.querySelector(".xog-lb-info-body");
+    const nameEl = el.querySelector(".xog-lb-name");
+    const metaEl = el.querySelector(".xog-lb-meta");
+
     const close = () => {
         infoSeq++;
         currentLbFile = null;
         el.hidden = true;
         el.querySelector(".xog-lb-body").replaceChildren();
-        const info = el.querySelector(".xog-lb-info");
-        info.hidden = true;
-        info.replaceChildren();
+        infoBody.replaceChildren();
+        nameEl.textContent = "";
+        metaEl.textContent = "";
         navFiles = [];
         navIndex = -1;
         updateNav();
     };
-    closeBtn.addEventListener("click", close);
-    el.addEventListener("click", (ev) => {
-        if (ev.target === el) close();
+
+    // MediaLightbox.vue dismisses on a mask press that starts and ends on the
+    // mask itself (onMaskMouseDown / onMaskMouseUp).
+    let maskMouseDownTarget = null;
+    el.addEventListener("mousedown", (ev) => {
+        maskMouseDownTarget = ev.target;
     });
+    el.addEventListener("mouseup", (ev) => {
+        if (
+            maskMouseDownTarget === ev.target &&
+            ev.target instanceof HTMLElement &&
+            ev.target.hasAttribute("data-mask")
+        ) {
+            close();
+        }
+    });
+    closeBtn.addEventListener("click", close);
     document.addEventListener("keydown", (ev) => {
         if (el.hidden) return;
         if (ev.key === "Escape") close();
-        else if (ev.key === "ArrowLeft" && navIndex > 0) {
+        else if (ev.key === "ArrowLeft" && navFiles.length > 1) {
             ev.preventDefault();
             lightbox.step(-1);
-        } else if (ev.key === "ArrowRight" && navIndex < navFiles.length - 1) {
+        } else if (ev.key === "ArrowRight" && navFiles.length > 1) {
             ev.preventDefault();
             lightbox.step(1);
         }
     });
-
-    const infoEl = el.querySelector(".xog-lb-info");
 
     // Short, stable labels for the badges. The backend already collapses the
     // widget names to Checkpoint/UNet/LoRA/strength and cfg/steps/seed; keep a
@@ -703,10 +810,17 @@ function ensureLightbox() {
         return String(field.key || "").toUpperCase();
     }
 
+    function showInfoMessage(message) {
+        infoBody.replaceChildren();
+        const empty = document.createElement("div");
+        empty.className = "xog-lb-info-empty text-xs text-muted-foreground";
+        empty.textContent = message;
+        infoBody.appendChild(empty);
+    }
+
     async function loadInfo(file) {
         const seq = ++infoSeq;
-        infoEl.hidden = true;
-        infoEl.replaceChildren();
+        infoBody.replaceChildren();
         // Reuse the signed file URL's query (source/path/token) so the prompt
         // route is scoped to exactly the file this lightbox is showing.
         // Canvas task results carry no signed token (their preview is a plain
@@ -737,10 +851,7 @@ function ensureLightbox() {
             const prompts = data.prompts || [];
             const params = data.params || [];
             if (!data.found || (!models.length && !prompts.length && !params.length)) {
-                const empty = document.createElement("div");
-                empty.className = "xog-lb-info-empty text-xs text-muted-foreground";
-                empty.textContent = t("noMetadata");
-                infoEl.appendChild(empty);
+                showInfoMessage(t("noMetadata"));
             } else {
                 // Prompt text gets a dedicated, readable block of its own,
                 // with the label and copy button inside that box.
@@ -778,7 +889,7 @@ function ensureLightbox() {
                         card.appendChild(item);
                     }
                     box.appendChild(card);
-                    infoEl.appendChild(box);
+                    infoBody.appendChild(box);
                 }
 
                 // Everything else is a badge. LoRA strength is a separate
@@ -855,17 +966,12 @@ function ensureLightbox() {
                         chip.append(tag, val);
                         box.appendChild(chip);
                     }
-                    infoEl.appendChild(box);
+                    infoBody.appendChild(box);
                 }
             }
-            infoEl.hidden = false;
         } catch {
             if (seq !== infoSeq || el.hidden) return;
-            const empty = document.createElement("div");
-            empty.className = "xog-lb-info-empty text-xs text-muted-foreground";
-            empty.textContent = t("metadataFailed");
-            infoEl.appendChild(empty);
-            infoEl.hidden = false;
+            showInfoMessage(t("metadataFailed"));
         }
     }
 
@@ -889,8 +995,10 @@ function ensureLightbox() {
     }
 
     function updateNav() {
-        prevBtn.hidden = navIndex <= 0;
-        nextBtn.hidden = navIndex < 0 || navIndex >= navFiles.length - 1;
+        // MediaLightbox.vue: hasMultiple controls visibility; navigation wraps.
+        const multiple = navFiles.length > 1;
+        prevBtn.hidden = !multiple;
+        nextBtn.hidden = !multiple;
     }
 
     lightbox = {
@@ -908,20 +1016,25 @@ function ensureLightbox() {
             }
             updateNav();
             this.show(file);
+            try {
+                el.focus({ preventScroll: true });
+            } catch {
+                /* focus not essential */
+            }
         },
         step(delta) {
-            const next = navIndex + delta;
-            if (next < 0 || next >= navFiles.length) return;
-            navIndex = next;
+            const len = navFiles.length;
+            if (len <= 1) return;
+            navIndex = (navIndex + delta + len) % len;
             updateNav();
-            this.show(navFiles[next]);
+            this.show(navFiles[navIndex]);
         },
         show(file) {
             currentLbFile = file;
             const url = fileUrl(file, false);
             const seq = ++lbSeq;
-            el.querySelector(".xog-lb-name").textContent = file.filename || "";
-            const metaEl = el.querySelector(".xog-lb-meta");
+            nameEl.textContent = file.filename || "";
+            nameEl.title = file.filename || "";
             const baseMeta = `${fmtSize(file.size)} · ${fmtTime(file.mtime)}`;
             metaEl.textContent = baseMeta;
             const setDims = (w, h) => {
@@ -934,12 +1047,14 @@ function ensureLightbox() {
             let node;
             if (file.kind === "image") {
                 node = document.createElement("img");
+                node.className = NATIVE_LB_IMG;
                 node.addEventListener("load", () => setDims(node.naturalWidth, node.naturalHeight));
                 node.src = url;
                 node.alt = file.filename || "";
                 if (node.complete && node.naturalWidth) setDims(node.naturalWidth, node.naturalHeight);
             } else if (file.kind === "video") {
                 node = document.createElement("video");
+                node.className = NATIVE_LB_VIDEO;
                 node.addEventListener("loadedmetadata", () => setDims(node.videoWidth, node.videoHeight));
                 node.src = url;
                 node.controls = true;
@@ -947,14 +1062,18 @@ function ensureLightbox() {
                 node.loop = true;
                 node.playsInline = true;
             } else if (file.kind === "audio") {
-                node = document.createElement("audio");
-                node.src = url;
-                node.controls = true;
-                node.autoplay = true;
+                // ResultAudio.vue wraps the expanded player in this card shell.
+                node = document.createElement("div");
+                node.className = NATIVE_LB_AUDIO;
+                const audio = document.createElement("audio");
+                audio.src = url;
+                audio.controls = true;
+                audio.autoplay = true;
+                node.appendChild(audio);
             } else if (file.kind === "text") {
-                node = document.createElement("pre");
-                // font-mono + text-xs/normal = the native monospace 12px/18px.
-                node.className = "font-mono text-xs/normal";
+                // ResultText.vue: scrollable article, whitespace preserved.
+                node = document.createElement("article");
+                node.className = NATIVE_LB_TEXT;
                 node.textContent = t("loading");
                 fetch(url, { credentials: "same-origin" })
                     .then((res) => (res.ok ? res.text() : ""))
@@ -966,14 +1085,12 @@ function ensureLightbox() {
                     });
             } else {
                 // 3D models and unknown files have no in-browser preview; show
-                // the same glyph the grid tile uses, plus the open/download pair
-                // in the header.
+                // the same glyph the grid tile uses.
                 node = document.createElement("div");
                 node.className = "xog-lb-face";
                 node.appendChild(svgIcon(file.kind === "3d" ? "box" : "file", "size-12"));
                 const label = document.createElement("span");
-                label.textContent =
-                    file.kind === "3d" ? t("threeDFace") : fileExt(file);
+                label.textContent = file.kind === "3d" ? t("threeDFace") : fileExt(file);
                 node.appendChild(label);
             }
             body.appendChild(node);
@@ -982,9 +1099,10 @@ function ensureLightbox() {
             downloadBtn.onclick = () => triggerDownload([file]);
             el.hidden = false;
             // Images, videos and audio saved by ComfyUI all carry the same
-            // prompt/workflow graph in their metadata. Text and unknown kinds
-            // have no such graph, so don't flash an empty strip for them.
+            // prompt/workflow graph in their metadata; textual/other files do
+            // not, so show the info column's empty message straight away.
             if (["image", "video", "audio"].includes(file.kind)) loadInfo(file);
+            else showInfoMessage(t("noMetadata"));
         },
     };
     prevBtn.addEventListener("click", (ev) => {
@@ -1002,18 +1120,25 @@ function ensureLightbox() {
     // cleanup lifetime, so it keeps working across panel remounts.
     if (!window.InfCanvas?._xogLbLocaleSubscribed && window.InfCanvas?.i18n?.onChange) {
         window.InfCanvas.i18n.onChange(() => {
+            el.setAttribute("aria-label", t("gallery"));
             bindTip(openBtn, () => t("open"));
+            openBtn.setAttribute("aria-label", t("open"));
             bindTip(downloadBtn, () => t("download"));
+            downloadBtn.setAttribute("aria-label", t("download"));
             bindTip(deleteBtn, () => t("delete"));
             deleteBtn.setAttribute("aria-label", t("delete"));
             bindTip(closeBtn, () => t("close"));
+            closeBtn.setAttribute("aria-label", t("close"));
             bindTip(prevBtn, () => t("prevAsset"));
             bindTip(nextBtn, () => t("nextAsset"));
             prevBtn.setAttribute("aria-label", t("prevAsset"));
             nextBtn.setAttribute("aria-label", t("nextAsset"));
-            if (currentLbFile && !el.hidden &&
-                ["image", "video", "audio"].includes(currentLbFile.kind)) {
-                void loadInfo(currentLbFile);
+            if (currentLbFile && !el.hidden) {
+                if (["image", "video", "audio"].includes(currentLbFile.kind)) {
+                    void loadInfo(currentLbFile);
+                } else {
+                    showInfoMessage(t("noMetadata"));
+                }
             }
         });
         window.InfCanvas._xogLbLocaleSubscribed = true;
@@ -1146,45 +1271,68 @@ function buildPanel(host, options = {}) {
     ensureStyle();
     host.classList.add("xog");
     host.classList.toggle("xog-media", mediaMode);
-    host.classList.toggle("xog--shell", !!options.headSlot);
 
-    host.innerHTML = `
-        <div class="xog-bar">
-            <div class="xog-srctabs-row">
-                <div class="xog-srctabs" role="tablist"></div>
-                <span class="xog-count text-xs text-muted-foreground"></span>
-                <button class="xog-btn xog-refresh ${NATIVE_BTN_MUTED_ICON}" type="button"></button>
-            </div>
-            <div class="xog-searchrow">
+    /* Native SidebarTabTemplate puts the TabList and MediaAssetFilterBar in
+       the #header slot (outside the scrolling body). The canvas shell passes
+       that slot in; a standalone mount falls back to a local header block. */
+    const headerHost = options.headerSlot || document.createElement("div");
+    if (!options.headerSlot) {
+        headerHost.className = "xog-header xog-header-inline";
+        host.appendChild(headerHost);
+    } else {
+        headerHost.classList.add("xog-header");
+    }
+    headerHost.innerHTML = `
+        <div class="xog-srctabs-row overflow-x-auto px-4 pt-2 pb-px">
+            <div class="xog-srctabs ${NATIVE_TAB_LIST}" role="tablist"></div>
+        </div>
+        <div class="xog-searchrow ${NATIVE_FILTER_ROW}">
+            <div class="xog-searchcell ${NATIVE_FILTER_SEARCH}">
                 <div class="xog-searchbox ${NATIVE_SEARCH_ANCHOR}">
                     <span class="xog-search-icon ${NATIVE_SEARCH_ICON}"></span>
-                    <input class="xog-search ${NATIVE_SEARCH_INPUT}" type="search" />
-                </div>
-                <div class="xog-viewwrap">
-                    <button class="xog-btn xog-viewbtn ${NATIVE_BTN_SECONDARY_ICON}" type="button" aria-haspopup="menu" aria-expanded="false"></button>
-                    <div class="xog-menu ${NATIVE_POPOVER_CONTENT}" role="menu" hidden></div>
+                    <input class="xog-search ${NATIVE_SEARCH_INPUT}" type="text" role="combobox" aria-expanded="false" autocomplete="off" spellcheck="false" />
+                    <button class="xog-btn xog-search-clear ${NATIVE_BTN_CLEAR}" type="button" hidden></button>
                 </div>
             </div>
-            <div class="xog-tabs"></div>
-        </div>
-        <div class="xog-body">
-            <div class="xog-grid"></div>
-            <div class="xog-status ${NATIVE_TEXT_SM_MUTED}"></div>
-            <div class="xog-sentinel"></div>
+            <div class="xog-viewactions ${NATIVE_FILTER_ACTIONS}">
+                <div class="xog-viewwrap relative inline-flex items-center">
+                    <button class="xog-btn xog-viewbtn ${NATIVE_BTN_SECONDARY_ICON}" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
+                    <div class="xog-menu ${NATIVE_POPOVER_CONTENT}" hidden></div>
+                </div>
+            </div>
         </div>`;
 
-    const refreshBtn = host.querySelector(".xog-refresh");
-    bindTip(refreshBtn, () => t("refresh"));
-    refreshBtn.setAttribute("aria-label", t("refresh"));
-    refreshBtn.replaceChildren(svgIcon("refresh", "size-4"));
+    /* Body: native tabpanel wrapper > empty/skeleton OR stage > VirtualGrid
+       scroller. The sidebar body is the flex host, so the scroller owns the
+       vertical scrollbar exactly like the native Assets tab. */
+    host.insertAdjacentHTML(
+        "beforeend",
+        `
+        <div class="xog-view size-full">
+            <div class="xog-skeleton grid gap-2 p-2" hidden></div>
+            <div class="xog-empty-wrap" hidden></div>
+            <div class="xog-stage relative size-full py-2">
+                <div class="xog-scroller flex h-full flex-col">
+                    <div class="xog-scroll h-full scrollbar-thin scrollbar-thumb-(--muted) scrollbar-track-transparent scrollbar-gutter-stable overflow-y-auto [overflow-anchor:none]">
+                        <div class="xog-grid"></div>
+                        <div class="xog-sentinel"></div>
+                    </div>
+                </div>
+            </div>
+        </div>`
+    );
 
-    const search = host.querySelector(".xog-search");
+    const search = headerHost.querySelector(".xog-search");
     search.placeholder = t("search");
-    host.querySelector(".xog-search-icon").appendChild(svgIcon("search", "size-4"));
+    search.setAttribute("aria-label", t("search"));
+    headerHost.querySelector(".xog-search-icon").appendChild(svgIcon("search", "size-4"));
+    const searchClear = headerHost.querySelector(".xog-search-clear");
+    searchClear.setAttribute("aria-label", t("clear"));
+    searchClear.appendChild(svgIcon("x", "size-4"));
 
     // Output / input switch, the same pair the native panel puts above its
     // filter bar (sideToolbar.labels.generated / imported).
-    const srcTabs = host.querySelector(".xog-srctabs");
+    const srcTabs = headerHost.querySelector(".xog-srctabs");
     let folderBtn = null;
     let folderLabel = null;
     if (mediaMode) {
@@ -1211,8 +1359,13 @@ function buildPanel(host, options = {}) {
                 const btn = document.createElement("button");
                 btn.type = "button";
                 const active = item.source === "output";
+                btn.id = "tab-" + item.source;
                 btn.className = "xog-srctab " + NATIVE_TAB_BASE + " " + (active ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
                 btn.setAttribute("role", "tab");
+                btn.setAttribute("aria-controls", "tabpanel-" + item.source);
+                btn.setAttribute("aria-selected", String(active));
+                btn.setAttribute("data-state", active ? "active" : "inactive");
+                btn.tabIndex = active ? 0 : -1;
                 btn.dataset.source = item.source;
                 btn.dataset.active = String(active);
                 btn.textContent = t(item.label);
@@ -1220,32 +1373,30 @@ function buildPanel(host, options = {}) {
             })
         );
     }
+    // Tab.vue keyboard navigation inside TabList.
+    srcTabs.addEventListener("keydown", (ev) => {
+        const tabs = [...srcTabs.querySelectorAll('[role="tab"]')];
+        if (!tabs.length) return;
+        const current = tabs.indexOf(document.activeElement);
+        let target = -1;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") target = (current + 1) % tabs.length;
+        else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") target = (current - 1 + tabs.length) % tabs.length;
+        else if (ev.key === "Home") target = 0;
+        else if (ev.key === "End") target = tabs.length - 1;
+        if (target !== -1) {
+            ev.preventDefault();
+            tabs[target].focus();
+        }
+    });
 
-    const filters = host.querySelector(".xog-tabs");
-    const kinds = ["all", "text", "image", "video", "audio"];
-    filters.replaceChildren(
-        ...kinds.map((kind) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            // Same native Tab.vue class as the output/input pills above;
-            // h-8 px-2.5 rounded-lg + text-sm are all from the host.
-            btn.className = "xog-chip " + NATIVE_TAB_BASE + " " +
-                (kind === "all" ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
-            btn.dataset.kind = kind;
-            btn.dataset.active = String(kind === "all");
-            btn.textContent = t(kind);
-            return btn;
-        })
-    );
-
-    // View switcher — same trigger (lucide settings-2) and menu entries as the
-    // native Assets panel MediaAssetSettingsMenu.
-    const viewBtn = host.querySelector(".xog-viewbtn");
+    // View switcher — same trigger (lucide settings-2) and entries as the
+    // native MediaAssetSettingsButton / MediaAssetSettingsMenu.
+    const viewBtn = headerHost.querySelector(".xog-viewbtn");
     bindTip(viewBtn, () => t("viewMenu"));
     viewBtn.setAttribute("aria-label", t("viewMenu"));
     viewBtn.appendChild(svgIcon("settings", "size-4"));
 
-    const menu = host.querySelector(".xog-menu");
+    const menu = headerHost.querySelector(".xog-menu");
     menu.replaceChildren(
         ...[
             { mode: "list", icon: "list", label: "viewList" },
@@ -1256,17 +1407,15 @@ function buildPanel(host, options = {}) {
             btn.type = "button";
             btn.className = "xog-menu-item " + NATIVE_VIEW_ITEM;
             btn.dataset.mode = item.mode;
-            btn.setAttribute("role", "menuitemradio");
             const label = document.createElement("span");
-            label.className = "xog-menu-label flex min-w-0 items-center gap-2";
-            label.appendChild(svgIcon(item.icon, "size-4 shrink-0"));
+            label.className = "flex items-center gap-2";
+            label.appendChild(svgIcon(item.icon));
             const text = document.createElement("span");
             text.textContent = t(item.label);
             label.appendChild(text);
             const check = svgIcon(
                 "check",
-                "xog-menu-check ml-auto size-4 shrink-0" +
-                    (item.mode === getViewMode() ? "" : " opacity-0")
+                "xog-menu-check ml-auto" + (item.mode === getViewMode() ? "" : " opacity-0")
             );
             btn.append(label, check);
             btn.addEventListener("click", () => {
@@ -1301,62 +1450,45 @@ function buildPanel(host, options = {}) {
     });
 
     const grid = host.querySelector(".xog-grid");
-    const status = host.querySelector(".xog-status");
-    const count = host.querySelector(".xog-count");
+    const skeleton = host.querySelector(".xog-skeleton");
+    const emptyWrap = host.querySelector(".xog-empty-wrap");
+    const stage = host.querySelector(".xog-stage");
     const sentinel = host.querySelector(".xog-sentinel");
 
-    /* Canvas shell offers a slot in the panel title row (left of the close X).
-       Move count + refresh there; a DOM move keeps their listeners and our
-       node references intact. Without a slot (standalone) they stay in the bar. */
-    if (options.headSlot) {
-        const head = document.createElement("div");
-        head.className = "xog-head-group";
-        head.append(count, refreshBtn);
-        options.headSlot.replaceChildren(head);
-    }
-
-    // The bar floats above the panel, so it lives on <body> — the sidebar
-    // around the panel is the scroll container and clips nothing, but a sticky
-    // child would be trapped inside its own parent box.
-    const selbar = document.createElement("div");
-    selbar.className = "xog-selbar " + NATIVE_SELBAR;
-    selbar.hidden = true;
-    selbar.innerHTML = `
-        <button class="xog-selbtn xog-sel-clear ${NATIVE_BTN_INVERTED_LG}" type="button"></button>
-        <span class="xog-selcount ${NATIVE_SELCOUNT}"></span>
-        <div class="xog-selright ${NATIVE_SELRIGHT}">
-            <button class="xog-selbtn xog-sel-download ${NATIVE_BTN_INVERTED_LG}" type="button"></button>
-            <span class="xog-seldiv ${NATIVE_SELDIV}"></span>
-            <button class="xog-selbtn xog-sel-delete ${NATIVE_BTN_INVERTED_LG}" type="button"></button>
+    /* Native MediaAssetSelectionBar lives in SidebarTabTemplate's #footer
+       slot. The floating bar is absolutely positioned against its zero-height
+       relative wrapper, so it needs no fixed-position tracking. */
+    const selOuter = document.createElement("div");
+    selOuter.className = NATIVE_SEL_ROOT;
+    selOuter.hidden = true;
+    selOuter.innerHTML = `
+        <div data-testid="assets-selection-bar" class="${NATIVE_SELBAR}">
+            <button class="xog-selbtn xog-sel-clear ${NATIVE_BTN_INVERTED_LG}" type="button" data-testid="assets-deselect-selected"></button>
+            <span class="xog-selcount ${NATIVE_SELCOUNT}"></span>
+            <div class="xog-selright ${NATIVE_SELRIGHT}">
+                <button class="xog-selbtn xog-sel-download ${NATIVE_BTN_INVERTED_LG}" type="button" data-testid="assets-download-selected"></button>
+                <span class="xog-seldiv ${NATIVE_SELDIV}" aria-hidden="true"></span>
+                <button class="xog-selbtn xog-sel-delete ${NATIVE_BTN_INVERTED_LG}" type="button" data-testid="assets-delete-selected"></button>
+            </div>
         </div>`;
-    document.body.appendChild(selbar);
-    const selCount = selbar.querySelector(".xog-selcount");
-    const selClear = selbar.querySelector(".xog-sel-clear");
-    const selDownload = selbar.querySelector(".xog-sel-download");
-    const selDelete = selbar.querySelector(".xog-sel-delete");
-
-    // Fixed positioning needs the panel rect: the sidebar can be scrolled away
-    // or resized, and the bar must follow it (and disappear with it).
-    function syncSelbar() {
-        if (selbar.hidden) return;
-        const r = host.getBoundingClientRect();
-        const visible = r.bottom > 64 && r.top < window.innerHeight - 32;
-        selbar.dataset.offscreen = String(!visible);
-        if (!visible) return;
-        selbar.style.left = `${Math.round(r.left + 8)}px`;
-        selbar.style.width = `${Math.round(Math.max(140, Math.min(312, r.width - 16)))}px`;
+    if (options.footerSlot) {
+        options.footerSlot.classList.add("xog-footer");
+        options.footerSlot.replaceChildren(selOuter);
+    } else {
+        document.body.appendChild(selOuter);
+        selOuter.classList.add("xog-selbar-fixed");
     }
-    window.addEventListener("scroll", syncSelbar, true);
-    window.addEventListener("resize", syncSelbar);
+    const selCount = selOuter.querySelector(".xog-selcount");
+    const selClear = selOuter.querySelector(".xog-sel-clear");
+    const selDownload = selOuter.querySelector(".xog-sel-download");
+    const selDelete = selOuter.querySelector(".xog-sel-delete");
 
-    // The bar floats on <body>; lift its tooltips clear of the bar's top edge
-    // and pin the side to top (Reka default) so they never flip below the bar.
+    // The bar floats on the panel footer; lift its tooltips clear of the bar's
+    // top edge and pin the side to top so they never flip below the bar.
     for (const b of [selClear, selDownload, selDelete]) b.dataset.tipOffset = "12";
     bindTip(selClear, () => t("deselectAll"), "top");
     selClear.setAttribute("aria-label", t("deselectAll"));
     selClear.replaceChildren(svgIcon("x", "size-4"));
-    // The bar labels match mediaAsset.selection.downloadSelected / deleteSelected;
-    // the bulk context menu is the one that reads "全部下载 / 全部删除".
     bindTip(selDownload, () => t("download"), "top");
     selDownload.setAttribute("aria-label", t("download"));
     selDownload.replaceChildren(svgIcon("download", "size-4"));
@@ -1367,12 +1499,14 @@ function buildPanel(host, options = {}) {
     const state = {
         files: [],
         source: mediaMode ? "media" : "output",
-        filter: "all",
         query: "",
         matched: [],
         shown: 0,
     };
     let mediaFolder = "";
+    let loading = false;
+    // Natural image dimensions keyed by asset id (MediaAssetCard image-loaded).
+    const dimensions = new Map();
 
     // ---- selection (useAssetSelection.ts)
 
@@ -1404,62 +1538,43 @@ function buildPanel(host, options = {}) {
         setAnchor(-1, null);
     }
 
-    // Recompute the native class set for a card from view mode + selection.
-    // Grid cards use the ring-3 grey selected frame / hover:bg-accent/20 idle;
-    // list rows use the bg-accent + ring-1 selected treatment. Kept in one
-    // place so paintSelection and applyView cannot disagree.
+    // Recompute the native class set for a grid card / list row from its
+    // selection state. Grid cards use the ring-3 grey selected frame and the
+    // hover:bg-accent/20 idle state; list rows use bg-accent + ring-1. Kept in
+    // one place so paintSelection and view switches cannot disagree.
     function paintCardClasses(card, on) {
-        const list = grid.dataset.view === "list";
-        const base = list ? NATIVE_ROW_BASE : NATIVE_CARD_BASE;
-        const state = on
-            ? (list ? NATIVE_ROW_SELECTED : NATIVE_CARD_SELECTED)
-            : (list ? "" : NATIVE_CARD_IDLE);
-        card.className = "xog-card " + base + " " + state;
-        const meta = card.querySelector(".xog-meta");
-        if (meta) meta.className = "xog-meta " + (list ? NATIVE_LIST_META : NATIVE_CARD_META);
-        const name = card.querySelector(".xog-name");
-        if (name) name.className = "xog-name " + (list ? NATIVE_LIST_NAME : NATIVE_CARD_NAME);
-        const sub = card.querySelector(".xog-sub");
-        if (sub) sub.className = "xog-sub " + (list ? NATIVE_LIST_SUB : NATIVE_CARD_SUB);
+        card.dataset.selected = String(on);
+        const isList = grid.dataset.view === "list";
+        if (isList) {
+            card.className =
+                "xog-row " + NATIVE_LIST_ITEM + " " + NATIVE_ROW_BASE + (on ? " " + NATIVE_ROW_SELECTED : "");
+            return;
+        }
+        card.className =
+            "xog-card " + NATIVE_CARD_BASE + " " + (on ? NATIVE_CARD_SELECTED : NATIVE_CARD_IDLE);
         const check = card.querySelector(".xog-check");
         if (check) {
-            check.dataset.on = String(on);
             check.className =
-                "xog-check " + NATIVE_CHECK_BASE + " " +
-                (on ? NATIVE_CHECK_ON : NATIVE_CHECK_OFF) + " " + NATIVE_REVEAL;
-            // svgIcon() renders an <i class="icon-[lucide--check] ...">, not
-            // an <svg>. Match both so the tick's opacity-0 is removed on
-            // selection. setAttribute replaces the WHOLE class list, so the
-            // glyph class must be re-added or the <i> has no mask and the
-            // white circle renders empty (a check with no tick).
+                "xog-check " +
+                (on
+                    ? NATIVE_BTN_OVERLAY_WHITE + " " + NATIVE_CARD_CHECK_WRAP
+                    : NATIVE_BTN_OVERLAY_BASE + " " + NATIVE_CARD_CHECK_WRAP + " " + NATIVE_CARD_CHECK_OFF);
+            check.setAttribute("aria-pressed", String(on));
             const icon = check.querySelector("i, svg");
-            if (icon)
-                icon.setAttribute(
-                    "class",
-                    "icon-[lucide--check] " +
-                    (on ? NATIVE_CHECK_ICON_ON : NATIVE_CHECK_ICON_OFF)
-                );
+            if (icon) icon.setAttribute("class", "icon-[lucide--check]" + (on ? "" : " opacity-0"));
         }
-        const actions = card.querySelector(".xog-actions");
-        if (actions)
-            actions.className =
-                "xog-actions " + (list ? NATIVE_LIST_ACTIONS : NATIVE_ICON_GROUP) + " " + NATIVE_REVEAL;
-        const actCls = "xog-act " + (list ? NATIVE_BTN_SECONDARY : NATIVE_BTN_OVERLAY_ON);
-        for (const act of card.querySelectorAll(".xog-act")) act.className = actCls;
     }
 
     function paintSelection() {
         for (const card of grid.querySelectorAll(CARD_SELECTOR)) {
             const on = selection.has(card.dataset.assetId);
-            card.dataset.selected = String(on);
             paintCardClasses(card, on);
         }
         if (selection.size) {
-            selbar.hidden = false;
+            selOuter.hidden = false;
             selCount.textContent = fmtCount(t("selectedCount"), selection.size);
-            syncSelbar();
         } else {
-            selbar.hidden = true;
+            selOuter.hidden = true;
         }
     }
 
@@ -1552,7 +1667,7 @@ function buildPanel(host, options = {}) {
         btn.type = "button";
         btn.className = "xog-ctx-item " + NATIVE_MENU_ITEM;
         if (disabled) btn.disabled = true;
-        if (icon) btn.appendChild(svgIcon(icon, "size-4 shrink-0"));
+        if (icon) btn.appendChild(svgIcon(icon));
         const text = document.createElement("span");
         text.textContent = label;
         btn.appendChild(text);
@@ -1563,60 +1678,109 @@ function buildPanel(host, options = {}) {
         return btn;
     }
 
+    // Canvas adaptation of the native "insert as node" action: create the
+    // matching canvas media node via the canvas API (same asset contract the
+    // drag-and-drop path uses).
+    function canInsertAsNode(file) {
+        const api = window.InfCanvas?.api;
+        const type = window.InfCanvas?.TYPE_BY_KIND?.[file.kind];
+        return !!(type && typeof api?.addNodeByType === "function");
+    }
+
+    function insertAssetNode(file) {
+        const api = window.InfCanvas?.api;
+        const type = window.InfCanvas?.TYPE_BY_KIND?.[file.kind];
+        if (!api?.addNodeByType || !type) return;
+        api.addNodeByType(type, null, toCanvasAsset(file), null);
+    }
+
     function openContextMenu(event, file) {
         const el = ensureCtxMenu();
         const chosen = selection.size > 1 && selection.has(file.id)
             ? selectedFiles()
             : [file];
         const isBulk = chosen.length > 1;
+        const kind = file.kind || "other";
+        const canInspect = kind !== "other";
+        const canInsert = canInsertAsNode(file);
 
-        const items = isBulk
-            ? [
-                  menuItem({ label: t("multipleSelected"), disabled: true }),
-                  menuItem({
-                      icon: "download",
-                      label: t("downloadAll"),
-                      onClick: () => {
-                          triggerDownload(chosen);
-                          clearSelection();
-                      },
-                  }),
-                  menuItem({
-                      icon: "trash",
-                      label: t("deleteAll"),
-                      onClick: async () => {
-                          const ids = new Set(chosen.map((f) => f.id));
-                          const done = await deleteFiles(chosen);
-                          if (done) {
-                              clearSelection();
-                              state.files = state.files.filter(
-                                  (f) => !ids.has(f.id)
-                              );
-                              await load();
-                          }
-                      },
-                  }),
-              ]
-            : [
-                  menuItem({
-                      icon: "zoomIn",
-                      label: t("inspect"),
-                      onClick: () => ensureLightbox().open(file, state.matched),
-                  }),
-                  menuItem({
-                      icon: "download",
-                      label: t("download"),
-                      onClick: () => triggerDownload([file]),
-                  }),
-                  menuItem({
-                      icon: "trash",
-                      label: t("delete"),
-                      onClick: async () => {
-                          const done = await deleteFiles([file]);
-                          if (done) await load();
-                      },
-                  }),
-              ];
+        const items = [];
+        if (isBulk) {
+            items.push(menuItem({ label: t("multipleSelected"), disabled: true }));
+            if (chosen.some(canInsertAsNode)) {
+                items.push(
+                    menuItem({
+                        icon: "insertNode",
+                        label: t("insertAll"),
+                        onClick: () => {
+                            for (const f of chosen) insertAssetNode(f);
+                            clearSelection();
+                        },
+                    })
+                );
+            }
+            items.push(
+                menuItem({
+                    icon: "download",
+                    label: t("downloadAll"),
+                    onClick: () => {
+                        triggerDownload(chosen);
+                        clearSelection();
+                    },
+                })
+            );
+            items.push(
+                menuItem({
+                    icon: "trash",
+                    label: t("deleteAll"),
+                    onClick: async () => {
+                        const ids = new Set(chosen.map((f) => f.id));
+                        const done = await deleteFiles(chosen);
+                        if (done) {
+                            clearSelection();
+                            state.files = state.files.filter((f) => !ids.has(f.id));
+                            await load();
+                        }
+                    },
+                })
+            );
+        } else {
+            if (canInspect) {
+                items.push(
+                    menuItem({
+                        icon: "zoomIn",
+                        label: t("inspect"),
+                        onClick: () => ensureLightbox().open(file, state.matched),
+                    })
+                );
+            }
+            if (canInsert) {
+                items.push(
+                    menuItem({
+                        icon: "insertNode",
+                        label: t("insertAsNode"),
+                        onClick: () => insertAssetNode(file),
+                    })
+                );
+            }
+            items.push(
+                menuItem({
+                    icon: "download",
+                    label: t("download"),
+                    onClick: () => triggerDownload([file]),
+                })
+            );
+            items.push(
+                menuItem({
+                    icon: "trash",
+                    label: t("delete"),
+                    onClick: async () => {
+                        const done = await deleteFiles([file]);
+                        if (done) await load();
+                    },
+                })
+            );
+        }
 
         el.replaceChildren(...items);
         el.hidden = false;
@@ -1624,14 +1788,8 @@ function buildPanel(host, options = {}) {
         // The native menu opens at the pointer (contextMenuRef.show(event));
         // clamp so it never hangs off the viewport.
         const rect = el.getBoundingClientRect();
-        const x = Math.min(
-            event.clientX,
-            Math.max(0, window.innerWidth - rect.width - 8)
-        );
-        const y = Math.min(
-            event.clientY,
-            Math.max(0, window.innerHeight - rect.height - 8)
-        );
+        const x = Math.min(event.clientX, Math.max(0, window.innerWidth - rect.width - 8));
+        const y = Math.min(event.clientY, Math.max(0, window.innerHeight - rect.height - 8));
         el.style.left = `${x}px`;
         el.style.top = `${y}px`;
     }
@@ -1749,6 +1907,8 @@ function buildPanel(host, options = {}) {
 
     function onPointerDown(ev) {
         if (ev.button !== 0 || drag) return;
+        // useAssetGridSelection is disabled in list view (isEnabled: !isListView).
+        if (grid.dataset.view === "list") return;
         if (!grid.querySelector(CARD_SELECTOR)) return;
         const target = ev.target;
         if (!(target instanceof HTMLElement)) return;
@@ -1830,12 +1990,15 @@ function buildPanel(host, options = {}) {
 
     // ---- rendering
 
-    // Column tracks come from the frontend own getMediaAssetGridColumns().
+    // Column tracks come from the frontend's own getMediaAssetGridColumns().
     function applyView(mode) {
         grid.dataset.view = mode;
+        grid.style.display = "grid";
         grid.style.gridTemplateColumns =
             mode === "list" ? "minmax(0, 1fr)" : gridColumns(mode);
-        for (const btn of menu.children) {
+        grid.style.padding = "0 0.5rem";
+        grid.style.gap = "0.5rem";
+        for (const btn of menu.querySelectorAll(".xog-menu-item")) {
             const active = btn.dataset.mode === mode;
             btn.dataset.active = String(active);
             const check = btn.querySelector(".xog-menu-check");
@@ -1843,30 +2006,73 @@ function buildPanel(host, options = {}) {
         }
         /* Gallery view mode is a canvas parameter: per-user prefs.json. */
         window.InfCanvas?.prefs?.set(VIEW_KEY, mode);
-        // A different column count changes how many cards fill the first screen,
-        // then re-skin every card for the new view (grid ring-3 vs list bg-accent).
+        if (mode !== "list") {
+            endDrag();
+            marquee.hidden = true;
+        }
+        // A different view changes the item DOM (MediaAssetCard / AssetsListItem),
+        // so rebuild what is currently rendered for the new mode.
+        state.shown = 0;
+        grid.replaceChildren();
+        renderNext();
         fillViewport();
         paintSelection();
     }
 
-    function setStatus(text) {
-        status.replaceChildren();
-        status.textContent = text || "";
-        status.style.display = text ? "" : "none";
+    // Native Skeleton.vue grid shown while the first load is in flight.
+    function buildSkeleton() {
+        skeleton.replaceChildren();
+        skeleton.style.gridTemplateColumns = gridColumns(
+            grid.dataset.view === "grid" ? "grid" : "grid-small"
+        );
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < 6; i += 1) {
+            const cell = document.createElement("div");
+            cell.className = "flex flex-col gap-2 p-2";
+            const plate = document.createElement("div");
+            plate.className = "aspect-square w-full rounded-lg " + NATIVE_SKELETON;
+            const lines = document.createElement("div");
+            lines.className = "flex flex-col gap-1";
+            const l1 = document.createElement("div");
+            l1.className = "h-4 w-3/4 " + NATIVE_SKELETON;
+            const l2 = document.createElement("div");
+            l2.className = "h-3 w-1/2 " + NATIVE_SKELETON;
+            lines.append(l1, l2);
+            cell.append(plate, lines);
+            frag.appendChild(cell);
+        }
+        skeleton.appendChild(frag);
     }
 
-    // Mirrors the native Assets panel empty state: info glyph + heading.
-    function setEmpty() {
+    function setBodyMode(mode) {
+        skeleton.hidden = mode !== "skeleton";
+        emptyWrap.hidden = mode !== "empty";
+        stage.hidden = mode !== "grid";
+    }
+
+    // Mirrors the native Assets panel empty state: NoResultsPlaceholder
+    // (info glyph + heading; message only when supplied).
+    function showEmpty(title, message) {
+        emptyWrap.replaceChildren();
         const box = document.createElement("div");
         box.className = "xog-empty " + NATIVE_EMPTY_ROOT;
+        const inner = document.createElement("div");
+        inner.className = NATIVE_EMPTY_INNER;
         const icon = document.createElement("i");
-        icon.className = "pi pi-info-circle " + NATIVE_EMPTY_ICON;
+        icon.className = "icon-[lucide--info] " + NATIVE_EMPTY_ICON;
         const heading = document.createElement("h3");
         heading.className = NATIVE_EMPTY_TITLE;
-        heading.textContent = mediaMode && !mediaFolder ? t("mediaFolderNotSet") : t("empty");
-        box.append(icon, heading);
-        status.replaceChildren(box);
-        status.style.display = "";
+        heading.textContent = title;
+        inner.append(icon, heading);
+        if (message) {
+            const p = document.createElement("p");
+            p.className = NATIVE_EMPTY_MESSAGE;
+            p.textContent = message;
+            inner.appendChild(p);
+        }
+        box.appendChild(inner);
+        emptyWrap.appendChild(box);
+        setBodyMode("empty");
     }
 
     // Heavy per-tile work — decoding an audio waveform, reading a text snippet —
@@ -1897,83 +2103,77 @@ function buildPanel(host, options = {}) {
         };
     })();
 
-    // Every non-previewable kind gets the same face the native panel draws:
-    // a centred glyph plus (for audio / 3D) a one-word label.
     const FACE_ICON = {
         image: "image",
         video: "video",
         audio: "music",
         "3d": "box",
         text: "text",
-        other: "file",
+        other: "checkCheck",
     };
-    const FACE_LABEL = { audio: "audioFace", "3d": "threeDFace" };
 
-    function makeFace(kind) {
-        const fill = document.createElement("div");
-        fill.className = "xog-fill absolute inset-0 flex flex-col items-center justify-center gap-2 bg-muted";
-        fill.dataset.snippet = "false";
-        fill.appendChild(svgIcon(FACE_ICON[kind] || "file", "xog-glyph"));
-        const key = FACE_LABEL[kind];
-        if (key) {
-            const label = document.createElement("span");
-            // text-xs + leading-4 = 12px/16px, the native label metrics.
-            label.className = "text-xs leading-4";
-            label.textContent = t(key);
-            fill.appendChild(label);
+    function fileTitle(file) {
+        return getFilenameDetails(displayName(file)).filename;
+    }
+
+    // MediaAssetCard.vue metaInfo: FORMAT + (image dimensions | media size).
+    function metaInfo(file) {
+        const parts = [];
+        const format = formatLabel(file);
+        if (format) parts.push(format);
+        const kind = kindKey(file);
+        if (kind === "image") {
+            const dims = dimensions.get(file.id);
+            if (dims && dims.width && dims.height) parts.push(`${dims.width}x${dims.height}`);
+        } else if (file.size && ["video", "audio", "3D"].includes(kind)) {
+            parts.push(fmtSize(file.size));
         }
-        return fill;
+        return parts.join(" ");
     }
 
-    // MediaAudioTop.vue: icon-[lucide--music] text-3xl + native label colour.
-    function makeAudioFace() {
-        const fill = document.createElement("div");
-        fill.className = NATIVE_AUDIO_FACE;
-        fill.dataset.snippet = "false";
-        fill.appendChild(svgIcon("music", "text-3xl text-foreground"));
-        const label = document.createElement("span");
-        // MediaAudioTop.vue's label has no font-size class: it inherits the
-        // host's 16px body default. Our gallery root sets text-sm (14px), so
-        // restore text-base (16px) to match the native label exactly.
-        label.className = "text-base text-foreground";
-        label.textContent = t("audioFace");
-        fill.appendChild(label);
-        return fill;
-    }
-
-    function addPreviewImage(thumb, file) {
+    function addPreviewImage(root, file) {
         const img = document.createElement("img");
         img.loading = "lazy";
         img.decoding = "async";
-        img.alt = file.filename;
+        img.alt = displayName(file);
         // Native MediaImageTop ships :draggable="false" — an image that is its
-        // own drag source overwrites text/uri-list with the thumbnail URL, which
-        // is how a webp preview used to land in input/.
+        // own drag source overwrites text/uri-list with the thumbnail URL.
         img.draggable = false;
-        img.className = NATIVE_PREVIEW_IMG;
+        img.className = "xog-preview-img " + NATIVE_PREVIEW_IMG;
         img.src = fileUrl(file, true);
-        // Undecodable file (or a preview the server could not build) — show the
-        // placeholder face instead of an empty tile.
-        img.addEventListener("error", () => {
-            img.remove();
-            thumb.appendChild(makeFace(file.kind === "video" ? "video" : "image"));
-        });
-        thumb.appendChild(img);
+        root.appendChild(img);
         return img;
     }
 
-    // A frame from the clip plus the native play scrim. Clicking still opens the
-    // player in the lightbox rather than playing in a 128px cell.
-    function addVideoThumb(thumb, file) {
-        addPreviewImage(thumb, file);
-        const play = document.createElement("span");
-        play.className = "xog-play bg-black/15 text-white";
-        play.appendChild(svgIcon("play", "xog-glyph"));
-        thumb.appendChild(play);
+    function makeFailedImage() {
+        const fail = document.createElement("div");
+        fail.className = NATIVE_IMAGE_FAILED;
+        const icon = document.createElement("i");
+        icon.className = "icon-[lucide--image] size-7.5 text-muted-foreground";
+        fail.appendChild(icon);
+        return fail;
     }
 
-    function addAudioThumb(thumb, file) {
-        thumb.appendChild(makeAudioFace());
+    function addVideoOverlay(root, size) {
+        // VideoPlayOverlay.vue
+        const overlay = document.createElement("div");
+        overlay.className = NATIVE_PLAY_OVERLAY;
+        const center = document.createElement("div");
+        center.className = NATIVE_PLAY_CENTER;
+        center.appendChild(svgIcon("play", size + " text-white"));
+        root.append(overlay, center);
+    }
+
+    function makeAudioThumb(file) {
+        const root = document.createElement("div");
+        root.className = "xog-preview " + NATIVE_PREVIEW_PLAIN;
+        const face = document.createElement("div");
+        face.className = "xog-fill " + NATIVE_AUDIO_FACE;
+        face.appendChild(svgIcon("music", "text-3xl text-foreground"));
+        const label = document.createElement("span");
+        label.textContent = t("audioFace");
+        face.appendChild(label);
+        root.appendChild(face);
 
         // MediaAudioTop.vue: absolute bottom-0 left-0 w-full p-2 > player.
         const wave = document.createElement("div");
@@ -2053,52 +2253,119 @@ function buildPanel(host, options = {}) {
         wave.addEventListener("click", (ev) => ev.stopPropagation());
         player.append(btn, bars, time);
         wave.appendChild(player);
-        thumb.appendChild(wave);
-        thumb.appendChild(audio);
+        root.appendChild(wave);
+        root.appendChild(audio);
 
-        lazy.run(thumb, async () => {
+        lazy.run(root, async () => {
             await decodeWaveform(file, barList);
             decoded = true;
             paint();
         });
+        return root;
     }
 
-    // Text files print their opening lines, exactly like the native panel
-    // MediaTextTop (first 1000 characters).
-    function addTextThumb(thumb, file) {
-        const fill = makeFace("text");
-        const body = document.createElement("p");
-        body.className = "xog-text-body text-xs leading-4";
-        fill.appendChild(body);
-        thumb.appendChild(fill);
+    // MediaTextTop.vue: a real snippet of the opening lines (first 1000 chars)
+    // replaces the centred text glyph once loaded.
+    function makeTextThumb(file) {
+        const root = document.createElement("div");
+        root.className = "xog-preview " + NATIVE_PREVIEW_PLAIN;
+        const fill = document.createElement("div");
+        fill.className = NATIVE_TEXT_FILL;
+        const placeholder = document.createElement("div");
+        placeholder.className = "flex size-full items-center justify-center";
+        placeholder.appendChild(svgIcon("text", "text-3xl text-foreground"));
+        fill.appendChild(placeholder);
+        root.appendChild(fill);
 
-        lazy.run(thumb, async () => {
+        lazy.run(root, async () => {
             try {
-                const res = await fetch(fileUrl(file, true), {
-                    credentials: "same-origin",
-                });
+                const res = await fetch(fileUrl(file, true), { credentials: "same-origin" });
                 if (!res.ok) return;
                 const text = (await res.text()).slice(0, 1000).trim();
                 if (!text) return;
+                const body = document.createElement("p");
+                body.className = NATIVE_TEXT_BODY;
                 body.textContent = text;
-                fill.dataset.snippet = "true";
+                fill.replaceChildren(body);
             } catch {
                 /* keep the glyph */
             }
         });
+        return root;
     }
 
-    function makeCard(file, index) {
+    function make3DFace() {
+        const root = document.createElement("div");
+        root.className = "xog-preview " + NATIVE_PREVIEW_PLAIN;
+        const face = document.createElement("div");
+        face.className = NATIVE_FACE_3D;
+        face.appendChild(svgIcon("box", "text-3xl text-muted-foreground"));
+        const label = document.createElement("span");
+        label.className = "text-sm text-foreground";
+        label.textContent = t("threeDFace");
+        face.appendChild(label);
+        root.appendChild(face);
+        return root;
+    }
+
+    function makeOtherFace() {
+        const root = document.createElement("div");
+        root.className = "xog-preview " + NATIVE_PREVIEW_PLAIN;
+        const face = document.createElement("div");
+        face.className = NATIVE_FACE_OTHER;
+        face.appendChild(svgIcon("checkCheck", "text-3xl text-foreground"));
+        root.appendChild(face);
+        return root;
+    }
+
+    function makeGridThumb(file) {
+        const thumb = document.createElement("div");
+        thumb.className = "xog-thumb " + NATIVE_CARD_PREVIEW;
+        thumb.dataset.kind = file.kind || "other";
+        const kind = file.kind || "other";
+        if (kind === "image") {
+            const root = document.createElement("div");
+            root.className = "xog-preview " + NATIVE_PREVIEW_IMAGE;
+            const img = addPreviewImage(root, file);
+            img.addEventListener("error", () => {
+                root.replaceChildren(makeFailedImage());
+            });
+            thumb.appendChild(root);
+        } else if (kind === "video") {
+            const root = document.createElement("div");
+            root.className = "xog-preview " + NATIVE_PREVIEW_VIDEO;
+            addPreviewImage(root, file);
+            addVideoOverlay(root, "size-6");
+            thumb.appendChild(root);
+        } else if (kind === "audio") {
+            thumb.appendChild(makeAudioThumb(file));
+        } else if (kind === "text") {
+            thumb.appendChild(makeTextThumb(file));
+        } else if (kind === "3d") {
+            thumb.appendChild(make3DFace());
+        } else {
+            thumb.appendChild(makeOtherFace());
+        }
+        return thumb;
+    }
+
+    function wireImageDims(card, file, metaSpan) {
+        const img = card.querySelector(".xog-preview-img");
+        if (!img) return;
+        const update = () => {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            dimensions.set(file.id, { width: img.naturalWidth, height: img.naturalHeight });
+            metaSpan.textContent = metaInfo(file);
+        };
+        img.addEventListener("load", update);
+        if (img.complete && img.naturalWidth) update();
+    }
+
+    function makeGridCard(file, index) {
         const card = document.createElement("div");
-        card.className = "xog-card"; // native classes applied at the end via paintCardClasses
+        card.className = "xog-card"; // native classes set via paintCardClasses
         card.dataset.assetId = file.id;
         card.dataset.selected = "false";
-        // Native cards show format + size only; the tile is too narrow for a
-        // timestamp, so full path + mtime hang off the filename text alone
-        // (hovering the whole tile is noisy) and below it, not on the card.
-        card.tabIndex = 0;
-        card.setAttribute("role", "button");
-        card.setAttribute("aria-label", file.filename);
         // Drag a card onto the canvas to create a matching asset node. The
         // payload is the canvas shell's own contract (see toCanvasAsset), not
         // ComfyUI's main-UI asset-info one.
@@ -2112,93 +2379,90 @@ function buildPanel(host, options = {}) {
             ev.dataTransfer.effectAllowed = "copy";
         });
 
-        const thumb = document.createElement("div");
+        const thumb = makeGridThumb(file);
         const kind = file.kind || "other";
-        thumb.className = "xog-thumb " + (kind === "video" ? NATIVE_VIDEO_PLATE : NATIVE_PREVIEW_PLATE);
-        thumb.dataset.kind = kind;
 
-        if (file.kind === "image") {
-            addPreviewImage(thumb, file);
-        } else if (file.kind === "video") {
-            addVideoThumb(thumb, file);
-        } else if (file.kind === "audio") {
-            addAudioThumb(thumb, file);
-        } else if (file.kind === "text") {
-            addTextThumb(thumb, file);
-        } else {
-            // 3D models and unknown files are not previewable here — same face
-            // the native panel falls back to.
-            thumb.appendChild(makeFace(file.kind === "3d" ? "3d" : "other"));
-        }
-
-        // Selection checkbox, top-left (MediaAssetCard).
+        // Selection circle, top-left inside the square preview (MediaAssetCard).
         const check = document.createElement("button");
         check.type = "button";
         check.className =
-            "xog-check " + NATIVE_CHECK_BASE + " " + NATIVE_CHECK_OFF + " " + NATIVE_REVEAL;
-        check.dataset.on = "false";
-        check.tabIndex = -1;
-        check.appendChild(svgIcon("check", NATIVE_CHECK_ICON_OFF));
+            "xog-check " + NATIVE_BTN_OVERLAY_BASE + " " + NATIVE_CARD_CHECK_WRAP + " " + NATIVE_CARD_CHECK_OFF;
+        check.setAttribute("aria-label", displayName(file));
+        check.setAttribute("aria-pressed", "false");
+        check.appendChild(svgIcon("check"));
         check.addEventListener("click", (ev) => {
             ev.stopPropagation();
             toggleSelection(file.id, index);
         });
+        thumb.appendChild(check);
 
-        // Download + delete, top-right — a fixed pair, no overflow menu.
-        // No tooltips on these two (user request): the card is already busy and
-        // the icon + aria-label is enough; a bubble here also fights the
-        // filename tooltip underneath.
+        // Action buttons overlay (top-right): IconGroup(bg-white) > download +
+        // ellipsis (more options opens the same ContextMenu as right-click).
         const actions = document.createElement("div");
-        actions.className = "xog-actions " + NATIVE_ICON_GROUP + " " + NATIVE_REVEAL;
+        actions.className = "xog-actions " + NATIVE_CARD_ACTIONS_WRAP;
+        const group = document.createElement("div");
+        group.className = NATIVE_ICON_GROUP;
         const dl = document.createElement("button");
         dl.type = "button";
         dl.className = "xog-act " + NATIVE_BTN_OVERLAY_ON;
-        dl.tabIndex = -1;
         dl.setAttribute("aria-label", t("download"));
-        dl.appendChild(svgIcon("download", "size-4"));
+        dl.appendChild(svgIcon("download"));
         dl.addEventListener("click", (ev) => {
             ev.stopPropagation();
             triggerDownload([file]);
         });
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "xog-act " + NATIVE_BTN_OVERLAY_ON;
-        del.tabIndex = -1;
-        del.setAttribute("aria-label", t("delete"));
-        del.appendChild(svgIcon("trash", "size-4"));
-        del.addEventListener("click", async (ev) => {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "xog-act " + NATIVE_BTN_OVERLAY_ON;
+        more.setAttribute("aria-label", t("moreOptions"));
+        more.appendChild(svgIcon("ellipsis"));
+        more.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            const done = await deleteFiles([file]);
-            if (done) await load();
+            openContextMenu(ev, file);
         });
-        actions.append(dl, del);
+        group.append(dl, more);
+        actions.appendChild(group);
+        thumb.appendChild(actions);
 
-        const meta = document.createElement("div");
-        meta.className = "xog-meta " + NATIVE_CARD_META;
-        const name = document.createElement("span");
-        name.className = "xog-name " + NATIVE_CARD_NAME;
-        name.textContent = file.filename;
-        // Tooltip on the filename only (no path, no date — user request),
-        // dropping below the text; placeTip flips it up if there is no room.
-        bindTip(name, () => file.filename, "bottom");
-        const sub = document.createElement("span");
-        sub.className = "xog-sub " + NATIVE_CARD_SUB;
-        // Size + timestamp: the extension is already visible in the filename and
-        // a third field would push the line past the tile width.
-        sub.textContent = `${fmtSize(file.size)} · ${fmtTime(file.mtime)}`;
-        meta.append(name, sub);
+        // Bottom info area: MediaTitle + native meta line; canvas keeps the
+        // file timestamp as a right-aligned trailing slot.
+        const bottom = document.createElement("div");
+        bottom.className = NATIVE_CARD_BOTTOM;
+        const row = document.createElement("div");
+        row.className = "xog-card-row " + NATIVE_CARD_ROW;
+        const info = document.createElement("div");
+        info.className = "xog-meta " + NATIVE_CARD_INFO;
+        const title = document.createElement("p");
+        title.className = "xog-name " + NATIVE_CARD_TITLE;
+        title.textContent = fileTitle(file);
+        title.title = displayName(file);
+        const metaRow = document.createElement("div");
+        metaRow.className = "xog-sub " + NATIVE_CARD_META;
+        const metaSpan = document.createElement("span");
+        metaSpan.textContent = metaInfo(file);
+        // Canvas extension: the file timestamp sits at the right end of the
+        // meta line (native cards have no timestamp). Keeping it in this line
+        // instead of a sibling column leaves the title its full card width.
+        const time = document.createElement("span");
+        time.className = "xog-time ml-auto shrink-0 " + NATIVE_CARD_TIME;
+        time.textContent = fmtTime(file.mtime);
+        metaRow.append(metaSpan, time);
+        info.append(title, metaRow);
+        row.append(info);
+        bottom.appendChild(row);
 
-        // Native card: the preview area selects, a double click inspects, and
-        // the info row selects as well.
+        // Native card: the preview and info row select, dblclick inspects.
         thumb.addEventListener("click", (ev) => {
             ev.stopPropagation();
             handleCardClick(file, index, ev);
         });
         thumb.addEventListener("dblclick", (ev) => {
             ev.stopPropagation();
-            ensureLightbox().open(file, state.matched);
+            if (kind === "image" || kind === "video") {
+                ensureLightbox().open(file, state.matched);
+            }
         });
-        meta.addEventListener("click", (ev) => {
+        row.addEventListener("click", (ev) => {
             ev.stopPropagation();
             handleCardClick(file, index, ev);
         });
@@ -2208,39 +2472,179 @@ function buildPanel(host, options = {}) {
             ev.stopPropagation();
             openContextMenu(ev, file);
         });
-        card.addEventListener("keydown", (ev) => {
+
+        card.append(thumb, bottom);
+        if (kind === "image") wireImageDims(card, file, metaSpan);
+        paintCardClasses(card, selection.has(file.id));
+        return card;
+    }
+
+    // AssetsListItem.vue + AssetsListItemPreview.vue (list view).
+    function makeListThumb(file) {
+        const thumb = document.createElement("div");
+        thumb.className = "xog-list-thumb " + NATIVE_LIST_THUMB;
+        const kind = file.kind || "other";
+        const previewable = kind === "image" || kind === "video";
+        if (previewable) {
+            const box = document.createElement("div");
+            box.className = "xog-list-preview relative size-full";
+            const img = document.createElement("img");
+            img.loading = "lazy";
+            img.decoding = "async";
+            img.alt = displayName(file);
+            img.draggable = false;
+            img.className = "size-full object-cover";
+            img.src = fileUrl(file, true);
+            img.addEventListener("error", () => {
+                img.remove();
+                box.replaceChildren(listGlyph(kind));
+            });
+            box.appendChild(img);
+            if (kind === "video") addVideoOverlay(box, "size-3");
+            box.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                if (kind !== "other") ensureLightbox().open(file, state.matched);
+            });
+            thumb.appendChild(box);
+        } else {
+            const box = document.createElement("div");
+            box.className = "flex size-full items-center justify-center";
+            box.appendChild(listGlyph(kind));
+            box.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                if (kind !== "other") ensureLightbox().open(file, state.matched);
+            });
+            thumb.appendChild(box);
+        }
+        return thumb;
+    }
+
+    function listGlyph(kind) {
+        return svgIcon(FACE_ICON[kind] || "checkCheck", "text-muted-foreground");
+    }
+
+    function makeListRow(file, index) {
+        const row = document.createElement("div");
+        row.className = "xog-row";
+        row.dataset.assetId = file.id;
+        row.dataset.selected = "false";
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        const primary = truncateFilename(displayName(file), 20);
+        row.setAttribute("aria-label", primary);
+        row.draggable = true;
+        row.addEventListener("dragstart", (ev) => {
+            if (!ev.dataTransfer) return;
+            ev.dataTransfer.setData(
+                "application/x-infcanvas-asset",
+                JSON.stringify(toCanvasAsset(file))
+            );
+            ev.dataTransfer.effectAllowed = "copy";
+        });
+
+        const thumb = makeListThumb(file);
+        const meta = document.createElement("div");
+        meta.className = "xog-row-meta " + NATIVE_LIST_META;
+        const titleWrap = document.createElement("div");
+        titleWrap.className = NATIVE_LIST_TITLE_WRAP;
+        const titleText = document.createElement("span");
+        titleText.className = "xog-list-name " + NATIVE_LIST_TITLE_TEXT;
+        titleText.textContent = primary;
+        titleText.title = displayName(file);
+        titleWrap.appendChild(titleText);
+        const subWrap = document.createElement("div");
+        subWrap.className = NATIVE_LIST_SUB_WRAP;
+        const subText = document.createElement("span");
+        subText.className = "xog-list-sub " + NATIVE_LIST_SUB_TEXT;
+        const secondary = fmtSize(file.size);
+        subText.textContent = secondary;
+        subText.title = secondary;
+        subWrap.appendChild(subText);
+        meta.append(titleWrap, subWrap);
+
+        const actions = document.createElement("div");
+        actions.className =
+            "xog-row-actions relative z-1 flex shrink-0 items-center gap-2 opacity-0 pointer-events-none transition-opacity";
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "xog-act " + NATIVE_BTN_SECONDARY_ICON;
+        more.setAttribute("aria-label", t("moreOptions"));
+        more.appendChild(svgIcon("ellipsis"));
+        more.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            openContextMenu(ev, file);
+        });
+        actions.appendChild(more);
+
+        const right = document.createElement("div");
+        right.className = "relative z-1 flex shrink-0 items-center gap-2";
+        const time = document.createElement("span");
+        time.className = "xog-time " + NATIVE_CARD_TIME;
+        time.textContent = fmtTime(file.mtime);
+        right.append(actions, time);
+
+        row.append(thumb, meta, right);
+        row.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            handleCardClick(file, index, ev);
+        });
+        row.addEventListener("dblclick", (ev) => {
+            ev.stopPropagation();
+            if ((file.kind || "other") !== "other") {
+                ensureLightbox().open(file, state.matched);
+            }
+        });
+        row.addEventListener("contextmenu", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openContextMenu(ev, file);
+        });
+        row.addEventListener("keydown", (ev) => {
             if (ev.key !== "Enter" && ev.key !== " ") return;
             ev.preventDefault();
             handleCardClick(file, index, ev);
         });
 
-        // Overlays belong to the card, not the preview: a 32px list thumb would
-        // clip them, and the list row docks them to its own end instead.
-        card.append(thumb, meta, check, actions);
-        paintCardClasses(card, selection.has(file.id));
-        return card;
+        paintCardClasses(row, selection.has(file.id));
+        return row;
+    }
+
+    function makeItem(file, index) {
+        return grid.dataset.view === "list" ? makeListRow(file, index) : makeGridCard(file, index);
     }
 
     function renderNext() {
-        if (state.shown >= state.matched.length) {
-            if (state.matched.length > 0) setStatus("");
-            return;
-        }
+        if (state.shown >= state.matched.length) return;
         const start = state.shown;
         const slice = state.matched.slice(start, start + BATCH);
         const frag = document.createDocumentFragment();
         // The card keeps its index in the current view: shift-range selection
         // works on those positions, not on render order.
-        slice.forEach((file, i) => frag.appendChild(makeCard(file, start + i)));
+        slice.forEach((file, i) => {
+            const slot = document.createElement("div");
+            slot.setAttribute("data-virtual-grid-item", "");
+            const item = makeItem(file, start + i);
+            if (grid.dataset.view === "list") {
+                // AssetsSidebarListView wraps each list item in div.relative
+                // for the deletion LoadingOverlay.
+                const rel = document.createElement("div");
+                rel.className = "relative";
+                rel.appendChild(item);
+                slot.appendChild(rel);
+            } else {
+                slot.appendChild(item);
+            }
+            frag.appendChild(slot);
+        });
         grid.appendChild(frag);
         state.shown = start + slice.length;
-        if (state.shown >= state.matched.length) setStatus("");
     }
 
     // A tall sidebar can show more than one batch at once; the IntersectionObserver
     // only fires on transitions, so top up until the sentinel is safely below the
     // fold (or everything is rendered).
     function fillViewport() {
+        if (stage.hidden) return;
         for (let guard = 0; guard < 40; guard += 1) {
             if (state.shown >= state.matched.length) break;
             if (sentinel.getBoundingClientRect().top > window.innerHeight + 300) break;
@@ -2250,10 +2654,8 @@ function buildPanel(host, options = {}) {
 
     function applyFilter() {
         const q = state.query.trim().toLowerCase();
-        const group = FILTER_GROUPS[state.filter];
         state.matched = state.files.filter((file) => {
             if (file.source !== state.source) return false;
-            if (group && !group.includes(file.kind)) return false;
             if (!q) return true;
             return `${file.subfolder || ""}/${file.filename}`.toLowerCase().includes(q);
         });
@@ -2268,41 +2670,51 @@ function buildPanel(host, options = {}) {
         }
         syncAnchorFromSelection();
 
-        if (state.matched.length === 0) {
-            if (state.files.length === 0) setEmpty();
-            else setStatus(t("noMatch"));
-        } else {
-            setStatus("");
+        if (loading && !state.files.length) {
+            buildSkeleton();
+            setBodyMode("skeleton");
+            paintSelection();
+            return;
         }
+        if (state.matched.length === 0) {
+            if (mediaMode && !mediaFolder) {
+                showEmpty(t("mediaFolderNotSet"));
+            } else if (state.files.length === 0) {
+                showEmpty(t("empty"));
+            } else {
+                showEmpty(t("noMatch"));
+            }
+            paintSelection();
+            return;
+        }
+        setBodyMode("grid");
         renderNext();
         fillViewport();
         paintSelection();
     }
 
-    function paintCount() {
-        const inSource = state.files.filter((f) => f.source === state.source).length;
-        let text = `${state.matched.length} / ${inSource} ${t("files")}`;
-        if (cache.data?.truncated) text += ` (${cache.data.total})`;
-        count.textContent = text;
-    }
-
     async function load() {
-        count.textContent = "";
-        if (!state.files.length) setStatus(t("loading"));
+        loading = true;
+        if (!state.files.length) {
+            buildSkeleton();
+            setBodyMode("skeleton");
+        }
         try {
             const res = await api.fetchApi(LIST_URL, { cache: "no-store" });
             if (res.status === 401) {
-                setStatus(t("unauthorized"));
+                loading = false;
+                showEmpty(t("unauthorized"));
                 return;
             }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             cache = { at: Date.now(), data };
             state.files = Array.isArray(data.files) ? data.files : [];
+            loading = false;
             applyFilter();
-            paintCount();
         } catch (err) {
-            setStatus(`${t("failed")}: ${err?.message || err}`);
+            loading = false;
+            showEmpty(`${t("failed")}: ${err?.message || err}`);
         }
     }
 
@@ -2334,14 +2746,20 @@ function buildPanel(host, options = {}) {
 
     // Clicking empty space inside the body clears the selection, the way the
     // native panel body handler does.
-    grid.addEventListener("click", (ev) => {
+    stage.addEventListener("click", (ev) => {
         if (ev.target.closest(CARD_SELECTOR)) return;
         clearSelection();
     });
 
-    refreshBtn.addEventListener("click", () => {
-        cache = { at: 0, data: null };
-        load();
+    const syncClear = () => {
+        searchClear.hidden = !search.value;
+    };
+    searchClear.addEventListener("click", () => {
+        search.value = "";
+        state.query = "";
+        syncClear();
+        applyFilter();
+        search.focus();
     });
 
     if (folderBtn) {
@@ -2390,14 +2808,13 @@ function buildPanel(host, options = {}) {
         api.fetchApi(MEDIA_FOLDER_URL, { cache: "no-store" })
             .then((res) => (res.ok ? res.json() : {}))
             .then((data) => paintFolder(data.folder || ""))
-            .catch(() => {})
-            .finally(() => { applyFilter(); paintCount(); });
+            .catch(() => {});
     }
 
     search.addEventListener("input", () => {
         state.query = search.value;
+        syncClear();
         applyFilter();
-        paintCount();
     });
 
     srcTabs.addEventListener("click", (ev) => {
@@ -2407,30 +2824,21 @@ function buildPanel(host, options = {}) {
         for (const tab of srcTabs.children) {
             const on = tab === btn;
             tab.dataset.active = String(on);
+            tab.setAttribute("aria-selected", String(on));
+            tab.setAttribute("data-state", on ? "active" : "inactive");
+            tab.tabIndex = on ? 0 : -1;
             // Mirror Tab.vue's class-level active state (bg/text), not just the
             // data attribute — the host UnoCSS classes carry the real styling.
             tab.className = "xog-srctab " + NATIVE_TAB_BASE + " " + (on ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
         }
-        // Switching tabs starts from a clean selection, like the native panel.
+        // Switching tabs starts from a clean selection and clears the search,
+        // like the native panel watcher on activeTab.
         clearSelection();
+        state.query = "";
+        search.value = "";
+        syncClear();
         applyFilter();
-        paintCount();
-    });
-
-    filters.addEventListener("click", (ev) => {
-        const btn = ev.target.closest(".xog-chip");
-        if (!btn) return;
-        state.filter = btn.dataset.kind || "all";
-        for (const chip of filters.children) {
-            const on = chip === btn;
-            chip.dataset.active = String(on);
-            chip.classList.toggle("bg-accent", on);
-            chip.classList.toggle("text-foreground", on);
-            chip.classList.toggle("bg-transparent", !on);
-            chip.classList.toggle("text-muted-foreground", !on);
-        }
-        applyFilter();
-        paintCount();
+        load();
     });
 
     selClear.addEventListener("click", clearSelection);
@@ -2449,7 +2857,19 @@ function buildPanel(host, options = {}) {
         }
     });
 
-    applyView(getViewMode());
+    // Apply the saved view first so the skeleton/grid use the right columns.
+    grid.dataset.view = getViewMode();
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns =
+        grid.dataset.view === "list" ? "minmax(0, 1fr)" : gridColumns(grid.dataset.view);
+    grid.style.padding = "0 0.5rem";
+    grid.style.gap = "0.5rem";
+    for (const btn of menu.querySelectorAll(".xog-menu-item")) {
+        const active = btn.dataset.mode === getViewMode();
+        btn.dataset.active = String(active);
+        const check = btn.querySelector(".xog-menu-check");
+        if (check) check.classList.toggle("opacity-0", !active);
+    }
 
     // A deletion from the lightbox must repaint this panel too; the lightbox
     // lives at module scope, so it announces the removal instead of reaching
@@ -2465,11 +2885,11 @@ function buildPanel(host, options = {}) {
     // Warm-start from the previous fetch, then revalidate in the background.
     if (cache.data && Date.now() - cache.at < CACHE_TTL) {
         state.files = Array.isArray(cache.data.files) ? cache.data.files : [];
+        loading = false;
         applyFilter();
-        paintCount();
-        load();
+        void load();
     } else {
-        load();
+        void load();
     }
 
     return () => {
@@ -2479,9 +2899,12 @@ function buildPanel(host, options = {}) {
         lazy.stop();
         document.removeEventListener("pointerdown", onDocDown, true);
         document.removeEventListener("keydown", onDocKey);
-        window.removeEventListener("scroll", syncSelbar, true);
-        window.removeEventListener("resize", syncSelbar);
-        selbar.remove();
+        selOuter.remove();
+        ctxMenu?.remove();
+        headerHost.replaceChildren();
+        // The host element is shared by every drawer panel; drop the gallery
+        // layout classes so the next panel does not inherit its flex column.
+        host.classList.remove("xog", "xog-media");
         host.removeEventListener("pointerdown", onPointerDown);
         host.removeEventListener("dragstart", onDragStart, true);
         window.removeEventListener("pointermove", onPointerMove);

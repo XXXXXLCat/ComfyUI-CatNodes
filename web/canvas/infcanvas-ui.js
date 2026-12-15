@@ -764,8 +764,8 @@
     panelRefresh.style.display = "none";
     toolButtons.appendChild(panelRefresh);
     actions.appendChild(toolButtons);
-    /* The gallery/媒体 panels move their file count + refresh button into this
-       slot so they sit in the title row, immediately left of the close X. */
+    /* Workflows panel puts its file count + refresh button into this slot so
+       they sit in the title row, immediately left of the close X. */
     const headSlot = node("div", "xog-head-slot");
     actions.appendChild(headSlot);
     /* SidebarTabCloseButton: variant=muted-textonly size=icon + shrink-0. */
@@ -780,10 +780,18 @@
     actions.appendChild(panelClose);
     panelHead.append(titleBox, actions);
     headerWrap.appendChild(panelHead);
+    /* SidebarTabTemplate's #header slot sits inside the header wrapper right
+       after the title row: the assets panel puts its TabList + filter bar
+       there, outside the scrolling body. */
+    const panelHeaderSlot = node("div", "");
+    headerWrap.appendChild(panelHeaderSlot);
     const panelBody = node("div", "comfy-vue-side-bar-body scrollbar-custom h-0 grow overflow-x-hidden");
     panelBody.id = "infcanvas-panel-body";
     panelBody.setAttribute("data-testid", "infcanvas-panel-body");
-    container.append(headerWrap, panelBody);
+    /* SidebarTabTemplate's #footer slot: MediaAssetSelectionBar floats above
+       this zero-height strip at the bottom of the sidebar. */
+    const panelFooterSlot = node("div", "");
+    container.append(headerWrap, panelBody, panelFooterSlot);
     contentWrap.appendChild(container);
     panel.appendChild(contentWrap);
 
@@ -814,7 +822,7 @@
     const shell = {
       root, tabbar, sidebar, sidebarInner, sidebarTop: topGroup, sidebarBottom: bottomGroup,
       logoBtn, buttons, sideRefs,
-      panel, panelTitle, panelBody, panelRefresh, headSlot, stage, resizeHandle,
+      panel, panelTitle, panelBody, panelRefresh, headSlot, panelHeaderSlot, panelFooterSlot, stage, resizeHandle,
     };
     shell.destroyResizer = attachPanelResizer(shell, resizeHandle);
     st().shell = shell;
@@ -1768,19 +1776,30 @@
     else shell.panelTitle.removeAttribute("title");
     shell.panelRefresh.style.display = key === "canvases" ? "" : "none";
     shell.panelRefresh.onclick = null;
-    /* Gallery moved its count + refresh into the header slot; clear it on
-       every switch so they never leak into a different panel. */
+    /* The workflows panel moves its count + refresh into the title-row slot;
+       clear it on every switch so they never leak into a different panel. */
     shell.headSlot.replaceChildren();
+    /* SidebarTabTemplate #header / #footer slots: only the mounted panel owns
+       them, so reset both (children + host class) on every switch. */
+    shell.panelHeaderSlot.classList.remove("xog-header");
+    shell.panelHeaderSlot.replaceChildren();
+    shell.panelFooterSlot.classList.remove("xog-footer");
+    shell.panelFooterSlot.replaceChildren();
     shell.panelBody.replaceChildren();
     if (!key) return;
     if (key === "gallery" || key === "media") {
       /* Both panels use the same builder; 媒体 only swaps the output/input
-         tabs for a folder chip (mode:media) and lists the chosen folder. Mark
-         the host so canvas CSS pins the header and scrolls only the grid. */
+         tabs for a folder chip (mode:media) and lists the chosen folder. The
+         header/footer slots mirror native SidebarTabTemplate's #header and
+         #footer; the body only hosts the tabpanel + scrolling grid. */
       shell.panelBody.classList.add("ic-gallery-host");
       galleryCleanup = NS.galleryPanel?.mount?.(
           shell.panelBody,
-          { ...(key === "media" ? { mode: "media" } : {}), headSlot: shell.headSlot }
+          {
+            ...(key === "media" ? { mode: "media" } : {}),
+            headerSlot: shell.panelHeaderSlot,
+            footerSlot: shell.panelFooterSlot,
+          }
       ) || null;
     } else if (key === "nodes") renderNodeLibrary(shell.panelBody);
     else if (key === "lora") renderLoraLibrary(shell.panelBody);
