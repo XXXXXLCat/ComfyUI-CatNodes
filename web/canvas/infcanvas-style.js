@@ -666,23 +666,8 @@ var infcanvas_console_default = `/* ---- 11. ComfyUI console: bottom logs panel 
    + panel m-1 mx-2 p-3, active gets bg-secondary + text-foreground. A LONE tab\r
    (the terminal/LOGS panel) is forced pointer-events-none + transparent + muted\r
    by BottomPanel.vue's bottomPanelTabs.length === 1 branch \u2014 no active pill. */\r
-.ic-console-tab {\r
-  display: inline-flex; align-items: center; justify-content: center;\r
-  min-height: 32px; padding: 12px; margin: 4px 8px;\r
-  border: 0; border-radius: 8px; background: transparent;\r
-  font-size: var(--text-sm, 14px); font-weight: var(--font-weight-medium, 500);\r
-  line-height: 1; color: var(--muted-foreground, #8a8a8a);\r
-  cursor: pointer;\r
-}\r
-.ic-console-tab.is-solo { pointer-events: none; }\r
-.ic-console-tab[data-state="active"]:not(.is-solo) {\r
-  background: var(--secondary-background, #262729);\r
-  color: var(--base-foreground, #ffffff);\r
-}\r
-.ic-console-tab[data-state="inactive"] {\r
-  background: transparent; color: var(--muted-foreground, #8a8a8a);\r
-}\r
-.ic-console-tab[data-state="inactive"]:hover { background: var(--accent, #313236); }\r
+/* Console tabs use the host TabsTrigger variant=panel classes (rendered\r
+   in infcanvas-console.js); .ic-console-tab is only a query hook. */\r
 /* Right-side close button: Button variant="muted-textonly" size="sm"\r
    = bg-transparent text-muted-foreground hover:bg-accent + h-6 px-2 py-1\r
    rounded-sm text-xs. */\r
@@ -2709,38 +2694,17 @@ var infcanvas_tools_default = `\r
   border-bottom:1px solid var(--ic-line, #494a50); }\r
 .ict-head h3 { margin:0; font-size:var(--text-base, 16px); font-weight:var(--font-weight-semibold, 600); }\r
 .ict-sub { color:var(--ic-soft, #8a8a8a); font-size:var(--ic-ctrl-fs, 12px); }\r
-.ict-x { margin-left:auto; width:32px; height:32px; border:0; border-radius:8px;\r
-  background:transparent; color:var(--icn2-muted, #8a8a8a); font-size:var(--text-base, 16px); line-height:1; cursor:pointer;\r
-  transition:background-color .12s ease, color .12s ease; }\r
-.ict-x:hover { background:var(--icn2-accent, #313235); color:var(--icn2-fg, #ffffff); }\r
+.ict-x { margin-left:auto; }\r
 .ict-body { flex:1 1 auto; min-height:0; overflow:auto; padding:14px 16px; }\r
 .ict-foot { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:10px 16px 14px;\r
   border-top:1px solid var(--ic-line, #494a50); }\r
 .ict-status { flex:1; min-width:0; color:var(--ic-soft, #8a8a8a); font-size:var(--ic-ctrl-fs, 12px);\r
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .ict-actions { display:flex; gap:8px; }\r
-/* Nodes 2.0 button = design-system buttonVariants size md (the default used by\r
-   ConfirmationDialogContent / PromptDialogContent): h-8 / rounded-lg / p-2 /\r
-   text-xs / bg-secondary / hover:bg-accent, no border. Footer buttons keep the\r
-   size lg of ConfirmFooter.vue. */\r
-.ict-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
-  height:32px; padding:0 8px; box-sizing:border-box; border:0; border-radius:8px;\r
-  background:var(--icn2-secondary, #262729); color:var(--icn2-fg, #ffffff);\r
-  font-family:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-medium, 500); line-height:1; white-space:nowrap;\r
-  cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r
-.ict-btn:hover:not(:disabled) { background:var(--icn2-accent, #313235); }\r
-.ict-btn:focus-visible { outline:none; box-shadow:0 0 0 1px var(--icn2-ring, #8a8a8a); }\r
-.ict-btn:disabled { opacity:.5; cursor:not-allowed; pointer-events:none; }\r
-.ict-btn--primary { background:var(--icn2-primary, #0b8ce9); }\r
-.ict-btn--primary:hover:not(:disabled) { background:color-mix(in srgb, var(--icn2-primary, #0b8ce9) 90%, transparent); }\r
-.ict-btn.is-active { background:var(--icn2-accent, #313235); color:var(--icn2-fg, #ffffff); }\r
-/* Dialog footer = ConfirmFooter.vue: size lg + variant textonly / muted-textonly,\r
-   the primary action keeps the filled --primary look. */\r
-.ict-actions .ict-btn { height:40px; padding:0 16px; border-radius:var(--ic-radius, 12px);\r
-  background:transparent; color:var(--icn2-muted, #8a8a8a); font-size:var(--text-sm, 14px); }\r
-.ict-actions .ict-btn:hover:not(:disabled) { background:var(--icn2-accent, #313235); }\r
-.ict-actions .ict-btn--primary { background:var(--icn2-primary, #0b8ce9); color:var(--foreground, #fff); }\r
-.ict-actions .ict-btn--primary:hover:not(:disabled) { background:color-mix(in srgb, var(--icn2-primary, #0b8ce9) 90%, transparent); color:var(--foreground, #fff); }\r
+/* Tool dialog buttons use the host design-system Button classes\r
+   (button.variants.ts): secondary md in bodies, muted-textonly/primary lg\r
+   in the footer. Applied in infcanvas-tools.js / infcanvas-media-tools.js;\r
+   .ict-btn and .ict-btn--primary stay only as query hooks. */\r
 /* Body copy = text-xs 12px / muted-foreground; micro copy = text-2xs 10px. */\r
 .ict-hint { margin:8px 0 0; color:var(--icn2-muted, #8a8a8a); font-size:var(--text-xs, 12px); line-height:var(--text-base--line-height, 1.5); }\r
 .ict-label { margin:0 0 6px; color:var(--icn2-muted, #8a8a8a); font-size:var(--text-xs, 12px); }\r
@@ -2953,12 +2917,8 @@ var infcanvas_tools_default = `\r
 .ict-grid-preset.is-active { background:var(--icn2-secondary, #262729); color:var(--icn2-fg, #ffffff); }\r
 .ict-grid-preset i { display:grid; gap:2px; width:30px; height:30px; }\r
 .ict-grid-preset i b { border-radius:1px; background:currentColor; opacity:.7; }\r
-.ict-grid-custom-btn { display:flex; align-items:center; justify-content:center; width:100%; height:32px; margin-top:8px;\r
-  border:0; border-radius:8px; background:var(--icn2-secondary, #262729);\r
-  color:var(--icn2-fg, #ffffff); font-family:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-medium, 500); cursor:pointer;\r
-  transition:background-color .12s ease, color .12s ease; }\r
-.ict-grid-custom-btn:hover { background:var(--icn2-accent, #313235); }\r
-.ict-grid-custom-btn.is-active { background:var(--icn2-accent, #313235); }\r
+.ict-grid-custom-btn { width:100%; margin-top:8px; }\r
+.ict-grid-custom-btn.is-active { background:var(--icn2-accent, #313235); color:var(--icn2-fg, #ffffff); }\r
 .ict-grid-custom { display:flex; flex-direction:column; gap:10px; margin-top:10px; }\r
 .ict-grid-custom[hidden] { display:none; }\r
 .ict-grid-slider-row { display:grid; grid-template-columns:32px minmax(0,1fr) 22px; align-items:center; gap:8px;\r

@@ -39,6 +39,27 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      the video/audio handlers into the same object. */
   const R = (NS.icRegistry = NS.icRegistry || {});
 
+  /* design-system Button class strings (button.variants.ts), verbatim.
+     Tool dialogs mount in the host document (#infcanvas-root is a sibling of
+     #vue-app), so the host UnoCSS utilities apply directly. Only layout hooks
+     (.ict-*) stay custom. */
+  const NATIVE_BTN_BASE =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
+    "items-center justify-center gap-2 border-none font-inter text-sm " +
+    "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
+    "focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4";
+  const NATIVE_BTN_MD_SECONDARY =
+    NATIVE_BTN_BASE + " bg-secondary text-foreground hover:bg-accent h-8 rounded-lg p-2 text-xs";
+  const NATIVE_BTN_LG_PRIMARY =
+    NATIVE_BTN_BASE + " bg-primary text-foreground hover:bg-primary/90 h-10 rounded-lg px-4 py-2 text-sm";
+  const NATIVE_BTN_LG_MUTED =
+    NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent h-10 rounded-lg px-4 py-2 text-sm";
+  const NATIVE_BTN_ICON_MUTED =
+    NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg";
+
 
   function injectStyles() {
     if (document.querySelector("#infcanvas-tools-style")) return;
@@ -327,7 +348,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
     const head = document.createElement("div");
     head.className = "ict-head";
-    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="ict-x" type="button"><i class="icon-[lucide--x] size-4" aria-hidden="true"></i></button>`;
+    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x] size-4" aria-hidden="true"></i></button>`;
     bindTip(head.querySelector(".ict-x"), () => t("settings.close"));
     head.querySelector("h3").textContent = options.title || t("image.tools");
     head.querySelector(".ict-sub").textContent = options.sub || "";
@@ -358,7 +379,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const extraButtons = [];
     for (const item of options.extraFoot || []) {
       const button = document.createElement("button");
-      button.className = "ict-btn" + (item.className ? " " + item.className : "");
+      button.className = NATIVE_BTN_LG_MUTED + " ict-btn" + (item.className ? " " + item.className : "");
       button.type = "button";
       button.textContent = item.label;
       button.addEventListener("click", () => item.onClick?.(ui));
@@ -368,12 +389,12 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const cancelLabel = options.cancelLabel || t("api.cancel");
     const applyLabel = options.applyLabel === null ? null : (options.applyLabel || t("image.apply"));
     const cancel = document.createElement("button");
-    cancel.className = "ict-btn"; cancel.type = "button"; cancel.textContent = cancelLabel;
+    cancel.className = NATIVE_BTN_LG_MUTED + " ict-btn"; cancel.type = "button"; cancel.textContent = cancelLabel;
     actions.appendChild(cancel);
     let apply = null;
     if (applyLabel && !options.progress) {
       apply = document.createElement("button");
-      apply.className = "ict-btn ict-btn--primary"; apply.type = "button";
+      apply.className = NATIVE_BTN_LG_PRIMARY + " ict-btn ict-btn--primary"; apply.type = "button";
       apply.textContent = applyLabel;
       if (options.applyDisabled) apply.disabled = true;
       actions.appendChild(apply);
@@ -1197,7 +1218,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
             </div></div>
             <aside class="ict-side">
               <div><p class="ict-label">${t('core.preset')}</p><div class="ict-grid-presets"></div></div>
-              <button class="ict-grid-custom-btn" type="button">${t('core.custom')}</button>
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
               <div class="ict-grid-custom" hidden>
                 <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
                   <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
@@ -1473,7 +1494,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               <div class="ict-lut-block">
                 <p class="ict-label">${t('core.filterLut')}</p>
                 <div class="ict-lut-file">
-                  <button type="button" class="ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
+                  <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
                   <input type="file" accept=".cube,.3dl,.txt,text/plain" />
                 </div>
                 <p class="ict-lut-name is-empty">${t('image.noFilterLoadedSupportsCube')}</p>
@@ -1481,7 +1502,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
                   <label class="ict-lut-strength"><span>${t('core.strength')}</span>
                     <input type="range" min="0" max="100" step="1" value="100" />
                     <output>100%</output></label>
-                  <button type="button" class="ict-btn ict-lut-remove">${t('core.removeFilter')}</button>
+                  <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-remove">${t('core.removeFilter')}</button>
                 </div>
               </div>
             </aside>

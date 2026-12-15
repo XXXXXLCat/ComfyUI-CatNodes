@@ -143,6 +143,17 @@
   const NATIVE_BTN_SECONDARY_SM =
     NATIVE_BTN_SM_BASE + " bg-secondary text-foreground hover:bg-accent";
 
+  /* TabsTrigger variant=panel, verbatim from tabs.variants.ts. The bottom
+     panel strip is the same component; `data-state` drives the active pill. */
+  const NATIVE_TABS_TRIGGER =
+    "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 " +
+    "rounded-lg border-none bg-transparent px-2.5 text-sm whitespace-nowrap " +
+    "text-muted-foreground transition-all duration-200 outline-none " +
+    "focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none " +
+    "disabled:opacity-50 data-[state=active]:bg-secondary " +
+    "data-[state=active]:text-foreground data-[state=inactive]:hover:bg-secondary/50 " +
+    "m-1 mx-2 p-3";
+
   /* Publish the distance from the console's TOP edge to the viewport bottom
      so floating widgets pinned bottom-right (minimap / control toolbar) ride
      above it instead of overlapping. This equals height + the 8px bottom
@@ -497,7 +508,9 @@
     tabsContainer.replaceChildren();
     if (activePanel === "terminal") {
       const tab = mk("div");
-      tab.className = "ic-console-tab is-solo";
+      tab.className = NATIVE_TABS_TRIGGER + " pointer-events-none "
+        + "data-[state=active]:bg-transparent "
+        + "data-[state=active]:text-muted-foreground ic-console-tab is-solo";
       tab.setAttribute("data-state", "active");
       tab.setAttribute("data-testid", "infcanvas-console-tab-logs");
       titleEl = mk("span");
@@ -511,7 +524,7 @@
     for (const def of SHORTCUT_PANELS) {
       const tab = mk("button");
       tab.type = "button";
-      tab.className = "ic-console-tab";
+      tab.className = NATIVE_TABS_TRIGGER + " ic-console-tab";
       tab.setAttribute("data-state", def.id === activeShortcutTab ? "active" : "inactive");
       tab.setAttribute("data-testid", "infcanvas-console-tab-" + def.id);
       tab.dataset.shortcutTab = def.id;

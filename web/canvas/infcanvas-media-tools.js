@@ -35,6 +35,18 @@
   const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
   const R = (NS.icRegistry = NS.icRegistry || {});
   const T = () => NS.tools;
+  /* design-system Button class strings (button.variants.ts), size md
+     secondary — same string the image tools use. */
+  const NATIVE_BTN_BASE =
+    "relative inline-flex cursor-pointer touch-manipulation appearance-none " +
+    "items-center justify-center gap-2 border-none font-inter text-sm " +
+    "font-medium whitespace-nowrap transition-colors focus-visible:ring-1 " +
+    "focus-visible:ring-ring focus-visible:outline-none " +
+    "disabled:pointer-events-none disabled:opacity-50 " +
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
+    "[&_svg:not([width]):not([height])]:size-4";
+  const NATIVE_BTN_MD_SECONDARY =
+    NATIVE_BTN_BASE + " bg-secondary text-foreground hover:bg-accent h-8 rounded-lg p-2 text-xs";
   /* A freshly generated node holds its media in data.result, not data.asset
      (only a dropped/imported file sets asset). actionsFor() and the node view
      already treat `asset || result` as the node's media — every tool must do
@@ -707,7 +719,7 @@
             '<input class="ict-input ict-scene-number" type="number" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
           '</div>' +
           '<p class="ict-hint" style="margin:0 0 10px">' + t("media.sceneSensitivityHint") + '</p>' +
-          '<button class="ict-btn ict-scene-redetect" type="button" style="margin-bottom:14px">' + t("media.sceneRedetect") + '</button>' +
+          '<button class="' + NATIVE_BTN_MD_SECONDARY + ' ict-btn ict-scene-redetect" type="button" style="margin-bottom:14px">' + t("media.sceneRedetect") + '</button>' +
           '<p class="ict-scene-status">' + t("media.sceneDetecting") + '</p>' +
           '<div class="ict-scene-count"></div>' +
           '<div class="ict-scene-grid" hidden></div>';
@@ -1065,16 +1077,16 @@
             <div class="ict-clip-ruler"></div>
           </div>
           <div class="ict-toolrow">
-            <button class="ict-btn" type="button" data-act="undo">${t('shortcuts.undo')}</button>
-            <button class="ict-btn" type="button" data-act="redo">${t('shortcuts.redo')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="undo">${t('shortcuts.undo')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="redo">${t('shortcuts.redo')}</button>
             <span class="ict-sep"></span>
-            <button class="ict-btn" type="button" data-act="split">${t('core.split')}</button>
-            <button class="ict-btn" type="button" data-act="merge">${t('core.join')}</button>
-            <button class="ict-btn" type="button" data-act="remove">${t('core.deleteSegment')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="split">${t('core.split')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="merge">${t('core.join')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="remove">${t('core.deleteSegment')}</button>
             <span class="ict-hint">${t('core.ctrlZUndoCtrlY')}</span>
           </div>
           <div class="ict-player">
-            <button class="ict-btn ict-play" type="button"><i class="icon-[lucide--play] size-4" aria-hidden="true"></i></button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-play" type="button"><i class="icon-[lucide--play] size-4" aria-hidden="true"></i></button>
             <time><b class="ict-cur">0:00.00</b> / <span class="ict-total">0:00.00</span></time>
             <span class="ict-hint">${t('core.clickClipTimelineMovePlayhead')}</span>
           </div>`;
@@ -1242,7 +1254,7 @@
               `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
           </div>
           <div class="ict-speed-preview" style="margin-top:12px;display:flex;align-items:center;gap:10px">
-            <button class="ict-btn ict-audition" type="button"><i class="icon-[lucide--play] size-4" aria-hidden="true"></i> ${t('core.audition')}</button>
+            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-audition" type="button"><i class="icon-[lucide--play] size-4" aria-hidden="true"></i> ${t('core.audition')}</button>
             <span class="ict-hint">${t('core.auditionRealTimeCurrentSpeed')}</span>
           </div>
           <p class="ict-hint">${t('core.speedChangeUsesFfmpegAtempo')}</p>`;
