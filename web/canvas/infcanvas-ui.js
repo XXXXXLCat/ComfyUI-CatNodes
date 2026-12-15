@@ -2358,8 +2358,12 @@
     const shell = st().shell;
     const header = node("div", "flex items-center gap-2 px-4 py-2");
     const searchCell = node("div", "min-w-0 flex-1");
-    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-search ic-lora-search");
-    search.appendChild(node("i", NATIVE_SEARCH_ICON + " ic-search-glyph"));
+    /* No `ic-search` class here: the canvases-panel search adds its own
+       16px margins/width, which would stack on top of this header's px-4
+       wrapper and inset the box 32px from the panel edge. */
+    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-lora-search");
+    const searchGlyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
+    search.appendChild(searchGlyph);
     const searchInput = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
     searchInput.type = "text";
     searchInput.setAttribute("role", "combobox");
@@ -2652,7 +2656,10 @@
 
     let searchTimer = 0;
     searchInput.addEventListener("input", () => {
-      searchClear.hidden = !searchInput.value;
+      const hasValue = !!searchInput.value;
+      searchClear.hidden = !hasValue;
+      /* Native SearchInput swaps the magnifier for the clear X (v-if/v-else). */
+      searchGlyph.style.display = hasValue ? "none" : "";
       window.clearTimeout(searchTimer);
       searchTimer = window.setTimeout(() => {
         if (isCurrent(container, "lora")) render();
@@ -2662,6 +2669,7 @@
       event.stopPropagation();
       searchInput.value = "";
       searchClear.hidden = true;
+      searchGlyph.style.display = "";
       window.clearTimeout(searchTimer);
       render();
       searchInput.focus();
