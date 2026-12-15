@@ -1313,7 +1313,6 @@ function buildPanel(host, options = {}) {
         <div class="xog-searchrow ${NATIVE_FILTER_ROW}">
             <div class="xog-searchcell ${NATIVE_FILTER_SEARCH}">
                 <div class="xog-searchbox ${NATIVE_SEARCH_ANCHOR}">
-                    <span class="xog-search-icon ${NATIVE_SEARCH_ICON}"></span>
                     <input class="xog-search ${NATIVE_SEARCH_INPUT}" type="text" role="combobox" aria-expanded="false" autocomplete="off" spellcheck="false" />
                     <button class="xog-btn xog-search-clear ${NATIVE_BTN_CLEAR}" type="button" hidden></button>
                 </div>
@@ -1352,7 +1351,14 @@ function buildPanel(host, options = {}) {
     const search = headerHost.querySelector(".xog-search");
     search.placeholder = t("search");
     search.setAttribute("aria-label", t("search"));
-    headerHost.querySelector(".xog-search-icon").appendChild(svgIcon("search", "size-4"));
+    // Native SearchInput mounts the icon <i> itself as the absolutely
+    // positioned flex child. Do not wrap it in a positioned <span>: the
+    // inline icon then sits on a line box baseline and drops ~2px below the
+    // optical centre.
+    search.insertAdjacentElement(
+        "beforebegin",
+        svgIcon("search", NATIVE_SEARCH_ICON + " xog-search-icon")
+    );
     const searchClear = headerHost.querySelector(".xog-search-clear");
     searchClear.setAttribute("aria-label", t("clear"));
     searchClear.appendChild(svgIcon("x", "size-4"));
