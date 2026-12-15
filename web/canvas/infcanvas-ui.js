@@ -204,7 +204,7 @@
     /* Settings left the main button group; built separately and mounted in the bottomToolbar group. */
   ];
   const PANEL_TITLES = {
-    gallery: "shortcuts.mediaAssets", nodes: "shortcuts.addNode", media: "media.favorites", prompts: "media.savedPrompts", canvases: "sidebar.canvasManage",
+    gallery: "shortcuts.mediaAssets", nodes: "panel.nodeLibraryTitle", media: "media.favorites", prompts: "media.savedPrompts", canvases: "sidebar.canvasManage",
     lora: "panel.loraLibrary", "job-history": "core.jobHistory",
   };
   /* "停靠的作业历史" is a persistent preference (one source of truth shared
@@ -1120,7 +1120,12 @@
       if (item.separator) { menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep")); continue; }
       const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
       button.type = "button";
-      button.setAttribute("role", "menuitem");
+      /* Native dropdown items with a selection state are menuitemradio with
+         an aria-checked value and a trailing check indicator (invisible when
+         unchecked), as in NodeLibrarySidebarTab's filter/sort menus. */
+      const checkable = item.checked !== undefined;
+      button.setAttribute("role", checkable ? "menuitemradio" : "menuitem");
+      if (checkable) button.setAttribute("aria-checked", item.checked ? "true" : "false");
       if (item.disabled) {
         button.disabled = true;
         button.setAttribute("aria-disabled", "true");
@@ -1151,6 +1156,11 @@
       const labelWrap = node("span", "min-w-0 flex-1");
       labelWrap.appendChild(node("span", "block truncate", item.label));
       button.appendChild(labelWrap);
+      if (checkable) {
+        const check = node("i", "ml-auto icon-[lucide--check]" + (item.checked ? "" : " invisible"));
+        check.setAttribute("data-testid", "menu-item-indicator");
+        button.appendChild(check);
+      }
       button.addEventListener("click", (clickEvent) => {
         clickEvent.stopPropagation();
         closeMenu(menu);
@@ -2647,27 +2657,28 @@
   }
 
   /* Native node library (NodeLibrarySidebarTab.vue + TreeExplorerV2Node.vue):
-     SearchInput + SidebarTopArea in the SidebarTabTemplate #header slot, body
-     = flex column > scrollbar-custom scroller > tabpanel > section h3 +
-     ul[role=tree] with treeItemClass leaf rows (icon + truncating label).
-     This drawer is the canvas node palette, so it keeps its own groups and
-     lucide glyphs while following the native tree layout and keyboard model. */
+     #header slot = TabList ("全部节点") + SidebarTopArea (SearchInput with
+     filter/sort actions); body = flex column > scrollbar-custom scroller >
+     tabpanel > section h3 + ul[role=tree] with treeItemClass leaf rows
+     (icon + truncating label). This drawer is the canvas node palette, so it
+     keeps its own groups and lucide glyphs while following the native shell,
+     tree layout and keyboard model. */
   function renderNodeLibrary(container) {
     if (!isCurrent(container, "nodes")) return;
     const GROUPS = [
-      { title: "panel.nodeGroupGenerate", kinds: ["text", "image", "video", "audio", "omni"] },
-      { title: "panel.nodeGroupLora", kinds: ["lora"] },
-      { title: "panel.nodeGroupTools", kinds: ["cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"] },
+      { id: "generate", title: "panel.nodeGroupGenerate", kinds: ["text", "image", "video", "audio", "omni"] },
+      { id: "lora", title: "panel.nodeGroupLora", kinds: ["lora"] },
+      { id: "tools", title: "panel.nodeGroupTools", kinds: ["cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"] },
     ];
     const allSpecs = NS.SPECS || [];
 
     const root = node("div", "flex h-full flex-col");
     const scroller = node("div", "scrollbar-custom min-h-0 flex-1 scrollbar-gutter-stable overscroll-none pb-2");
     const tabpanel = node("div", "ic-node-tabpanel");
-    tabpanel.id = "ic-node-tabpanel";
+    tabpanel.id = "tabpanel-all";
     tabpanel.setAttribute("role", "tabpanel");
     tabpanel.setAttribute("tabindex", "0");
-    tabpanel.setAttribute("aria-label", t("shortcuts.addNode"));
+    tabpanel.setAttribute("aria-labelledby", "tab-all");
     const view = node("div", "h-full flex-1 overflow-y-auto");
     tabpanel.appendChild(view);
     scroller.appendChild(tabpanel);
@@ -2675,6 +2686,35 @@
     container.replaceChildren(root);
 
     let query = "";
+    let groupFilter = "all";
+    let sortMode = "original";
+    let activeMenu = null;
+    let activeMenuBtn = null;
+
+    function toggleDropdown(btn, items) {
+      /* Native dropdown-menu trigger: click toggles the menu, aria-expanded
+         and data-state follow it, and a choice closes the menu like Reka. */
+      if (activeMenu && activeMenuBtn === btn) {
+        closeMenu(activeMenu);
+        return;
+      }
+      closeAllMenus();
+      activeMenuBtn = btn;
+      btn.setAttribute("aria-expanded", "true");
+      btn.dataset.state = "open";
+      const menu = openMenu(null, items, "ic-node-filter-menu", {
+        anchorEl: btn,
+        onClose: () => {
+          btn.setAttribute("aria-expanded", "false");
+          btn.dataset.state = "closed";
+          if (activeMenu === menu) {
+            activeMenu = null;
+            activeMenuBtn = null;
+          }
+        },
+      });
+      activeMenu = menu;
+    }
 
     function nodeRow(spec) {
       /* TreeExplorerV2Node leaf: treeItemClass + overflow-hidden, inline
@@ -2770,12 +2810,18 @@
       const q = query.trim().toLowerCase();
       let shown = 0;
       for (const group of GROUPS) {
-        const specs = group.kinds
+        if (groupFilter !== "all" && group.id !== groupFilter) continue;
+        let specs = group.kinds
           .map((kind) => allSpecs.find((entry) => entry.kind === kind))
           .filter(Boolean)
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
             || String(spec.kind).toLowerCase().includes(q));
+        /* Native sort strategy `alphabetical` compares display_name with
+           localeCompare inside each group; `original` keeps SPECS order. */
+        if (sortMode === "alphabetical") {
+          specs = specs.slice().sort((a, b) => t(a.title).localeCompare(t(b.title)));
+        }
         if (!specs.length) continue;
         shown += specs.length;
         /* Native node library section: plain div > h3.mb-0.px-4.py-2.text-xs
@@ -2805,9 +2851,28 @@
       if (!shown) view.appendChild(emptyState());
     }
 
-    /* SearchInput md inside SidebarTopArea (px-4 py-2), mounted in #header. */
+    /* SidebarTabTemplate #header: TabList row ("全部节点") above the
+       SidebarTopArea search row, exactly like NodeLibrarySidebarTab.vue. */
     const headerSlot = st().shell?.panelHeaderSlot;
     if (headerSlot) {
+      const tabsWrap = node("div", "overflow-x-auto px-4 pt-2 pb-px");
+      const tablist = node("div", "flex w-full items-center gap-2");
+      tablist.setAttribute("role", "tablist");
+      const tab = node("button",
+        "flex h-8 shrink-0 items-center justify-center px-2.5 cursor-pointer rounded-lg " +
+        "border-none text-sm outline-hidden transition-all duration-200 " +
+        "focus-visible:ring-1 focus-visible:ring-ring bg-accent text-foreground");
+      tab.id = "tab-all";
+      tab.type = "button";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", "true");
+      tab.setAttribute("aria-controls", "tabpanel-all");
+      tab.dataset.state = "active";
+      tab.tabIndex = 0;
+      tab.textContent = t("panel.allNodes");
+      tablist.appendChild(tab);
+      tabsWrap.appendChild(tablist);
+
       const area = node("div", "flex items-center gap-2 px-4 py-2");
       const cell = node("div", "min-w-0 flex-1");
       const anchor = node("div", NATIVE_SEARCH_ANCHOR);
@@ -2849,8 +2914,47 @@
       });
       anchor.append(glyph, input, clear);
       cell.appendChild(anchor);
-      area.appendChild(cell);
-      headerSlot.replaceChildren(area);
+
+      /* Search-row actions: Button variant=secondary size=icon for 过滤
+         (list-filter) and 排序 (settings-2), both opening native dropdown
+         menus anchored under the trigger. */
+      const actions = node("div", "flex shrink-0 items-center gap-2");
+      const filterBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-node-filter-btn");
+      filterBtn.type = "button";
+      filterBtn.setAttribute("aria-haspopup", "menu");
+      filterBtn.setAttribute("aria-expanded", "false");
+      filterBtn.setAttribute("data-state", "closed");
+      filterBtn.setAttribute("aria-label", t("panel.filter"));
+      bindTip(filterBtn, () => t("panel.filter"), "bottom");
+      filterBtn.innerHTML = '<i class="icon-[lucide--list-filter]" aria-hidden="true"></i>';
+      filterBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleDropdown(filterBtn, [
+          { label: t("panel.all"), checked: groupFilter === "all", command: () => { groupFilter = "all"; draw(); } },
+          { label: t("panel.nodeGroupGenerate"), checked: groupFilter === "generate", command: () => { groupFilter = "generate"; draw(); } },
+          { label: t("panel.nodeGroupLora"), checked: groupFilter === "lora", command: () => { groupFilter = "lora"; draw(); } },
+          { label: t("panel.nodeGroupTools"), checked: groupFilter === "tools", command: () => { groupFilter = "tools"; draw(); } },
+        ]);
+      });
+      const sortBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-node-sort-btn");
+      sortBtn.type = "button";
+      sortBtn.setAttribute("aria-haspopup", "menu");
+      sortBtn.setAttribute("aria-expanded", "false");
+      sortBtn.setAttribute("data-state", "closed");
+      sortBtn.setAttribute("aria-label", t("panel.sort"));
+      bindTip(sortBtn, () => t("panel.sort"), "bottom");
+      sortBtn.innerHTML = '<i class="icon-[lucide--settings-2]" aria-hidden="true"></i>';
+      sortBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleDropdown(sortBtn, [
+          { label: t("panel.sortOriginal"), checked: sortMode === "original", command: () => { sortMode = "original"; draw(); } },
+          { label: t("panel.sortAlphabetical"), checked: sortMode === "alphabetical", command: () => { sortMode = "alphabetical"; draw(); } },
+        ]);
+      });
+      actions.append(filterBtn, sortBtn);
+
+      area.append(cell, actions);
+      headerSlot.replaceChildren(tabsWrap, area);
     }
 
     draw();
