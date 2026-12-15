@@ -37,6 +37,13 @@ const BRUSH_CLEANING_PATHS = [
     "M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z",
     "m8 22 1-4",
 ];
+// Lucide square-arrow-down-left-enter (official 24x24 paths) for the
+// import-to-canvas button. Same inline approach and rationale as above.
+const IMPORT_ICON_PATHS = [
+    "M11 7v6h6",
+    "m20 4-9 9",
+    "M21 8.67V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.33",
+];
 
 // Same surface / type scale as ComfyUI's native h-8 action-bar buttons.
 const SURFACE = "var(--secondary-background, #262729)";
@@ -420,14 +427,9 @@ function refreshLabels() {
     const lang = langCode();
     if (lang === lastLang) return;
     lastLang = lang;
-    // The cleanup button is icon-only now; its tooltip is a function-form text
-    // source re-read on every hover, so there is no label to repaint here.
-    // The import button has its own two-line face (not a cleanup kind), so it
-    // must be repainted here too — otherwise it stays in the build-time locale.
-    if (importParts) {
-        importParts.line1.textContent = t("catnodes.monitor.importCanvas", null, "Import");
-        importParts.line2.textContent = t("catnodes.monitor.canvas", null, "Canvas");
-    }
+    // Both the cleanup and import buttons are icon-only now; their tooltips are
+    // function-form text sources re-read on every hover, so there are no labels
+    // to repaint here.
 }
 
 function build() {
@@ -442,14 +444,15 @@ function build() {
     // matching the reference layout; a divider separates them from cleanup.
     root.append(mkCanvasButton());
 
-    /* Import-to-canvas: same two-line native button, calls the canvas module's
-       shared upload implementation. Kept separate from the cleanup button but
-       still repainted by refreshLabels on a locale change. */
+    /* Import-to-canvas: inline square-arrow-down-left-enter icon at native
+       size-4 on a square size-8 button, replacing the old "Import / Canvas"
+       text. Calls the canvas module's shared upload implementation; the
+       function-form tooltip carries the localized description. */
     importParts = mkBarButton(
-        t("catnodes.monitor.importCanvas", null, "Import"),
-        t("catnodes.monitor.canvas", null, "Canvas"),
+        "", "",
         () => t("catnodes.monitor.tip.importCanvas", null,
-            "Save the current workflow to the canvas workflow library")
+            "Save the current workflow to the canvas workflow library"),
+        { icon: IMPORT_ICON_PATHS }
     );
     importParts.button.id = "catnodes-import-canvas-entry";
     importParts.button.addEventListener("click", () => importWorkflowWithWait());
