@@ -763,6 +763,10 @@
     panelRefresh.innerHTML = '<i aria-hidden="true" data-testid="workflows-refresh-icon" class="icon-[lucide--refresh-cw]"></i>';
     panelRefresh.style.display = "none";
     toolButtons.appendChild(panelRefresh);
+    /* Per-panel tool button slot (assets refresh). Sits in the same native
+       tool-buttons wrapper, immediately left of the close X. */
+    const panelToolSlot = node("div", "flex items-center gap-2");
+    toolButtons.appendChild(panelToolSlot);
     actions.appendChild(toolButtons);
     /* Workflows panel puts its file count + refresh button into this slot so
        they sit in the title row, immediately left of the close X. */
@@ -822,7 +826,7 @@
     const shell = {
       root, tabbar, sidebar, sidebarInner, sidebarTop: topGroup, sidebarBottom: bottomGroup,
       logoBtn, buttons, sideRefs,
-      panel, panelTitle, panelBody, panelRefresh, headSlot, panelHeaderSlot, panelFooterSlot, stage, resizeHandle,
+      panel, panelTitle, panelBody, panelRefresh, headSlot, panelHeaderSlot, panelFooterSlot, panelToolSlot, stage, resizeHandle,
     };
     shell.destroyResizer = attachPanelResizer(shell, resizeHandle);
     st().shell = shell;
@@ -1779,6 +1783,8 @@
     /* The workflows panel moves its count + refresh into the title-row slot;
        clear it on every switch so they never leak into a different panel. */
     shell.headSlot.replaceChildren();
+    shell.panelToolSlot.replaceChildren();
+    shell.panelToolSlot.hidden = true;
     /* SidebarTabTemplate #header / #footer slots: only the mounted panel owns
        them, so reset both (children + host class) on every switch. */
     shell.panelHeaderSlot.classList.remove("xog-header");
@@ -1799,6 +1805,7 @@
             ...(key === "media" ? { mode: "media" } : {}),
             headerSlot: shell.panelHeaderSlot,
             footerSlot: shell.panelFooterSlot,
+            toolSlot: shell.panelToolSlot,
           }
       ) || null;
     } else if (key === "nodes") renderNodeLibrary(shell.panelBody);

@@ -1330,6 +1330,28 @@ function buildPanel(host, options = {}) {
     searchClear.setAttribute("aria-label", t("clear"));
     searchClear.appendChild(svgIcon("x", "size-4"));
 
+    // BaseWorkflowsSidebarTab's header refresh button: muted-textonly icon
+    // button in SidebarTabTemplate's tool-buttons slot (immediately left of
+    // the close X), spinning + disabled while the manifest reloads.
+    let refreshBtn = null;
+    if (options.toolSlot) {
+        refreshBtn = document.createElement("button");
+        refreshBtn.type = "button";
+        refreshBtn.className = "xog-btn xog-refresh " + NATIVE_BTN_MUTED_ICON;
+        refreshBtn.setAttribute("data-variant", "muted-textonly");
+        refreshBtn.setAttribute("data-testid", "assets-refresh-button");
+        refreshBtn.setAttribute("aria-label", t("refresh"));
+        bindTip(refreshBtn, () => t("refresh"), "bottom");
+        refreshBtn.appendChild(svgIcon("refresh", "size-4"));
+        refreshBtn.addEventListener("click", () => {
+            if (loading) return;
+            cache = { at: 0, data: null };
+            void load();
+        });
+        options.toolSlot.hidden = false;
+        options.toolSlot.replaceChildren(refreshBtn);
+    }
+
     // Output / input switch, the same pair the native panel puts above its
     // filter bar (sideToolbar.labels.generated / imported).
     const srcTabs = headerHost.querySelector(".xog-srctabs");
@@ -1505,6 +1527,14 @@ function buildPanel(host, options = {}) {
     };
     let mediaFolder = "";
     let loading = false;
+    const setLoading = (busy) => {
+        loading = busy;
+        if (!refreshBtn) return;
+        refreshBtn.disabled = busy;
+        refreshBtn.setAttribute("aria-busy", String(busy));
+        const icon = refreshBtn.querySelector("i");
+        if (icon) icon.classList.toggle("animate-spin", busy);
+    };
     // Natural image dimensions keyed by asset id (MediaAssetCard image-loaded).
     const dimensions = new Map();
 
@@ -2694,7 +2724,7 @@ function buildPanel(host, options = {}) {
     }
 
     async function load() {
-        loading = true;
+        setLoading(true);
         if (!state.files.length) {
             buildSkeleton();
             setBodyMode("skeleton");
@@ -2702,7 +2732,6 @@ function buildPanel(host, options = {}) {
         try {
             const res = await api.fetchApi(LIST_URL, { cache: "no-store" });
             if (res.status === 401) {
-                loading = false;
                 showEmpty(t("unauthorized"));
                 return;
             }
@@ -2710,11 +2739,11 @@ function buildPanel(host, options = {}) {
             const data = await res.json();
             cache = { at: Date.now(), data };
             state.files = Array.isArray(data.files) ? data.files : [];
-            loading = false;
             applyFilter();
         } catch (err) {
-            loading = false;
             showEmpty(`${t("failed")}: ${err?.message || err}`);
+        } finally {
+            setLoading(false);
         }
     }
 
@@ -2885,7 +2914,7 @@ function buildPanel(host, options = {}) {
     // Warm-start from the previous fetch, then revalidate in the background.
     if (cache.data && Date.now() - cache.at < CACHE_TTL) {
         state.files = Array.isArray(cache.data.files) ? cache.data.files : [];
-        loading = false;
+        setLoading(false);
         applyFilter();
         void load();
     } else {
@@ -2901,6 +2930,7 @@ function buildPanel(host, options = {}) {
         document.removeEventListener("keydown", onDocKey);
         selOuter.remove();
         ctxMenu?.remove();
+        refreshBtn?.remove();
         headerHost.replaceChildren();
         // The host element is shared by every drawer panel; drop the gallery
         // layout classes so the next panel does not inherit its flex column.
