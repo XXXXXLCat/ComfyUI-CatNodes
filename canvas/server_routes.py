@@ -2767,6 +2767,28 @@ def _lora_meta_abs(rel: str) -> str | None:
     return None
 
 
+def _lora_base_model(rel: str) -> str:
+    """Base model (底模) label from a lora's sidecar json, or "".
+
+    Lightweight read used by the library list so every card can show the same
+    muted meta line as the asset cards. Accepts both shapes the model manager
+    writes: top-level ``base_model`` and ``civitai.baseModel``. Unreadable or
+    missing sidecars yield "" so listing never fails on one bad json.
+    """
+    path = _lora_meta_abs(rel)
+    if not path:
+        return ""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except Exception:
+        return ""
+    if not isinstance(raw, dict):
+        return ""
+    civitai = raw.get("civitai") if isinstance(raw.get("civitai"), dict) else {}
+    return str(raw.get("base_model") or civitai.get("baseModel") or "").strip()
+
+
 def _lora_triggers(path: str) -> list[str]:
     """``trainedWords`` from a sidecar json, order kept, blanks/dupes dropped.
 
@@ -2907,9 +2929,11 @@ async def lora_meta(request) -> web.Response:
 async def list_loras(request) -> web.Response:
     """Return the lora library grouped by its on-disk subfolder.
 
-    Response: ``{"items":[{name, file, stem, subfolder, category, preview}], ...}``
-    where ``name`` is the exact lora_name to feed the workflow and ``preview``
-    is a same-basename sibling image/video path (lora-relative) or null.
+    Response: ``{"items":[{name, file, stem, subfolder, category, preview,
+    baseModel}], ...}`` where ``name`` is the exact lora_name to feed the
+    workflow, ``preview`` is a same-basename sibling image/video path
+    (lora-relative) or null, and ``baseModel`` is the sidecar's base model
+    label ("" when the lora has no sidecar).
 
     ``?refresh=1`` (the sidebar refresh button) bypasses both caches and forces
     a fresh filesystem scan — deleting a lora inside a subfolder only bumps that
@@ -2976,6 +3000,7 @@ async def list_loras(request) -> web.Response:
             "subfolder": directory.replace("\\", "/"),
             "category": category,
             "preview": preview,
+            "baseModel": _lora_base_model(name),
         })
     items.sort(key=lambda x: (x["category"], x["stem"].lower()))
     _lora_cache["stamp"] = stamp

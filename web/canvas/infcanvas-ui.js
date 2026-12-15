@@ -2351,12 +2351,14 @@
     const folderWrap = node("div", "ic-lora-folder");
     folderWrap.appendChild(folderBtn);
 
-    /* SidebarTabTemplate's #header slot: SidebarTopArea (flex items-center
-       gap-2 px-4 py-2) with a native SearchInput md (clear button + debounced
-       search) and the 资产 panel's view-settings button in its actions slot.
-       The body keeps only the folder Select, count and preview grid. */
+    /* SidebarTabTemplate's #header slot stacks two rows, both 16px inset and
+       8px apart: the folder Select on top (user-specified order), then the
+       native SearchInput md (clear button + debounced search) with the 资产
+       panel's view-settings button in its actions slot. The body keeps only
+       the count and preview grid. */
     const shell = st().shell;
-    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const header = node("div", "flex flex-col gap-2 px-4 py-2");
+    const searchRow = node("div", "flex items-center gap-2");
     const searchCell = node("div", "min-w-0 flex-1");
     /* No `ic-search` class here: the canvases-panel search adds its own
        16px margins/width, which would stack on top of this header's px-4
@@ -2395,10 +2397,10 @@
     viewMenu.hidden = true;
     viewWrap.append(viewBtn, viewMenu);
     actions.appendChild(viewWrap);
-    header.append(searchCell, actions);
+    searchRow.append(searchCell, actions);
+    header.append(folderWrap, searchRow);
     if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
     else panel.appendChild(header);
-    panel.appendChild(folderWrap);
     const countWrap = node("div", "ic-lora-count-wrap px-4 pt-1");
     countEl = node("span", "text-xs text-muted-foreground whitespace-nowrap ic-lora-count");
     countEl.setAttribute("aria-label", t("panel.loraCount"));
@@ -2555,7 +2557,12 @@
       currentGrid = grid;
       applyViewToGrid(getLoraViewMode());
       for (const it of matched) {
-        const card = node("button", "ic-lora-card");
+        /* Root classes are MediaAssetCard.vue's own: the card reads as a
+           padded poster + two-line title + muted meta line, with the native
+           hover tint. .ic-lora-card keeps only geometry hooks + list mode. */
+        const card = node("button",
+          "ic-lora-card flex cursor-pointer flex-col gap-2 overflow-hidden rounded-lg p-2 " +
+          "transition-colors duration-200 select-none hover:bg-accent/20");
         card.type = "button";
         /* Drag onto the canvas: an empty spot seeds a new LoRA stack with this
            lora; dropping on an existing stack appends it. Uses the same MIME
@@ -2626,9 +2633,24 @@
           });
           card.appendChild(badge);
         }
-        const label = node("span", "ic-lora-name", it.stem);
+        /* Text block mirrors MediaAssetCard.vue exactly: native MediaTitle
+           (line-clamp-2 — wraps to at most two lines with ellipsis) above the
+           muted meta line, which shows the LoRA's base model (底模) read from
+           its sidecar metadata. */
+        const bottom = node("div", "flex-1 min-w-0");
+        const row = node("div", "flex items-end justify-between gap-1.5");
+        const info = node("div", "flex min-w-0 flex-col gap-1");
+        const label = node("p", "ic-lora-name m-0 line-clamp-2 text-sm/tight break-all text-foreground", it.stem);
         bindTip(label, it.name, "bottom");
-        card.appendChild(label);
+        info.appendChild(label);
+        if (it.baseModel) {
+          const metaRow = node("div", "ic-lora-meta flex items-center gap-1.5 text-xs text-muted-foreground");
+          metaRow.appendChild(node("span", "min-w-0 truncate", it.baseModel));
+          info.appendChild(metaRow);
+        }
+        row.appendChild(info);
+        bottom.appendChild(row);
+        card.appendChild(bottom);
         card.addEventListener("click", () => openLoraLightbox(it, matched));
         card.addEventListener("contextmenu", (ev) => {
           ev.preventDefault();
@@ -2678,7 +2700,7 @@
     async function load(force = false) {
       loading = true;
       loadingError = "";
-      const refresh = shell?.panelToolSlot?.querySelector(".ic-lora-refresh");
+      const refresh = shell?.headSlot?.querySelector(".ic-lora-refresh");
       if (refresh) {
         refresh.disabled = true;
         refresh.setAttribute("aria-busy", "true");
@@ -2789,10 +2811,11 @@
       else openLoraViewMenu();
     });
 
-    /* SidebarTabTemplate's #tool-buttons slot — the same native wrapper the
-       资产 panel uses for its refresh. Kept out of headSlot so LoRA follows
-       ModelLibrarySidebarTab.vue's muted-textonly icon Button placement. */
-    if (shell?.panelToolSlot) {
+    /* Title-row slot (.xog-head-slot is display:contents inside the always-
+       visible actions row): unlike the hover-only #tool-buttons wrapper, this
+       keeps the refresh button visible at all times. The workflows panel puts
+       its count + refresh here too. */
+    if (shell?.headSlot) {
       const refresh = node("button", NATIVE_BTN_MUTED_ICON + " ic-lora-refresh");
       refresh.type = "button";
       refresh.setAttribute("data-variant", "muted-textonly");
@@ -2800,8 +2823,7 @@
       refresh.setAttribute("aria-label", t("panel.refreshLoraList"));
       refresh.innerHTML = '<i aria-hidden="true" class="icon-[lucide--refresh-cw]"></i>';
       refresh.addEventListener("click", () => { if (!refresh.disabled) load(true); });
-      shell.panelToolSlot.hidden = false;
-      shell.panelToolSlot.replaceChildren(refresh);
+      shell.headSlot.replaceChildren(refresh);
     }
 
     try { searchInput.focus({ preventScroll: true }); } catch { searchInput.focus(); }

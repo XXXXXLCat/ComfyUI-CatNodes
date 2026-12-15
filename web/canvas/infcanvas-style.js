@@ -428,12 +428,14 @@ var infcanvas_overlays_default = "/* ---- 7. tab context menu: ComfyUI menu surf
 // ../../web/canvas/css/infcanvas-lora.css
 var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
    Geometry only; colours/spacing tokens come from the host stylesheet. The\r
-   grid is two columns so each card reads as a preview poster + truncated name. */\r
-.ic-panel--lora { gap: 8px; padding: 8px 0 16px; height: 100%; min-height: 0; }\r
-/* SearchInput + view button live in the native #header slot (SidebarTopArea).\r
-   Body starts with the folder Select; the count sits just above the grid. */\r
-.ic-lora-folder { flex: 0 0 auto; margin: 0 16px 0; }\r
-/* Native SearchInput clear slot is a Button (inline-flex); the host sheet\r
+   grid is two columns so each card reads as a preview poster + name (same\r
+   two-line title + muted meta line as the \u8D44\u4EA7 MediaAssetCard). */\r
+.ic-panel--lora { gap: 8px; padding: 0 0 16px; height: 100%; min-height: 0; }\r
+/* #header slot stacks two rows: folder Select above, SearchInput row below;\r
+   both use the header's px-4 inset, so the folder wrapper adds none. The body\r
+   starts with the count row above the grid. */\r
+.ic-lora-folder { flex: 0 0 auto; margin: 0; }\r
+/* Native SearchInput's clear slot is a Button (inline-flex); the host sheet\r
    does not let [hidden] beat a utility class, so pin it here. */\r
 .ic-lora-search-clear[hidden] { display: none !important; }\r
 .ic-lora-count-wrap { flex: 0 0 auto; }\r
@@ -478,16 +480,16 @@ var infcanvas_lora_default = `/* ---- LORA \u6A21\u578B\u5E93 drawer ----\r
 .ic-lora-grid[data-view="list"] .ic-lora-thumb {\r
   flex: none; width: 32px; height: 32px; aspect-ratio: auto; border-radius: 4px;\r
 }\r
+.ic-lora-grid[data-view="list"] .ic-lora-thumb.is-empty i,\r
+.ic-lora-grid[data-view="list"] .ic-lora-thumb.is-broken i { width: 16px; height: 16px; }\r
 .ic-lora-grid[data-view="list"] .ic-lora-play-badge { display: none; }\r
-.ic-lora-grid[data-view="list"] .ic-lora-name { font-size: var(--text-xs, 12px); line-height: 16px; }\r
-/* Card matches the \u8D44\u4EA7 panel's .xog-card: 8px padding + 8px gap between\r
-   thumbnail and name. Padding is what opens 24px between neighbouring\r
-   thumbnails (with the grid's 8px gap); without it they sit just 8px apart. */\r
+/* Card matches the \u8D44\u4EA7 panel's MediaAssetCard: the native card class string\r
+   (p-2 + gap-2 + rounded-lg + hover:bg-accent/20) is applied in JS. This rule\r
+   keeps only the button reset; list mode below turns the card into a row. */\r
 .ic-lora-card {\r
-  position: relative;\r
-  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px;\r
-  border: 0; border-radius: 8px; background: transparent; color: var(--foreground, #ffffff);\r
-  text-align: left; cursor: pointer;\r
+  position: relative; min-width: 0; border: 0; border-radius: 8px;\r
+  background: transparent; color: var(--foreground, #ffffff);\r
+  font: inherit; text-align: left; cursor: pointer;\r
 }\r
 .ic-lora-thumb {\r
   position: relative; display: block; width: 100%; aspect-ratio: 1 / 1;\r
@@ -510,6 +512,7 @@ img.ic-lora-thumb-img { transition: transform 0.3s ease; }\r
   display: flex; align-items: center; justify-content: center;\r
   color: var(--muted-foreground, #8a8a8a);\r
 }\r
+.ic-lora-thumb.is-empty i, .ic-lora-thumb.is-broken i { width: 32px; height: 32px; }\r
 /* Pin badge: the same native bookmark glyph the \u753B\u5E03\u7BA1\u7406 sidebar uses \u2014\r
    pi-bookmark-fill at size-3.5 (14px box, 16px glyph, per .ic-bookmark i), no\r
    custom plate. Coloured like the LoRA name (text-primary) so it reads white\r
@@ -532,20 +535,13 @@ img.ic-lora-thumb-img { transition: transform 0.3s ease; }\r
 .ic-lora-grid[data-view="list"] .ic-lora-pin-badge {\r
   top: 50%; right: 8px; transform: translateY(-50%);\r
 }\r
-.ic-lora-grid[data-view="list"] .ic-lora-name { padding-right: 26px; }\r
-/* Name matches the \u8D44\u4EA7 panel's .xog-name: 14px/20px, single-line ellipsis,\r
-   same foreground token chain (xog vars are not injected for this panel). */\r
-.ic-lora-name {\r
-  display: block; width: 100%; overflow: hidden; text-overflow: ellipsis;\r
-  white-space: nowrap; font-size: var(--text-sm, 14px); line-height: 20px;\r
-  color: var(--text-primary, var(--fg-color, #e8e8e8));\r
-}\r
-/* Hover tint covers the whole card (thumbnail + name) like the \u8D44\u4EA7 panel's\r
-   .xog-card:hover. The xog variable is not injected here, so use its exact\r
-   underlying token chain (modal-card-background-hovered at 20% over transparent). */\r
-.ic-lora-card:hover {\r
-  background: color-mix(in oklab, var(--modal-card-background-hovered, var(--secondary-background-hover, #313235)) 20%, transparent);\r
-}\r
+/* List rows park the pin badge at the row end, so both text lines keep clear\r
+   of it. Title/meta typography comes from the native card classes on the DOM\r
+   (MediaTitle's line-clamp-2 + text-sm/tight, meta's text-xs muted). */\r
+.ic-lora-grid[data-view="list"] .ic-lora-name,\r
+.ic-lora-grid[data-view="list"] .ic-lora-meta { padding-right: 26px; }\r
+/* Card hover tint is the native hover:bg-accent/20 class on the card; no\r
+   local override, so LoRA and \u8D44\u4EA7 cards share the same hover surface. */\r
 `;
 
 // ../../web/canvas/css/infcanvas-console.css
