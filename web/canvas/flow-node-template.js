@@ -564,10 +564,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <button v-if="studioTurboAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioTurbo ? 'true' : 'false'"
                     :data-variant="studioTurbo ? 'inverted' : null"
-                    v-tip="studioVideo ? $t('studio.fastTip') : $t('studio.turboTip')"
+                    v-tip="$t('studio.turboTip')"
                     @click.stop="toggleStudioTurbo()">
               <IcIcon name="bolt" :size="14" />
-              <span>{{ studioVideo ? $t('studio.fast') : $t('studio.turbo') }}</span>
+              <span>{{ $t('studio.turbo') }}</span>
             </button>
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
