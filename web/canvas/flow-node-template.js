@@ -71,25 +71,27 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              words and the Add LoRA button sit below. Height is content-driven
              from flow-lora-stack.js, so the card grows/shrinks with its rows. -->
         <div v-if="isLora" class="icn__lora nopan" @dblclick.stop
-             @pointerdown.stop @mousedown.stop @wheel.stop>
+             :class="{ 'is-drop': loraDragOver }" @wheel.stop
+             @dragover.prevent="onLoraDragOver($event)" @dragleave="onLoraDragLeave($event)"
+             @drop.stop.prevent="onLoraDrop($event)">
           <div :ref="setLoraMainEl" class="icn__lp-main">
             <div class="icn__lp-head">
               <span class="icn__lp-title">{{ $t('core.enabledLorasStackOrder') }}</span>
-              <button class="icn__lp-ibtn" type="button" :aria-label="$t('core.addLora')" :title="$t('core.addLora')"
+              <button class="icn__lp-ibtn nodrag" type="button" :aria-label="$t('core.addLora')" :title="$t('core.addLora')"
                       @click.stop="addLora($event)">
                 <IcIcon name="plus" :size="15" />
               </button>
             </div>
             <ul v-if="loras.length" class="lora-stack">
               <li v-for="(entry, i) in loras" :key="i" :class="{ 'is-off': entry.enabled === false }">
-                <button class="icn__lp-switch" type="button" role="switch"
+                <button class="icn__lp-switch nodrag" type="button" role="switch"
                         :aria-checked="entry.enabled !== false ? 'true' : 'false'"
                         :aria-label="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
                         v-tip="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
                         @click.stop="toggleLora(i)">
                   <span class="icn__lp-knob"></span>
                 </button>
-                <button class="icn__lp-sel" :class="{ 'is-open': loraSelIndex === i, 'is-empty': !entry.name }"
+                <button class="icn__lp-sel nodrag" :class="{ 'is-open': loraSelIndex === i, 'is-empty': !entry.name }"
                         type="button" role="combobox" data-lora-sel
                         :aria-expanded="loraSelIndex === i ? 'true' : 'false'"
                         :aria-label="$t('core.selectLora')" :title="entry.name || $t('core.selectLora')"
@@ -98,23 +100,23 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <IcIcon class="icn__lp-caret" name="chevron-down" :size="15" />
                 </button>
                 <span class="lora-strength">
-                  <button class="icn__lp-wbtn" type="button" :title="$t('studio.loraLower')"
+                  <button class="icn__lp-wbtn nodrag" type="button" :title="$t('studio.loraLower')"
                           :aria-label="$t('studio.loraLowerFor', { name: shortLora(entry.name) })"
                           @click.stop="stepLora(i, -0.01)">
                     <IcIcon name="minus" :size="14" />
                   </button>
-                  <input class="icn__lp-winput" type="text" inputmode="decimal" spellcheck="false"
+                  <input class="icn__lp-winput nodrag" type="text" inputmode="decimal" spellcheck="false"
                          :value="loraStrengthText(entry.strength)"
                          :aria-label="$t('studio.loraStrengthFor', { name: shortLora(entry.name) })"
                          @change.stop="setLoraStrength(i, $event.target.value)"
                          @keydown.enter.stop="$event.target.blur()" />
-                  <button class="icn__lp-wbtn" type="button" :title="$t('studio.loraRaise')"
+                  <button class="icn__lp-wbtn nodrag" type="button" :title="$t('studio.loraRaise')"
                           :aria-label="$t('studio.loraRaiseFor', { name: shortLora(entry.name) })"
                           @click.stop="stepLora(i, 0.01)">
                     <IcIcon name="plus" :size="14" />
                   </button>
                 </span>
-                <button class="icn__lp-ibtn" type="button" :title="$t('studio.loraRemove')"
+                <button class="icn__lp-ibtn nodrag" type="button" :title="$t('studio.loraRemove')"
                         :aria-label="$t('studio.loraRemoveName', { name: shortLora(entry.name) || $t('core.selectLora') })"
                         @click.stop="removeLora(i)">
                   <IcIcon name="trash-2" :size="15" />
@@ -667,7 +669,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
            canvas and moves with the node), anchored under the row's select or
            the Add LoRA button and flipped up near the window bottom. Search
            stays pinned above the scrollable name list like the native picker. -->
-      <div v-if="isLora && loraSelIndex != null" class="icn__lora-menu" :style="loraSelStyle" data-lora-menu
+      <div v-if="isLora && loraSelIndex != null" class="icn__lora-menu nodrag nopan" :style="loraSelStyle" data-lora-menu
            @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <div class="lora-search">
           <IcIcon name="search" :size="15" />

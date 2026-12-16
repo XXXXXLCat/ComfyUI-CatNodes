@@ -1346,6 +1346,7 @@ var infcanvas_vueflow_default = `\r
   padding:10px; overflow:hidden; color:var(--ic-text);\r
   background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface); }\r
 .icn__lora .icn__lp-main { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }\r
+.icn__lora.is-drop { outline:2px solid var(--primary, #0B8CE9); outline-offset:-2px; }
 .icn__lora .icn__lp-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }\r
 .icn__lora .icn__lp-title { color:var(--muted-foreground); font-size:12px; }\r
 .icn__lora .icn__lp-sub { flex:none; padding:0 2px; color:var(--muted-foreground); font-size:12px; }\r

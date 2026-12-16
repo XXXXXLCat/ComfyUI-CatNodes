@@ -233,6 +233,34 @@ export function useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, 
     });
   };
 
+  /* ---- sidebar LoRA card dropped straight onto this stack ----
+     The document capture handler normally claims these drops. This
+     target-side fallback covers hosts that swallow the capture event
+     before it reaches the canvas (and keeps the stack itself the target). */
+  const loraDragOver = ref(false);
+  const isLoraTransfer = (event) => Array.from(event?.dataTransfer?.types || [])
+    .includes("application/x-infcanvas-lora");
+  const onLoraDragOver = (event) => {
+    if (!isLoraTransfer(event)) return;
+    event.preventDefault();
+    loraDragOver.value = true;
+  };
+  const onLoraDragLeave = (event) => {
+    if (event.currentTarget?.contains?.(event.relatedTarget)) return;
+    loraDragOver.value = false;
+  };
+  const onLoraDrop = (event) => {
+    loraDragOver.value = false;
+    if (!isLoraTransfer(event)) return;
+    let payload = null;
+    try { payload = JSON.parse(String(event.dataTransfer?.getData("application/x-infcanvas-lora") || "")); }
+    catch (error) { /* ignore a foreign payload */ }
+    if (!payload || typeof payload.name !== "string" || !payload.name) return;
+    const next = loras.value.map((item) => ({ ...item }));
+    next.push({ name: payload.name, strength: 1, enabled: true });
+    patch({ loras: next });
+  };
+
   const loraOnDocDown = (event) => {
     if (loraSelIndex.value == null) return;
     const target = event.target;
@@ -262,5 +290,6 @@ export function useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, 
     loraQuery, loraSelIndex, loraSelStyle, loraSearchEl, loraSelName, filteredLoraOptions,
     loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel, addLora,
     removeLora, setLoraName, setLoraStrength, stepLora, toggleLora, loraStrengthText,
-    enabledTriggers, setLoraMainEl, loraFitBody };
+    enabledTriggers, setLoraMainEl, loraFitBody,
+    loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop };
 }

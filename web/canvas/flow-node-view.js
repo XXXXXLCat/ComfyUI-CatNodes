@@ -377,6 +377,7 @@ const IcNode = {
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
       enabledTriggers, setLoraMainEl, loraFitBody,
+      loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
     } = useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal });
     /* Typing in the prompt box (rich editor or plain textarea) marks the
        value as the user's own, so a later API-default fetch never overwrites
@@ -2276,6 +2277,7 @@ const IcNode = {
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
       enabledTriggers, setLoraMainEl, loraFitBody,
+      loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
