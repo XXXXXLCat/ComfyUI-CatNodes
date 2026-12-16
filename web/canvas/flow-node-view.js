@@ -114,6 +114,26 @@ import {
 } from "./studio-refs.js";
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
+/* Company marks for the Studio model picker/header (official logo assets
+   shipped with ComfyUI's workflow templates). Unknown makers fall back to
+   the design-system ai-model glyph instead of a first-letter tile. */
+const STUDIO_LOGO_FILES = {
+  Pika: "pika.svg",
+  MiniMax: "minimax.svg",
+  Lightricks: "ltxv.svg",
+  "Stability AI": "stability.png",
+  Ideogram: "ideogram.svg",
+  Krea: "krea.svg",
+  "Black Forest Labs": "bfl.svg",
+  MOSS: "moss.svg",
+  Qwen: "qwen.svg",
+  SenseTime: "sensenova.svg",
+  "Tongyi-MAI": "qwen.svg",
+};
+const STUDIO_LOGOS = Object.fromEntries(
+  Object.entries(STUDIO_LOGO_FILES).map(([maker, file]) => [maker, new URL("./logos/" + file, import.meta.url).href])
+);
+const studioMakerLogo = (maker) => STUDIO_LOGOS[maker] || "";
 /* ---- generator-popover viewport flip (2026-11-22) ------------------------
    Every dropdown used to open downward unconditionally, so a node near the
    bottom of the window pushed its menu off-screen. These pure helpers decide
@@ -674,6 +694,8 @@ const IcNode = {
       const top = m.sizes[m.sizes.length - 1];
       if (top) facts.push({ icon: "st-gem", text: top.toUpperCase() });
       if (m.refs) facts.push({ icon: "st-image", text: String(m.refs) });
+      if (m.videoRefs) facts.push({ icon: "film", text: String(m.videoRefs) });
+      if (m.audioRefs) facts.push({ icon: "wave", text: String(m.audioRefs) });
       return facts;
     };
     const studioRatioWord = (value) => (value === "auto" ? t("studio.ratioAuto") : String(value));
@@ -3164,7 +3186,7 @@ const IcNode = {
       loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
-      studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
+      studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioAudio, studioHasSecondBox,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       videoThumbs,

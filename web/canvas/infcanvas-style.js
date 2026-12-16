@@ -1760,6 +1760,8 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px;\r
   border-radius:6px; background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
   color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
+.icn__gpv--studio .model-logo img { display:block; width:14px; height:14px; object-fit:contain; filter:brightness(0) invert(1); }\r
+.icn__gpv--studio .model-logo img[src$=".png"], .icn__gpv--studio .model-logo img[src$=".jpg"] { width:100%; height:100%; object-fit:cover; border-radius:6px; filter:none; }\r
 .icn__gpv--studio .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
   color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__gpv--studio .ratio-shape > svg { display:block; }\r
@@ -1834,6 +1836,8 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
   color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
+.icn__st-pop .model-logo img { display:block; width:14px; height:14px; object-fit:contain; filter:brightness(0) invert(1); }\r
+.icn__st-pop .model-logo img[src$=".png"], .icn__st-pop .model-logo img[src$=".jpg"] { width:100%; height:100%; object-fit:cover; border-radius:6px; filter:none; }\r
 .icn__st-pop .model-text { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; }\r
 .icn__st-pop .model-line { display:flex; align-items:center; min-width:0; }\r
 .icn__st-pop .model-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r

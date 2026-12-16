@@ -517,7 +517,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('field.model')" :aria-label="$t('field.model')"
                     @click.stop="openStPop('model', $event)">
               <span class="model-face">
-                <span class="model-logo" aria-hidden="true">{{ studioInfo.maker.slice(0, 1) }}</span>
+                <span class="model-logo" aria-hidden="true">
+                  <img v-if="studioMakerLogo(studioInfo.maker)" :src="studioMakerLogo(studioInfo.maker)" alt="" />
+                  <IcIcon v-else :local="true" name="ai-model" :size="14" />
+                </span>
                 <span class="model-name">{{ studioInfo.name }}</span>
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
@@ -640,7 +643,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <button v-for="m in studioFilteredModels" :key="m.id" class="model-item" type="button" role="option"
                         :aria-selected="m.id === studioModel ? 'true' : 'false'"
                         @click.stop="pickStudioModel(m.id)">
-                  <span class="model-logo" aria-hidden="true">{{ m.maker.slice(0, 1) }}</span>
+                  <span class="model-logo" aria-hidden="true">
+                    <img v-if="studioMakerLogo(m.maker)" :src="studioMakerLogo(m.maker)" alt="" />
+                    <IcIcon v-else :local="true" name="ai-model" :size="14" />
+                  </span>
                   <span class="model-text">
                     <span class="model-line">
                       <span class="model-name">{{ m.name }}</span>

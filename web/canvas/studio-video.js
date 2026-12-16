@@ -1243,6 +1243,8 @@ export const MODEL_LIST = OPEN_VIDEO_ORDER.map((id) => {
     seconds: m.seconds,
     fps: m.fps,
     refs: m.refs?.image ?? (m.family === "ltx" ? 2 : 0),
+    videoRefs: m.refs?.video ?? 0,
+    audioRefs: m.refs?.audio ?? 0,
     start: m.end !== undefined,
     end: m.end,
     sound: m.sound || "",
