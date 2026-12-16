@@ -470,6 +470,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </label>
         </div>
         <template v-if="studioMode">
+          <div class="icn__st-main">
           <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <div v-if="studioRefs.length" class="icn__st-pics">
               <div v-for="r in studioRefs" :key="r.id" class="icn__st-thumb">
@@ -480,12 +481,24 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
             </div>
             <input ref="stRefInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onStudioRefFiles" />
-            <textarea class="icn__st-textarea" rows="2" spellcheck="false"
-              :value="studioPromptValue" :disabled="studioPromptWired"
-              :placeholder="studioPromptWired ? studioPromptValue : $t('core.describeWhatWantGenerate')"
-              :aria-label="$t('field.prompt')"
-              @input="setStudioPrompt($event.target.value)"
-              @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
+            <div class="icn__st-prompt">
+              <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
+                :value="studioPromptValue" :disabled="studioPromptWired"
+                :style="stPromptH ? { height: stPromptH + 'px' } : null"
+                :placeholder="studioPromptWired ? studioPromptValue : $t('core.describeWhatWantGenerate')"
+                :aria-label="$t('field.prompt')"
+                @input="setStudioPrompt($event.target.value)"
+                @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
+              <button class="icn__st-grip" type="button" v-tip="$t('studio.resizeTip')"
+                      :aria-label="$t('studio.resizeTip')"
+                      @pointerdown.stop.prevent="onStudioGripDown($event)"
+                      @pointermove.stop.prevent="onStudioGripMove($event)"
+                      @pointerup.stop="onStudioGripUp($event)"
+                      @pointercancel.stop="onStudioGripUp($event)"
+                      @dblclick.stop.prevent="resetStudioPromptH()">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
+              </button>
+            </div>
           </div>
           <div class="icn__st-rowbox" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <button class="icn__st-rowarrow is-left" type="button" :hidden="stRowLeftHidden"
@@ -584,9 +597,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon name="chevron-right" :size="14" />
             </button>
           </div>
-          <div class="icn__st-run">
+          <div class="icn__st-run" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <button v-if="studioRunning" class="icn__st-cancel" type="button" v-tip="$t('core.cancelJob')" @click.stop="studioCancel()">{{ $t('api.cancel') }}</button>
             <button class="go" type="button" :disabled="studioRunning" @click.stop="studioRun()">{{ $t('studio.generate') }}</button>
+          </div>
           </div>
           <p v-if="stStatus || stUndo != null || stPendingEnhanced || studioRunning" class="status" :class="{ 'is-bad': stStatusBad || data.status === 'error' }">
             <span>{{ studioRunStatus }}</span>

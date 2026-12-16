@@ -505,6 +505,7 @@ const IcNode = {
     const stRowEl = ref(null);
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
+    const stPromptH = ref(0);
     const stLoras = ref([]);
     const stLoraAll = ref(false);
     const stLoraQuery = ref("");
@@ -648,6 +649,36 @@ const IcNode = {
     };
     const scrollStRow = (by) => {
       stRowEl.value?.scrollBy?.({ left: by, behavior: "smooth" });
+    };
+    /* Prompt textarea resize grip (bottom-end corner of the prompt): drag
+       between the 52px minimum and the native 332px ceiling; double-click
+       clears the fixed height so the textarea auto-grows with its content. */
+    let stGripDrag = null;
+    const onStudioGripDown = (event) => {
+      if (event.button != null && event.button !== 0) return;
+      const grip = event.currentTarget;
+      const ta = grip?.parentElement?.querySelector?.(".icn__st-textarea");
+      if (!grip || !ta) return;
+      const startH = Math.round(ta.getBoundingClientRect().height) || 52;
+      const maxH = Math.max(52, Math.min(332, window.innerHeight - 340));
+      stGripDrag = { id: event.pointerId, grip, startY: event.clientY, startH, maxH };
+      try { grip.setPointerCapture?.(event.pointerId); } catch (error) { /* optional */ }
+    };
+    const onStudioGripMove = (event) => {
+      const drag = stGripDrag;
+      if (!drag || event.pointerId !== drag.id) return;
+      const h = drag.startH + (event.clientY - drag.startY);
+      stPromptH.value = Math.max(52, Math.min(drag.maxH, Math.round(h)));
+    };
+    const onStudioGripUp = (event) => {
+      const drag = stGripDrag;
+      if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
+      try { drag.grip.releasePointerCapture?.(drag.id); } catch (error) { /* optional */ }
+      stGripDrag = null;
+    };
+    const resetStudioPromptH = () => {
+      stGripDrag = null;
+      stPromptH.value = 0;
     };
     onMounted(() => {
       document.addEventListener("pointerdown", stOnDocDown, true);
@@ -2384,6 +2415,7 @@ const IcNode = {
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput, stLoras, stLoraAll,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
+      stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stLoraQuery, stLoraLoading, stLoraListed, stLoraStatus, stStatus, stStatusBad, stUndo,
       stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
       setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
