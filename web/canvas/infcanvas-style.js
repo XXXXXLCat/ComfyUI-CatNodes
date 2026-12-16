@@ -1746,12 +1746,12 @@ var infcanvas_vueflow_default = `\r
 /* Studio node: the node itself stays a normal media card; the native Studio\r
    composer is its bottom parameter panel (appears below the card while\r
    selected): 16px radius, surface gradient, popover shadow, dark palette. */\r
-.icn__genpanel.icn__gpv--studio { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
-  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
-  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
-  width:800px; padding:10px; gap:8px; border:0; border-radius:16px;\r
+.icn__genpanel.icn__gpv--studio { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
+  --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
+  --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
+  width:800px; padding:10px; gap:8px; border:0; border-radius:var(--studio-radius-panel);\r
   background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface);\r
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r
+  box-shadow:var(--studio-shadow-popover);\r
   color:var(--ic-text); }\r
 .icn__gpv--studio .icn__st-main { display:grid; grid-template-columns:minmax(0, 1fr) auto;\r
   grid-template-areas:"prompt prompt" "row dock"; gap:8px; align-items:end; min-width:0; }\r
@@ -1760,8 +1760,8 @@ var infcanvas_vueflow_default = `\r
   position:relative; z-index:5; overflow:visible; }\r
 /* Native openClip(): clip header, video/audio player, trim bar + note + sound checkbox. */\r
 .icn__gpv--studio .icn__st-textarea { display:block; box-sizing:border-box; width:100%; min-height:52px; max-height:332px;\r
-  padding:6px 8px; border:0; border-radius:8px; outline:none; background:transparent; color:inherit;\r
-  font:inherit; font-size:14px; line-height:1.42857; resize:none; field-sizing:content; }\r
+  padding:6px 8px; border:0; border-radius:var(--studio-radius-control); outline:none; background:transparent; color:inherit;\r
+  font:inherit; font-size:var(--studio-text-body); line-height:1.42857; resize:none; field-sizing:content; }\r
 .icn__gpv--studio .icn__st-textarea::placeholder { color:color-mix(in srgb, var(--ic-text, #f2f4f8) 76%, transparent); }\r
 .icn__gpv--studio .icn__st-textarea:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 4%, transparent); }\r
 .icn__gpv--studio .icn__st-textarea:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r
@@ -1786,7 +1786,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-rowarrow.is-right { right:0; }\r
 .icn__gpv--studio .icn__st-rowarrow:hover { background:#2d2d2d; }\r
 .icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
-  box-sizing:border-box; height:32px; padding:8px; border:0; border-radius:8px;\r
+  box-sizing:border-box; height:var(--studio-control-height); padding:8px; border:0; border-radius:var(--studio-radius-control);\r
   background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
   font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
   transition:background-color .15s ease; }\r
@@ -1830,9 +1830,9 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-run { grid-area:dock; display:flex; flex-direction:row; align-items:stretch;\r
   justify-content:flex-end; gap:8px; min-width:0; }\r
 .icn__gpv--studio .go { position:relative; flex:none; min-width:100px; height:40px; padding:0 16px;\r
-  display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:8px;\r
+  display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:var(--studio-radius-control);\r
   background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a);\r
-  font:inherit; font-size:14px; font-weight:600; text-align:center; cursor:pointer;\r
+  font:inherit; font-size:var(--studio-text-body); font-weight:600; text-align:center; cursor:pointer;\r
   transition:background-color .15s ease; }\r
 .icn__gpv--studio .go:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, #3c3d42)); }\r
 .icn__gpv--studio .go:disabled { opacity:.5; cursor:not-allowed; }\r
@@ -1850,14 +1850,14 @@ var infcanvas_vueflow_default = `\r
 \r
 /* ---- Studio popovers (teleported to #infcanvas-root): native .model-pop /\r
    .chip-pop cards: 6px padding, 12px radius, card surface, popover shadow. */\r
-.icn__st-pop { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
-  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
-  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
+.icn__st-pop { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
+  --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
+  --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
   position:fixed; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
-  margin:0; padding:6px; border:1px solid var(--border); border-radius:12px;\r
+  margin:0; padding:6px; border:1px solid var(--border); border-radius:var(--studio-radius-card);\r
   background:var(--card);\r
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r
-  color:var(--ic-text); font-family:inherit; font-size:14px; line-height:1.5;\r
+  box-shadow:var(--studio-shadow-popover);\r
+  color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
@@ -2616,7 +2616,7 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
    New node UI must consume these variables (never hardcode colours/sizes).\r
    Scoping on #infcanvas-vueflow keeps them off ComfyUI's own UI.\r
 --------------------------------------------------------------------------- */\r
-#infcanvas-vueflow {\r
+#infcanvas-root, #infcanvas-vueflow {\r
   /* ComfyUI dark-theme palette (main CSS :root) */\r
   --color-charcoal-100: #55565e;\r
   --color-charcoal-200: #494a50;\r
