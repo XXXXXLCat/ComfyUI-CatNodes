@@ -448,53 +448,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <template v-if="studioMode">
           <div class="icn__st-main">
           <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
-            <div v-if="studioRefs.length" class="pic-strip" id="picStrip">
-              <div v-for="(r, i) in studioRefs" :key="r.id" class="pic-thumb"
-                   :data-role="r.kind === 'image' ? (r.role || 'ref') : 'ref'"
-                   :data-media="r.kind === 'image' ? undefined : r.kind"
-                   :title="r.w && r.h ? ((r.title || r.name) + ' · ' + r.w + ' × ' + r.h) : (r.title || r.name)"
-                   @pointerenter="onStudioRefEnter(r)" @pointerleave="onStudioRefLeave">
-                <video v-if="r.kind === 'video'" :src="r.url" preload="metadata" tabindex="-1"
-                       :aria-label="(r.title || r.name)" playsinline muted></video>
-                <span v-else-if="r.kind === 'audio'" class="pic-sound" role="img" :aria-label="$t('studio.referenceAudio') + ' ' + r.no">
-                  <IcIcon name="wave" :size="20" />
-                </span>
-                <img v-else :src="r.url" :alt="r.title || r.name" draggable="false" />
-                <span class="pic-role">
-                  <template v-if="r.kind === 'video'"><IcIcon name="pick-play" :size="8" />{{ r.no }} · {{ Math.round(studioClipLen(r)) }}s</template>
-                  <template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ Math.round(studioClipLen(r)) }}s</template>
-                  <template v-else>{{ r.kind === 'image' && (r.role || 'ref') === 'ref' ? r.no : studioRoleLabel(r.role || 'ref') }}</template>
-                </span>
-                <span class="pic-use">
-                  <button v-if="(r.kind || 'image') === 'image'" class="ds-button" type="button"
-                          data-variant="textonly" data-size="icon-sm"
-                          aria-haspopup="menu" :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
-                          @click.stop="openStudioRole(r, $event)">
-                    <IcIcon name="more" :size="14" />
-                  </button>
-                  <button v-else class="ds-button" type="button"
-                          data-variant="textonly" data-size="icon-sm"
-                          aria-haspopup="dialog" :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
-                          :data-trims="r.id" @click.stop="openStudioTrim(r, $event)">
-                    <IcIcon name="scissors" :size="14" />
-                  </button>
-                </span>
-                <button class="ds-button" type="button" data-variant="textonly" data-size="icon-sm"
-                        :aria-label="$t('studio.loraRemove') + ': ' + (r.title || r.name)"
-                        :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
-                  <IcIcon name="close" :size="12" />
-                </button>
-              </div>
-              <button v-if="studioRefs.length > 1" class="ds-button" type="button"
-                      data-variant="textonly" data-size="icon"
-                      :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')"
-                      @click.stop="removeAllStudioRefs()">
-                <IcIcon name="trash-2" :size="16" />
-              </button>
-            </div>
-            <audio ref="refSoundEl" class="icn__st-ref-sound" preload="none"></audio>
-            <input ref="stRefInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onStudioRefFiles" />
-            <input ref="stSwapInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="onStudioSwapFile" />
             <div class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
@@ -718,44 +671,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-check" style="margin-left:auto"><IcIcon v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
               </button>
             </div>
-          </template>
-          <template v-else-if="stPop === 'role'">
-            <div v-if="studioRoleRef && studioRoleRef.w && studioRoleRef.h" class="pop-title">{{ studioRoleRef.w }} × {{ studioRoleRef.h }}</div>
-            <div v-if="studioRoles.length > 1" class="pop-title">{{ $t('studio.useAs') }}</div>
-            <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="option"
-                    :aria-selected="(studioRoleRef && (studioRoleRef.role || 'ref') === role) ? 'true' : 'false'"
-                    @click.stop="pickStudioRole(role)">
-              <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
-              <span class="model-check" style="margin-left:auto"><IcIcon v-if="studioRoleRef && (studioRoleRef.role || 'ref') === role" name="check" :size="16" /></span>
-            </button>
-            <div v-if="studioRoles.length > 1" class="icn__st-menu-sep" role="separator"></div>
-            <button class="model-item" type="button" @click.stop="swapStudioRoleRef()">
-              <span class="ratio-value">{{ $t('studio.importNewImage') }}</span>
-            </button>
-          </template>
-          <template v-else-if="stPop === 'trim'">
-            <div class="clip-head">
-              <span class="pop-title">{{ studioTrimRef ? (studioTrimRef.title || studioTrimRef.name) : '' }}</span>
-              <span class="pop-title">{{ studioTrimRef && studioTrimRef.kind === 'audio' ? studioTrimClock(studioClipStats.duration) : (studioTrimRef && studioTrimRef.w && studioTrimRef.h ? studioTrimRef.w + ' × ' + studioTrimRef.h : '') }}</span>
-            </div>
-            <audio v-if="studioTrimRef && studioTrimRef.kind === 'audio'" class="icn__st-trim-player" :src="studioTrimRef.url" loop controls :aria-label="studioTrimRef.title || studioTrimRef.name"></audio>
-            <video v-else-if="studioTrimRef" class="icn__st-trim-player" :src="studioTrimRef.url" loop playsinline autoplay controls muted :style="{ height: Math.round(Math.min(240, (360 * (studioTrimRef.h || 9)) / Math.max(1, studioTrimRef.w || 16))) + 'px' }" :aria-label="studioTrimRef.title || studioTrimRef.name"></video>
-            <div class="trim" @pointerdown.stop="onStudioTrimDown" @pointermove.stop="onStudioTrimMove" @pointerup.stop="onStudioTrimUp" @pointercancel.stop="onStudioTrimUp">
-              <div class="trim-rail">
-                <canvas class="trim-film" aria-hidden="true"></canvas>
-                <div class="trim-off" :style="studioTrimOffStyle('start')"></div>
-                <div class="trim-off after" :style="studioTrimOffStyle('end')"></div>
-                <div class="trim-keep" :style="studioTrimKeepStyle"></div>
-                <i class="trim-play" :style="{ left: studioTrimPct(studioClipStats.from) }"></i>
-                <span class="trim-grip from" data-edge="start" role="slider" tabindex="0" :style="studioTrimGripStyle('start')" :aria-label="$t('studio.trimStart')"></span>
-                <span class="trim-grip to" data-edge="end" role="slider" tabindex="0" :style="studioTrimGripStyle('end')" :aria-label="$t('studio.trimEnd')"></span>
-              </div>
-            </div>
-            <p class="trim-note"><span><b>{{ studioTrimNote.length }} s</b> {{ $t('studio.trimSelected') }}</span><span>{{ studioTrimNote.range }}</span></p>
-            <label v-if="studioTrimRef && studioTrimRef.kind === 'video'" class="ds-check-label icn__st-trim-sound-label">
-              <input type="checkbox" class="ds-checkbox" data-track="reference-sound" :checked="studioTrimRef.sound !== false" @change="setStudioTrim('sound', $event.target.checked)" />
-              {{ $t('studio.useSound') }}
-            </label>
           </template>
         </div>
       </Teleport>

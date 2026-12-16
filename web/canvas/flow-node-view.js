@@ -67,10 +67,8 @@ import {
   dimsOf as studioVideoDims,
   withVideoRef as studioVideoWithRef,
 } from "./studio-video.js";
-
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
-
 /* ---- generator-popover viewport flip (2026-11-22) ------------------------
    Every dropdown used to open downward unconditionally, so a node near the
    bottom of the window pushed its menu off-screen. These pure helpers decide
@@ -109,10 +107,8 @@ const menuTopLocal = (side, rootRect, anchorRect, scale, gap, menuH) => {
     ? local(anchorRect.top) - gap - menuH / scale
     : local(anchorRect.bottom) + gap);
 };
-
 export function createIcNode({ NS, state, t, clamp, bindTip, SHARED_WF_LIST, loadWorkflows, bringToFront, SLOT_STEP, ASSET_MIN_W, ASSET_DEF_W, HEAD_H, ensureVideoThumb }) {
 /* ------------------------------ node view ------------------------------ */
-
 const IcNode = {
   name: "IcNode",
   components: { Handle, IcIcon, MediaSlots, TagMenu },
@@ -190,7 +186,6 @@ const IcNode = {
        glyph and whether its upload slot is still available. */
     const hasText = computed(() =>
       !!(data.text || data.asset?.text || data.asset?.name || "").trim());
-
     /* Is anything wired into this node's input? Live, so the upload action
        appears/disappears the moment a wire is connected or cut. */
     const hasIncoming = computed(() => {
@@ -233,7 +228,6 @@ const IcNode = {
     /* Which nodes own a bottom generator panel: all media generators plus an
        empty text node. Kept separate from isGen because the text node still
        renders its body as editable text / upload slot, not as media. */
-
     const media = useMediaPlayer(() => url.value);
     const wave = useAudioWave(() => url.value, () => media.el.value, () => displayKind.value === "audio", () => state.viewport.value.zoom);
     /* Every generator popover now lives inside .icn__genpanel / .icn__gpa-pop
@@ -244,7 +238,6 @@ const IcNode = {
        shows the result it keeps in data.result. */
     const bar = computed(() => (displayKind.value === "video" || displayKind.value === "audio") && !!assetOf.value);
     const hasMedia = computed(() => !!assetOf.value && (displayKind.value === "image" || displayKind.value === "video" || displayKind.value === "audio"));
-
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
        /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
@@ -279,7 +272,6 @@ const IcNode = {
        so its single socket sits dead centre of the 30px bar. */
     const handleTop = (index, count = 1) =>
       isPill ? "50%" : `calc(50% + ${frameHead.value / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
-
     /* ---- resize (four corners) ---- */
     /* `corner` is a compass label: "nw" | "ne" | "sw" | "se". Each handle
        keeps the OPPOSITE edges fixed and only moves its own two edges, so
@@ -346,7 +338,6 @@ const IcNode = {
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
     };
-
     /* Vue Flow's parseNode() copies each node into its own store. The node
        component edits that copy, while the document (and therefore `save`)
        holds the source array. Every mutation must touch both. */
@@ -515,7 +506,6 @@ const IcNode = {
       return studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
     });
     const studioSizeLabel = computed(() => studioDims.value.join("×"));
-
     /* ---- Studio popovers: native model / ratio / size / seed / LoRA cards.
        One at a time per node, teleported to #infcanvas-root (untransformed)
        and placed in viewport px from the trigger's rect, like the native app's
@@ -525,158 +515,6 @@ const IcNode = {
     const stPopEl = ref(null);
     const stModelQuery = ref("");
     const stSearchEl = ref(null);
-    const stRefInput = ref(null);
-    /* Native drawPicks() + pickThumb(): audio cards playSound(p) on
-       pointerenter and stopSound() on pointerleave; video/image cards have
-       no hover player (native pickThumb is just <video>/<img>). */
-    const stRoleId = ref(null);
-    const stTrimId = ref(null);
-    const stSwapInput = ref(null);
-    const stSwapId = ref(null);
-    const refSoundEl = ref(null);
-    const onStudioRefEnter = (item) => {
-      const a = refSoundEl.value;
-      if (item?.kind === 'audio' && item.url && a) {
-        try {
-          if (a.getAttribute('src') !== item.url) a.src = item.url;
-          a.currentTime = Math.max(0, Number(item.start) || 0);
-          a.play().catch(() => {});
-        } catch (error) { /* autoplay may be blocked */ }
-      } else if (a && !a.paused) {
-        a.pause();
-      }
-    };
-    const onStudioRefLeave = () => {
-      try { refSoundEl.value?.pause?.(); } catch (error) { /* ignore */ }
-    };
-    const studioRoles = computed(() => {
-      /* Native rolesFor(): image = refs only; video = refs + start + end. */
-      const m = studioInfo.value;
-      if (!m) return [];
-      if (m.kind === 'image') return m.refs ? ['ref'] : [];
-      return [
-        ...(m.refs ? ['ref'] : []),
-        ...(m.start ? ['start'] : []),
-        ...(m.start && m.end !== 'no' ? ['end'] : []),
-      ];
-    });
-    const studioRoleRef = computed(() => studioRefs.value.find((r) => r.id === stRoleId.value) || null);
-    const studioTrimRef = computed(() => studioRefs.value.find((r) => r.id === stTrimId.value) || null);
-    const studioRoleLabel = (role) => ({
-      ref: t('studio.roleRef'), start: t('studio.roleStart'), end: t('studio.roleEnd'),
-    }[role] || role);
-    const studioTrimClock = (n) => {
-      const v = Math.max(0, Number(n) || 0);
-      const m = Math.floor(v / 60);
-      const sec = (v - m * 60).toFixed(1).padStart(4, '0');
-      return `${m}:${sec}`;
-    };
-    const studioClipLimits = () => {
-      const m = studioInfo.value;
-      if (!m) return null;
-      return studioTrimRef.value?.kind === 'audio' ? (m.audios || m.audioRefs || null) : (m.clips || m.videoRefs || null);
-    };
-    const studioClipTop = (r) => Math.floor((Number(r?.duration ?? r?.totalLength ?? r?.length ?? r?.lengthIn ?? 0)) * 10) / 10;
-    const studioClipFrom = (r) => Math.max(0, Number(r?.start ?? r?.from ?? 0) || 0);
-    const studioClipLen = (r) => {
-      const total = studioClipTop(r);
-      const raw = Number(r?.length ?? r?.lengthIn ?? r?.end);
-      const len = Number.isFinite(raw) && raw > 0 ? raw : total;
-      return Math.max(0, Math.min(total || len, len));
-    };
-    const studioClipStats = computed(() => {
-      const r = studioTrimRef.value;
-      if (!r) return { duration: 1, from: 0, to: 1, min: 0, max: 1, each: [0, 1], total: 1 };
-      const duration = Math.max(0.1, studioClipTop(r) || Number(r.duration) || 10);
-      const limits = studioClipLimits();
-      const each = Array.isArray(limits?.each) ? limits.each : [Math.min(1, duration), duration];
-      let total = Number(limits?.total ?? limits?.maxTotal ?? limits?.max ?? duration) || duration;
-      if (limits && Number.isFinite(Number(total))) {
-        const kind = r.kind === 'audio' ? 'audio' : 'video';
-        const others = studioRefs.value
-          .filter((x) => x !== r && (x.kind || 'image') === kind)
-          .reduce((n, x) => n + studioClipLen(x), 0);
-        total = Math.max(each[0], Math.min(each[1], total - others));
-      }
-      const from = Math.min(duration, studioClipFrom(r));
-      const len = Math.min(studioClipLen(r), total);
-      const to = Math.min(duration, from + len);
-      return { duration, from, to, min: each[0], max: each[1], each, total };
-    });
-    const studioTrimPct = (n) => `${(n / studioClipStats.value.duration) * 100}%`;
-    const setStudioTrim = (field, value) => {
-      const id = stTrimId.value;
-      if (!id) return;
-      const num = (field === 'sound') ? !!value : Math.max(0, Number(value) || 0);
-      patchStudioRefs(studioRefs.value.map((r) => {
-        if (r.id !== id) return r;
-        if (field === 'start') {
-          const len = studioClipLen(r);
-          return { ...r, start: num, from: num, length: len, to: Math.min(studioClipTop(r), num + len) };
-        }
-        if (field === 'length') {
-          const from = studioClipFrom(r);
-          const len = Math.max(0, Math.min(studioClipTop(r) - from, num));
-          return { ...r, length: len, to: from + len };
-        }
-        return { ...r, [field]: num };
-      }));
-    };
-    let studioTrimDrag = null;
-    const studioTrimTimeAt = (event) => {
-      const rail = event?.currentTarget?.querySelector?.('.trim-rail');
-      const box = rail?.getBoundingClientRect?.();
-      if (!box || !box.width) return 0;
-      return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * studioClipStats.value.duration;
-    };
-    const studioTrimMove = (edge, time) => {
-      const { duration, min, max, total } = studioClipStats.value;
-      const top = duration;
-      const maxLen = Math.max(min, Math.min(max, total));
-      const from = studioClipFrom(studioTrimRef.value);
-      const to = Math.min(top, from + studioClipLen(studioTrimRef.value));
-      let nextFrom = from;
-      let nextTo = to;
-      if (edge === 'start') nextFrom = Math.max(0, Math.min(to - min, Math.min(to - maxLen, time)));
-      else nextTo = Math.max(from + min, Math.min(from + maxLen, top, time));
-      setStudioTrim('start', nextFrom);
-      setStudioTrim('length', Math.max(0, nextTo - nextFrom));
-    };
-    const onStudioTrimDown = (event) => {
-      if (event.button != null && event.button !== 0) return;
-      const time = studioTrimTimeAt(event);
-      const edge = event.target?.closest?.('.trim-grip')?.dataset?.edge;
-      const { from, to } = studioClipStats.value;
-      if (edge) studioTrimDrag = { edge, offset: time - (edge === 'start' ? from : to) };
-      else if (time >= from && time <= to) studioTrimDrag = { edge: 'start', offset: time - from };
-      else {
-        const near = Math.abs(time - from) <= Math.abs(time - to) ? 'start' : 'end';
-        studioTrimDrag = { edge: near, offset: 0 };
-        studioTrimMove(near, time);
-      }
-      try { event.currentTarget?.setPointerCapture?.(event.pointerId); } catch (error) { /* optional */ }
-    };
-    const onStudioTrimMove = (event) => {
-      if (!studioTrimDrag) return;
-      studioTrimMove(studioTrimDrag.edge, studioTrimTimeAt(event) - studioTrimDrag.offset);
-    };
-    const onStudioTrimUp = () => { studioTrimDrag = null; };
-    const studioTrimGripStyle = (edge) => {
-      const { from, to } = studioClipStats.value;
-      return { left: studioTrimPct(edge === 'start' ? from : to) };
-    };
-    const studioTrimOffStyle = (edge) => {
-      const { from, to } = studioClipStats.value;
-      return edge === 'start' ? { width: studioTrimPct(from) } : { left: studioTrimPct(to), right: '0' };
-    };
-    const studioTrimKeepStyle = computed(() => {
-      const { from, to } = studioClipStats.value;
-      return { left: studioTrimPct(from), width: studioTrimPct(Math.max(0, to - from)) };
-    });
-    const studioTrimNote = computed(() => {
-      const { from, to } = studioClipStats.value;
-      return { length: Math.max(0, to - from).toFixed(1), range: `${studioTrimClock(from)} – ${studioTrimClock(to)}` };
-    });
         const stRowEl = ref(null);
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
@@ -686,7 +524,6 @@ const IcNode = {
     const stUndo = ref(null);
     const stPendingEnhanced = ref("");
     const stEnhancing = ref(false);
-
     const studioPromptValue = computed(() => (boxWiredAt(0) ? wiredTextAt(0) : String(data.prompt || "")));
     const studioPromptWired = computed(() => !!boxWiredAt(0));
     const setStudioPrompt = (value) => {
@@ -701,7 +538,6 @@ const IcNode = {
       stStatusBad.value = !!bad;
       if (text) { stUndo.value = null; stPendingEnhanced.value = ""; }
     };
-
     /* Model popover rows: search + facts (top size, refs count). */
     const studioFilteredModels = computed(() => {
       const q = stModelQuery.value.trim().toLowerCase();
@@ -720,7 +556,6 @@ const IcNode = {
       const label = t(entry.key);
       return label === entry.key ? entry.fallback : label;
     };
-
     const stPopSize = (id) => {
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
       if (id === "seed") return 230;
@@ -861,7 +696,6 @@ const IcNode = {
         () => studioRefMax.value, () => studioInfo.value.writer],
       () => { syncStRowArrows(); },
     );
-
     const pickStudioModel = (id) => {
       const map = studioVideo.value ? STUDIO_VIDEO_MODELS : STUDIO_MODELS;
       if (!map[id]) return;
@@ -920,136 +754,6 @@ const IcNode = {
       if (!studioTurboAvailable.value) return;
       patch({ studioTurbo: !studioTurbo.value });
     };
-
-    /* Add images: upload each picture and append it to studioRefs (native
-       Add images picker / drop onto the composer). */
-    const pickStudioRefs = () => stRefInput.value?.click?.();
-    const onStudioRefFiles = async (event) => {
-      const files = Array.from(event.target?.files || []);
-      if (event.target) event.target.value = "";
-      const limit = studioRefMax.value;
-      if (limit <= 0) { setStudioStatus(t("studio.noRefs"), true); return; }
-      let refs = studioRefs.value.slice();
-      let full = false;
-      for (const file of files) {
-        if (!/^image\//i.test(file.type || "")) continue;
-        if (refs.length >= limit) { full = true; break; }
-        try {
-          const asset = await NS.backend.upload(file);
-          let w = 0;
-          let h = 0;
-          try {
-            const bmp = await createImageBitmap(file);
-            w = bmp.width;
-            h = bmp.height;
-            bmp.close?.();
-          } catch (error) { /* dimensions unknown → plain ratio size */ }
-          const url = NS.api?.viewUrl?.(asset) || asset.url || "";
-          const source = { ...data, studioRefs: refs };
-          const ref = { name: asset.filename, filename: asset.filename, url, w, h, title: file.name };
-          const added = studioVideo.value
-            ? studioVideoWithRef(source, ref) : studioWithRef(source, ref);
-          if (!added.ok) { full = added.reason === "full"; break; }
-          refs = added.refs;
-        } catch (error) {
-          NS.api?.toast?.("error", t("panel.uploadFailed"), `${file.name} · ${String(error)}`);
-        }
-      }
-      if (refs.length !== studioRefs.value.length) patch({ studioRefs: refs });
-      if (full) setStudioStatus(t("studio.refsFull", { max: limit }), true);
-    };
-    const removeStudioRef = (id) => {
-      const key = String(id || "");
-      if (key.startsWith("wire_")) {
-        const source = key.slice(5);
-        const edge = (NS.flow?.edgesOf?.() || []).find((e) => e.target === props.id && e.source === source);
-        if (edge) { NS.flow?.removeEdges?.([edge.id]); return; }
-      }
-      patch({ studioRefs: studioRefs.value.filter((r) => r.id !== id) });
-    };
-    const patchStudioRefs = (refs) => patch({ studioRefs: refs });
-    /* Native useAs(): assign a role; another card already holding it swaps back
-       to ref. Start/end are carried into the graph as refs[0]/refs[1]. */
-    const pickStudioRole = (role) => {
-      const id = stRoleId.value;
-      if (!id || !studioRoles.value.includes(role)) return;
-      const list = studioRefs.value.map((r) => ({ ...r }));
-      const idx = list.findIndex((r) => r.id === id);
-      if (idx < 0) return;
-      const prev = list[idx].role || 'ref';
-      if (prev === role) { closeStPop(); return; }
-      if (role !== 'ref' || prev !== 'ref') {
-        const other = list.find((r, k) => k !== idx && (r.role || 'ref') === role);
-        if (other) other.role = prev;
-      }
-      list[idx].role = role;
-      const rank = (r) => (r.role === 'start' ? 0 : r.role === 'end' ? 1 : 2);
-      list.sort((a, b) => rank(a) - rank(b));
-      patchStudioRefs(list);
-      closeStPop();
-    };
-    const swapStudioRoleRef = () => {
-      const id = stRoleId.value;
-      if (!id) return;
-      stSwapId.value = id;
-      closeStPop();
-      stSwapInput.value?.click?.();
-    };
-    const onStudioSwapFile = async (event) => {
-      const file = event.target?.files?.[0];
-      if (event.target) event.target.value = '';
-      const id = stSwapId.value;
-      stSwapId.value = null;
-      if (!file || !id) return;
-      if (!/^image\//i.test(file.type || '')) {
-        setStudioStatus(t('studio.imageOnly'), true);
-        return;
-      }
-      try {
-        const asset = await NS.backend.upload(file);
-        let w = 0;
-        let h = 0;
-        try {
-          const bmp = await createImageBitmap(file);
-          w = bmp.width;
-          h = bmp.height;
-          bmp.close?.();
-        } catch (error) { /* unreadable image */ }
-        if (!w || !h) {
-          setStudioStatus(t('studio.imageOnly'), true);
-          return;
-        }
-        const url = NS.api?.viewUrl?.(asset) || asset.url || '';
-        patchStudioRefs(studioRefs.value.map((r) => (String(r.id) === String(id)
-          ? { ...r, name: asset.filename, filename: asset.filename, url, w, h, title: file.name }
-          : r)));
-        setStudioStatus(t('studio.imageReplaced'));
-      } catch (error) {
-        NS.api?.toast?.('error', t('panel.uploadFailed'), `${file.name} · ${String(error)}`);
-      }
-    };
-    const openStudioRole = (item, event) => {
-      const at = event?.currentTarget?.getBoundingClientRect?.();
-      if (!at) return;
-      stTrimId.value = null;
-      stRoleId.value = item?.id || null;
-      openStPop('role', event);
-    };
-    const openStudioTrim = (item, event) => {
-      const at = event?.currentTarget?.getBoundingClientRect?.();
-      if (!at) return;
-      stRoleId.value = null;
-      stTrimId.value = item?.id || null;
-      openStPop('trim', event);
-    };
-    const removeAllStudioRefs = () => {
-      const edges = NS.flow?.edgesOf?.() || [];
-      const gone = edges.filter((e) => e.target === props.id && String(e.sourceHandle || 'out') !== 'out');
-      if (gone.length) NS.flow?.removeEdges?.(gone.map((e) => e.id));
-      patchStudioRefs([]);
-      closeStPop();
-    };
-
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
     const studioRunning = computed(() => data.status === "running");
     const studioRunStatus = computed(() => {
@@ -1335,7 +1039,6 @@ const IcNode = {
     watch(incomingAssets, (assets) => {
       for (const a of assets) if (a.kind === "video" && a.url) ensureVideoThumb(a.url);
     }, { immediate: true });
-
     /* ---- AUDIO generator panel: 4 modes / TWO prompt areas / API bar ----
        The audio generator has a different shape from image & video:
           文生音乐 / 音乐翻唱  → 提示词 + 歌词
@@ -1410,7 +1113,6 @@ const IcNode = {
         a: { label: "prompt.toneVoice", ph: "prompt.describeTone" },
         b: { label: "prompt.textRead", ph: "prompt.enterTextReadAloud" },
       }));
-
     /* ---- top-level group tabs (2026-11-22) ----
        Each generator shows only its own groups: image=图像/图像工具, video=视频/视频工具,
        audio=音乐/音频, text=LLM (one group, row not rendered). A group or mode with
@@ -1561,7 +1263,6 @@ const IcNode = {
        through a literal placeholder in the template. With neither, drawing
        a box would promise an input the workflow cannot receive. */
     const hasPromptArea = computed(() => promptTextFields.value.length > 0 || promptSlot.value);
-
     /* ---- one box <=> one wire: per-box occupancy & disabled state --------
        The wire #i (in connection order) owns text box #i — EXACTLY the mapping
        effectiveTextData uses at run time (wired[i] -> fields[i]). A wired box
@@ -1618,7 +1319,6 @@ const IcNode = {
       : apiBarFields.value.filter((field) => !isAdvancedField(field))));
     /* Per node, like ComfyUI's node.showAdvanced: collapsed by default. */
     const toggleAdvanced = () => patch({ showAdvanced: !data.showAdvanced });
-
     /* ---- settings popover: the exposed API parameters -------------------
        Rendering every parameter inline turned the 30px bar into a wrapping
        mess on a workflow with 6+ params (and squeezed the API selector), so
@@ -1688,7 +1388,6 @@ const IcNode = {
        config dialog exposes 种子 with type "random" (随机数). Nothing here
        keys off a widget name; a plain number stays a plain number. */
     const isRandomField = (field) => field?.type === "random";
-
     /* ---- value control: ValueControlButton + ValueControlPopover ---------
        The badge is NOT a "randomize now" button. It picks what happens to the
        value each time the workflow runs, exactly like the host. Modes and
@@ -1891,7 +1590,6 @@ const IcNode = {
     const onWorkflowsChanged = () => { if (!noWorkflow.value) loadApiFields(); };
     onMounted(() => window.addEventListener("infcanvas:workflows-changed", onWorkflowsChanged));
     onBeforeUnmount(() => window.removeEventListener("infcanvas:workflows-changed", onWorkflowsChanged));
-
     /* ---- "@" quick reference (see flow-mention-editor.js) ----
        The whole editor (chips, caret, IME, hover preview) is now a composable;
        this node supplies its runtime inputs and re-exports the bindings the
@@ -2127,12 +1825,11 @@ const IcNode = {
       }
     }, { immediate: true });
     /* Default template follows the node's medium, so a fresh text generator
-
     /* ---- exposed-parameter controls (numeric widget + bar summary) ----
        Injected only; isRandomField stays with the data layer (syncFieldSpecs).
        Placed after noWorkflow is defined to avoid a TDZ on that injected ref. */
     const { fieldStep, fieldMin, fieldMax, fieldNum, decimalsOf, fieldText, plainParams, fieldLabelText, paramLabel,
-      paramText, openSetFromBar, fieldFill, clampField, bumpField, commitFieldNum, stepField, canFieldDec, 
+      paramText, openSetFromBar, fieldFill, clampField, bumpField, commitFieldNum, stepField, canFieldDec,
       canFieldInc, editingField, scrubStart, scrubMove, scrubCancel, scrubEnd } = useFieldControls({ fieldValue, setFieldValue, fieldId, apiBarFields, isAdvancedField, noWorkflow, t });
     /* Default template follows the node's medium, so a fresh text generator
        offers 生成文本 rather than a leftover video workflow. */
@@ -2232,7 +1929,6 @@ const IcNode = {
       if (result?.url) window.open(result.url, "_blank");
       else NS.api?.toast?.("info", t("core.noResultsYet"));
     };
-
     /* Per-kind hover actions (image / video / audio / text / gen / empty).
        The tool set itself lives in js/infcanvas-tools.js and the video/audio
        handlers in js/infcanvas-media-tools.js. */
@@ -2248,7 +1944,6 @@ const IcNode = {
       if (isText) return !data.asset && !hasText.value;
       return isGen.value;
     });
-
     /* Big centred glyph for a generator that has produced nothing yet. */
     const EMPTY_ICONS = { image: "image", video: "video", audio: "audio-lines", text: "text-pen", omni: "sparkles" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
@@ -2259,7 +1954,6 @@ const IcNode = {
     const emptyIconSize = computed(() => studioNode.value
       ? Math.max(96, Math.min(160, Math.round(bodyH.value * 0.42)))
       : Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
-
     const actions = computed(() => NS.tools?.actionsFor?.(data, {
       canUpload: canUpload.value,
     }) || []);
@@ -2272,7 +1966,6 @@ const IcNode = {
       button: event?.currentTarget || null,
       pickFile,
     });
-
     /* Text nodes render Markdown but enter a source editor on double click,
        exactly like the reference xcat-text-edit.js / xcat-markdown.js pair. */
     const editing = ref(false);
@@ -2392,7 +2085,6 @@ const IcNode = {
        wired text node is a locked consumer, no manual textarea. Discard the
        draft (do NOT commit) — the incoming asset is now the text source. */
     watch(hasIncoming, (wired) => { if (wired && editing.value) editing.value = false; });
-
     /* ---- node name (double click the capsule) ----
        The name is the only free-form label a node has: it defaults to the
        medium ("core.image"), becomes the file name when material is dropped in, and
@@ -2472,7 +2164,6 @@ const IcNode = {
       const text = String(event.clipboardData?.getData("text/plain") || "").replace(/\s+/g, " ");
       try { document.execCommand("insertText", false, text); } catch (error) { /* optional */ }
     };
-
     /* ---- header tag (one colour capsule per node) ----
        Clicking the tag icon in the header opens a palette of NODE_TAGS. Picking
        one stores its name in data.tag (persisted, like title); the palette
@@ -2486,7 +2177,6 @@ const IcNode = {
       const next = name || null;
       if (next !== data.tag) patch({ tag: next });
     };
-
     /* Right-click a node: Copy / Delete / Add tag. A right-click on a node
        that is already in a multi-selection keeps that selection; otherwise
        the menu acts on the node under the pointer alone. */
@@ -2509,11 +2199,9 @@ const IcNode = {
         { label: t("core.addTag"), icon: "pi pi-tag", onPick: () => { tagOpen.value = true; } },
       ]);
     };
-
     /* Kept for extensions written against the earlier two-button build. */
     const download = () => onAction("download");
     const remove = () => onAction("delete");
-
     /* Empty asset nodes are one big upload hit area, like the reference
        .node-upload. Uploading turns this very node into the matching media
        node instead of creating a second one. */
@@ -2574,7 +2262,6 @@ const IcNode = {
         NS.api?.toast?.("error", t("panel.uploadFailed"), file.name + " · " + String(error));
       }
     };
-
     /* Asset media nodes fit their frame to the source aspect ratio on load:
        width is pinned to 320 and height follows the source. `fitKey` remembers
        which asset we already auto-fitted, so re-entering the canvas (which
@@ -2614,10 +2301,8 @@ const IcNode = {
     /* Live preview MIME can be video/mp4 (KJNodes) or image/* (native b_preview,
        animated WebP). The template picks <video> vs <img> off this field. */
     const isVideoMime = (mime) => typeof mime === "string" && mime.startsWith("video/");
-
     onMounted(() => nextTick(() => media.install()));
     watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
-
     return {
       data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
@@ -2634,18 +2319,14 @@ const IcNode = {
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
-      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput, stSwapInput,
-      onStudioRefEnter, onStudioRefLeave, refSoundEl,
-      studioRoles, studioRoleRef, studioTrimRef, studioRoleLabel, studioTrimClock, studioClipStats, studioTrimKeepStyle, studioTrimOffStyle, studioTrimGripStyle, studioTrimNote, studioClipLen, studioTrimPct, onStudioTrimDown, onStudioTrimMove, onStudioTrimUp,
-      pickStudioRole, swapStudioRoleRef, onStudioSwapFile,
-      setStudioTrim, openStudioRole, openStudioTrim, removeAllStudioRefs,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,
       stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
       setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
-      setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo, pickStudioRefs,
-      onStudioRefFiles, removeStudioRef, studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
+      setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
+       studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,
@@ -2681,6 +2362,5 @@ const IcNode = {
   },
   template: icNodeTemplate,
 };
-
   return IcNode;
 }
