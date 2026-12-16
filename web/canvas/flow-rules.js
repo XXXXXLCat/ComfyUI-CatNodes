@@ -1,3 +1,5 @@
+import { specOf as audioSpecOf } from "./studio-audio.js";
+
 /* Node semantic rules: input/mode tables + pure predicates. Extracted
    from infcanvas-flow.js (batch 1a). t() resolves NS.i18n lazily because
    i18n loads after this module (alphabetical flow < i18n). */
@@ -318,6 +320,9 @@ export function textFieldId(field) {
   return String(field?.nodeId || "") + ":" + String(field?.key || "");
 }
 export function textSlotCount(data) {
+  if (data?.studio && data.studioKind === "audio") {
+    return audioSpecOf(data.studioModel).boxes;
+  }
   const fields = textFieldsOf(data);
   if (fields.length) return fields.length;
   /* No field snapshot yet / legacy placeholder template: still one box. */

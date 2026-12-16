@@ -6,6 +6,12 @@
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
 import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun } from "./studio-image.js";
 import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph } from "./studio-video.js";
+import {
+  isStudioAudio,
+  planOf as planStudioAudio,
+  buildStudioAudioPrompt,
+  audioEnhanceGraph,
+} from "./studio-audio.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -790,8 +796,10 @@ NS.generate = {
     /* Studio node (data.studio): no workflow template is fetched or inspected;
        the API prompt is assembled in code from the node's model/ratio/size/
        count/seed/turbo/lora/refs fields (see studio-image.js). */
-    const studio = isStudioImage(data) || isStudioVideo(data);
+    const studioAudio = isStudioAudio(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioAudio;
     let template = null;
+    let audioPlan = null;
     if (!studio) {
       const templateName = data.workflow || kind;
       try { template = await backend.workflow(templateName); }
@@ -810,8 +818,24 @@ NS.generate = {
        (as buildPrompt does), or "wired but empty" is wrongly rejected. Studio
        mode has exactly one prompt box (the node's own prompt / wired text). */
     const effective = effectiveTextData(data, inputs, kind);
+    if (studioAudio) {
+      audioPlan = planStudioAudio(data, effective.prompt, effective.lyrics);
+      try { template = await backend.workflow(audioPlan.workflow); }
+      catch (error) {
+        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
+        return;
+      }
+      if (!template || template._requires_config) {
+        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
+        return;
+      }
+    }
     if (studio) {
-      if (!String(effective.prompt || "").trim()) {
+      /* YuE2 cover works from the wired audio clip alone: caption and lyrics
+         may both stay empty. Generate mode and every other audio model need
+         a caption. */
+      const optional = studioAudio && audioPlan?.cover;
+      if (!optional && !String(effective.prompt || "").trim()) {
         note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
         return;
       }
@@ -830,6 +854,31 @@ NS.generate = {
         prompt = studioResult.graph;
       } else if (isStudioImage(data)) {
         studioResult = buildStudioPrompt(data, effective.prompt, collectLoras(node));
+        prompt = studioResult.graph;
+      } else if (studioAudio) {
+        studioResult = await buildStudioAudioPrompt(data, effective.prompt, {
+          lyrics: effective.lyrics,
+          template,
+          ensureAudio: async (pick) => {
+            const subfolder = pick.subfolder || "";
+            const filename = pick.filename || pick.name;
+            const type = pick.type || "input";
+            if (type === "input") return (subfolder ? subfolder + "/" : "") + filename;
+            const res = await API().fetchApi("/infcanvas/media/import", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filename, subfolder, type }),
+            });
+            if (res?.ok) {
+              const payload = await res.json();
+              const next = payload?.asset;
+              if (next?.filename) {
+                return (next.subfolder ? next.subfolder + "/" : "") + next.filename;
+              }
+            }
+            throw new Error(tr("studio.soundUnreadable"));
+          },
+        });
         prompt = studioResult.graph;
       } else {
         prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node));
@@ -1029,10 +1078,10 @@ NS.translate = {
 /* Studio Enhance: rewrite the prompt with the shared MOSS text reader
    (TextGenerateV2, see enhanceGraph) through the native queue, returning the
    rewritten caption. Used by the Studio node's Enhance button. */
-async function enhancePrompt(prompt, seed = 0, video = null) {
-  const output = video
-    ? videoEnhanceGraph({ ...video, prompt, seed })
-    : enhanceGraph({ prompt, seed });
+async function enhancePrompt(prompt, seed = 0, target = null) {
+  const output = target?.audio
+    ? audioEnhanceGraph({ prompt, seconds: target.seconds, seed })
+    : (target ? videoEnhanceGraph({ ...target, prompt, seed }) : enhanceGraph({ prompt, seed }));
   const queued = await API().queuePrompt(0, { output, workflow: {} });
   const promptId = queued?.prompt_id;
   if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));

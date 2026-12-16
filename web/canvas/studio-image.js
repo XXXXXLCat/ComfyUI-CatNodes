@@ -314,7 +314,8 @@ export const shortName = (name) => String(name).replace(/\.safetensors$/i, "");
    adds `studioKind: "video"`. Old workflow-backed image generators keep
    their own panel. */
 export function isStudioImage(data) {
-  return !!data && data.studio === true && data.studioKind !== "video";
+  return !!data && data.studio === true
+    && data.studioKind !== "video" && data.studioKind !== "audio";
 }
 
 export function ratioOf(value) {

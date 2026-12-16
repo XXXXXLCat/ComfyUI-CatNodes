@@ -234,6 +234,9 @@ import { createFlowController } from "./flow-controller.js";
      old behaviour. */
   function workflowAcceptsText(data) {
     if (!data) return true;
+    /* Studio audio composer owns caption/lyrics boxes independent of any
+       workflow field snapshot. */
+    if (data.studio && data.studioKind === "audio") return true;
     const snap = data.fieldSnapshot;
     const list = Array.isArray(snap?.list) ? snap.list : null;
     if ((snap ? Boolean(snap.promptSlot) : Boolean(data.promptSlot)) || data.promptMap) return true;

@@ -3,7 +3,7 @@
    Extracted from infcanvas-core.js (batch 4). The Vue Flow handle and the host
    API are injected; this module owns no global canvas state. */
 import { ensureLoraMeta, combinedTriggers } from "./lora-meta.js";
-import { textFieldsOf, textFieldId } from "./flow-rules.js";
+import { textFieldsOf, textFieldId, textSlotCount } from "./flow-rules.js";
 
 export const SAFE_INT_MAX = 18446744073709552000;
 
@@ -21,17 +21,19 @@ export function effectiveTextData(data, inputs, kind) {
     .map((entry) => entry.text || entry.asset?.name || "").filter(Boolean);
   const fields = textFieldsOf(data);
   const audio = String(kind) === "audio";
+  const studioAudio = !!data && data.studio === true && data.studioKind === "audio";
+  const boxes = studioAudio ? textSlotCount(data) : fields.length;
   const eff = { ...data, apiValues: { ...(data.apiValues || {}) } };
   const typedAt = (i) => {
     if (i === 0) return data.prompt || "";
-    if (i === 1 && audio) return data.lyrics || "";
+    if (i === 1 && audio) return studioAudio ? (data.studioLyrics || "") : (data.lyrics || "");
     const key = fields[i] ? textFieldId(fields[i]) : "";
     const stored = key ? (data.apiValues || {})[key] : undefined;
     return stored === undefined || stored === null ? String(fields[i]?.default ?? "") : stored;
   };
   const valueAt = (i) => (i < wired.length ? wired[i] : typedAt(i));
   eff.prompt = valueAt(0);
-  if (audio && fields.length > 1) eff.lyrics = valueAt(1);
+  if (audio && boxes > 1) eff.lyrics = valueAt(1);
   fields.forEach((field, i) => { eff.apiValues[textFieldId(field)] = valueAt(i); });
   return eff;
 }

@@ -8,6 +8,7 @@ import {
   Vue as VueNS, VueFlow as FlowNS, Background,
 } from "./vendor/vueflow.bundle.mjs";
 import { IcIcon } from "./flow-icons.js";
+import { specOf as studioAudioSpecOf } from "./studio-audio.js";
 import {
   KIND_CN,
   AUDIO_INPUT_RULES,
@@ -559,10 +560,19 @@ const Root = {
         return t("prompt.audioNodesOnlyAcceptAudio");
       }
       if (srcKind === "text") return "";
+      const targetData = nodes.find((n) => n.id === targetId)?.data;
+      if (targetData?.studioKind === "audio") {
+        const spec = studioAudioSpecOf(targetData.studioModel);
+        if (!spec.audios) return t("studio.noSoundModel");
+      }
       const wired = state.edges.value.filter((e) => e.target === targetId
         && assetKindOf(nodes.find((n) => n.id === e.source)) === "audio");
       if (wired.some((e) => e.source === sourceId)) return "";
-      if (wired.length >= 1) return t("prompt.only1AudioClipAllowed");
+      if (wired.length >= 1) {
+        return targetData?.studioKind === "audio"
+          ? t("studio.soundFull", { model: studioAudioSpecOf(targetData.studioModel).name, max: 1 })
+          : t("prompt.only1AudioClipAllowed");
+      }
       return "";
     };
     /* Image generator gate: it has no video/audio input at all, only images
@@ -736,7 +746,7 @@ const Root = {
             if (modeReasonFor(target.data.videoMode || "cat.textToVideo", counts)) {
               NS.flow?.updateNodeData?.(target.id, { videoMode: "cat.refToVideo" });
             }
-          } else if (isAudioGenData(target.data) && srcKind === "audio") {
+          } else if (isAudioGenData(target.data) && srcKind === "audio" && !target.data.studio) {
             const audioMode = target.data.audioMode || AUDIO_MODES[0];
             if (!AUDIO_INPUT_RULES[audioMode]?.audio) {
               NS.flow?.updateNodeData?.(target.id, { audioMode: audioRefMode(audioMode) });
@@ -1006,7 +1016,7 @@ const Root = {
       }
       /* Audio generator: audio only lives in the two reference modes — switch
          there instead of dropping the wire the user just drew. */
-      if (isAudioGenData(targetNode?.data)) {
+      if (isAudioGenData(targetNode?.data) && !targetNode.data.studio) {
         const srcKind = assetKindOf(nodes.find((n) => n.id === params.source));
         if (srcKind === "audio") {
           const mode = targetNode.data.audioMode || AUDIO_MODES[0];

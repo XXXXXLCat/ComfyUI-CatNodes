@@ -307,7 +307,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <!-- AUDIO / TEXT generator: modes on top, prompt area(s), then the bottom
            bar — API selector on the LEFT, exposed API fields on the RIGHT. Both
            share this panel; only the mode row and the input areas differ. -->
-      <div v-else-if="isGenAudio || isGenText" class="icn__genpanel icn__gpa nodrag nopan"
+      <div v-else-if="(isGenAudio && !studioMode) || isGenText" class="icn__genpanel icn__gpa nodrag nopan"
            @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <div class="icn__gpv-modes">
           <button v-for="m in topModes" :key="m" class="icn__gpv-mode"
@@ -384,7 +384,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->
         <MediaSlots v-if="!studioMode" :slots="assetSlots" />
-        <label v-if="(promptTextFields.length && !studioMode) || (studioMode && boxWiredAt(0))" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
+        <label v-if="(promptTextFields.length && !studioMode) || (studioMode && boxWiredAt(0) && !studioAudio)" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
         <div v-if="!studioMode" class="icn__gpv-input">
           <!-- "@" picker + rich prompt box: identical to the video generator
                (same markup, same handlers, same chip hover card). -->
@@ -486,6 +486,24 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
               </button>
             </div>
+            <div v-if="studioHasSecondBox" class="icn__st-prompt">
+              <textarea class="icn__st-textarea" :class="{ 'is-resized': stLyricsH > 0 }" rows="2" spellcheck="false"
+                :value="studioLyricsValue" :disabled="studioLyricsWired"
+                :style="stLyricsH ? { height: stLyricsH + 'px' } : null"
+                :placeholder="studioLyricsWired ? studioLyricsValue : $t('prompt.writeLyricsLineLineUse')"
+                :aria-label="$t('field.lyrics')"
+                @input="setStudioLyrics($event.target.value)"
+                @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
+              <button class="icn__st-grip" type="button" data-grip="lyrics" v-tip="$t('studio.resizeTip')"
+                      :aria-label="$t('studio.resizeTip')"
+                      @pointerdown.stop.prevent="onStudioGripDown($event)"
+                      @pointermove.stop.prevent="onStudioGripMove($event)"
+                      @pointerup.stop="onStudioGripUp($event)"
+                      @pointercancel.stop="onStudioGripUp($event)"
+                      @dblclick.stop.prevent="resetStudioPromptH('lyrics')">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
+              </button>
+            </div>
           </div>
           <div class="icn__st-rowbox" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <button class="icn__st-rowarrow is-left" type="button" :hidden="stRowLeftHidden"
@@ -504,7 +522,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
-            <button class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+            <button v-if="!studioAudio" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
                     v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
                     @click.stop="openStPop('ratio', $event)">
@@ -524,7 +542,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
-            <button v-if="studioVideo" class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
+            <button v-if="studioVideo || studioAudio" class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
                     data-size="md" aria-haspopup="dialog" :aria-expanded="stPop === 'duration' ? 'true' : 'false'"
                     v-tip="$t('studio.seconds')" :aria-label="$t('studio.seconds')"
                     @click.stop="openStPop('duration', $event)">

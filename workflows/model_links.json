@@ -44,5 +44,7 @@
   "rife_v4.25_heavy.safetensors": "https://modelscope.cn/models/Comfy-Org/frame_interpolation/resolve/master/frame_interpolation/rife_v4.25_heavy.safetensors",
   "rife_v4.25_lite.safetensors": "https://modelscope.cn/models/Comfy-Org/frame_interpolation/resolve/master/frame_interpolation/rife_v4.25_lite.safetensors",
   "rife_v4.26.safetensors": "https://modelscope.cn/models/Comfy-Org/frame_interpolation/resolve/master/frame_interpolation/rife_v4.26.safetensors",
-  "rife_v4.26_heavy.safetensors": "https://modelscope.cn/models/Comfy-Org/frame_interpolation/resolve/master/frame_interpolation/rife_v4.26_heavy.safetensors"
+  "rife_v4.26_heavy.safetensors": "https://modelscope.cn/models/Comfy-Org/frame_interpolation/resolve/master/frame_interpolation/rife_v4.26_heavy.safetensors",
+  "ace_music_v1_flash_int8_convrot.safetensors": "https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/resolve/main/checkpoints/ace_music_v1_flash_int8_convrot.safetensors",
+  "stable_audio_3_small_sfx.safetensors": "https://modelscope.cn/models/Comfy-Org/stable-audio-3/resolve/master/checkpoints/stable_audio_3_small_sfx.safetensors"
 }

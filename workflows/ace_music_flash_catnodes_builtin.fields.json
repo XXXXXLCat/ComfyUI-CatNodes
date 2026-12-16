@@ -1,0 +1,42 @@
+{
+  "fields": [
+    {
+      "nodeId": "2",
+      "key": "value",
+      "type": "textarea",
+      "label": "field.caption",
+      "advanced": false
+    },
+    {
+      "nodeId": "3",
+      "key": "value",
+      "type": "textarea",
+      "label": "field.lyrics",
+      "advanced": false
+    },
+    {
+      "nodeId": "4",
+      "key": "value",
+      "type": "number",
+      "label": "field.maxDuration",
+      "advanced": false,
+      "min": 1,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "nodeId": "5",
+      "key": "seed",
+      "type": "random",
+      "label": "field.seed",
+      "advanced": false,
+      "min": 0,
+      "max": 9223372036854776000,
+      "step": 1,
+      "default": 42
+    }
+  ],
+  "category": "group.music",
+  "subCategory": "cat.textToMusic",
+  "is_default": false
+}
