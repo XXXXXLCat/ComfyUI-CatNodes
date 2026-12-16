@@ -471,7 +471,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <button class="icn__st-rowarrow is-left" type="button" :hidden="stRowLeftHidden"
                     v-tip="$t('studio.rowEarlier')" :aria-label="$t('studio.rowEarlier')"
                     @click.stop="scrollStRow(-240)">
-              <IcIcon name="chevron-left" :size="14" />
+              <IcIcon :local="true" name="chevron-left" :size="14" />
             </button>
             <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
             <button class="icn__st-btn" type="button" data-st-pop="model" role="button" :aria-haspopup="'listbox'"
@@ -481,7 +481,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span class="model-face">
                 <span class="model-logo" aria-hidden="true">{{ studioInfo.maker.slice(0, 1) }}</span>
                 <span class="model-name">{{ studioInfo.name }}</span>
-                <IcIcon name="chevron-down" :size="16" />
+                <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
             <button class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
@@ -500,7 +500,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('studio.size')" :aria-label="$t('studio.size')"
                     @click.stop="openStPop('size', $event)">
               <span class="model-face">
-                <IcIcon name="gem" :size="14" />
+                <IcIcon :local="true" name="gem" :size="14" />
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
@@ -508,13 +508,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
                       :disabled="studioCount <= 1" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
                       @click.stop="setStudioCount(studioCount - 1)">
-                <IcIcon name="minus" :size="14" />
+                <IcIcon :local="true" name="minus" :size="14" />
               </button>
               <span>{{ studioCount }}/{{ studioMaxCount }}</span>
               <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
                       :disabled="studioCount >= studioMaxCount" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
                       @click.stop="setStudioCount(studioCount + 1)">
-                <IcIcon name="plus" :size="14" />
+                <IcIcon :local="true" name="plus" :size="14" />
               </button>
             </div>
             <button v-else class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
@@ -522,7 +522,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('studio.seconds')" :aria-label="$t('studio.seconds')"
                     @click.stop="openStPop('duration', $event)">
               <span class="model-face">
-                <IcIcon name="clock" :size="14" />
+                <IcIcon :local="true" name="clock" :size="14" />
                 <span class="model-name">{{ studioSeconds }}s</span>
               </span>
             </button>
@@ -533,8 +533,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     @click.stop="openStPop('seed', $event)">
               <span class="model-face">
                 <span class="seed-mark" aria-hidden="true">
-                  <IcIcon v-if="studioSeedMode === 'random'" name="shuffle" :size="14" />
-                  <IcIcon v-else-if="studioSeedMode === 'fixed'" name="pencil-off" :size="14" />
+                  <IcIcon :local="true" v-if="studioSeedMode === 'random'" name="shuffle" :size="14" />
+                  <IcIcon :local="true" v-else-if="studioSeedMode === 'fixed'" name="pencil-off" :size="14" />
                   <template v-else-if="studioSeedMode === 'up'">+1</template>
                   <template v-else>−1</template>
                 </span>
@@ -546,18 +546,18 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     :data-variant="studioTurbo ? 'inverted' : null"
                     v-tip="$t('studio.turboTip')"
                     @click.stop="toggleStudioTurbo()">
-              <IcIcon name="bolt" :size="14" />
+              <IcIcon :local="true" name="bolt" :size="14" />
               <span>{{ $t('studio.turbo') }}</span>
             </button>
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
-              <span class="cs-spin"></span><IcIcon name="magic" :size="14" /><span>{{ $t('studio.enhance') }}</span>
+              <span class="cs-spin"></span><IcIcon :local="true" name="magic" :size="14" /><span>{{ $t('studio.enhance') }}</span>
             </button>
             </div>
             <button class="icn__st-rowarrow is-right" type="button" :hidden="stRowRightHidden"
                     v-tip="$t('studio.rowLater')" :aria-label="$t('studio.rowLater')"
                     @click.stop="scrollStRow(240)">
-              <IcIcon name="chevron-right" :size="14" />
+              <IcIcon :local="true" name="chevron-right" :size="14" />
             </button>
           </div>
           <div class="icn__st-run" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
@@ -603,12 +603,12 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     </span>
                     <span class="model-note">
                       <span v-for="f in studioModelFacts(m)" :key="f.icon + ':' + f.text" class="model-fact">
-                        <IcIcon :name="f.icon" :size="12" /><span>{{ f.text }}</span>
+                        <IcIcon :local="true" :name="f.icon" :size="12" /><span>{{ f.text }}</span>
                       </span>
                     </span>
                   </span>
                   <span class="model-maker">{{ m.maker }}</span>
-                  <span class="model-check"><IcIcon v-if="m.id === studioModel" name="check" :size="16" /></span>
+                  <span class="model-check"><IcIcon :local="true" v-if="m.id === studioModel" name="check" :size="16" /></span>
                 </button>
               </template>
               <p v-else class="model-none">{{ $t('studio.noModels') }}</p>
@@ -648,7 +648,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     :aria-selected="sz === studioSize ? 'true' : 'false'"
                     @click.stop="pickStudioSize(sz)">
               <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
-              <span class="model-check" style="margin-left:auto"><IcIcon v-if="sz === studioSize" name="check" :size="16" /></span>
+              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="check" :size="16" /></span>
             </button>
           </template>
           <template v-else-if="stPop === 'seed'">
@@ -662,13 +662,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                       :aria-selected="m.value === studioSeedMode ? 'true' : 'false'"
                       @click.stop="pickStudioSeedMode(m.value)">
                 <span class="seed-mark" aria-hidden="true">
-                  <IcIcon v-if="m.value === 'random'" name="shuffle" :size="14" />
-                  <IcIcon v-else-if="m.value === 'fixed'" name="pencil-off" :size="14" />
+                  <IcIcon :local="true" v-if="m.value === 'random'" name="shuffle" :size="14" />
+                  <IcIcon :local="true" v-else-if="m.value === 'fixed'" name="pencil-off" :size="14" />
                   <template v-else-if="m.value === 'up'">+1</template>
                   <template v-else>−1</template>
                 </span>
                 <span class="ratio-value">{{ studioSeedModeLabel(m.value) }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
               </button>
             </div>
           </template>

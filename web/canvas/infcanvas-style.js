@@ -1774,26 +1774,26 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-grip:hover { opacity:1; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 8%, transparent); }\r
 .icn__gpv--studio .icn__st-grip > svg { display:block; }\r
 .icn__gpv--studio .icn__st-rowbox { grid-area:row; position:relative; min-width:0; }\r
-.icn__gpv--studio .icn__st-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0;\r
-  overflow:visible; }\r
+.icn__gpv--studio .icn__st-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; min-width:0;\r
+  overflow-x:auto; scrollbar-width:none; }\r
 .icn__gpv--studio .icn__st-row > * { flex:none; }\r
 .icn__gpv--studio .icn__st-rowarrow { display:none !important; position:absolute; top:50%; z-index:2; transform:translateY(-50%);\r
-  display:grid; place-items:center; box-sizing:border-box; width:24px; height:24px; padding:0;\r
+  display:grid; place-items:center; box-sizing:border-box; width:20px; height:20px; padding:0;\r
   border:0; border-radius:6px; background:#262626; color:var(--ic-text, #f0f0f0);\r
   box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45); cursor:pointer; }\r
 .icn__gpv--studio .icn__st-rowarrow[hidden] { display:none !important; }\r
 .icn__gpv--studio .icn__st-rowarrow.is-left { left:0; }\r
 .icn__gpv--studio .icn__st-rowarrow.is-right { right:0; }\r
 .icn__gpv--studio .icn__st-rowarrow:hover { background:#2d2d2d; }\r
-.icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px;\r
-  box-sizing:border-box; height:32px; padding:0 8px; border:0; border-radius:8px;\r
+.icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
+  box-sizing:border-box; height:32px; padding:8px; border:0; border-radius:8px;\r
   background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
   font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
   transition:background-color .15s ease; }\r
 .icn__gpv--studio .icn__st-btn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
 .icn__gpv--studio .icn__st-btn:disabled { opacity:.5; pointer-events:none; cursor:not-allowed; }\r
 .icn__gpv--studio .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
-.icn__gpv--studio .icn__st-btn[data-size="icon-sm"] { width:24px; height:24px; padding:0; border-radius:6px; }\r
+.icn__gpv--studio .icn__st-btn[data-size="icon-sm"] { width:20px; height:20px; padding:0; border-radius:6px; }\r
 .icn__gpv--studio .icn__st-btn[data-variant="textonly"] { background:transparent; }\r
 .icn__gpv--studio .icn__st-btn[data-variant="textonly"]:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
 .icn__gpv--studio .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a); }\r
@@ -1801,7 +1801,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-btn > svg,\r
 .icn__gpv--studio .icn__st-btn > i { flex:none; }\r
 .icn__gpv--studio .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
-.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:8px; }\r
+.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:6px; }\r
 .icn__gpv--studio .model-face > :first-child { margin-left:0; }\r
 .icn__gpv--studio .model-face > svg,\r
 .icn__gpv--studio .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
@@ -1814,7 +1814,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .ratio-shape > svg { display:block; }\r
 .icn__gpv--studio .stepper { display:flex; align-items:center; gap:2px; box-sizing:border-box; height:32px;\r
   padding:0 2px; border-radius:8px; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); }\r
-.icn__gpv--studio .stepper span { min-width:26px; text-align:center; font-size:13px; font-weight:500;\r
+.icn__gpv--studio .stepper span { min-width:30px; text-align:center; font-size:14px; font-weight:400;\r
   font-variant-numeric:tabular-nums; }\r
 .icn__gpv--studio .seed-mark { flex:none; display:grid; place-items:center; min-width:16px; height:16px;\r
   font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }\r
