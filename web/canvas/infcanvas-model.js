@@ -27,7 +27,7 @@ const SPECS = [
      MODEL modifier — never carries media, never produces an output file. Its
      loras ride along in data.loras and are injected into the workflow by
      buildPrompt() at run time (LoraLoaderModelOnly chain on the MODEL input). */
-  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 270] },
+  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
   /* Cleanup pills: pass-through nodes rendered as a 30px bar. Wire them
      between two nodes; when generation flows through, they reclaim resources
      before the job is submitted. `cleanupMode` (== kind) selects the job. */
@@ -168,8 +168,6 @@ function nodeFromSpec(spec, position, asset = null) {
       studioSeed: "",
       studioSeedMode: "random",
       studioTurbo: null,
-      studioLoras: [],
-      studioLoraPicks: {},
       studioRefs: [],
     });
   }
@@ -313,8 +311,6 @@ function normalizeNodeData(data) {
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
           ? data.studioSeedMode : "random",
         studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
-        studioLoraPicks: data.studioLoraPicks && typeof data.studioLoraPicks === "object"
-          ? data.studioLoraPicks : {},
         studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
       });
     }

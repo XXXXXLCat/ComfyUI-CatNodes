@@ -1010,11 +1010,10 @@ export function planOf(data, promptText) {
   const count = clampCount(spec, data.studioCount);
   const seed = data.studioSeed == null ? "" : String(data.studioSeed).replace(/\D/g, "").slice(0, 10);
   const seeds = seedsOf(spec.id, seed, count);
-  const picks = data.studioLoraPicks?.[spec.id] ?? data.studioLoras ?? [];
-  const loras = lorasRun(spec.id, fast, picks).map(({ name, strength }) => ({
-    name,
-    strength: Number.isFinite(Number(strength)) ? Number(strength) : 1,
-  }));
+  /* LoRAs are managed exclusively by canvas LoRA stack nodes wired into this
+     generator (see buildStudioPrompt's externalLoras); the studio node itself
+     keeps no private LoRA stack. Model built-ins are added by buildGraph. */
+  const loras = [];
   return {
     model: spec.id,
     engine: spec.id,
@@ -1036,19 +1035,17 @@ export function planOf(data, promptText) {
 
 /**
  * Run-loop entry: resolve node data + wired prompt into the API prompt.
- * `externalLoras` are the LoRAs wired in from canvas lora-stack nodes; they
- * are injected after the node's own LoRA stack.
+ * `externalLoras` are the only user LoRAs: entries wired in from canvas
+ * lora-stack nodes (collectLoras) are injected here; model built-ins are
+ * added inside buildGraph via includedLoras.
  */
 export function buildStudioPrompt(data, promptText, externalLoras = []) {
   const plan = planOf(data, promptText);
   const spec = specOf(plan.model);
-  const own = plan.loras || [];
-  const extra = (externalLoras || []).filter(Boolean).map(({ name, strength }) => ({
+  const loras = (externalLoras || []).filter(Boolean).map(({ name, strength }) => ({
     name,
     strength: Number.isFinite(Number(strength)) ? Number(strength) : 1,
   }));
-  const included = includedLoras(plan.model, plan.turbo, plan.refs.length > 0);
-  const loras = [...own, ...extra.filter(({ name }) => !included.includes(name) && !own.some((x) => x.name === name))];
   const graph = buildGraph({
     model: plan.model,
     turbo: plan.turbo,

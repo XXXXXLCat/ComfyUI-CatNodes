@@ -41,10 +41,6 @@ import {
   SEED_MODE_KEYS as STUDIO_SEED_MODE_KEYS,
   SEED_MODES as STUDIO_SEED_MODES,
   MAX_COUNT as STUDIO_MAX_COUNT,
-  LORA_MOST as STUDIO_LORA_MOST,
-  LORA_MIN as STUDIO_LORA_MIN,
-  LORA_MAX as STUDIO_LORA_MAX,
-  LORA_STEP as STUDIO_LORA_STEP,
   isStudioImage,
   modelOf as studioModelOf,
   specOf as studioSpecOf,
@@ -53,12 +49,6 @@ import {
   refSize as studioRefSize,
   sizesFor as studioSizesFor,
   sizeNow as studioSizeNow,
-  takesLoras as studioAllowsLoras,
-  includedLoras as studioIncludedLoras,
-  loraFits as studioLoraFits,
-  stepStrength as studioStepStrength,
-  strengthOf as studioStrengthOf,
-  shortName as studioShortName,
   refLimit as studioRefLimit,
   withRef as studioWithRef,
 } from "./studio-image.js";
@@ -237,8 +227,7 @@ const IcNode = {
 
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
-       The LoRA stack is content-driven — height follows the enabled row
-       count (see flow-lora-stack.js:loraFitHeight).    /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
+       /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
        by core.js/genProgress. Its natural aspect drives the running node height;
        measured on img load, cleared implicitly when genPreviewUrl resets. */
     const genPreviewH = ref(0);
@@ -257,12 +246,10 @@ const IcNode = {
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
           : Math.max(GEN_RUN_BODY_H, size.value[1] - HEAD_H);
       }
-      return isLora
-        ? Math.max(80, size.value[1] - HEAD_H, loraFitHeight(loras.value.length) - HEAD_H)
-        : Math.max(80, size.value[1] - HEAD_H);
+      return Math.max(80, size.value[1] - HEAD_H);
     });
     const rootStyle = computed(() => ({
-      width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
+      width: Math.max(isPill ? 160 : 0, size.value[0]) + "px",
       height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
     }));
     /* Ports sit on the body, not on the card: keep them centred on the content
@@ -297,13 +284,9 @@ const IcNode = {
       /* Asset media, generated media and text nodes all use the frameless
          320px-minimum card; only the legacy unknown kinds keep 160. */
       const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
-      /* LoRA stacks share the 320px media floor and a content-derived height
-         floor (never smaller than fitHeight for the current row count), so a
-         manual resize can't shrink them back over their own rows. */
+      /* LoRA stacks share the 320px media floor like every frameless card. */
       const MINW = isPill ? 160 : (isMediaLike || isLora) ? ASSET_MIN_W : 160;
-      const MINH = isPill ? 30 : isLora
-        ? loraFitHeight(loras.value.length)
-        : HEAD_H + 80;
+      const MINH = isPill ? 30 : HEAD_H + 80;
       resizing.value = corner;
       const move = (ev) => {
         const dx = (ev.clientX - startX) / zoom;
@@ -377,16 +360,13 @@ const IcNode = {
       if (data.text !== value) patch({ text: value }, { silent: true });
     }, { immediate: true });
     /* ---- LoRA stack (see flow-lora-stack.js) ----
-       Model list + searched name combobox + content-driven height are now a
-       composable. These bindings are re-exported unchanged; geometry below
-       (bodyH / rootStyle / resize) keeps using loraFitHeight / LORA_MIN_W. */
+       The node card stays a plain card; its body borrows the Studio
+       bottom-sheet CSS for the stack editor (rows / search / trigger words). */
     const {
-      loras, loraOptions, loadLoraOptions, addLora, removeLora, setLoraName,
-      setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      loraSelIndex, loraQuery, loraSelStyle, loraSearchEl, loraSelName,
-      filteredLoraOptions, closeLoraSel, setLoraSearchEl, toggleLoraSel, pickLoraSel,
-      loraFitHeight, LORA_MIN_W, enabledTriggers, setTriggerEl,
-    } = useLoraStack({ data, patch, NS, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal });
+      loras, shortLora, loraQuery, loraFree, loraChoices, loraNote, loraLoading,
+      readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
+      enabledTriggers,
+    } = useLoraStack({ data, patch, NS, t, isLora });
     /* Typing in the prompt box (rich editor or plain textarea) marks the
        value as the user's own, so a later API-default fetch never overwrites
        it. Other fields keep the plain write. */
@@ -474,15 +454,6 @@ const IcNode = {
       if (!studioSpec.value.turbo) return false;
       return data.studioTurbo == null ? !!studioSpec.value.turbo : !!data.studioTurbo;
     });
-    const studioLoraPicks = computed(() => (data.studioLoraPicks && typeof data.studioLoraPicks === "object"
-      ? data.studioLoraPicks : {}));
-    const studioLoras = computed(() => {
-      const list = studioLoraPicks.value[studioModel.value];
-      return Array.isArray(list) ? list : [];
-    });
-    const studioIncluded = computed(() => studioIncludedLoras(studioModel.value, studioTurbo.value, studioHasRefs.value));
-    const studioLorasRun = computed(() => studioLoras.value.filter(({ name }) => !studioIncluded.value.includes(name)));
-    const studioTakesLoras = computed(() => studioAllowsLoras(studioInfo.value));
     const studioDims = computed(() => {
       const first = studioRefs.value[0];
       if (studioHasRefs.value && first?.w && first?.h) {
@@ -506,13 +477,6 @@ const IcNode = {
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
     const stPromptH = ref(0);
-    const stLoras = ref([]);
-    const stLoraAll = ref(false);
-    const stLoraQuery = ref("");
-    const stLoraLoading = ref(false);
-    const stLoraListed = ref(false);
-    const stLoraStatus = ref("");
-    let stLoraTurn = 0;
     const stStatus = ref("");
     const stStatusBad = ref(false);
     const stUndo = ref(null);
@@ -556,7 +520,6 @@ const IcNode = {
     const stPopSize = (id) => {
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
       if (id === "seed") return 230;
-      if (id === "lora") return Math.min(340, Math.max(240, window.innerWidth - 16));
       if (id === "ratio") return 16 + 2 * 92;
       return 180;
     };
@@ -571,15 +534,7 @@ const IcNode = {
         const rect = el.getBoundingClientRect();
         const width = stPopSize(id);
         const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
-        if (id === "lora") {
-          stPopStyle.value = {
-            left: left + "px",
-            top: "auto",
-            bottom: Math.max(8, window.innerHeight - at.top + 6) + "px",
-            width: width + "px",
-            maxHeight: Math.max(120, at.top - 14) + "px",
-          };
-        } else if (id === "ratio" || id === "size") {
+        if (id === "ratio" || id === "size") {
           stPopStyle.value = {
             left: left + "px",
             top: Math.max(8, at.top - rect.height - 6) + "px",
@@ -595,7 +550,7 @@ const IcNode = {
         }
         /* Focus only after the card is visible: a visibility:hidden element
            refuses focus, so the previous open-time focus call was a no-op. */
-        if (id === "model" || id === "lora") nextTick(() => stSearchEl.value?.focus?.());
+        if (id === "model") nextTick(() => stSearchEl.value?.focus?.());
       });
     };
     const openStPop = (id, event) => {
@@ -611,10 +566,6 @@ const IcNode = {
       };
       if (id === "model") {
         stModelQuery.value = "";
-      }
-      if (id === "lora") {
-        stLoraQuery.value = "";
-        readStudioLoras();
       }
       placeStPop(id, at);
     };
@@ -699,7 +650,7 @@ const IcNode = {
       try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
     });
     watch(
-      [studioModel, studioTakesLoras, () => studioSpec.value.turbo, () => studioSizes.value.length,
+      [studioModel, () => studioSpec.value.turbo, () => studioSizes.value.length,
         () => studioRefMax.value, () => studioInfo.value.writer],
       () => { syncStRowArrows(); },
     );
@@ -795,97 +746,7 @@ const IcNode = {
       patch({ studioRefs: studioRefs.value.filter((r) => r.id !== id) });
     };
 
-    /* ---- LoRAs popover (native loraPop): stack + search + list + show all. */
-    const stLoraIncludedText = computed(() => {
-      const names = studioIncluded.value;
-      return names.length ? t("studio.loraIncluded", { names: names.map(studioShortName).join(", ") }) : "";
-    });
-    const stLoraShown = computed(() => (stLoraAll.value
-      ? stLoras.value : stLoras.value.filter((name) => studioLoraFits(name, studioInfo.value))));
-    const stLoraFree = computed(() => {
-      const used = studioLoras.value.map((x) => x.name);
-      return stLoraShown.value.filter((name) => !used.includes(name) && !studioIncluded.value.includes(name));
-    });
-    const stLoraChoices = computed(() => {
-      const q = stLoraQuery.value.trim().toLowerCase();
-      return stLoraFree.value.filter((name) => !q || name.toLowerCase().includes(q));
-    });
-    const stLoraFull = computed(() => studioLorasRun.value.length >= STUDIO_LORA_MOST);
-    const stLoraNote = computed(() => {
-      if (stLoraLoading.value) return "";
-      if (stLoraStatus.value) return stLoraStatus.value;
-      if (!stLoraListed.value) return "";
-      // Native order: empty list → localNone; full → loraFull; everything
-      // already picked → loraAllUsed (only when something is shown); show-all
-      // → loraPick; otherwise model-matched note or none-for-model.
-      if (!stLoras.value.length) return t("studio.loraLocalNone");
-      if (stLoraFull.value) return t("studio.loraFull", { count: STUDIO_LORA_MOST });
-      if (stLoraShown.value.length && !stLoraFree.value.length) return t("studio.loraAllUsed");
-      if (stLoraAll.value) return t("studio.loraPick");
-      return stLoraShown.value.length
-        ? t("studio.loraForModel", { model: studioInfo.value.name })
-        : t("studio.loraNoneForModel", { model: studioInfo.value.name });
-    });
-    const readStudioLoras = async () => {
-      const turn = ++stLoraTurn;
-      stLoraListed.value = false;
-      stLoras.value = [];
-      stLoraLoading.value = true;
-      stLoraStatus.value = "";
-      try {
-        const names = await NS.api?.studioLoraNames?.(true);
-        if (turn !== stLoraTurn) return;
-        stLoras.value = Array.isArray(names) ? names.slice() : [];
-        stLoraListed.value = true;
-      } catch (error) {
-        if (turn !== stLoraTurn) return;
-        stLoraStatus.value = t("studio.loraListFailed");
-      } finally {
-        if (turn === stLoraTurn) stLoraLoading.value = false;
-      }
-    };
-    const setStudioLoras = (list) => {
-      const picks = { ...studioLoraPicks.value, [studioModel.value]: list };
-      patch({ studioLoraPicks: picks, studioLoras: list });
-    };
-    const addStudioLora = (name) => {
-      if (studioLorasRun.value.length >= STUDIO_LORA_MOST) return;
-      setStudioLoras(studioLoras.value.concat([{ name, strength: 1 }]));
-      stLoraQuery.value = "";
-      nextTick(() => {
-        stPopEl.value?.querySelector?.(".lora-stack li input")?.focus?.();
-      });
-    };
-    const removeStudioLora = (index) => {
-      const list = studioLoras.value.slice();
-      list.splice(index, 1);
-      setStudioLoras(list);
-    };
-    const setStudioLoraStrength = (index, text) => {
-      const list = studioLoras.value.slice();
-      const entry = list[index];
-      if (!entry) return;
-      const raw = String(text ?? "");
-      const n = studioStrengthOf(raw);
-      list[index] = {
-        ...entry,
-        text: raw,
-        strength: Number.isFinite(n)
-          ? Math.min(STUDIO_LORA_MAX, Math.max(STUDIO_LORA_MIN, n)) : entry.strength,
-      };
-      setStudioLoras(list);
-    };
-    const nudgeStudioLora = (index, by) => {
-      const list = studioLoras.value.slice();
-      const entry = list[index];
-      if (!entry) return;
-      const next = { ...entry, strength: studioStepStrength(Number(entry.strength), by) };
-      delete next.text;
-      list[index] = next;
-      setStudioLoras(list);
-    };
-
-    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
+    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
     const studioRunning = computed(() => data.status === "running");
     const studioRunStatus = computed(() => {
       if (stStatus.value) return stStatus.value;
@@ -1979,9 +1840,6 @@ const IcNode = {
          click handler (which toggles), hence the badge exemption. */
       if (modeOpen.value && !event.target?.closest?.(".icn__gpa-modes")
         && !event.target?.closest?.("[data-vc-badge]")) closeModes();
-      /* LoRA name listbox: trigger + floating menu share [data-lora-sel];
-         a press anywhere else closes it. */
-      if (loraSelIndex.value != null && !event.target?.closest?.("[data-lora-sel]")) closeLoraSel();
       if (!selOpen.value) return;
       if (event.target?.closest?.(".icn__selwrap")) return;
       /* The list lives inside the card now, but a press on its search row
@@ -1991,7 +1849,7 @@ const IcNode = {
       selOpen.value = null;
     };
     const onSelKey = (event) => {
-      if (!selOpen.value && !setOpen.value && !modeOpen.value && loraSelIndex.value == null && !tagOpen.value) return;
+      if (!selOpen.value && !setOpen.value && !modeOpen.value && !tagOpen.value) return;
       if (event.key !== "Escape" && event.key !== "Esc") return;
       /* Swallow it: Vue Flow uses Escape for its own selection handling, which
          would deselect the node and hide the panel just because a list closed. */
@@ -2000,7 +1858,6 @@ const IcNode = {
       tagOpen.value = false;
       selOpen.value = null;
       setOpen.value = false;
-      closeLoraSel();
       closeModes();
     };
     onMounted(() => {
@@ -2401,28 +2258,24 @@ const IcNode = {
 
     return {
       data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
-      loras, loraOptions, loadLoraOptions, addLora, removeLora, setLoraName,
-      setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      loraSelIndex, loraQuery, loraSelStyle, loraSelName, filteredLoraOptions,
-      closeLoraSel, toggleLoraSel, pickLoraSel, setLoraSearchEl,
-      enabledTriggers, setTriggerEl,
+      loras, shortLora, loraQuery, loraFree, loraChoices, loraNote, loraLoading,
+      readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
+      enabledTriggers,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
       studioRefs, studioHasRefs, studioRefMax, studioSizes, studioSize, studioSizeWord, studioRatio,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
-      studioLoraPicks, studioLoras, studioIncluded, studioLorasRun, studioTakesLoras, studioDims,
+      studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
-      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput, stLoras, stLoraAll,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
-      stLoraQuery, stLoraLoading, stLoraListed, stLoraStatus, stStatus, stStatusBad, stUndo,
+      stStatus, stStatusBad, stUndo,
       stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
       setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
       setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo, pickStudioRefs,
-      onStudioRefFiles, removeStudioRef, stLoraIncludedText, stLoraShown, stLoraFree, stLoraChoices,
-      stLoraFull, stLoraNote, readStudioLoras, addStudioLora, removeStudioLora, setStudioLoraStrength,
-      nudgeStudioLora, studioShortName, studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
+      onStudioRefFiles, removeStudioRef, studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,

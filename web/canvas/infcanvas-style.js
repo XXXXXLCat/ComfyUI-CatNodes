@@ -1307,6 +1307,66 @@ var infcanvas_vueflow_default = `\r
   font-size:var(--ic-ctrl-fs, 12px); cursor:pointer; }\r
 .icn__lora-add:hover { border-color:var(--ic-text, #ffffff); color:var(--ic-text, #ffffff); }\r
 \r
+/* ---- LoRA stack node: styled after the Studio bottom-sheet CSS ----\r
+   The stack stays a normal node card; its body borrows the bottom-menu\r
+   surface (gradient, dark palette, 32px controls, ds-input rows) instead of\r
+   the old tiny ComfyUI widgets. */\r
+.icn__lora { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
+  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
+  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
+  position:absolute; inset:0; box-sizing:border-box; display:flex; flex-direction:column;\r
+  padding:10px; overflow:hidden; color:var(--ic-text);\r
+  background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface); }\r
+.icn__lora .icn__lp-main { flex:1 1 auto; display:flex; flex-direction:column; gap:6px; min-height:0; min-width:0; }\r
+.icn__lora .icn__lp-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }\r
+.icn__lora .icn__lp-title { color:var(--muted-foreground); font-size:12px; }\r
+.icn__lora .icn__lp-sub { flex:none; padding:0 2px; color:var(--muted-foreground); font-size:12px; }\r
+.icn__lora .icn__lp-ibtn { flex:none; display:inline-grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:6px;\r
+  background:transparent; color:inherit; cursor:pointer; }\r
+.icn__lora .icn__lp-ibtn:hover { background:color-mix(in srgb, var(--ic-text) 10%, transparent); }\r
+.icn__lora .lora-stack { flex:none; display:grid; gap:4px; margin:0; padding:0; list-style:none; max-height:112px; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__lora .lora-stack li { display:grid; grid-template-columns:28px minmax(0, 1fr) 112px 24px; align-items:center; gap:6px;\r
+  padding:2px 4px; border-radius:8px; }\r
+.icn__lora .lora-stack li.is-off .lora-name { color:var(--muted-foreground); }\r
+.icn__lora .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--ic-text); }\r
+.icn__lora .icn__lp-switch { position:relative; flex:none; width:26px; height:16px; padding:0; border:0; border-radius:999px;\r
+  background:color-mix(in srgb, var(--ic-text) 16%, transparent); cursor:pointer; transition:background-color .15s ease; }\r
+.icn__lora .icn__lp-switch[aria-checked="true"] { background:var(--foreground); }\r
+.icn__lora .icn__lp-knob { position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%;\r
+  background:var(--surface); transition:transform .15s ease; }\r
+.icn__lora .icn__lp-switch[aria-checked="true"] .icn__lp-knob { transform:translateX(10px); }\r
+.icn__lora .lora-strength { display:flex; align-items:center; gap:2px; min-width:0; }\r
+.icn__lora .ds-input { display:block; flex:none; box-sizing:border-box; width:100%; min-width:0; height:32px;\r
+  padding:0 12px; border:0; border-radius:8px; outline:none;\r
+  background:color-mix(in srgb, var(--ic-text) 6%, transparent); color:inherit; font:inherit; font-size:14px; }\r
+.icn__lora .ds-input::placeholder { color:var(--muted-foreground); }\r
+.icn__lora .ds-input:focus-visible { box-shadow:0 0 0 1px var(--ring); }\r
+.icn__lora .lora-strength .ds-input { flex:1 1 0; width:0; min-width:0; height:28px; padding:0 6px;\r
+  text-align:center; font-variant-numeric:tabular-nums; }\r
+.icn__lora .lora-list { flex:1 1 auto; min-height:48px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__lora .lora-list:empty { display:none; }\r
+.icn__lora .lora-list .model-item { flex:none; display:flex; align-items:center; gap:10px; width:100%; min-height:34px; height:34px;\r
+  padding:0 10px; border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
+.icn__lora .lora-list .model-item:hover { background:color-mix(in srgb, var(--ic-text) 6%, transparent); }\r
+.icn__lora .lora-list .lora-name { flex:1; min-width:0; font-size:14px; }\r
+.icn__lora .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; margin-left:auto; }\r
+.icn__lora .lora-note { flex:none; margin:2px 4px; color:var(--muted-foreground); font-size:12px; overflow-wrap:anywhere; }\r
+.icn__lora .lora-note:empty { display:none; }\r
+.icn__lora .icn__lp-triggers { flex:none; max-height:64px; overflow-y:auto; padding:6px 8px; border-radius:8px;\r
+  background:color-mix(in srgb, var(--ic-text) 6%, transparent);\r
+  color:var(--ic-text); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }\r
+.icn__lora .lora-wait { flex:none; display:grid; gap:6px; margin:2px 0; }\r
+.icn__lora .lora-wait-head { display:flex; align-items:center; gap:8px; padding:4px; font-weight:500; }\r
+.icn__lora .lora-wait-head .cs-spin { flex:none; box-sizing:border-box; width:16px; height:16px;\r
+  border:2px solid color-mix(in srgb, var(--ic-text) 20%, transparent); border-top-color:currentColor;\r
+  border-radius:50%; animation:icnStSpin .8s linear infinite; }\r
+.icn__lora .lora-wait i { display:block; height:32px; border-radius:8px;\r
+  background:linear-gradient(110deg, color-mix(in srgb, var(--ic-text) 6%, transparent) 30%, color-mix(in srgb, var(--ic-text) 12%, transparent) 50%, color-mix(in srgb, var(--ic-text) 6%, transparent) 70%) 0 0 / 200% 100%;\r
+  animation:icnStShine 1.6s linear infinite; }\r
+.icn__lora .lora-wait i:nth-child(3) { opacity:.7; }\r
+.icn__lora .lora-wait i:nth-child(4) { opacity:.4; }\r
+@media (prefers-reduced-motion: reduce) { .icn__lora .lora-wait i { animation:none; } }\r
+\r
 /* ---- generate-node parameter PANEL: the body above is an asset-identical\r
    media card; this whole block appears BELOW it only when the node is selected.\r
    Three zones mirroring the reference: mode tabs / prompt input / bottom bar\r
