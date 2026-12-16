@@ -544,8 +544,8 @@ const IcNode = {
     const studioModelFacts = (m) => {
       const facts = [];
       const top = m.sizes[m.sizes.length - 1];
-      if (top) facts.push({ icon: "gem", text: top.toUpperCase() });
-      if (m.refs) facts.push({ icon: "image", text: String(m.refs) });
+      if (top) facts.push({ icon: "st-gem", text: top.toUpperCase() });
+      if (m.refs) facts.push({ icon: "st-image", text: String(m.refs) });
       return facts;
     };
     const studioRatioWord = (value) => (value === "auto" ? t("studio.ratioAuto") : String(value));

@@ -1857,7 +1857,7 @@ var infcanvas_vueflow_default = `\r
   margin:0; padding:6px; border:1px solid var(--border); border-radius:12px;\r
   background:var(--card);\r
   box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r
-  color:var(--ic-text); font-family:inherit; font-size:14px;\r
+  color:var(--ic-text); font-family:inherit; font-size:14px; line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r

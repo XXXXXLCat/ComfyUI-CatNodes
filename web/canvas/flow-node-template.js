@@ -608,7 +608,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     </span>
                   </span>
                   <span class="model-maker">{{ m.maker }}</span>
-                  <span class="model-check"><IcIcon :local="true" v-if="m.id === studioModel" name="check" :size="16" /></span>
+                  <span class="model-check"><IcIcon :local="true" v-if="m.id === studioModel" name="st-check" :size="16" /></span>
                 </button>
               </template>
               <p v-else class="model-none">{{ $t('studio.noModels') }}</p>
@@ -648,7 +648,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     :aria-selected="sz === studioSize ? 'true' : 'false'"
                     @click.stop="pickStudioSize(sz)">
               <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
-              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="check" :size="16" /></span>
+              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="st-check" :size="16" /></span>
             </button>
           </template>
           <template v-else-if="stPop === 'seed'">
@@ -668,7 +668,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <template v-else>−1</template>
                 </span>
                 <span class="ratio-value">{{ studioSeedModeLabel(m.value) }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m.value === studioSeedMode" name="st-check" :size="16" /></span>
               </button>
             </div>
           </template>
