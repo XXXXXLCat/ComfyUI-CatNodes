@@ -741,6 +741,14 @@ const IcNode = {
     });
     const studioModelFacts = (m) => {
       const facts = [];
+      /* Text models list accepted reference kinds only: no max-length or
+         per-kind count numbers in the model menu. */
+      if (m.kind === "text") {
+        if (m.refs) facts.push({ icon: "st-image", text: "" });
+        if (m.videoRefs) facts.push({ icon: "film", text: "" });
+        if (m.audioRefs) facts.push({ icon: "wave", text: "" });
+        return facts;
+      }
       if (m.kind === "audio") {
         const max = Number(m.seconds?.[1]) || 0;
         if (max > 0) facts.push({ icon: "clock", text: `${max}s` });

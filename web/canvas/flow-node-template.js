@@ -673,7 +673,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     </span>
                     <span class="model-note">
                       <span v-for="f in studioModelFacts(m)" :key="f.icon + ':' + f.text" class="model-fact">
-                        <IcIcon :local="true" :name="f.icon" :size="12" /><span>{{ f.text }}</span>
+                        <IcIcon :local="true" :name="f.icon" :size="12" /><span v-if="f.text">{{ f.text }}</span>
                       </span>
                     </span>
                   </span>
