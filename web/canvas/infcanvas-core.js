@@ -1,6 +1,6 @@
 import { createBackend } from "./infcanvas-backend.js";
-import { isStudioImage, withRef } from "./studio-image.js";
-import { isStudioVideo, withVideoRef } from "./studio-video.js";
+import { isStudioImage } from "./studio-image.js";
+import { isStudioVideo } from "./studio-video.js";
 import { createPromptCompiler, SAFE_INT_MAX } from "./infcanvas-prompt-compiler.js";
 import { createDndClipboard } from "./infcanvas-dnd-clipboard.js";
 import { createModel } from "./infcanvas-model.js";
@@ -406,83 +406,17 @@ import { createKeys } from "./infcanvas-keys.js";
     const data = node?.data;
     if (!data) return;
     if (!files?.length) return;
-    /* Studio reference area (official Image and Video Studio port): the
-       mounted node view owns addFiles() for images, video clips and audio
-       alike (multi-file drops included), so route the drop there first. */
+    /* Studio nodes take references from wired media only: local upload and
+       drops were removed so every reference owns a visible edge. */
     if (isStudioVideo(data) || isStudioImage(data)) {
-      const add = NS.flow?.studioAddFiles?.[node.id];
-      if (typeof add === "function") {
-        await add(files.slice());
-        return;
-      }
+      toast("warning", tr("core.cannotDropAsset"), tr("studio.wireOnly"));
+      return;
     }
     const file = files[0];
     if (!file) return;
     if (files.length > 1) toast("info", tr("core.onlyFirstFileAccepted"), file.name);
     const kind = kindOfFile(file);
     if (!kind) { toast("warning", tr("panel.unsupportedFileType"), file.name); return; }
-    /* Studio video: a dropped picture becomes a reference / frame, same
-       contract as the image Studio but with the native video ref limit. */
-    if (isStudioVideo(data)) {
-      if (kind !== "image") {
-        toast("warning", tr("core.fileTypeMismatch"), tr("studio.imageOnly"));
-        return;
-      }
-      try {
-        const asset = await backend.upload(file);
-        let dims = [0, 0];
-        try {
-          const bmp = await createImageBitmap(file);
-          dims = [bmp.width, bmp.height];
-          bmp.close?.();
-        } catch (error) { /* dimensions stay 0 - ratio size */ }
-        asset.url = refreshViewUrl(asset).url || viewUrl(asset);
-        const added = withVideoRef(data, {
-          name: asset.filename, filename: asset.filename, url: asset.url,
-          w: dims[0], h: dims[1], title: file.name,
-        });
-        if (!added.ok) {
-          toast("warning", tr("core.cannotDropAsset"), added.reason === "noRefs"
-            ? tr("studio.noRefs")
-            : tr("studio.refsFull", { max: added.max }));
-          return;
-        }
-        NS.flow?.updateNodeData?.(node.id, { studioRefs: added.refs });
-        markDirty();
-      } catch (error) { toast("error", tr("panel.uploadFailed"), file.name + " - " + String(error)); }
-      return;
-    }
-    /* Studio node: a dropped picture becomes a reference image (same as the
-       native Add images picker). Never flips the node into a material. */
-    if (isStudioImage(data)) {
-      if (kind !== "image") {
-        toast("warning", tr("core.fileTypeMismatch"), tr("studio.imageOnly"));
-        return;
-      }
-      try {
-        const asset = await backend.upload(file);
-        let dims = [0, 0];
-        try {
-          const bmp = await createImageBitmap(file);
-          dims = [bmp.width, bmp.height];
-          bmp.close?.();
-        } catch (error) { /* dimensions stay 0 → ratio size */ }
-        asset.url = refreshViewUrl(asset).url || viewUrl(asset);
-        const added = withRef(data, {
-          name: asset.filename, filename: asset.filename, url: asset.url,
-          w: dims[0], h: dims[1], title: file.name,
-        });
-        if (!added.ok) {
-          toast("warning", tr("core.cannotDropAsset"), added.reason === "noRefs"
-            ? tr("studio.noRefs")
-            : tr("studio.refsFull", { max: added.max }));
-          return;
-        }
-        NS.flow?.updateNodeData?.(node.id, { studioRefs: added.refs });
-        markDirty();
-      } catch (error) { toast("error", tr("panel.uploadFailed"), file.name + " · " + String(error)); }
-      return;
-    }
     const reason = absorbReason(node);
     if (reason) { toast("warning", tr("core.cannotDropAsset"), reason); return; }
     if (kind !== data.kind) {

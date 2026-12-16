@@ -69,14 +69,6 @@ import {
   refsFor as studioVideoRefsFor,
 } from "./studio-video.js";
 import {
-  PICK_ACCEPT,
-  PICTURE_TYPES,
-  SOUND_EXTS,
-  MAX_CLIP_BYTES,
-  MAX_SOUND_BYTES,
-  fileTypeOf,
-  pictureRefusal,
-  newPickId,
   tenth,
   clockText,
   isClip,
@@ -102,7 +94,6 @@ import {
   picturesIssue,
   normalizePick,
   cleanPick,
-  measureBlob,
   clipMeta,
   soundIn,
   drawStrip,
@@ -575,12 +566,9 @@ const IcNode = {
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
     const stPromptH = ref(0);
-    /* ---- Studio reference picks: role menu, trim clip dialog, file pickers ---- */
+    /* ---- Studio reference picks: role menu and trim clip dialog ---- */
     const stRoleId = ref("");
     const stClipId = ref("");
-    const stFileEl = ref(null);
-    const stSwapEl = ref(null);
-    const stSwapping = ref("");
     const trimPlayerEl = ref(null);
     const trimFilmEl = ref(null);
     const trimTime = ref(0);
@@ -753,10 +741,6 @@ const IcNode = {
       document.addEventListener("pointerdown", stOnDocDown, true);
       document.addEventListener("keydown", stOnDocKey, true);
       window.addEventListener("resize", syncStRowArrows);
-      if (NS.flow) {
-        NS.flow.studioAddFiles = NS.flow.studioAddFiles || {};
-        NS.flow.studioAddFiles[props.id] = addStudioFiles;
-      }
       nextTick(() => {
         syncStRowArrows();
         try {
@@ -769,7 +753,6 @@ const IcNode = {
       document.removeEventListener("pointerdown", stOnDocDown, true);
       document.removeEventListener("keydown", stOnDocKey, true);
       window.removeEventListener("resize", syncStRowArrows);
-      if (NS.flow?.studioAddFiles?.[props.id] === addStudioFiles) delete NS.flow.studioAddFiles[props.id];
       endStudioClipState();
       stopStudioSound();
       try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
@@ -922,18 +905,8 @@ const IcNode = {
     const studioCancel = () => cancelGen();
     /* ---- Studio reference area (official Image and Video Studio port):
        pic-strip rows + role menu + openClip() trim dialog + hover audio
-       preview. Local files arrive from the plus button (file input) or a
-       drop (infcanvas-core routes drops through NS.flow.studioAddFiles). ---- */
-    const studioUpload = async (file) => {
-      try {
-        const asset = await NS.backend.upload(file);
-        asset.url = asset.url || NS.api?.viewUrl?.(asset) || "";
-        return asset;
-      } catch (error) {
-        NS.api?.toast?.("error", t("panel.uploadFailed"), file.name + " · " + String(error));
-        return null;
-      }
-    };
+       preview. References arrive from wired media only; removing a pick
+       disconnects the matching edge. ---- */
     const studioSayIssue = (key, params) => setStudioStatus(t(key, params), true);
     /* Official sayPicks(): picturesProblem() wins over the optional note. */
     const commitStudioPicks = (list, message = "") => {
@@ -945,162 +918,32 @@ const IcNode = {
     /* Official roomFor()/fitSpan() subtract every pick but the edited one;
        computed rows are fresh copies, so exclude by id instead of identity. */
     const otherStudioRefs = (id) => studioRefs.value.filter((r) => r.id !== id);
-    const attachStudioPick = (item, role) => {
-      const m = studioPickRules.value;
-      if (!takesPictures(m)) { studioSayIssue("studio.noPictures", { model: m.name }); return; }
-      const list = studioRefs.value.slice();
-      const wanted = role && role !== "ref" && rolesFor(m).includes("ref") && list.some((p) => p.role === "ref") ? "ref" : role;
-      const as = wanted && rolesFor(m).includes(wanted) ? wanted : nextRoleFor(list, m);
-      if (!as) { studioSayIssue("studio.framesFull", { model: m.name }); return; }
-      if (as === "ref" && refsFull(list, m)) { studioSayIssue("studio.refsFull", { max: m.refs }); return; }
-      if (as === "ref" && filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
-      const next = as === "ref" ? list : list.filter((p) => p.role !== as);
-      next.push({ ...item, id: newPickId(), role: as });
-      const message = as === "ref" && m.refs > 1 && refsFull(next, m)
-        ? t("studio.refsFull", { max: m.refs })
-        : as === "start" ? t("studio.addedStart")
-          : as === "end" ? t("studio.addedEnd")
-            : t("studio.addedReference");
-      commitStudioPicks(next, message);
-    };
-    const referStudioClip = async (file) => {
-      if (Number(file.size) > MAX_CLIP_BYTES) { studioSayIssue("studio.clipTooBig"); return; }
-      if (!studioPickRules.value.clips) { studioSayIssue("studio.noClipModel"); return; }
-      const asset = await studioUpload(file);
-      if (!asset) return;
-      const meta = await clipMeta(asset.url, "video");
-      if (!meta) { studioSayIssue("studio.clipUnreadable"); return; }
-      const heard = await soundIn(file);
-      const m = studioPickRules.value;
-      if (!m.clips) { studioSayIssue("studio.noClipModel"); return; }
-      const list = studioRefs.value.slice();
-      const item = { ...meta, heard, name: file.name };
-      if (clipsOf(list).length >= m.clips.max) { studioSayIssue("studio.clipFull", { model: m.name, max: m.clips.max }); return; }
-      if (filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
-      if (topOf(item) < m.clips.each[0]) { studioSayIssue("studio.clipShort", { min: m.clips.each[0] }); return; }
-      const unfit = clipUnfit(m, item);
-      if (unfit) { studioSayIssue(unfit.kind === "small" ? "studio.clipSmall" : "studio.clipLarge", { model: m.name, w: unfit.w, h: unfit.h }); return; }
-      if (tenth(m.clips.total - clipsUsed(list)) < m.clips.each[0]) { studioSayIssue("studio.clipRoom", { total: m.clips.total }); return; }
-      const kept = list.map((p) => ({ ...p, role: "ref" }));
-      const name = asset.filename || asset.name || file.name;
-      const pick = {
-        id: newPickId(),
-        kind: "video",
-        role: "ref",
-        name,
-        filename: name,
-        subfolder: asset.subfolder || "",
-        type: asset.type || "input",
-        url: asset.url,
-        title: file.name,
-        w: Number(meta.w) || 0,
-        h: Number(meta.h) || 0,
-        duration: Number(meta.duration) || 0,
-        from: 0,
-        to: topOf(item),
-        heard: !!heard,
-        sound: !!heard,
-      };
-      fitSpan(pick, kept, m.clips);
-      kept.push(pick);
-      commitStudioPicks(fitPicks(kept, studioPickRules.value), t("studio.addedReference"));
-    };
-    const referStudioSound = async (file) => {
-      if (Number(file.size) > MAX_SOUND_BYTES) { studioSayIssue("studio.soundTooBig"); return; }
-      if (!studioPickRules.value.audios) { studioSayIssue("studio.noSoundModel"); return; }
-      const asset = await studioUpload(file);
-      if (!asset) return;
-      const meta = await clipMeta(asset.url, "audio");
-      if (!meta) { studioSayIssue("studio.soundUnreadable"); return; }
-      const m = studioPickRules.value;
-      if (!m.audios) { studioSayIssue("studio.noSoundModel"); return; }
-      const list = studioRefs.value.slice();
-      const item = { duration: Number(meta.duration) || 0, name: file.name };
-      if (soundsOf(list).length >= m.audios.max) { studioSayIssue("studio.soundFull", { model: m.name, max: m.audios.max }); return; }
-      if (topOf(item) < m.audios.each[0]) { studioSayIssue("studio.soundShort", { min: m.audios.each[0] }); return; }
-      if (tenth(m.audios.total - soundsUsed(list)) < m.audios.each[0]) { studioSayIssue("studio.soundRoom", { total: m.audios.total }); return; }
-      if (filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
-      const kept = list.map((p) => ({ ...p, role: "ref" }));
-      const name = asset.filename || asset.name || file.name;
-      const pick = {
-        id: newPickId(),
-        kind: "audio",
-        role: "ref",
-        name,
-        filename: name,
-        subfolder: asset.subfolder || "",
-        type: asset.type || "input",
-        url: asset.url,
-        title: file.name,
-        w: 0,
-        h: 0,
-        duration: item.duration,
-        from: 0,
-        to: topOf(item),
-      };
-      fitSpan(pick, kept, m.audios);
-      kept.push(pick);
-      commitStudioPicks(fitPicks(kept, studioPickRules.value), t("studio.addedReference"));
-    };
-    const addStudioPicture = async (file) => {
-      const wrong = pictureRefusal(file);
-      if (wrong) { studioSayIssue(wrong === "big" ? "studio.tooBigImage" : "studio.unreadableImage"); return; }
-      if (!takesPictures(studioPickRules.value)) { studioSayIssue("studio.noPictures", { model: studioPickRules.value.name }); return; }
-      const asset = await studioUpload(file);
-      if (!asset) return;
-      const size = await measureBlob(file);
-      if (!size) { studioSayIssue("studio.unreadableImage"); return; }
-      const name = asset.filename || asset.name || file.name;
-      attachStudioPick({
-        kind: "image",
-        name,
-        filename: name,
-        subfolder: asset.subfolder || "",
-        type: asset.type || "input",
-        url: asset.url,
-        title: file.name,
-        w: size[0],
-        h: size[1],
-        duration: 0,
-        from: 0,
-        to: 0,
-      });
-    };
-    /* Official addFiles(): audio -> referSound, video -> referClip, anything
-       else -> reference picture; every file gets its own outcome message. */
-    const addStudioFiles = async (files) => {
-      for (const file of files || []) {
-        const type = fileTypeOf(file);
-        if (type.startsWith("audio/")) {
-          if (!SOUND_EXTS[type]) { studioSayIssue("studio.soundUnreadable"); continue; }
-          await referStudioSound(file);
-        } else if (type.startsWith("video/")) {
-          await referStudioClip(file);
-        } else {
-          await addStudioPicture(file);
-        }
-      }
-    };
-    const pickStudioFiles = () => {
-      const el = stFileEl.value;
-      if (!el) return;
-      el.value = "";
-      el.click();
-    };
-    const onStudioPicked = (event) => {
-      const files = [...(event.target.files || [])];
-      event.target.value = "";
-      if (files.length) addStudioFiles(files);
-    };
     /* Official useAs()/detach(): a role swap exchanges the pick that held the
-       target role; removing keeps the rest as they are (problems reported). */
+       target role; removing keeps the rest as they are (problems reported).
+       Removing a wired pick also disconnects its source edge, so the source
+       stops feeding this node and the mirror does not bring the pick back. */
+    const dropStudioWires = (ids) => {
+      const sources = new Set();
+      for (const id of ids || []) {
+        const value = String(id || "");
+        if (value.startsWith("wire_")) sources.add(value.slice(5));
+      }
+      if (!sources.size) return;
+      const edges = NS.flow?.edgesOf?.() || [];
+      const cut = edges
+        .filter((edge) => edge && edge.target === props.id && sources.has(edge.source))
+        .map((edge) => edge.id);
+      if (cut.length) NS.flow?.removeEdges?.(cut);
+    };
     const removeStudioPick = (id) => {
       if (studioSoundPick?.id === id) stopStudioSound();
+      dropStudioWires([id]);
       commitStudioPicks(studioRefs.value.filter((p) => p.id !== id), "");
     };
     const clearStudioRefs = () => {
       stopStudioSound();
       closeStPop();
+      dropStudioWires(studioRefs.value.map((p) => p.id));
       commitStudioPicks([], "");
     };
     const useAsStudioRef = (id, role) => {
@@ -1115,7 +958,7 @@ const IcNode = {
       commitStudioPicks(list, "");
     };
     const studioRolePick = computed(() => studioRefs.value.find((p) => p.id === stRoleId.value) || null);
-    const studioUseLabel = computed(() => (studioRoles.value.length > 1 ? t("studio.useAs") : t("studio.menuMore")));
+    const studioUseLabel = computed(() => t("studio.useAs"));
     const openStudioRole = (pick, event) => {
       if (stPop.value === "role" && stRoleId.value === pick.id) { closeStPop(); return; }
       if (stPop.value === "clip") endStudioClipState();
@@ -1137,49 +980,6 @@ const IcNode = {
       const id = stRoleId.value;
       closeStPop();
       useAsStudioRef(id, role);
-    };
-    const pickStudioSwapFiles = () => {
-      const pick = studioRolePick.value;
-      if (!pick) return;
-      stSwapping.value = pick.id;
-      closeStPop();
-      const el = stSwapEl.value;
-      if (!el) return;
-      el.value = "";
-      el.click();
-    };
-    const onStudioSwapPicked = async (event) => {
-      const file = event.target.files?.[0];
-      event.target.value = "";
-      const id = stSwapping.value;
-      stSwapping.value = "";
-      if (!file || !id) return;
-      const wrong = pictureRefusal(file);
-      if (wrong) { studioSayIssue(wrong === "big" ? "studio.tooBigImage" : "studio.unreadableImage"); return; }
-      const asset = await studioUpload(file);
-      if (!asset) return;
-      const size = await measureBlob(file);
-      if (!size) { studioSayIssue("studio.unreadableImage"); return; }
-      if (!studioRefs.value.some((p) => p.id === id)) return;
-      const name = asset.filename || asset.name || file.name;
-      const list = studioRefs.value.map((p) => p.id === id
-        ? cleanPick({
-          ...p,
-          kind: "image",
-          name,
-          filename: name,
-          subfolder: asset.subfolder || "",
-          type: asset.type || "input",
-          url: asset.url,
-          title: file.name,
-          w: size[0],
-          h: size[1],
-          duration: 0,
-          from: 0,
-          to: 0,
-        })
-        : cleanPick(p));
-      commitStudioPicks(list, t("studio.imageReplaced"));
     };
     /* Hover audio preview (official soundPlayer / playSound / stopSound). */
     const onStudioSoundTime = () => {
@@ -3255,7 +3055,7 @@ const IcNode = {
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
-      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stFileEl, stSwapEl,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,
@@ -3265,8 +3065,7 @@ const IcNode = {
        studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
       studioPickViews, studioRoles, studioRoleLabel, studioRoleTag, studioRolePick, studioUseLabel,
-      PICK_ACCEPT, PICTURE_TYPES, clockText,
-      pickStudioFiles, onStudioPicked, onStudioSwapPicked, pickStudioSwapFiles,
+      clockText,
       openStudioRole, pickStudioRole, removeStudioPick, clearStudioRefs,
       playStudioSound, stopStudioSound, openStudioClip, setStudioClipSound,
       studioClipPick, studioClipRules, studioClipLabel, studioClipPlayerHeight,

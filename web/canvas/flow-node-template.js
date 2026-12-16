@@ -461,15 +461,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <img v-else :src="r.url" :alt="r.label" draggable="false" />
                 <span class="pic-role"><template v-if="r.kind === 'video'"><IcIcon :local="true" name="play" :size="8" />{{ r.no }} · {{ r.seconds }}s</template><template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ r.seconds }}s</template><template v-else>{{ r.tag || r.no }}</template></span>
                 <span class="pic-use">
-                  <button v-if="r.kind === 'image'" class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" aria-haspopup="menu" :aria-label="studioUseLabel" :title="studioUseLabel" data-st-pop="role" @click.stop="openStudioRole(r, $event)"><IcIcon :local="true" name="more" :size="14" /></button>
+                  <button v-if="r.kind === 'image' && studioRoles.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" aria-haspopup="menu" :aria-label="studioUseLabel" :title="studioUseLabel" data-st-pop="role" @click.stop="openStudioRole(r, $event)"><IcIcon :local="true" name="more" :size="14" /></button>
                   <button v-else class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" aria-haspopup="dialog" :aria-label="$t('studio.trim') + ': ' + r.label" :title="$t('studio.trim')" data-st-pop="trim" :data-trims="r.id" @click.stop="openStudioClip(r, $event)"><IcIcon :local="true" name="scissors" :size="14" /></button>
                 </span>
                 <button class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" :aria-label="$t('studio.removeItem', { name: r.label })" :title="$t('studio.removeItem', { name: r.label })" @click.stop="removeStudioPick(r.id)"><IcIcon :local="true" name="close" :size="12" /></button>
               </div>
               <button v-if="studioRefs.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon" :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')" @click.stop="clearStudioRefs()"><IcIcon :local="true" name="trash-2" :size="16" /></button>
             </div>
-            <input ref="stFileEl" class="icn__st-file" type="file" :accept="PICK_ACCEPT" multiple hidden @change="onStudioPicked" />
-            <input ref="stSwapEl" class="icn__st-file" type="file" :accept="PICTURE_TYPES" hidden @change="onStudioSwapPicked" />
             <div class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
@@ -496,11 +494,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon :local="true" name="chevron-left" :size="14" />
             </button>
             <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
-            <button class="ds-button icn__st-btn" type="button" data-size="icon" aria-haspopup="dialog"
-                    :aria-label="$t('studio.addImages')" v-tip="$t('studio.addImages')"
-                    @click.stop="pickStudioFiles()">
-              <IcIcon :local="true" name="plus" :size="16" />
-            </button>
             <button class="icn__st-btn" type="button" data-st-pop="model" role="button" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'model' ? 'true' : 'false'"
                     v-tip="$t('field.model')" :aria-label="$t('field.model')"
@@ -699,18 +692,12 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'role'">
             <div v-if="studioRolePick && studioRolePick.w && studioRolePick.h" class="pop-title">{{ studioRolePick.w }} × {{ studioRolePick.h }}</div>
-            <template v-if="studioRoles.length > 1">
-              <div class="pop-title">{{ $t('studio.useAs') }}</div>
-              <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="menuitemradio"
-                      :aria-checked="studioRolePick && studioRolePick.role === role ? 'true' : 'false'"
-                      @click.stop="pickStudioRole(role)">
-                <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="studioRolePick && studioRolePick.role === role" name="st-check" :size="16" /></span>
-              </button>
-              <div class="icn__st-menu-sep"></div>
-            </template>
-            <button class="model-item" type="button" role="menuitem" @click.stop="pickStudioSwapFiles()">
-              <span class="ratio-value">{{ $t('studio.importNewImage') }}</span>
+            <div class="pop-title">{{ $t('studio.useAs') }}</div>
+            <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="menuitemradio"
+                    :aria-checked="studioRolePick && studioRolePick.role === role ? 'true' : 'false'"
+                    @click.stop="pickStudioRole(role)">
+              <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
+              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="studioRolePick && studioRolePick.role === role" name="st-check" :size="16" /></span>
             </button>
           </template>
           <template v-else-if="stPop === 'clip' && studioClipPick">
