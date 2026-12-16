@@ -225,7 +225,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <!-- VIDEO generator: reference layout (modes / wired assets / prompt /
            bottom bar with workflow + params + run). Other generators keep
            the compact panel below. Lives outside .icn__body so it isn't clipped. -->
-      <div v-if="isGenVideo" class="icn__genpanel icn__gpv nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+      <div v-if="isGenVideo && !studioVideo" class="icn__genpanel icn__gpv nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <div class="icn__gpv-modes">
           <button v-for="m in topModes" :key="m" class="icn__gpv-mode"
                   :class="{ 'is-on': videoMode === m, 'is-disabled': !modeAvailable(m) }"
@@ -485,7 +485,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
             <button class="icn__st-btn" type="button" data-size="icon" data-st-pop="add"
                     :disabled="studioRefMax <= 0"
-                    v-tip="$t('studio.addImages')" :aria-label="$t('studio.addImages')"
+                    v-tip="studioVideo ? $t('studio.addFrames') : $t('studio.addImages')"
+                    :aria-label="studioVideo ? $t('studio.addFrames') : $t('studio.addImages')"
                     @click.stop="pickStudioRefs()">
               <IcIcon name="plus" :size="16" />
             </button>
@@ -519,7 +520,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
-            <div class="stepper" role="group" :aria-label="$t('studio.images')">
+            <div v-if="!studioVideo" class="stepper" role="group" :aria-label="$t('studio.images')">
               <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
                       :disabled="studioCount <= 1" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
                       @click.stop="setStudioCount(studioCount - 1)">
@@ -529,6 +530,19 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
                       :disabled="studioCount >= studioMaxCount" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
                       @click.stop="setStudioCount(studioCount + 1)">
+                <IcIcon name="plus" :size="14" />
+              </button>
+            </div>
+            <div v-else class="stepper" role="group" :aria-label="$t('studio.seconds')">
+              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
+                      :disabled="studioSeconds <= studioMinSeconds" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
+                      @click.stop="setStudioSeconds(studioSeconds - 1)">
+                <IcIcon name="minus" :size="14" />
+              </button>
+              <span>{{ studioSeconds }}s</span>
+              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
+                      :disabled="studioSeconds >= studioMaxSeconds" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
+                      @click.stop="setStudioSeconds(studioSeconds + 1)">
                 <IcIcon name="plus" :size="14" />
               </button>
             </div>
@@ -547,11 +561,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSeed === '' ? $t('field.seed') : studioSeed }}</span>
               </span>
             </button>
-            <button v-if="studioSpec.turbo" class="icn__st-btn" type="button" role="switch"
+            <button v-if="studioTurboAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioTurbo ? 'true' : 'false'"
                     :data-variant="studioTurbo ? 'inverted' : null"
-                    v-tip="$t('studio.turboTip')" @click.stop="toggleStudioTurbo()">
-              <IcIcon name="bolt" :size="14" /><span>{{ $t('studio.turbo') }}</span>
+                    v-tip="studioVideo ? $t('studio.fastTip') : $t('studio.turboTip')"
+                    @click.stop="toggleStudioTurbo()">
+              <IcIcon name="bolt" :size="14" />
+              <span>{{ studioVideo ? $t('studio.fast') : $t('studio.turbo') }}</span>
             </button>
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">

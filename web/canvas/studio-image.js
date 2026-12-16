@@ -310,10 +310,11 @@ export const shortName = (name) => String(name).replace(/\.safetensors$/i, "");
 
 /* ----------------------------- studio node state ----------------------------- */
 
-/* The dedicated Studio node carries `data.studio = true`. Old workflow-backed
-   image generators (role media, kind image, no asset) keep their own panel. */
+/* The dedicated Studio node carries `data.studio = true`; the video sibling
+   adds `studioKind: "video"`. Old workflow-backed image generators keep
+   their own panel. */
 export function isStudioImage(data) {
-  return !!data && data.studio === true;
+  return !!data && data.studio === true && data.studioKind !== "video";
 }
 
 export function ratioOf(value) {

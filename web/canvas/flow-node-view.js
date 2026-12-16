@@ -52,6 +52,20 @@ import {
   refLimit as studioRefLimit,
   withRef as studioWithRef,
 } from "./studio-image.js";
+import {
+  MODELS as STUDIO_VIDEO_MODELS,
+  MODEL_LIST as STUDIO_VIDEO_MODEL_LIST,
+  VIDEO_RATIOS as STUDIO_VIDEO_RATIOS,
+  isStudioVideo,
+  modelOf as studioVideoModelOf,
+  specOf as studioVideoSpecOf,
+  refLimitOf as studioVideoRefLimit,
+  clampSeconds as studioVideoClampSeconds,
+  secondsRange as studioVideoSecondsRange,
+  sizeNowOf as studioVideoSizeNow,
+  dimsOf as studioVideoDims,
+  withVideoRef as studioVideoWithRef,
+} from "./studio-video.js";
 
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
@@ -150,7 +164,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data));
     const badgeTitle = computed(() => isLora || studioNode.value);
     const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* Quick-cleanup pill: a 30px solid bar with one AnyType socket on each
@@ -419,29 +433,46 @@ const IcNode = {
        ratio/size/count/seed/LoRA/Turbo/Enhance buttons with their popovers,
        a code-built API graph and no workflow picker. Workflow-backed image
        generators keep their mode tabs and workflow panel untouched. */
-    const studioMode = computed(() => isGenImage.value && isStudioImage(data));
-    const studioModels = STUDIO_MODEL_LIST;
-    const studioRatios = STUDIO_RATIOS;
+    const studioVideo = computed(() => isStudioVideo(data));
+    const studioMode = computed(() => (isGen.value && (isStudioImage(data) || studioVideo.value)));
+    const studioModels = computed(() => (studioVideo.value ? STUDIO_VIDEO_MODEL_LIST : STUDIO_MODEL_LIST));
+    const studioRatios = computed(() => (studioVideo.value ? STUDIO_VIDEO_RATIOS : STUDIO_RATIOS));
     const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
       value,
       key: STUDIO_SEED_MODES[value][0],
       fallback: STUDIO_SEED_MODES[value][1],
     }));
-    const studioModel = computed(() => (STUDIO_MODELS[data.studioModel] ? data.studioModel : STUDIO_DEFAULT_MODEL));
-    const studioInfo = computed(() => studioModelOf(studioModel.value));
-    const studioSpec = computed(() => studioSpecOf(studioModel.value));
+    const studioModel = computed(() => {
+      const map = studioVideo.value ? STUDIO_VIDEO_MODELS : STUDIO_MODELS;
+      const fallback = studioVideo.value ? STUDIO_VIDEO_MODEL_LIST[0].id : STUDIO_DEFAULT_MODEL;
+      return map[data.studioModel] ? data.studioModel : fallback;
+    });
+    const studioInfo = computed(() => (studioVideo.value
+      ? studioVideoModelOf(studioModel.value) : studioModelOf(studioModel.value)));
+    const studioSpec = computed(() => (studioVideo.value
+      ? studioVideoSpecOf(studioModel.value) : studioSpecOf(studioModel.value)));
     const studioRefs = computed(() => (Array.isArray(data.studioRefs) ? data.studioRefs : []).filter((r) => r && r.name));
     const studioHasRefs = computed(() => studioRefs.value.length > 0);
-    const studioRefMax = computed(() => studioRefLimit({ studioModel: studioModel.value }));
-    const studioSizes = computed(() => studioSizesFor(studioInfo.value, studioHasRefs.value));
-    const studioSize = computed(() => studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value));
+    const studioRefMax = computed(() => (studioVideo.value
+      ? studioVideoRefLimit(studioModel.value) : studioRefLimit({ studioModel: studioModel.value })));
+    const studioSizes = computed(() => (studioVideo.value
+      ? studioSpec.value.sizes : studioSizesFor(studioInfo.value, studioHasRefs.value)));
+    const studioSize = computed(() => (studioVideo.value
+      ? studioVideoSizeNow(studioModel.value, data.studioSize)
+      : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value)));
     const studioSizeWord = computed(() => studioSize.value.toUpperCase());
     const studioRatio = computed(() => {
       const value = String(data.studioRatio || "");
-      if (STUDIO_RATIOS.includes(value)) return value;
-      const start = studioRatioStart(studioInfo.value, studioSize.value);
-      return STUDIO_RATIOS.includes(start) ? start : "1:1";
+      if (studioRatios.value.includes(value)) return value;
+      const start = studioVideo.value ? "16:9" : studioRatioStart(studioInfo.value, studioSize.value);
+      return studioRatios.value.includes(start) ? start : studioRatios.value[0];
     });
+    const studioSecondsRange = computed(() => (studioVideo.value
+      ? studioVideoSecondsRange(studioModel.value) : [1, 1]));
+    const studioSeconds = computed(() => (studioVideo.value
+      ? studioVideoClampSeconds(studioModel.value, data.studioSeconds) : 1));
+    const studioMinSeconds = computed(() => studioSecondsRange.value[0]);
+    const studioMaxSeconds = computed(() => studioSecondsRange.value[1]);
     /* Native ratioShape(): a 14px-max outline inside the 18px icon box. */
     const studioRatioRectOf = (value) => {
       const [a, b] = String(value || "1:1").split(":").map(Number);
@@ -456,17 +487,22 @@ const IcNode = {
       };
     };
     const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
-    const studioRatioOptions = computed(() => studioRatios.map((value) => ({ value, rect: studioRatioRectOf(value) })));
+    const studioRatioOptions = computed(() => studioRatios.value.map((value) => ({ value, rect: studioRatioRectOf(value) })));
     const studioCount = computed(() => Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(data.studioCount)) || 1)));
     const studioMaxCount = STUDIO_MAX_COUNT;
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
       ? data.studioSeedMode : "random"));
+    const studioTurboAvailable = computed(() => (studioVideo.value
+      ? !!studioSpec.value.fast : !!studioSpec.value.turbo));
     const studioTurbo = computed(() => {
-      if (!studioSpec.value.turbo) return false;
-      return data.studioTurbo == null ? !!studioSpec.value.turbo : !!data.studioTurbo;
+      if (!studioTurboAvailable.value) return false;
+      return data.studioTurbo == null ? !!studioTurboAvailable.value : !!data.studioTurbo;
     });
     const studioDims = computed(() => {
+      if (studioVideo.value) {
+        return studioVideoDims(studioModel.value, studioRatio.value, studioSize.value);
+      }
       const first = studioRefs.value[0];
       if (studioHasRefs.value && first?.w && first?.h) {
         return studioRefSize(studioModel.value, studioSize.value, first.w, first.h);
@@ -513,7 +549,7 @@ const IcNode = {
     /* Model popover rows: search + facts (top size, refs count). */
     const studioFilteredModels = computed(() => {
       const q = stModelQuery.value.trim().toLowerCase();
-      return studioModels.filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
+      return studioModels.value.filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
     });
     const studioModelFacts = (m) => {
       const facts = [];
@@ -662,27 +698,31 @@ const IcNode = {
       try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
     });
     watch(
-      [studioModel, () => studioSpec.value.turbo, () => studioSizes.value.length,
+      [studioModel, () => studioTurboAvailable.value, () => studioSizes.value.length,
         () => studioRefMax.value, () => studioInfo.value.writer],
       () => { syncStRowArrows(); },
     );
 
     const pickStudioModel = (id) => {
-      if (!STUDIO_MODELS[id]) return;
-      const next = studioModelOf(id);
+      const map = studioVideo.value ? STUDIO_VIDEO_MODELS : STUDIO_MODELS;
+      if (!map[id]) return;
+      const next = studioVideo.value ? studioVideoModelOf(id) : studioModelOf(id);
       const fields = {
         studioModel: id,
         studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
         studioTurbo: null,
       };
-      const limit = studioRefLimit({ studioModel: id });
+      if (studioVideo.value) {
+        fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
+      }
+      const limit = studioVideo.value ? studioVideoRefLimit(id) : studioRefLimit({ studioModel: id });
       if (studioRefs.value.length > limit) fields.studioRefs = studioRefs.value.slice(0, limit);
       patch(fields);
       closeStPop();
       setStudioStatus("");
     };
     const pickStudioRatio = (value) => {
-      if (!STUDIO_RATIOS.includes(value)) return;
+      if (!studioRatios.value.includes(value)) return;
       patch({ studioRatio: value });
       closeStPop();
     };
@@ -693,6 +733,10 @@ const IcNode = {
     const setStudioCount = (value) => {
       const n = Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(value)) || 1));
       if (n !== studioCount.value) patch({ studioCount: n });
+    };
+    const setStudioSeconds = (value) => {
+      const n = studioVideoClampSeconds(studioModel.value, value);
+      if (n !== studioSeconds.value) patch({ studioSeconds: n });
     };
     /* Native seed input handler: digits only, 10 max; typing a value moves
        the mode to Fixed, clearing it moves back to Randomize. */
@@ -714,7 +758,7 @@ const IcNode = {
       patch({ studioSeedMode: mode, ...(mode === "random" ? { studioSeed: "" } : {}) });
     };
     const toggleStudioTurbo = () => {
-      if (!studioSpec.value.turbo) return;
+      if (!studioTurboAvailable.value) return;
       patch({ studioTurbo: !studioTurbo.value });
     };
 
@@ -724,7 +768,7 @@ const IcNode = {
     const onStudioRefFiles = async (event) => {
       const files = Array.from(event.target?.files || []);
       if (event.target) event.target.value = "";
-      const limit = studioRefLimit({ studioModel: studioModel.value });
+      const limit = studioRefMax.value;
       if (limit <= 0) { setStudioStatus(t("studio.noRefs"), true); return; }
       let refs = studioRefs.value.slice();
       let full = false;
@@ -742,9 +786,10 @@ const IcNode = {
             bmp.close?.();
           } catch (error) { /* dimensions unknown → plain ratio size */ }
           const url = NS.api?.viewUrl?.(asset) || asset.url || "";
-          const added = studioWithRef({ ...data, studioRefs: refs }, {
-            name: asset.filename, filename: asset.filename, url, w, h, title: file.name,
-          });
+          const source = { ...data, studioRefs: refs };
+          const ref = { name: asset.filename, filename: asset.filename, url, w, h, title: file.name };
+          const added = studioVideo.value
+            ? studioVideoWithRef(source, ref) : studioWithRef(source, ref);
           if (!added.ok) { full = added.reason === "full"; break; }
           refs = added.refs;
         } catch (error) {
@@ -790,7 +835,15 @@ const IcNode = {
       stStatus.value = "";
       stStatusBad.value = false;
       try {
-        const text = await NS.studio?.enhance?.(prompt, 0);
+        const text = await NS.studio?.enhance?.(prompt, 0, studioVideo.value ? {
+          model: studioModel.value,
+          width: studioDims.value[0],
+          height: studioDims.value[1],
+          seconds: studioSeconds.value,
+          start: studioRefs.value[0]?.name || null,
+          end: studioRefs.value[1]?.name || null,
+          refs: studioRefs.value.map((ref) => ({ kind: "image", name: ref.name })),
+        } : null);
         if (!text) throw new Error(t("studio.noEnhanced"));
         if (studioPromptValue.value !== typed) {
           stPendingEnhanced.value = text;
@@ -2283,6 +2336,7 @@ const IcNode = {
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
       studioRefs, studioHasRefs, studioRefMax, studioSizes, studioSize, studioSizeWord, studioRatio,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
+      studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput,

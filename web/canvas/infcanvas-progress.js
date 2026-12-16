@@ -5,6 +5,7 @@
    imported from the compiler module (single source of truth). */
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
 import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun } from "./studio-image.js";
+import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph } from "./studio-video.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -789,7 +790,7 @@ NS.generate = {
     /* Studio node (data.studio): no workflow template is fetched or inspected;
        the API prompt is assembled in code from the node's model/ratio/size/
        count/seed/turbo/lora/refs fields (see studio-image.js). */
-    const studio = isStudioImage(data);
+    const studio = isStudioImage(data) || isStudioVideo(data);
     let template = null;
     if (!studio) {
       const templateName = data.workflow || kind;
@@ -824,7 +825,10 @@ NS.generate = {
     let prompt;
     let studioResult = null;
     try {
-      if (studio) {
+      if (isStudioVideo(data)) {
+        studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));
+        prompt = studioResult.graph;
+      } else if (isStudioImage(data)) {
         studioResult = buildStudioPrompt(data, effective.prompt, collectLoras(node));
         prompt = studioResult.graph;
       } else {
@@ -1035,8 +1039,10 @@ NS.translate = {
 /* Studio Enhance: rewrite the prompt with the shared MOSS text reader
    (TextGenerateV2, see enhanceGraph) through the native queue, returning the
    rewritten caption. Used by the Studio node's Enhance button. */
-async function enhancePrompt(prompt, seed = 0) {
-  const output = enhanceGraph({ prompt, seed });
+async function enhancePrompt(prompt, seed = 0, video = null) {
+  const output = video
+    ? videoEnhanceGraph({ ...video, prompt, seed })
+    : enhanceGraph({ prompt, seed });
   const queued = await API().queuePrompt(0, { output, workflow: {} });
   const promptId = queued?.prompt_id;
   if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
