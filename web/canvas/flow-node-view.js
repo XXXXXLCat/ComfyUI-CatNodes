@@ -261,16 +261,10 @@ const IcNode = {
         ? Math.max(80, size.value[1] - HEAD_H, loraFitHeight(loras.value.length) - HEAD_H)
         : Math.max(80, size.value[1] - HEAD_H);
     });
-    const rootStyle = computed(() => {
-      /* Studio node: the card IS the composer (title strip + always-visible
-         native form), so it sizes to its content at the fixed 580px width
-         instead of the stored [w, h] media frame. */
-      if (studioMode.value) return { width: "580px" };
-      return {
-        width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
-        height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
-      };
-    });
+    const rootStyle = computed(() => ({
+      width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
+      height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
+    }));
     /* Ports sit on the body, not on the card: keep them centred on the content
        area so a wire never lands on the header edge. A cleanup pill has no body,
        so its single socket sits dead centre of the 30px bar. */

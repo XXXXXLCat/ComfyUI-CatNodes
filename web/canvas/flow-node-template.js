@@ -3,7 +3,7 @@
    genBarHtml(), imported here directly; there is no closure state. */
 import { genBarHtml } from "./flow-gen-bar.js";
 
-export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'icn--studio': studioMode, 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }]" :style="rootStyle"
+export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }]" :style="rootStyle"
          :data-cleanup="isCleanup ? data.cleanupMode : null"
          @dblclick.stop="isPill ? null : startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
@@ -33,7 +33,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <!-- Tag palette hangs off the node root: the header clips overflow, so
            the menu must be a sibling of .icn__head, not its child. -->
       <TagMenu v-if="tagOpen" :current="data.tag || ''" @pick="pickTag" />
-      <div v-if="!studioMode || hasMedia" class="icn__body" :style="{ height: bodyH + 'px' }">
+      <div class="icn__body" :style="{ height: bodyH + 'px' }">
         <!-- Live generation progress (native ComfyUI WebSocket events, routed
              by prompt_id in core.js genProgress). The HEADER band carries the
              full-width progress fill (.icn__head-progress); the body shows the
