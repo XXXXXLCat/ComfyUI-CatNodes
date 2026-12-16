@@ -554,15 +554,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSeconds }}s</span>
               </span>
             </button>
-            <button v-if="studioAudio" class="icn__st-btn" type="button" data-st-pop="format" :aria-haspopup="'listbox'"
-                    :aria-expanded="stPop === 'format' ? 'true' : 'false'"
-                    v-tip="$t('studio.format')" :aria-label="$t('studio.format')"
-                    @click.stop="openStPop('format', $event)">
-              <span class="model-face">
-                <IcIcon :local="true" name="save-plus" :size="14" />
-                <span class="model-name">{{ studioFormat.toUpperCase() }}</span>
-              </span>
-            </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
                     v-tip="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
@@ -576,6 +567,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <template v-else>−1</template>
                 </span>
                 <span class="model-name">{{ studioSeed === '' ? $t('field.seed') : studioSeed }}</span>
+              </span>
+            </button>
+            <button v-if="studioAudio" class="icn__st-btn" type="button" data-st-pop="format" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'format' ? 'true' : 'false'"
+                    v-tip="$t('studio.format')" :aria-label="$t('studio.format')"
+                    @click.stop="openStPop('format', $event)">
+              <span class="model-face">
+                <IcIcon :local="true" name="save-plus" :size="14" />
+                <span class="model-name">{{ studioFormat.toUpperCase() }}</span>
               </span>
             </button>
             <button v-if="studioTurboAvailable" class="icn__st-btn" type="button" role="switch"
