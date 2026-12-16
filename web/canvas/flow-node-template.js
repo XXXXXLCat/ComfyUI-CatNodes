@@ -556,7 +556,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     :data-variant="studioCleanup ? 'inverted' : null"
                     v-tip="$t('studio.cleanupTip')"
                     @click.stop="toggleStudioCleanup()">
-              <IcIcon :local="true" name="st-eraser" :size="14" />
+              <IcIcon :local="true" name="st-brush-cleaning" :size="14" />
               <span>{{ $t('studio.cleanup') }}</span>
             </button>
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
