@@ -222,7 +222,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
      Dropping a file on it sets data.asset and it becomes a material node for
      good, so every "does this accept input" question goes through here. */
   export function isGenState(data) {
-    return !!data && data.role === "media" && !data.asset;
+    return !!data && data.role === "media" && !data.asset && !data.assetOnly;
   }
   export function isAudioGenData(data) { return isGenState(data) && data.kind === "audio"; }
   export function isVideoGenData(data) { return isGenState(data) && data.kind === "video"; }
@@ -233,7 +233,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
      of its own (typed text, an upload, a result) makes it material. */
   export function isTextGenData(data) {
     return !!data && data.role === "text" && !data.asset && !data.result
-      && !String(data.text || "").trim();
+      && !data.assetOnly && !String(data.text || "").trim();
   }
   /* Music vs voice is decided by an explicit set, not a "音乐" prefix test:
      the renamed 文生音乐 no longer starts with 音乐, while 音乐翻唱 still does. */
@@ -320,6 +320,8 @@ export function textFieldId(field) {
   return String(field?.nodeId || "") + ":" + String(field?.key || "");
 }
 export function textSlotCount(data) {
+  /* Material nodes expose no prompt box (output-only). */
+  if (data?.assetOnly) return 0;
   if (data?.studio && data.studioKind === "audio") {
     return audioSpecOf(data.studioModel).boxes;
   }

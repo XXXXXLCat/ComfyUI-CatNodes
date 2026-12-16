@@ -221,7 +221,7 @@ const IcNode = {
        into a material node — a final state, hence computed: the flip has to
        re-render this very node in place. */
     const isMedia = data.role === "media";
-    const isGen = computed(() => isMedia && !data.asset);
+    const isGen = computed(() => isMedia && !data.asset && !data.assetOnly);
     /* Generation frame states (mutually exclusive, all outrank the white
        selection ring): queued = yellow, running/sampling = azure, error =
        red. queued is the window between submit and execution_start, so it is
@@ -269,7 +269,7 @@ const IcNode = {
        nodes follow. */
     /* The generated result is echoed on the node itself (data.result), so with a
        result it stays a generator: the panel remains to re-run, the body shows its text. */
-    const isGenText = computed(() => isText && !data.asset && !hasText.value);
+    const isGenText = computed(() => isText && !data.asset && !hasText.value && !data.assetOnly);
     /* Which nodes show LIVE generation progress (header bar, progress card,
        running frame). Media generators AND text generators both run through
        NS.generate.run() / genProgress and carry genPhase/genProgress on their

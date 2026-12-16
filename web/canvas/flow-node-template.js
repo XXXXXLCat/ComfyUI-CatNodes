@@ -851,7 +851,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       </div>
 
       <Handle v-if="isGen" id="in" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
-      <Handle v-if="isText" id="text" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
+      <Handle v-if="isText && !data.assetOnly" id="text" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
       <Handle id="out" type="source" :position="'right'" :style="{ top: handleTop(0) }" />
 
       <div class="icn__rz icn__rz--nw nodrag" @pointerdown="onResizeDown($event, 'nw')" :class="{ 'is-active': resizing === 'nw' }"><svg viewBox="0 0 12 12"><path d="M11 1L1 11M11 6L6 11" /></svg></div>

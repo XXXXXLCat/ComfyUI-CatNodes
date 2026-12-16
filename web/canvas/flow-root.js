@@ -631,6 +631,8 @@ const Root = {
          input. Forbid same-node links in either drag direction. */
       if (sourceId != null && targetId != null && String(sourceId) === String(targetId)) return false;
       const target = state.nodes.value.find((n) => n.id === targetId);
+      /* Material nodes expose an output port only: they never accept a wire. */
+      if (target?.data?.assetOnly) return false;
       /* One text box <=> one text wire. Applies to EVERY node with text boxes
          (image / video / audio / text generators alike); merge & cleanup pills
          are pass-through and exempt. Checked here so the handle turns invalid
@@ -693,7 +695,7 @@ const Root = {
       if (origin.handleType === "source") {
         const kind = assetKindOf(from);
         if (!kind) return [];
-        return specs.filter((spec) => (spec.role === "text"
+        return specs.filter((spec) => !spec.assetOnly && (spec.role === "text"
           ? true
           : spec.role === "media" && acceptsKind(spec.kind, kind)));
       }
@@ -995,6 +997,8 @@ const Root = {
       if (state.edges.value.some((e) => edgeKey(e) === key)) return;
       const nodes = state.nodes.value;
       const targetNode = nodes.find((n) => n.id === params.target);
+      /* Material nodes are output-only: refuse programmatic wires into them. */
+      if (targetNode?.data?.assetOnly) return;
       /* One text box <=> one text wire: a full target refuses the 2nd text
          node even on programmatic addEdge / restored canvases. */
       const textFull = textWireFullReason(targetNode, nodes.find((n) => n.id === params.source), state.edges.value, nodes);
@@ -1081,8 +1085,9 @@ const Root = {
       for (const node of nodes) {
         const data = node.data;
         if (!data) continue;
-        /* Studio nodes have no workflow mode tabs: wires never touch them. */
-        if (data.studio) continue;
+        /* Studio nodes have no workflow mode tabs: wires never touch them.
+           Material nodes own no mode either. */
+        if (data.studio || data.assetOnly) continue;
         const kind = data.role === "text" ? "text"
           : (data.role === "media" && !data.asset ? data.kind : "");
         if (kind !== "image" && kind !== "audio" && kind !== "video" && kind !== "text") continue;

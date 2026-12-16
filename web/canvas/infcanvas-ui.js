@@ -2878,8 +2878,9 @@
   function renderNodeLibrary(container) {
     if (!isCurrent(container, "nodes")) return;
     const GROUPS = [
-      { id: "generate", title: "panel.nodeGroupGenerate", kinds: ["text", "image", "video", "audio", "omni"] },
-      { id: "lora", title: "panel.nodeGroupLora", kinds: ["lora"] },
+      { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && ["text", "image", "video", "audio", "omni"].includes(spec.kind) },
+      { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
+      { id: "lora", title: "panel.nodeGroupLora", match: (spec) => spec.kind === "lora" },
     ];
     const allSpecs = NS.SPECS || [];
 
@@ -3023,7 +3024,7 @@
       for (const group of GROUPS) {
         if (groupFilter !== "all" && group.id !== groupFilter) continue;
         let specs = allSpecs
-          .filter((spec) => group.kinds.includes(spec.kind))
+          .filter((spec) => group.match(spec))
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
             || String(spec.kind).toLowerCase().includes(q));
@@ -3141,6 +3142,7 @@
         toggleDropdown(filterBtn, [
           { label: t("panel.all"), checked: groupFilter === "all", command: () => { groupFilter = "all"; draw(); } },
           { label: t("panel.nodeGroupGenerate"), checked: groupFilter === "generate", command: () => { groupFilter = "generate"; draw(); } },
+          { label: t("panel.nodeGroupAssets"), checked: groupFilter === "assets", command: () => { groupFilter = "assets"; draw(); } },
           { label: t("panel.nodeGroupLora"), checked: groupFilter === "lora", command: () => { groupFilter = "lora"; draw(); } },
         ]);
       });

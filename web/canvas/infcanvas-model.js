@@ -19,10 +19,10 @@ import {
 
 export function createModel({ NS, tr, API, refreshViewUrl, renewDocGalleryUrls, backend, uid, readTextFile, toast, confirmDialog, promptDialog, state, TABS_KEY, DRAFT_KEY, META_KEY, storageRead, storageWrite, storageRemove, flow, activeDoc, autoSaveEnabled, autoSaveDelay }) {
 const SPECS = [
-  /* Studio image node: same generator role/handles as the image generator but
-     its own composer — model table + code-built API graph (see studio-image.js),
-     mirroring the native Image and Video Studio app instead of importing a
-     workflow JSON. The `studio: true` flag survives save/load on data. */
+  /* Studio image node: generation composer — model table + code-built API
+     graph (see studio-image.js), mirroring the native Image and Video Studio
+     app instead of importing a workflow JSON. `studio: true` survives
+     save/load on data. */
   { type: "infcanvas/studio_image", role: "media", kind: "image", studio: true, studioKind: "image", title: "core.studioImage", desc: "core.studioImageHint", icon: "pi pi-sparkles", workflow: "", size: [560, 300] },
   /* Studio video node: the same native composer and code-built graph,
      driven by studio-video.js (open-video model list and sampling graphs). */
@@ -34,13 +34,19 @@ const SPECS = [
      (prompt, max length, thinking, seed and wired image / video / audio
      references; code-built TextGenerateV2 graph, no workflow JSON). */
   { type: "infcanvas/studio_text", role: "media", kind: "text", studio: true, studioKind: "text", title: "core.studioText", desc: "core.studioTextHint", icon: "pi pi-align-left", workflow: "", size: [560, 300] },
-  /* Universal generator: accepts a wire from ANY node (image / video / audio /
-     text / lora / cleanup) and can run ANY workflow. Unlike the medium-specific
-     generators it has no fixed input vocabulary and no mode tabs, so the
-     workflow picker is deliberately left unfiltered (activeCategory === "").
-     role "media" keeps it a generator (input handle + run panel); kind "omni"
-     keeps it out of isImageGenData / isAudioGenData / isTextGenData so every
-     wire is allowed. Self-links are rejected by the global guard. */
+  /* Material nodes (asset-only): hold a single file / text and expose ONLY
+     an output port — no composer panel, no input handle. Dropped, imported
+     and pasted files/text land here; wire them into a Studio generator. */
+  { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [480, 270] },
+  { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [480, 270] },
+  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [480, 270] },
+  { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [480, 270] },
+  /* Universal generator: accepts a wire from ANY node and can run ANY
+     workflow. Unlike the medium-specific generators it has no fixed input
+     vocabulary and no mode tabs, so the workflow picker is deliberately left
+     unfiltered (activeCategory === ""). role "media" keeps it a generator
+     (input handle + run panel); kind "omni" keeps it out of the per-kind
+     gates. Self-links are rejected by the global guard. */
   { type: "infcanvas/universal_gen", role: "media", kind: "omni", title: "core.universal", desc: "core.acceptsAnyNodeRunsAny", icon: "pi pi-sparkles", workflow: "", size: [480, 270] },
   /* LoRA stack: a pure configuration node. It is wired INTO a generator as a
      MODEL modifier — never carries media, never produces an output file. Its
@@ -49,40 +55,32 @@ const SPECS = [
   { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
 ];
 const TYPE_BY_KIND = {
-  image: "infcanvas/media_image",
-  video: "infcanvas/media_video",
-  audio: "infcanvas/media_audio",
-  text: "infcanvas/asset_text",
+  image: "infcanvas/material_image",
+  video: "infcanvas/material_video",
+  audio: "infcanvas/material_audio",
+  text: "infcanvas/material_text",
   omni: "infcanvas/universal_gen",
   lora: "infcanvas/lora_stack",
 };
-/* The retired image / text / video / audio generator specs are no longer
-   offered in the node library: Studio nodes replace them. Keep them ONLY
-   for material nodes (dropped files, pasted text) and for opening canvases
-   saved before the Studio migration, so those files still work. */
-const ASSET_SPECS = [
-  { type: "infcanvas/media_image", role: "media", kind: "image", title: "core.image", desc: "core.imageAssetGenerateImageComfyui", icon: "pi pi-image", workflow: "image", size: [480, 270] },
-  { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
-  { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
-  { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
-];
-const SPEC_BY_TYPE = Object.fromEntries([...SPECS, ...ASSET_SPECS].map((spec) => [spec.type, spec]));
-/* Every type ever written to disk points at the merged type now; the role
-   lives in the node data, so old canvases load into the unified node. The old
-   spec stays available (not listed in the node library) for these canvases. */
+const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
+/* The four legacy generator types (image / text / video / audio) are retired:
+   saved canvases that still name them open as material nodes instead. */
 const LEGACY_TYPE = {
-  "infcanvas/asset_image": "infcanvas/media_image",
-  "infcanvas/asset_video": "infcanvas/media_video",
-  "infcanvas/asset_audio": "infcanvas/media_audio",
-  "infcanvas/asset_text": "infcanvas/asset_text",
-  "infcanvas/gen_image": "infcanvas/media_image",
-  "infcanvas/gen_video": "infcanvas/media_video",
-  "infcanvas/gen_audio": "infcanvas/media_audio",
+  "infcanvas/media_image": "infcanvas/material_image",
+  "infcanvas/media_video": "infcanvas/material_video",
+  "infcanvas/media_audio": "infcanvas/material_audio",
+  "infcanvas/asset_text": "infcanvas/material_text",
+  "infcanvas/asset_image": "infcanvas/material_image",
+  "infcanvas/asset_video": "infcanvas/material_video",
+  "infcanvas/asset_audio": "infcanvas/material_audio",
+  "infcanvas/gen_image": "infcanvas/material_image",
+  "infcanvas/gen_video": "infcanvas/material_video",
+  "infcanvas/gen_audio": "infcanvas/material_audio",
 };
 const TYPE_BY_LEGACY = Object.fromEntries(
   Object.entries(LEGACY_TYPE).map(([old, current]) => [old, SPEC_BY_TYPE[current]]));
 /* Old type names keep working for saved graphs and for any script that still
-   asks for "infcanvas/gen_image" — the merged node is what comes back. */
+   asks for "infcanvas/gen_image" — the material node is what comes back. */
 const specOf = (type) => SPEC_BY_TYPE[type] || TYPE_BY_LEGACY[type] || null;
 NS.SPECS = SPECS;
 NS.TYPE_BY_KIND = TYPE_BY_KIND;
@@ -159,6 +157,7 @@ function nodeFromSpec(spec, position, asset = null) {
     workflow: spec.workflow || "",
     status: "idle", error: "", result: null,
     size: spec.size.slice(),
+    ...(spec.assetOnly ? { assetOnly: true } : {}),
   };
   if (asset) {
     data.kind = asset.kind || data.kind;
@@ -241,6 +240,7 @@ function migrateLegacyGraph(doc, data) {
         error: props.error || "",
         result: props.result || null,
         size: [Number(size[0]) || 480, Number(size[1]) || 270],
+        assetOnly: !!spec.assetOnly,
       },
     };
     /* Old labels were auto-composed ("图像 · a.png"). Keep a real user name,
@@ -263,7 +263,7 @@ function migrateLegacyGraph(doc, data) {
     if (!target) continue;
     // Only a generator (a media node with no material) accepts input; legacy
     // links into material nodes (old "in" handle) are dropped to match it.
-    if (target.data.role !== "media" || target.data.asset) continue;
+    if (target.data.role !== "media" || target.data.asset || target.data.assetOnly) continue;
     doc.edges.push({
       id: "e_" + (parts.id ?? Math.random().toString(36).slice(2, 8)),
       source: String(parts.origin_id),
@@ -321,6 +321,10 @@ function normalizeNodeData(data) {
   refreshViewUrl(data.asset);
   refreshViewUrl(data.result);
   if (data.role === "media" || data.role === "text") {
+    /* The legacy generator types are retired: any non-Studio media/text node
+       opens as a material node (output-only, no composer panel). The universal
+       generator (kind omni) keeps its input handle and workflow panel. */
+    if (!data.studio && data.kind !== "omni") data.assetOnly = true;
     /* Studio nodes keep their own spec: legacyType resolves image vs video
        so saved canvases reopen with the right composer and model list. */
     const studioKind = data.studioKind === "video"
@@ -472,6 +476,7 @@ function migrateDemoNodes(doc, data) {
         workflow: raw.workflow || spec.workflow || "",
         status: "idle", error: "",
         size: spec.size.slice(),
+        assetOnly: !!spec.assetOnly,
       },
     };
     idMap.set(String(node.id), created);
@@ -479,6 +484,9 @@ function migrateDemoNodes(doc, data) {
   }
   for (const edge of (Array.isArray(data.edges) ? data.edges : [])) {
     if (!idMap.has(String(edge?.source)) || !idMap.has(String(edge?.target))) continue;
+    /* Material nodes are output-only: an old wire that targeted one pointed at
+       the retired generator input, so there is no handle to land on now. */
+    if (idMap.get(String(edge.target))?.data?.assetOnly) continue;
     doc.edges.push({
       id: String(edge.id || ("e_" + Math.random().toString(36).slice(2, 8))),
       source: String(edge.source), sourceHandle: "out",
@@ -497,11 +505,19 @@ function hydrate(doc, data) {
     doc.groups = Array.isArray(data.groups) ? data.groups : [];
     for (const node of doc.nodes) normalizeNodeData(node?.data);
     foldResultNodes(doc);
+    /* Material nodes expose an output port only: drop any incoming wire left
+       by a converted legacy generator so no edge targets a missing handle. */
+    const materialIds = new Set(doc.nodes
+      .filter((n) => n?.data?.assetOnly)
+      .map((n) => String(n.id)));
+    if (materialIds.size) {
+      doc.edges = doc.edges.filter((edge) => !materialIds.has(String(edge.target)));
+    }
     /* The unified node exposes a single input handle ("in"), and only in its
        generator state. Normalize legacy edges that targeted the old four
        typed handles so their lines survive. */
     const genIds = new Set(doc.nodes
-      .filter((n) => n?.data?.role === "media" && !n.data.asset)
+      .filter((n) => n?.data?.role === "media" && !n.data.asset && !n.data.assetOnly)
       .map((n) => String(n.id)));
     for (const edge of doc.edges) {
       if (genIds.has(String(edge.target))) edge.targetHandle = "in";
