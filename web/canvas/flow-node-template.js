@@ -451,16 +451,19 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <div v-if="studioRefs.length" class="icn__st-pics">
               <div v-for="(r, i) in studioRefs" :key="r.id" class="icn__st-thumb pic-thumb"
                    :class="'is-' + (r.kind || 'image')"
+                   :data-role="r.kind === 'image' ? (r.role || 'ref') : 'ref'"
+                   :data-media="r.kind === 'image' ? undefined : r.kind"
+                   :title="r.w && r.h ? ((r.title || r.name) + ' · ' + r.w + ' × ' + r.h) : (r.title || r.name)"
                    @mouseenter="onStudioRefEnter(r)" @mouseleave="onStudioRefLeave">
-                <img v-if="(r.kind || 'image') === 'image'" :src="r.url" alt="" draggable="false" />
-                <video v-else-if="r.kind === 'video'" :src="r.url" preload="metadata" playsinline muted tabindex="-1"></video>
+                <img v-if="(r.kind || 'image') === 'image'" :src="r.url" :alt="r.title || r.name" draggable="false" />
+                <video v-else-if="r.kind === 'video'" :src="r.url" preload="metadata" playsinline muted tabindex="-1" :aria-label="r.title || r.name"></video>
                 <span v-else-if="r.kind === 'audio'" class="pic-sound" role="img" :aria-label="r.title || r.name">
                   <IcIcon name="audio-lines" :size="20" />
                 </span>
-                <IcIcon v-else class="icn__st-thumb-icon" name="play" :size="18" />
+                <img v-else class="icn__st-thumb-fallback" :src="r.url" alt="" draggable="false" />
                 <span class="icn__st-thumb-no pic-role">
-                  <template v-if="r.kind === 'video'"><IcIcon name="play" :size="8" />{{ r.no }}·{{ Math.round(r.length || 0) }}s</template>
-                  <template v-else-if="r.kind === 'audio'">{{ r.no }}·{{ Math.round(r.length || 0) }}s</template>
+                  <template v-if="r.kind === 'video'"><IcIcon name="play" :size="8" />{{ r.no }} · {{ Math.round(r.length || 0) }}s</template>
+                  <template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ Math.round(r.length || 0) }}s</template>
                   <template v-else>{{ r.no }}</template>
                 </span>
                 <button class="icn__st-thumb-del" type="button" :aria-label="$t('studio.loraRemove')" :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
