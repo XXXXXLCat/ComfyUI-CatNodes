@@ -13,8 +13,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               contenteditable="true" spellcheck="false"
               @keydown="onNameKey" @paste="onNamePaste" @blur="commitRename"
               @dblclick.stop @pointerdown.stop @mousedown.stop></span>
-        <span v-else class="icn__name" @dblclick.stop="startRename"
-        >{{ displayTitle }}</span>
+        <template v-else>
+          <IcIcon v-if="isPill" class="icn__pill-icon" :local="true" :name="pillIcon" :size="14" />
+          <span class="icn__name" @dblclick.stop="startRename">{{ displayTitle }}</span>
+        </template>
         <span v-if="data.muted || data.ignored" class="icn__status-flag nodrag nopan"
               :class="{ 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }"
               v-tip="data.muted ? $t('core.mutedDisabled') : $t('core.bypassedPassThrough')">

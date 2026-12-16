@@ -171,6 +171,7 @@ const IcNode = {
     const isMerge = data.role === "text_merge";
     /* 30px-bar nodes share the pill chrome: cleanup actions and the merge. */
     const isPill = isCleanup || isMerge;
+    const pillIcon = computed(() => isMerge ? "text-pen" : ({ vram: "bolt", ram: "layers", both: "sparkles" }[data.cleanupMode] || "bolt"));
     /* A material node shows its material; a generator shows its last result.
        Material wins: once a node flips to material it never flips back, so a
        stale result can never shadow the file the user dropped on it. */
@@ -2354,7 +2355,7 @@ const IcNode = {
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
-      hasText, hasDisplayText, showTextBody, isCleanup, isMerge, isPill, isGenOmni,
+      hasText, hasDisplayText, showTextBody, isCleanup, isMerge, isPill, pillIcon, isGenOmni,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
     };
   },
