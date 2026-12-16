@@ -866,14 +866,10 @@ var infcanvas_vueflow_default = `\r
    box-shadow: it follows the card's rounded/transparent silhouette. The node\r
    lives in the zoom pane, so these px are graph units and scale with it.\r
    The 3px white selection ring is a separate box-shadow (host outline). */\r
-.icn { position:relative; border-radius:12px; background:var(--ic-head-bg, #202121); color:var(--foreground, #ddd); user-select:none;\r
-  filter:drop-shadow(0 9px 7px var(--shadow-color, rgba(0,0,0,.4))); }\r
-.icn.is-selected { box-shadow:0 0 0 3px var(--foreground, #fff); }\r
 /* Running ALWAYS shows the blue ring — identical 3px solid style to the white\r
    selection ring, only a different colour. Running wins over selection: both\r
    selected+running still shows ONE blue ring, never white, never two rings.\r
    Listing the .is-selected variant raises specificity above .is-selected. */\r
-.icn.is-running, .icn.is-running.is-selected { box-shadow:0 0 0 3px var(--primary, #0B8CE9); }\r
 /* Queued = amber, error = red. Same 3px solid ring as the others; each state\r
    outranks the white selection ring (running/queued/error all win over white). */\r
 .icn.is-waiting, .icn.is-waiting.is-selected { box-shadow:0 0 0 3px var(--color-gold-600); }\r
@@ -900,11 +896,9 @@ var infcanvas_vueflow_default = `\r
 .icn__status-flag.is-ignored {\r
   color:color-mix(in oklab, var(--color-bypass, #6a246a) 55%, white);\r
 }\r
-.icn__body { position:relative; overflow:hidden; background:var(--ic-node-bg, #262729); }\r
 /* 所有节点卡片的下角都保持 12px 圆角（与 .icn 外壳一致）。之前把 media body\r
    设成直角 0，不透明方形背景把外壳的下圆角填平，视觉上左右下角变尖。图片用\r
    object-fit:contain + 同色背景，body 圆角只裁同色留白、不会裁图片内容。 */\r
-.icn--media .icn__body, .icn--text .icn__body, .icn--lora .icn__body { border-radius:0 0 12px 12px; }\r
 \r
 /* ComfyUI 2.0 node header: a REAL strip at the top of the card, not an overlay.\r
    LGraphNode.vue wraps everything in bg-node-header (charcoal-700 #202121) and\r
@@ -912,17 +906,9 @@ var infcanvas_vueflow_default = `\r
    band reads as a darker block — that is the whole trick. NodeHeader.vue is\r
    p-1 (4px) around an icon-sm control with a truncating title at text-xs.\r
    The collapse chevron is intentionally omitted (we have no collapse). */\r
-.icn__head { position:relative; z-index:6; box-sizing:border-box;\r
-  height:var(--ic-head-h, 28px); padding:0 10px; display:flex; align-items:center;\r
-  border-radius:12px 12px 0 0; background:var(--ic-head-bg, #202121);\r
-  overflow:hidden; pointer-events:none; }\r
 /* While generating, the header band itself is the progress bar: a #133A56\r
    fill grows left→right across the full header width, behind the title text\r
    (title keeps pointer-events:auto so it stays legible & editable). */\r
-.icn__head-progress { position:absolute; left:0; top:0; bottom:0; z-index:0;\r
-  background:var(--color-ocean-900); pointer-events:none;\r
-  transition:width .25s ease; }\r
-.icn__head.is-generating .icn__name { position:relative; z-index:1; }\r
 \r
 /* ---- Quick-cleanup pill: a 30px solid bar, title centred, socket each end ----\r
    The bar IS the header (body is 0px), so no two-tone card, no tag chip, no\r
@@ -958,11 +944,6 @@ var infcanvas_vueflow_default = `\r
    wraps an EditableText, whose resting state is a plain span and whose editing\r
    state is a borderless input: rounded-none, zero padding, no focus ring).\r
    No capsule, no chip, no hover plate — the darker band IS the affordance. */\r
-.icn__name { display:inline-block; max-width:100%; box-sizing:border-box;\r
-  padding:0; border-radius:0; background:transparent;\r
-  color:var(--foreground, #cdcdcd); font-size:var(--text-xs, 12px); line-height:1;\r
-  font-weight:var(--font-weight-medium, 500); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\r
-  user-select:none; pointer-events:auto; cursor:default; }\r
 .icn__name--edit { min-width:60px; max-width:260px; overflow:hidden; text-overflow:clip;\r
   background:transparent; outline:none; box-shadow:none;\r
   cursor:text; user-select:text; }\r
@@ -2781,44 +2762,65 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 \r
 /* Base chassis — low specificity (:where) so variant classes and Studio keep\r
    their own rules while every new node inherits the native geometry. */\r
-:where(#infcanvas-vueflow .vue-flow__node) { font-family: var(--studio-font-sans); }\r
-:where(#infcanvas-vueflow .icn) {\r
+\r
+/* ---- Node chassis — every canvas node inherits native geometry from here --- */\r
+#infcanvas-vueflow .vue-flow__node { font-family: var(--studio-font-sans); }\r
+#infcanvas-vueflow .icn {\r
   position: relative;\r
   border-radius: var(--node-radius);\r
   background: var(--node-header);\r
   color: var(--studio-foreground);\r
   user-select: none;\r
+  filter: drop-shadow(0 9px 7px var(--shadow-color, rgba(0, 0, 0, .4)));\r
 }\r
-:where(#infcanvas-vueflow .icn__head) {\r
-  height: var(--ic-head-h);\r
-  border-radius: calc(var(--node-radius) - 2px) calc(var(--node-radius) - 2px) 0 0;\r
-  background: var(--node-header);\r
-  color: var(--studio-foreground);\r
+#infcanvas-vueflow .icn.is-selected { box-shadow: 0 0 0 3px var(--foreground, var(--studio-foreground)); }\r
+#infcanvas-vueflow .icn.is-running,\r
+#infcanvas-vueflow .icn.is-running.is-selected { box-shadow: 0 0 0 3px var(--primary, var(--studio-foreground)); }\r
+#infcanvas-vueflow .icn__head {\r
+  position: relative; z-index: 6; box-sizing: border-box;\r
+  height: var(--ic-head-h, 28px); padding: 0 10px; display: flex; align-items: center;\r
+  border-radius: var(--node-radius) var(--node-radius) 0 0;\r
+  background: var(--node-header); color: var(--studio-foreground);\r
+  overflow: hidden; pointer-events: none;\r
 }\r
-:where(#infcanvas-vueflow .icn__body) {\r
+#infcanvas-vueflow .icn__body {\r
+  position: relative; overflow: hidden;\r
   background: var(--node);\r
-  border-radius: 0 0 var(--node-radius) var(--node-radius);\r
 }\r
-:where(#infcanvas-vueflow .icn__name) {\r
-  font-size: var(--node-title-font-size);\r
-  font-weight: 500;\r
-  line-height: 1;\r
-  color: var(--studio-foreground);\r
+#infcanvas-vueflow .icn--media .icn__body,\r
+#infcanvas-vueflow .icn--text .icn__body,\r
+#infcanvas-vueflow .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r
+#infcanvas-vueflow .icn__name {\r
+  display: inline-block; max-width: 100%; box-sizing: border-box;\r
+  padding: 0; border-radius: 0; background: transparent;\r
+  color: var(--studio-foreground); font-size: var(--node-title-font-size); line-height: 1;\r
+  font-weight: var(--font-weight-medium, 500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\r
+  user-select: none; pointer-events: auto; cursor: default;\r
 }\r
-:where(#infcanvas-vueflow .icn__tag) {\r
+#infcanvas-vueflow .icn__tag {\r
   min-height: var(--node-widget-height);\r
   border-radius: var(--node-widget-radius);\r
   background: var(--secondary, var(--studio-secondary));\r
   color: var(--studio-muted-foreground);\r
 }\r
-:where(#infcanvas-vueflow .icn__rz) {\r
-  border-radius: var(--node-widget-radius);\r
+#infcanvas-vueflow .icn__rz { border-radius: var(--node-widget-radius); }\r
+#infcanvas-vueflow .icn__head-progress {\r
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 0;\r
+  background: var(--color-ocean-900); pointer-events: none;\r
+  transition: width .25s ease;\r
 }\r
-:where(#infcanvas-vueflow .ic-group) {\r
+#infcanvas-vueflow .icn__head.is-generating .icn__name { position: relative; z-index: 1; }\r
+\r
+/* ---- Groups — same native card radius/border; translucent backdrop --------- */\r
+#infcanvas-vueflow .ic-group {\r
   border-radius: var(--node-radius);\r
-  border-color: var(--studio-border-strong);\r
-  background: var(--secondary, var(--studio-secondary));\r
-  color: var(--studio-foreground);\r
+  border: 1px solid var(--studio-border-strong);\r
+  background: color-mix(in srgb, var(--studio-foreground) 10%, transparent);\r
+  color: color-mix(in srgb, var(--studio-foreground) 82%, transparent);\r
+}\r
+#infcanvas-vueflow .ic-group.is-selected {\r
+  border-color: color-mix(in srgb, var(--studio-foreground) 85%, transparent);\r
+  outline: 3px solid var(--studio-foreground); outline-offset: 0;\r
 }\r
 `;
 
