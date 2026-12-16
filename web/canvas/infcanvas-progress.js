@@ -36,7 +36,7 @@ export function missingRequiredTexts(data, tr = (s) => s) {
   return missing;
 }
 
-export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectUpstreamCleanups, collectInputs, collectLoras, buildPrompt }) {
+export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras, buildPrompt }) {
 function extractOutputs(outputs) {
   const result = [];
   for (const output of Object.values(outputs || {})) {
@@ -836,22 +836,6 @@ NS.generate = {
       }
     }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
-    /* Cleanup pills wired upstream run BEFORE generation: submit their jobs to
-       the native queue first (FIFO → memory reclaimed, then generation runs),
-       and flash each pill so the pass-through is visible. Failure is non-fatal. */
-    try {
-      for (const pill of collectUpstreamCleanups(node)) {
-        for (const el of document.querySelectorAll(".vue-flow__node")) {
-          if (el.getAttribute("data-id") !== String(pill.id)) continue;
-          const bar = el.querySelector(".icn--cleanup");
-          if (bar) {
-            bar.classList.add("is-cleaning");
-            setTimeout(() => bar.classList.remove("is-cleaning"), 900);
-          }
-        }
-        await NS.canvasMonitor?.runCleanup?.(pill.data?.cleanupMode || "vram");
-      }
-    } catch (error) { note("warning", tr("core.cleanupFailed"), String(error)); }
     data.status = "running";
     data.error = "";
     /* Show 等待中... from the moment we flip to running — even before

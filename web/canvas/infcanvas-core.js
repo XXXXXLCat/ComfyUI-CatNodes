@@ -544,7 +544,6 @@ import { createKeys } from "./infcanvas-keys.js";
      getters; SAFE_INT_MAX is imported from the same module. */
   const _compiler = createPromptCompiler({ API, flow, SLOT_IDS, backend, readPref: storageRead });
   const resolvePassThrough = _compiler.resolvePassThrough;
-  const collectUpstreamCleanups = _compiler.collectUpstreamCleanups;
   const collectInputs = _compiler.collectInputs;
   const collectLoras = _compiler.collectLoras;
   const injectLoras = _compiler.injectLoras;
@@ -568,7 +567,7 @@ import { createKeys } from "./infcanvas-keys.js";
   const _progress = createProgress({
     NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE,
     toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc,
-    markDirty, addNodeByType, removeNode, collectUpstreamCleanups,
+    markDirty, addNodeByType, removeNode,
     collectInputs, collectLoras, buildPrompt,
   });
   const { extractOutputs, CANCEL_SENTINEL, pollHistory, attachResults,

@@ -4,8 +4,7 @@
 import { genBarHtml } from "./flow-gen-bar.js";
 
 export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle, 'icn--studio': studioNode }]" :style="rootStyle"
-         :data-cleanup="isCleanup ? data.cleanupMode : null"
-         @dblclick.stop="isPill ? null : startEdit" @contextmenu="openNodeMenu">
+         @dblclick.stop="startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
         <div v-if="isProgressing && data.status === 'running'" class="icn__head-progress"
              :style="{ width: Math.round((data.genProgress || 0) * 100) + '%' }"></div>
@@ -14,7 +13,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               @keydown="onNameKey" @paste="onNamePaste" @blur="commitRename"
               @dblclick.stop @pointerdown.stop @mousedown.stop></span>
         <template v-else>
-          <IcIcon v-if="isPill" class="icn__pill-icon" :local="true" :name="pillIcon" :size="14" />
           <span class="icn__name" @dblclick.stop="startRename">{{ displayTitle }}</span>
         </template>
         <span v-if="data.muted || data.ignored" class="icn__status-flag nodrag nopan"
@@ -705,7 +703,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
 
       <Handle v-if="isGen" id="in" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
       <Handle v-if="isText" id="text" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
-      <Handle v-if="isCleanup || isMerge" id="in" type="target" :position="'left'" :style="{ top: handleTop(0) }" />
       <Handle id="out" type="source" :position="'right'" :style="{ top: handleTop(0) }" />
 
       <div class="icn__rz icn__rz--nw nodrag" @pointerdown="onResizeDown($event, 'nw')" :class="{ 'is-active': resizing === 'nw' }"><svg viewBox="0 0 12 12"><path d="M11 1L1 11M11 6L6 11" /></svg></div>

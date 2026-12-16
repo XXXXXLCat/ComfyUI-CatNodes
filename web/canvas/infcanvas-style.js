@@ -2832,56 +2832,7 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 }\r
 :where(#infcanvas-vueflow) .icn__tagmenu-item:hover { background: var(--studio-accent); }\r
 \r
-/* ---- Quick-cleanup / text-collage pill nodes — canonical node styling ------ */\r
-:where(#infcanvas-vueflow) .icn--cleanup,\r
-:where(#infcanvas-vueflow) .icn--text_merge {\r
-  /* Native Studio composer chip = ds-button data-size="md" default (secondary):\r
-     32px high, 8px radius, 12px/16px 500, secondary 6% bg, accent 10% hover.\r
-     Content mirrors .model-face: 14px icon + 6px gap + label. */\r
-  border: 0;\r
-  border-radius: var(--studio-radius-control);\r
-  background: var(--studio-secondary);\r
-  color: var(--studio-foreground);\r
-  transition: background-color .15s ease;\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup:hover,\r
-:where(#infcanvas-vueflow) .icn--text_merge:hover {\r
-  background: var(--studio-accent);\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__head,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__head {\r
-  height: 100%; padding: 8px; justify-content: center; gap: 6px;\r
-  border-radius: var(--studio-radius-control);\r
-  background: transparent; color: inherit;\r
-  pointer-events: auto;\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__pill-icon,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__pill-icon {\r
-  flex: none; display: block; color: var(--studio-foreground);\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__name,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__name {\r
-  max-width: 100%; color: inherit;\r
-  font-size: 12px; line-height: 16px; font-weight: var(--font-weight-medium, 500);\r
-  text-align: center; pointer-events: none;\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup .vue-flow__handle,\r
-:where(#infcanvas-vueflow) .icn--text_merge .vue-flow__handle { z-index: 10; }\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__body,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__body { display: none; }\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__tag,\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__tools,\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__rz,\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__file,\r
-:where(#infcanvas-vueflow) .icn--cleanup .icn__tagmenu,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__tag,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__tools,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__rz,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__file,\r
-:where(#infcanvas-vueflow) .icn--text_merge .icn__tagmenu { display: none !important; }\r
-:where(#infcanvas-vueflow) .icn--cleanup.is-cleaning .icn__head {\r
-  box-shadow: inset 0 0 0 1px var(--primary);\r
-}\r
+\r
 `;
 
 // style-entry.js

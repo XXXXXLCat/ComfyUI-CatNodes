@@ -162,16 +162,6 @@ const IcNode = {
     const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data));
     const badgeTitle = computed(() => isLora || studioNode.value);
     const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
-    /* Quick-cleanup pill: a 30px solid bar with one AnyType socket on each
-       end. Clicking the bar runs the cleanup (no generator panel involved). */
-    const isCleanup = data.role === "cleanup";
-    /* Text-merge pill: same 30px bar as a cleanup pill, but instead of running
-       a job it joins every upstream text node with newlines into its own
-       data.text (read downstream as an ordinary text input). */
-    const isMerge = data.role === "text_merge";
-    /* 30px-bar nodes share the pill chrome: cleanup actions and the merge. */
-    const isPill = isCleanup || isMerge;
-    const pillIcon = computed(() => isMerge ? "text-pen" : ({ vram: "bolt", ram: "layers", both: "sparkles" }[data.cleanupMode] || "bolt"));
     /* A material node shows its material; a generator shows its last result.
        Material wins: once a node flips to material it never flips back, so a
        stale result can never shadow the file the user dropped on it. */
@@ -252,7 +242,6 @@ const IcNode = {
        the stored size on completion. Ports stay centred via handleTop. */
     const GEN_RUN_BODY_H = 40; // absolute floor: one 16px text row + breathing room
     const bodyH = computed(() => {
-      if (isPill) return 0; // the whole pill IS the title bar — no body
       if (isGen.value && data.status === "running") {
         return data.genPreviewUrl && genPreviewH.value > 0
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
@@ -263,14 +252,13 @@ const IcNode = {
         : Math.max(80, size.value[1] - frameHead.value);
     });
     const rootStyle = computed(() => ({
-      width: Math.max(isPill ? 160 : 0, size.value[0]) + "px",
-      height: (isPill ? 30 : bodyH.value + frameHead.value) + "px",
+      width: size.value[0] + "px",
+      height: (bodyH.value + frameHead.value) + "px",
     }));
     /* Ports sit on the body, not on the card: keep them centred on the content
-       area so a wire never lands on the header edge. A cleanup pill has no body,
-       so its single socket sits dead centre of the 30px bar. */
+       area so a wire never lands on the header edge. */
     const handleTop = (index, count = 1) =>
-      isPill ? "50%" : `calc(50% + ${frameHead.value / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
+      `calc(50% + ${frameHead.value / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
     /* ---- resize (four corners) ---- */
     /* `corner` is a compass label: "nw" | "ne" | "sw" | "se". Each handle
        keeps the OPPOSITE edges fixed and only moves its own two edges, so
@@ -298,9 +286,8 @@ const IcNode = {
          320px-minimum card; only the legacy unknown kinds keep 160. */
       const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
       /* LoRA stacks share the 320px media floor like every frameless card. */
-      const MINW = isPill ? 160 : (isMediaLike || isLora) ? ASSET_MIN_W : 160;
-      const MINH = isPill ? 30
-        : badgeTitle.value ? (isLora ? loraFitBody.value : 80)
+      const MINW = (isMediaLike || isLora) ? ASSET_MIN_W : 160;
+      const MINH = badgeTitle.value ? (isLora ? loraFitBody.value : 80)
         : isLora ? HEAD_H + loraFitBody.value : HEAD_H + 80;
       resizing.value = corner;
       const move = (ev) => {
@@ -348,31 +335,6 @@ const IcNode = {
       if (options?.silent) NS.flow?.history?.absorb?.();
       NS.flow?.markDirty?.();
     };
-    /* ---- Text-merge pill: join every wired upstream text with newlines ----
-       The merged result lives in data.text, exactly where a hand-typed text
-       node keeps its content. Downstream readers (buildPrompt/collectInputs
-       for generators, audioWired/wiredText for audio panels) therefore need
-       NO special case: they already read source.data.text. Follow incoming
-       edges in wire order, take each source node's text (plain text node, a
-       generator's result, or another merge pill), drop empties, join with a
-       single newline. Re-runs whenever any upstream text or edge changes. */
-    const mergedText = computed(() => {
-      if (!isMerge) return "";
-      const nodes = NS.flow?.nodesOf?.() || [];
-      const edges = NS.flow?.edgesOf?.() || [];
-      const parts = [];
-      for (const edge of edges) {
-        if (edge.target !== props.id) continue;
-        const src = nodes.find((n) => n.id === edge.source);
-        if (!src || src.data?.role === "lora" || src.data?.role === "cleanup") continue;
-        const value = String(src.data?.text || src.data?.result?.text || "").trim();
-        if (value) parts.push(value);
-      }
-      return parts.join("\n");
-    });
-    watch(mergedText, (value) => {
-      if (data.text !== value) patch({ text: value }, { silent: true });
-    }, { immediate: true });
     /* ---- LoRA stack (see flow-lora-stack.js) ----
        The node card stays a plain card; its body borrows the Studio
        bottom-sheet CSS for the stack editor (rows / name picker / trigger
@@ -2093,9 +2055,7 @@ const IcNode = {
        inline-block and must grow with the text instead of being pinned to a
        guessed width. */
     const DEFAULT_TITLE = {
-      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack",
-      cleanup_vram: "core.clearVram", cleanup_ram: "core.clearRam", cleanup_both: "core.clearVramRam",
-      text_merge: "core.textCollage", studio_image: "core.studioImage",
+      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack", studio_image: "core.studioImage",
     };
     /* Titles are persisted as the Chinese medium name (an internal key, same
        as the category keys), but the capsule must read Text / Image / Video /
@@ -2107,11 +2067,6 @@ const IcNode = {
       "core.universal": "omni", "Universal": "omni", "万能生成": "omni",
       "field.audio": "audio", "Audio": "audio", "field.text": "text", "Text": "text",
       "core.loraStack": "lora", "LoRA 栈": "lora", "LoRA Stack": "lora",
-      "core.clearVram": "cleanup_vram", "Clear VRAM": "cleanup_vram",
-      "core.clearRam": "cleanup_ram", "Clear RAM": "cleanup_ram",
-      "core.clearVramRam": "cleanup_both", "Clear VRAM & RAM": "cleanup_both",
-      "core.textCollage": "text_merge", "Text Collage": "text_merge",
-      "core.mergeText": "text_merge", "Merge Text": "text_merge", "Text Merge": "text_merge",
       "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
       "shortcuts.group.node": "node", "Node": "node",
     };
@@ -2357,7 +2312,7 @@ const IcNode = {
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
-      hasText, hasDisplayText, showTextBody, isCleanup, isMerge, isPill, pillIcon, isGenOmni,
+      hasText, hasDisplayText, showTextBody, isGenOmni,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
     };
   },

@@ -610,8 +610,6 @@ const Root = {
        active mode decide (modeReasonFor). */
     const genWireReason = (targetId, sourceId) => {
       const target = state.nodes.value.find((n) => n.id === targetId);
-      /* A cleanup pill is a pass-through link: it can feed any generator. */
-      if (state.nodes.value.find((n) => n.id === sourceId)?.data?.role === "cleanup") return "";
       if (isAudioGenData(target?.data)) return audioWireReason(targetId, sourceId);
       if (isImageGenData(target?.data)) return imageWireReason(targetId, sourceId);
       if (isTextGenData(target?.data)) return textWireReason(targetId, sourceId);
@@ -690,16 +688,14 @@ const Root = {
       if (origin.handleType === "source") {
         const kind = assetKindOf(from);
         if (!kind) return [];
-        return specs.filter((spec) => (spec.role === "text" || spec.role === "cleanup"
-          || spec.role === "text_merge"
+        return specs.filter((spec) => (spec.role === "text"
           ? true
           : spec.role === "media" && acceptsKind(spec.kind, kind)));
       }
       /* Drag started on an INPUT handle: offer the types that can feed it.
-         Text, text-merge, cleanup and the universal generator accept every
-         kind, so their menu lists all. */
-      if (from.data?.role === "text" || from.data?.role === "text_merge"
-        || from.data?.role === "cleanup" || from.data?.kind === "omni") return specs.slice();
+         Text and the universal generator accept every kind, so their menu
+         lists all. */
+      if (from.data?.role === "text" || from.data?.kind === "omni") return specs.slice();
       if (from.data?.role !== "media") return [];
       const accepts = GEN_ACCEPTS[from.data.kind] || [];
       return specs.filter((spec) => accepts.indexOf(spec.kind) >= 0);

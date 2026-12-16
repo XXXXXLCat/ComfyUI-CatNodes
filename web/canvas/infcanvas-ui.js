@@ -311,8 +311,8 @@
      get the exact host glyph/stroke weight — no hand-inlined SVG paths here.
      image / film / volume-2 / message-square-text mirror the host's own
      add-node menu glyphs; all four are verified inlined in the bundled CSS.
-     layers-3 / merge are NOT in the shipped lucide subset, so lora/text_merge
-     fall back to the closest shipped glyphs layers / diff. */
+     layers-3 is NOT in the shipped lucide subset, so lora falls back to the
+     closest shipped glyph layers. */
   const NODE_ICON_OF = {
     text: "icon-[lucide--message-square-text]",
     image: "icon-[lucide--image]",
@@ -320,10 +320,6 @@
     audio: "icon-[lucide--volume-2]",
     omni: "icon-[lucide--sparkles]",
     lora: "icon-[lucide--layers]",
-    text_merge: "icon-[lucide--diff]",
-    cleanup_vram: "icon-[lucide--zap]",
-    cleanup_ram: "icon-[lucide--zap]",
-    cleanup_both: "icon-[lucide--zap]",
     upload: "icon-[lucide--upload]",
   };
   const nodeIconHtml = (kind, extra) =>
@@ -1351,18 +1347,17 @@
        is 添加节点 (or the caller's own title on the wire-release menu), then
        文本 / 图像 / 视频 / 音频 in that fixed order, with the matching
        lucide glyphs. */
-    const ORDER = ["text", "image", "video", "audio", "omni", "lora", "cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"];
+    const ORDER = ["text", "image", "video", "audio", "omni", "lora"];
     const specs = (NS.SPECS || [])
       .filter((entry) => !allowed || allowed.has(entry.type))
       .slice()
       .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
     for (const spec of specs) {
-      /* Groups: media generators / LoRA stack (its own group) / helper pills.
-         A separator goes before LoRA stack and before the cleanup pills, but
-         only when something precedes them (wire menus can filter specs down). */
-      if ((spec.kind === "lora" || spec.kind === "cleanup_vram")
-          && menu.querySelector(".ic-menu-item")) {
+      /* Media generators, then the LoRA stack in its own group: a separator
+         goes before the stack only when something precedes it (wire menus can
+         filter specs down). */
+      if (spec.kind === "lora" && menu.querySelector(".ic-menu-item")) {
         menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       }
       const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
@@ -2885,7 +2880,6 @@
     const GROUPS = [
       { id: "generate", title: "panel.nodeGroupGenerate", kinds: ["text", "image", "video", "audio", "omni"] },
       { id: "lora", title: "panel.nodeGroupLora", kinds: ["lora"] },
-      { id: "tools", title: "panel.nodeGroupTools", kinds: ["cleanup_vram", "cleanup_ram", "cleanup_both", "text_merge"] },
     ];
     const allSpecs = NS.SPECS || [];
 
@@ -3148,7 +3142,6 @@
           { label: t("panel.all"), checked: groupFilter === "all", command: () => { groupFilter = "all"; draw(); } },
           { label: t("panel.nodeGroupGenerate"), checked: groupFilter === "generate", command: () => { groupFilter = "generate"; draw(); } },
           { label: t("panel.nodeGroupLora"), checked: groupFilter === "lora", command: () => { groupFilter = "lora"; draw(); } },
-          { label: t("panel.nodeGroupTools"), checked: groupFilter === "tools", command: () => { groupFilter = "tools"; draw(); } },
         ]);
       });
       const sortBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-node-sort-btn");

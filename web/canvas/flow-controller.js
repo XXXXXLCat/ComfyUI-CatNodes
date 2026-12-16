@@ -149,15 +149,11 @@ const flow = NS.flow = {
   },
   /* Delta from the pointer to the node's top-left corner, in graph units.
      The pointer marks the CENTRE OF THE TITLE BAR: half the card width to the
-     left, half the header height up. Pill nodes (cleanup / text collage) have
-     no body — their whole 30px is the title bar. */
+     left, half the header height up. */
   createAnchorOffset(node) {
     const size = Array.isArray(node?.data?.size) ? node.data.size : null;
     const w = Number(size?.[0]) || 480;
-    const role = node?.data?.role;
-    const pill = role === "cleanup" || role === "text_merge";
-    const headH = pill ? (Number(size?.[1]) || 30) : HEAD_H;
-    return { x: -w / 2, y: -headH / 2 };
+    return { x: -w / 2, y: -HEAD_H / 2 };
   },
   screenToFlow(clientX, clientY) {
     const box = this.host?.getBoundingClientRect();

@@ -32,19 +32,6 @@ const SPECS = [
      loras ride along in data.loras and are injected into the workflow by
      buildPrompt() at run time (LoraLoaderModelOnly chain on the MODEL input). */
   { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
-  /* Cleanup pills: pass-through nodes rendered as a 30px bar. Wire them
-     between two nodes; when generation flows through, they reclaim resources
-     before the job is submitted. `cleanupMode` (== kind) selects the job. */
-  { type: "infcanvas/cleanup_vram", role: "cleanup", kind: "cleanup_vram", title: "core.clearVram", desc: "core.oneClickVramRelease", icon: "pi pi-bolt", size: [160, 30] },
-  { type: "infcanvas/cleanup_ram", role: "cleanup", kind: "cleanup_ram", title: "core.clearRam", desc: "core.oneClickRamReclaim", icon: "pi pi-bolt", size: [160, 30] },
-  { type: "infcanvas/cleanup_both", role: "cleanup", kind: "cleanup_both", title: "core.clearVramRam", desc: "core.oneClickVramReleaseRam", icon: "pi pi-bolt", size: [160, 30] },
-  /* Text merge pill: a 30px bar like the cleanup pills. Wires several text
-     nodes into it and it emits all their text joined by newlines. The merged
-     result is written into data.text (as if typed), so every downstream
-     reader — generators via collectInputs, audio panels via audioWired —
-     sees it with no special case. `kind` is "text_merge" for the menu, but
-     assetKindOf()/collectInputs() advertise it as "text" at run time. */
-  { type: "infcanvas/text_merge", role: "text_merge", kind: "text_merge", title: "core.textCollage", desc: "core.joinMultipleTextsIntoOne", icon: "merge", size: [160, 30] },
 ];
 const TYPE_BY_KIND = {
   image: "infcanvas/media_image",
@@ -53,10 +40,6 @@ const TYPE_BY_KIND = {
   text: "infcanvas/asset_text",
   omni: "infcanvas/universal_gen",
   lora: "infcanvas/lora_stack",
-  cleanup_vram: "infcanvas/cleanup_vram",
-  cleanup_ram: "infcanvas/cleanup_ram",
-  cleanup_both: "infcanvas/cleanup_both",
-  text_merge: "infcanvas/text_merge",
 };
 const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
 /* Every type ever written to disk points at the merged type now; the role
@@ -146,8 +129,6 @@ function nodeFromSpec(spec, position, asset = null) {
        lora_name values from /object_info/LoraLoaderModelOnly. Only enabled
        entries with a name are injected into the generated workflow. */
     loras: [],
-    /* Cleanup pill action: "vram" | "ram" | "both" (empty for every other node). */
-    cleanupMode: spec.role === "cleanup" ? String(spec.kind).replace(/^cleanup_/, "") : "",
     seed: 0, steps: 20, width: 512, height: 512,
     workflow: spec.workflow || "",
     status: "idle", error: "", result: null,
@@ -367,6 +348,26 @@ function foldResultNodes(doc) {
   }
 }
 
+/* Helper pills (cleanup VRAM/RAM/both and text collage) were retired from the
+   node library. Old saved canvases may still contain them; drop those nodes and
+   every edge touching them on load so no ghost pill survives the upgrade. */
+const RETIRED_TYPES = new Set([
+  "infcanvas/cleanup_vram", "infcanvas/cleanup_ram",
+  "infcanvas/cleanup_both", "infcanvas/text_merge",
+]);
+function dropRetiredNodes(doc) {
+  const nodes = doc.nodes || [];
+  const role = (entry) => entry?.data?.role;
+  const retired = new Set(nodes
+    .filter((entry) => role(entry) === "cleanup" || role(entry) === "text_merge"
+      || RETIRED_TYPES.has(entry?.type))
+    .map((entry) => String(entry.id)));
+  if (!retired.size) return;
+  doc.nodes = nodes.filter((entry) => !retired.has(String(entry.id)));
+  doc.edges = (doc.edges || []).filter((edge) =>
+    !retired.has(String(edge?.source)) && !retired.has(String(edge?.target)));
+}
+
 /* The very first Vue-Flow canvas format (before LiteGraph's graph:{} wrapper)
    saved nodes at the top level with type "demo" and media stored as
    `data.media` / `data.inputMedia` arrays of { name, kind, ref }. Map it onto
@@ -445,6 +446,7 @@ function hydrate(doc, data) {
       if (genIds.has(String(edge.target))) edge.targetHandle = "in";
     }
     doc.viewport = normalizeViewport(data.viewport);
+    dropRetiredNodes(doc);
     return;
   }
   /* v1 came in two shapes: LiteGraph's graph:{nodes,links} (handled below) and
@@ -452,6 +454,7 @@ function hydrate(doc, data) {
      shape, not by version number alone. */
   if (Array.isArray(data.nodes) && !data.graph) {
     migrateDemoNodes(doc, data);
+    dropRetiredNodes(doc);
     return;
   }
   try { migrateLegacyGraph(doc, data); }
@@ -459,6 +462,7 @@ function hydrate(doc, data) {
     console.error("[InfCanvas] migrate failed", error);
     toast("error", tr("core.canvasMigrationFailed"), String(error));
   }
+  dropRetiredNodes(doc);
 }
 
 /* Mirrors workflowStore.getUnconflictedPath(). */

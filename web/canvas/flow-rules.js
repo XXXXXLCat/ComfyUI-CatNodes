@@ -268,11 +268,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
     const d = node?.data;
     if (!d) return null;
     if (d.role === "lora") return "lora";
-    /* Cleanup pills pass whatever flows through them; advertise as "lora" so
-       every generator already accepts them and incomingKindCounts ignores them
-       (a cleanup wire must never change a generator's available modes). */
-    if (d.role === "cleanup") return "lora";
-    if (d.role === "text" || d.role === "text_merge") return "text";
+    if (d.role === "text") return "text";
     return d.result?.kind || d.asset?.kind || d.kind || null;
   }
   /* Count currently wired MEDIA assets per kind, optionally ignoring one edge.
@@ -284,7 +280,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
       if (edge.target !== targetId || edge.id === exceptEdgeId) continue;
       const kind = assetKindOf(nodes.find((n) => n.id === edge.source));
       /* An unrun universal generator has no fixed medium: treat its wire like
-         a pass-through (cleanup/lora/text) so it never trips a mode gate. Once
+         a pass-through (lora/text) so it never trips a mode gate. Once
          it has a result, assetKindOf reports that result's real kind and it is
          counted normally. */
       if (!kind || kind === "text" || kind === "lora" || kind === "omni") continue;
@@ -328,12 +324,12 @@ export function textSlotCount(data) {
   if (data?.fieldSnapshot?.promptSlot || data?.promptSlot || data?.promptMap || data?.audioMap?.a) return 1;
   return 0;
 }
-/* Resolve a pass-through source (cleanup / ignored) to the node that actually
-   carries the text, so a text wire routed through a pill still counts once. */
+/* Resolve a bypassed (Ctrl+B / ignored) source to the node that actually
+   carries the text, so one text wire still counts once through the bypass. */
 function resolveTextSource(node, edges, nodes, visited) {
   if (!node) return null;
   if (node.data?.muted) return null;
-  const passes = node.data?.role === "cleanup" || !!node.data?.ignored;
+  const passes = !!node.data?.ignored;
   if (!passes) return node;
   visited = visited || new Set();
   if (visited.has(node.id)) return null;
@@ -347,7 +343,7 @@ function resolveTextSource(node, edges, nodes, visited) {
   return null;
 }
 /* Distinct text sources already feeding target. Mirrors collectInputs: dedupe
-   by RESOLVED source id, so A direct + A-through-cleanup count as one wire. */
+   by RESOLVED source id, so A direct + A-through-bypass count as one wire. */
 export function wiredTextCount(targetId, edges, nodes, exceptSourceId) {
   const seen = new Set();
   let count = 0;
@@ -378,13 +374,8 @@ export function wiredTextSources(targetId, edges, nodes) {
   }
   return out;
 }
-/* "Text merge" and cleanup pills have no text box — they exist to combine or
-   pass through, so the 1-box-1-wire rule does not apply to them. */
-export function isTextPassThrough(data) {
-  return data?.role === "text_merge" || data?.role === "cleanup";
-}
 export function textWireFullReason(targetNode, sourceNode, edges, nodes) {
-  if (!targetNode || !sourceNode || isTextPassThrough(targetNode.data)) return "";
+  if (!targetNode || !sourceNode) return "";
   const source = resolveTextSource(sourceNode, edges, nodes);
   if (!source || assetKindOf(source) !== "text") return "";
   const slots = textSlotCount(targetNode.data);

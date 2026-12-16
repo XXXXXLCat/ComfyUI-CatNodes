@@ -47,16 +47,15 @@ export function createPromptCompiler({ API, flow, SLOT_IDS, backend, readPref })
      - ignored (Ctrl+B) = BYPASS / pass-through. The node runs nothing, but
        its input is forwarded unchanged: A -> ignored B -> C hands A's
        material/text straight to C.
-   Cleanup pills have always behaved as pass-through links; they share the
-   bypass path here. Walk upstream through every pass-through node until we
-   reach one that actually carries material/text. A muted node terminates the
-   chain with no output. Returns null when nothing is left to forward. */
+   Walk upstream through every bypassed node until we reach one that actually
+   carries material/text. A muted node terminates the chain with no output.
+   Returns null when nothing is left to forward. */
 function resolvePassThrough(sourceNode, visited) {
   visited = visited || new Set();
   if (!sourceNode) return null;
   /* Disabled: no output at all, even in the middle of a bypass chain. */
   if (sourceNode.data?.muted) return null;
-  const passes = sourceNode.data?.role === "cleanup" || !!sourceNode.data?.ignored;
+  const passes = !!sourceNode.data?.ignored;
   if (!passes) return sourceNode;
   if (visited.has(sourceNode.id)) return null;
   visited.add(sourceNode.id);
@@ -72,43 +71,16 @@ function resolvePassThrough(sourceNode, visited) {
   return null;
 }
 
-/* Cleanup pills sitting on the upstream paths of `node`, in wire order. A
-   generator run submits these jobs BEFORE its own prompt; the native ComfyUI
-   queue is FIFO, so memory is cleared first and generation continues after. */
-function collectUpstreamCleanups(node) {
-  const found = [];
-  const visited = new Set();
-  const nodes = flow()?.nodesOf?.() || [];
-  const walk = (current) => {
-    for (const edge of flow()?.edgesOf?.() || []) {
-      if (edge.target !== current.id) continue;
-      const up = nodes.find((entry) => entry.id === edge.source);
-      if (!up || visited.has(up.id)) continue;
-      visited.add(up.id);
-      /* A disabled (muted) or bypassed (ignored) cleanup pill does not run
-         its memory-reclaim job; in both states it is an inert pass-through. */
-      if (up.data?.role === "cleanup" && !up.data?.muted && !up.data?.ignored) found.push(up);
-      /* Traverse through every upstream node so cleanups nested behind a
-         material/generator node are caught too. */
-      walk(up);
-    }
-  };
-  walk(node);
-  /* DFS from the generator finds the pill nearest B first; reverse so the
-     jobs are submitted in data-flow order (source → B). */
-  return found.reverse();
-}
-
 function collectInputs(node) {
   const result = [];
   /* A single source wired into this node more than once is ONE input. Dedupe
-     by RESOLVED source id so A direct + A-through-cleanup count as one. */
+     by RESOLVED source id so A direct + A-through-bypass count as one. */
   const seenSources = new Set();
   const nodes = flow()?.nodesOf?.() || [];
   for (const edge of flow()?.edgesOf?.() || []) {
     if (edge.target !== node.id) continue;
     const raw = nodes.find((entry) => entry.id === edge.source);
-    /* Cleanup / ignored nodes are pass-through (A -> X -> B delivers A's
+    /* Ignored (Ctrl+B) nodes are pass-through (A -> X -> B delivers A's
        material to B); muted nodes are disabled and yield no input. The slot
        still comes from THIS edge's targetHandle on the generator. */
     const source = resolvePassThrough(raw);
@@ -117,11 +89,7 @@ function collectInputs(node) {
     /* The generator echoes its result on itself (data.result); there is no separate
        result node, and it can still feed a downstream generator — accept both forms. */
     const asset = source.data?.asset || source.data?.result;
-    /* A text-merge pill carries its joined result in data.text just like a
-       normal text node — advertise it as "text" so generators read it via
-       the existing prompt path (no extra slot/branch needed). */
-    const kind = source.data?.role === "text_merge" ? "text"
-      : (source.data?.kind || asset?.kind || (source.data?.role === "text" ? "text" : null));
+    const kind = source.data?.kind || asset?.kind || (source.data?.role === "text" ? "text" : null);
     /* A text node is a PROMPT input, not an asset — it legitimately has no
        asset, so don't drop it. Media nodes still require an asset. */
     if (!asset && kind !== "text") continue;
@@ -882,7 +850,7 @@ async function buildPrompt(kind, template, data, inputs, loras = []) {
 
 
   return {
-    resolvePassThrough, collectUpstreamCleanups, collectInputs, collectLoras,
+    resolvePassThrough, collectInputs, collectLoras,
     injectLoras, injectLoraTriggers, mediaSlotNum, traceMediaChain, scanMediaGroups,
     makeMediaIdGen, renumberSlotKey, nextMediaSlotNum, cloneMediaGroup,
     detachMediaGroup, injectMediaSlots, injectBareMedia, injectBareLoadImage, assetPath,
