@@ -19,7 +19,6 @@ import {
 
 export function createModel({ NS, tr, API, refreshViewUrl, renewDocGalleryUrls, backend, uid, readTextFile, toast, confirmDialog, promptDialog, state, TABS_KEY, DRAFT_KEY, META_KEY, storageRead, storageWrite, storageRemove, flow, activeDoc, autoSaveEnabled, autoSaveDelay }) {
 const SPECS = [
-  { type: "infcanvas/media_image", role: "media", kind: "image", title: "core.image", desc: "core.imageAssetGenerateImageComfyui", icon: "pi pi-image", workflow: "image", size: [480, 270] },
   /* Studio image node: same generator role/handles as the image generator but
      its own composer — model table + code-built API graph (see studio-image.js),
      mirroring the native Image and Video Studio app instead of importing a
@@ -35,9 +34,6 @@ const SPECS = [
      (prompt, max length, thinking, seed and wired image / video / audio
      references; code-built TextGenerateV2 graph, no workflow JSON). */
   { type: "infcanvas/studio_text", role: "media", kind: "text", studio: true, studioKind: "text", title: "core.studioText", desc: "core.studioTextHint", icon: "pi pi-align-left", workflow: "", size: [560, 300] },
-  { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
-  { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
-  { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
   /* Universal generator: accepts a wire from ANY node (image / video / audio /
      text / lora / cleanup) and can run ANY workflow. Unlike the medium-specific
      generators it has no fixed input vocabulary and no mode tabs, so the
@@ -60,9 +56,20 @@ const TYPE_BY_KIND = {
   omni: "infcanvas/universal_gen",
   lora: "infcanvas/lora_stack",
 };
-const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
+/* The retired image / text / video / audio generator specs are no longer
+   offered in the node library: Studio nodes replace them. Keep them ONLY
+   for material nodes (dropped files, pasted text) and for opening canvases
+   saved before the Studio migration, so those files still work. */
+const ASSET_SPECS = [
+  { type: "infcanvas/media_image", role: "media", kind: "image", title: "core.image", desc: "core.imageAssetGenerateImageComfyui", icon: "pi pi-image", workflow: "image", size: [480, 270] },
+  { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
+  { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
+  { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
+];
+const SPEC_BY_TYPE = Object.fromEntries([...SPECS, ...ASSET_SPECS].map((spec) => [spec.type, spec]));
 /* Every type ever written to disk points at the merged type now; the role
-   lives in the node data, so old canvases load into the unified node. */
+   lives in the node data, so old canvases load into the unified node. The old
+   spec stays available (not listed in the node library) for these canvases. */
 const LEGACY_TYPE = {
   "infcanvas/asset_image": "infcanvas/media_image",
   "infcanvas/asset_video": "infcanvas/media_video",
