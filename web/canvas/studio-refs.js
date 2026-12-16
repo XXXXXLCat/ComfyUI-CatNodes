@@ -367,22 +367,175 @@ export function clipMeta(url, kind = "video") {
   });
 }
 
-/* Best-effort check that a video file carries an audio track (drives the
-   "Use this video's sound" checkbox). Decodes the audio stream with WebAudio. */
-export async function soundIn(blob) {
+const soundCache = new Map();
+
+/* ISO-BMFF (MP4/MOV): walk top-level boxes with Blob slices (large clips are
+   never read whole) and look for a `soun` handler inside `moov`. */
+async function mp4HasAudio(blob) {
+  const total = Number(blob.size) || 0;
+  let off = 0;
+  for (let guard = 0; guard < 4096 && off + 8 <= total; guard += 1) {
+    let head;
+    try {
+      head = new DataView(await blob.slice(off, Math.min(total, off + 16)).arrayBuffer());
+    } catch (error) {
+      return false;
+    }
+    if (head.byteLength < 8) return false;
+    let size = head.getUint32(0);
+    const type = String.fromCharCode(
+      head.getUint8(4), head.getUint8(5), head.getUint8(6), head.getUint8(7));
+    let headLen = 8;
+    if (size === 1) {
+      if (head.byteLength < 16) return false;
+      const big = head.getBigUint64(8);
+      if (big > BigInt(Number.MAX_SAFE_INTEGER)) return false;
+      size = Number(big);
+      headLen = 16;
+    } else if (size === 0) {
+      size = total - off;
+    }
+    if (size < headLen) return false;
+    if (type === "moov") {
+      const cap = Math.min(size, 48 * 1024 * 1024);
+      let buf;
+      try {
+        buf = new Uint8Array(await blob.slice(off + headLen, off + headLen + cap).arrayBuffer());
+      } catch (error) {
+        return false;
+      }
+      for (let i = 0; i + 16 <= buf.length; i += 1) {
+        if (buf[i] === 0x68 && buf[i + 1] === 0x64 && buf[i + 2] === 0x6c && buf[i + 3] === 0x72 &&
+            buf[i + 12] === 0x73 && buf[i + 13] === 0x6f && buf[i + 14] === 0x75 && buf[i + 15] === 0x6e) {
+          return true;
+        }
+      }
+      return false;
+    }
+    off += size;
+  }
+  return false;
+}
+
+const ebmlLen = (first) => {
+  if (first & 0x80) return 1;
+  if (first & 0x40) return 2;
+  if (first & 0x20) return 3;
+  if (first & 0x10) return 4;
+  return 0;
+};
+const ebmlSizeAt = (bytes, pos) => {
+  const first = bytes[pos];
+  const len = ebmlLen(first);
+  if (!len || pos + len > bytes.length) return null;
+  let value = first & (0xff >> len);
+  let allOnes = value === (0xff >> len);
+  for (let i = 1; i < len; i += 1) {
+    value = value * 256 + bytes[pos + i];
+    if (bytes[pos + i] !== 0xff) allOnes = false;
+  }
+  return { len, value, unknown: allOnes };
+};
+/* EBML (WebM/Matroska): find the Tracks element in the file head and report
+   whether any TrackEntry has TrackType 2 (audio). */
+async function webmHasAudio(blob) {
+  let bytes;
+  try {
+    bytes = new Uint8Array(await blob.slice(0, Math.min(Number(blob.size) || 0, 4 * 1024 * 1024)).arrayBuffer());
+  } catch (error) {
+    return false;
+  }
+  for (let at = 0; at + 4 <= bytes.length; at += 1) {
+    if (bytes[at] !== 0x16 || bytes[at + 1] !== 0x54 || bytes[at + 2] !== 0xae || bytes[at + 3] !== 0x6b) continue;
+    const size = ebmlSizeAt(bytes, at + 4);
+    if (!size) continue;
+    let pos = at + 4 + size.len;
+    const end = size.unknown ? bytes.length : Math.min(bytes.length, pos + size.value);
+    for (let guard = 0; guard < 4096 && pos < end; guard += 1) {
+      const idLen = ebmlLen(bytes[pos]);
+      if (!idLen || pos + idLen > end) break;
+      let id = 0;
+      for (let i = 0; i < idLen; i += 1) id = id * 256 + bytes[pos + i];
+      const csize = ebmlSizeAt(bytes, pos + idLen);
+      if (!csize) break;
+      const body = pos + idLen + csize.len;
+      const bodyEnd = csize.unknown ? end : Math.min(end, body + csize.value);
+      if (id === 0xae) {
+        let p = body;
+        for (let g = 0; g < 256 && p < bodyEnd; g += 1) {
+          const tl = ebmlLen(bytes[p]);
+          if (!tl || p + tl >= bodyEnd) break;
+          let tid = 0;
+          for (let i = 0; i < tl; i += 1) tid = tid * 256 + bytes[p + i];
+          const ts = ebmlSizeAt(bytes, p + tl);
+          if (!ts) break;
+          const tbody = p + tl + ts.len;
+          const tend = ts.unknown ? bodyEnd : Math.min(bodyEnd, tbody + ts.value);
+          if (tid === 0x83) {
+            let val = 0;
+            for (let i = tbody; i < Math.min(tend, tbody + 4); i += 1) val = val * 256 + bytes[i];
+            if (val === 2) return true;
+          }
+          p = tend;
+        }
+      }
+      pos = bodyEnd;
+    }
+  }
+  return false;
+}
+
+async function decodeAudioIn(blob) {
+  if (Number(blob?.size) > 80 * 1024 * 1024) return false;
   const Sound = window.AudioContext || window.webkitAudioContext;
   if (!Sound) return false;
   let sound = null;
   try {
-    const bytes = await blob.arrayBuffer();
     sound = new Sound();
-    const buffer = await sound.decodeAudioData(bytes);
+    const buffer = await sound.decodeAudioData(await blob.arrayBuffer());
     return !!(buffer && buffer.numberOfChannels > 0 && buffer.duration > 0);
   } catch (error) {
     return false;
   } finally {
     try { sound?.close?.(); } catch (error) { /* optional */ }
   }
+}
+
+/* Best-effort check that a video carries an audio track (drives the
+   "Use this video's sound" checkbox). Container headers are inspected first
+   (MP4/MOV `hdlr soun`, WebM TrackType 2), so common clips need no full
+   decode; unknown containers fall back to WebAudio. Accepts a File / Blob or
+   a URL (fetched once and cached per URL). */
+export async function soundIn(source) {
+  if (!source) return false;
+  if (typeof source === "string") {
+    if (soundCache.has(source)) return soundCache.get(source);
+    const probe = (async () => {
+      try {
+        const response = await fetch(source);
+        if (!response.ok) return false;
+        return soundIn(await response.blob());
+      } catch (error) {
+        return false;
+      }
+    })();
+    soundCache.set(source, probe);
+    return probe;
+  }
+  const blob = source;
+  if (/^audio\//i.test(String(blob.type || ""))) return true;
+  let head;
+  try {
+    head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  } catch (error) {
+    return false;
+  }
+  if (head.length >= 12) {
+    const four = (at) => String.fromCharCode(head[at], head[at + 1], head[at + 2], head[at + 3]);
+    if (["ftyp", "moov", "mdat", "free", "skip", "wide"].includes(four(4))) return mp4HasAudio(blob);
+    if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return webmHasAudio(blob);
+  }
+  return decodeAudioIn(blob);
 }
 
 const waveCache = new Map();

@@ -1206,6 +1206,103 @@ const IcNode = {
       const played = studioSoundEl.play?.();
       if (played && typeof played.catch === "function") played.catch(() => {});
     };
+    /* ---- Metadata repair for clips that arrive without size/duration ----
+       Wired sources (and generated results) only carry a URL: probe the
+       media element once so the thumbnail badge shows seconds and the trim
+       dialog has w x h + duration, exactly like a locally added clip. The
+       "Use this video's sound" check is probed lazily when the clip dialog
+       opens (it fetches the file). ---- */
+    const studioMetaCache = new Map();
+    const probeStudioClipMeta = (url, kind) => {
+      const key = kind + "|" + url;
+      if (!studioMetaCache.has(key)) {
+        studioMetaCache.set(key, clipMeta(url, kind === "audio" ? "audio" : "video"));
+      }
+      return studioMetaCache.get(key);
+    };
+    const rawStudioRefs = () => (Array.isArray(data.studioRefs) ? data.studioRefs : []);
+    const studioPickNeeds = (pick, raw) => ({
+      meta: pick.kind === "audio"
+        ? !(Number(pick.duration) > 0)
+        : pick.kind === "video" && (!(Number(pick.w) > 0 && Number(pick.h) > 0) || !(Number(pick.duration) > 0)),
+      heard: pick.kind === "video" && (!raw || raw.heard === undefined),
+    });
+    const writeStudioPickMeta = (id, fields) => {
+      const raw = rawStudioRefs();
+      const at = raw.findIndex((r) => r && r.id === id);
+      const view = studioRefs.value.find((r) => r.id === id);
+      if (at < 0 || !view) return;
+      const next = raw.slice();
+      next[at] = cleanPick({ ...view, ...fields });
+      patch({ studioRefs: next }, { silent: true });
+    };
+    const refineStudioPick = async (id, withSound = false) => {
+      const pick = studioRefs.value.find((r) => r.id === id);
+      if (!pick || pick.kind === "image" || !pick.url) return;
+      const raw = rawStudioRefs().find((r) => r && r.id === id);
+      const need = studioPickNeeds(pick, raw);
+      if (!need.meta && !(withSound && need.heard)) return;
+      const fields = {};
+      if (need.meta) {
+        const meta = await probeStudioClipMeta(pick.url, pick.kind);
+        if (!meta) return;
+        if (pick.kind === "audio") {
+          if (!(meta.duration > 0)) return;
+          fields.duration = meta.duration;
+          if (!(pick.to > 0)) { fields.from = 0; fields.to = meta.duration; }
+        } else {
+          if (meta.w > 0 && meta.h > 0) { fields.w = meta.w; fields.h = meta.h; }
+          if (meta.duration > 0) {
+            fields.duration = meta.duration;
+            if (!(pick.to > 0)) { fields.from = 0; fields.to = meta.duration; }
+          }
+          if (!Object.keys(fields).length) return;
+        }
+      }
+      if (withSound && need.heard) {
+        const heard = await soundIn(pick.url);
+        fields.heard = !!heard;
+        if (heard && raw && raw.sound === undefined) fields.sound = true;
+      }
+      if (!Object.keys(fields).length) return;
+      if (!studioRefs.value.some((r) => r.id === id)) return;
+      writeStudioPickMeta(id, fields);
+    };
+    let studioRefineRunning = false;
+    const studioRefineQueue = [];
+    const studioRefineTried = new Set();
+    const pumpStudioRefine = async () => {
+      if (studioRefineRunning) return;
+      studioRefineRunning = true;
+      while (studioRefineQueue.length) {
+        const id = studioRefineQueue.shift();
+        try { await refineStudioPick(id, false); } catch (error) { /* optional */ }
+      }
+      studioRefineRunning = false;
+    };
+    const queueStudioRefine = () => {
+      const raw = rawStudioRefs();
+      for (const pick of studioRefs.value) {
+        if (pick.kind === "image" || !pick.url) continue;
+        const needs = studioPickNeeds(pick, raw.find((r) => r && r.id === pick.id));
+        if (!needs.meta) continue;
+        const key = pick.id + "|" + pick.url;
+        if (studioRefineTried.has(key)) continue;
+        studioRefineTried.add(key);
+        studioRefineQueue.push(pick.id);
+      }
+      pumpStudioRefine();
+    };
+    const ensureStudioClipMeta = async (pick) => {
+      if (!pick) return pick;
+      try { await refineStudioPick(pick.id, false); } catch (error) { /* optional */ }
+      const current = studioRefs.value.find((r) => r.id === pick.id) || pick;
+      /* Sound-track probe fetches the file: never block the dialog on it,
+         let the checkbox appear as soon as the probe answers. */
+      if (current.kind === "video") refineStudioPick(current.id, true).catch(() => {});
+      return current;
+    };
+    watch(studioRefs, () => queueStudioRefine(), { immediate: true });
     /* Official trimBar(): styles derive from trimFrom/trimTo refs, the stored
        span is written back on drag end / keyboard change (commitStudioTrim). */
     const studioClipPick = computed(() => {
@@ -1442,21 +1539,26 @@ const IcNode = {
     };
     /* Official openClip(): clamp the span with fitSpan, open the dialog above
        the thumbnail, paint the film strip + waveform, focus the start grip. */
-    const openStudioClip = (pick, event) => {
-      const rules = isSound(pick) ? studioPickRules.value.audios : studioPickRules.value.clips;
-      if (!pick || !rules) return;
+    const openStudioClip = async (pick, event) => {
+      if (!pick) return;
       if (stPop.value === "clip" && stClipId.value === pick.id) { closeStPop(); return; }
-      if (stPop.value === "clip") endStudioClipState();
-      stopStudioSound();
       const at = event?.currentTarget?.closest?.(".pic-thumb")?.getBoundingClientRect?.();
       if (!at) return;
+      if (stPop.value === "clip") endStudioClipState();
+      stopStudioSound();
+      const current = await ensureStudioClipMeta(pick);
+      const rules = isSound(current) ? studioPickRules.value.audios : studioPickRules.value.clips;
+      if (!rules) return;
+      if (stPop.value === "clip" && stClipId.value === current.id) return;
+      if (stPop.value === "clip") endStudioClipState();
+      stopStudioSound();
       const width = stPopSize("clip");
-      const draft = { ...pick };
-      fitSpan(draft, otherStudioRefs(pick.id), rules);
+      const draft = { ...current };
+      fitSpan(draft, otherStudioRefs(current.id), rules);
       trimFrom.value = draft.from;
       trimTo.value = draft.to;
       trimTime.value = draft.from;
-      stClipId.value = pick.id;
+      stClipId.value = current.id;
       stPop.value = "clip";
       stPopStyle.value = {
         left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)) + "px",
@@ -1494,7 +1596,7 @@ const IcNode = {
         }
         el.querySelector?.(".trim-grip.from")?.focus?.();
       });
-      if (tenth(draft.from) !== tenth(pick.from) || tenth(draft.to) !== tenth(pick.to)) commitStudioTrim();
+      if (tenth(draft.from) !== tenth(current.from) || tenth(draft.to) !== tenth(current.to)) commitStudioTrim();
     };
     watch(studioRefs, (list) => {
       if (studioSoundPick && !list.some((p) => p.id === studioSoundPick.id)) stopStudioSound();
@@ -1632,8 +1734,22 @@ const IcNode = {
       if (key === lastStudioWiredRefs) return;
       lastStudioWiredRefs = key;
       const stored = Array.isArray(data.studioRefs) ? data.studioRefs : [];
+      const storedWire = new Map(stored
+        .filter((r) => r && String(r.id || "").startsWith("wire_"))
+        .map((r) => [r.id, r]));
+      const mergedWire = refs.map((r) => {
+        const prev = storedWire.get(r.id);
+        if (!prev) return r;
+        const keep = {};
+        for (const key of ["role", "from", "to", "sound", "heard", "duration"]) {
+          if (prev[key] !== undefined) keep[key] = prev[key];
+        }
+        if (!r.w && prev.w) keep.w = prev.w;
+        if (!r.h && prev.h) keep.h = prev.h;
+        return { ...r, ...keep };
+      });
       const local = stored.filter((r) => r && !String(r.id || "").startsWith("wire_"));
-      const next = [...refs, ...local];
+      const next = [...mergedWire, ...local];
       if (JSON.stringify(next) !== JSON.stringify(stored)) patch({ studioRefs: next });
     }, { immediate: true });
     /* ---- mode availability: WIRED ASSETS are the cause, SELECTABLE MODES
