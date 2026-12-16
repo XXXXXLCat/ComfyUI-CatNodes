@@ -677,7 +677,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'ratio'">
             <div class="pop-title">{{ $t('studio.ratioTitle') }}</div>
-            <div class="pop-grid" :style="{ '--cols': studioRatios.length > 10 ? 3 : 2 }">
+            <div class="pop-grid" :style="{ '--cols': 2 }">
               <button v-for="opt in studioRatioOptions" :key="opt.value" class="model-item" type="button" role="option"
                       :aria-selected="opt.value === studioRatio ? 'true' : 'false'"
                       :aria-label="opt.value + ', ' + studioRatioWord(opt.value)"

@@ -557,7 +557,7 @@ const IcNode = {
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
       if (id === "seed") return 230;
       if (id === "lora") return Math.min(340, Math.max(240, window.innerWidth - 16));
-      if (id === "ratio") return 16 + (studioRatios.length > 10 ? 3 : 2) * 92;
+      if (id === "ratio") return 16 + 2 * 92;
       return 180;
     };
     const closeStPop = () => {
