@@ -910,36 +910,6 @@ var infcanvas_vueflow_default = `\r
    fill grows left→right across the full header width, behind the title text\r
    (title keeps pointer-events:auto so it stays legible & editable). */\r
 \r
-/* ---- Quick-cleanup pill: a 30px solid bar, title centred, socket each end ----\r
-   The bar IS the header (body is 0px), so no two-tone card, no tag chip, no\r
-   tools and no resize grips. Colour follows the action, text is always the\r
-   node title (already centred by the rules below). Click anywhere runs it. */\r
-.icn--cleanup, .icn--text_merge { border-radius:8px; }\r
-/* The bar IS the node header strip: same charcoal as every node title, same\r
-   title text colour and weight. Just shorter, centred and click-to-run. */\r
-.icn--cleanup .icn__head, .icn--text_merge .icn__head {\r
-  height:100%; border-radius:8px; padding:0 10px; justify-content:center;\r
-  background:var(--ic-head-bg, #202121); pointer-events:auto;\r
-}\r
-.icn--cleanup .icn__name, .icn--text_merge .icn__name { max-width:100%; color:var(--foreground, #cdcdcd); font-size:var(--text-xs, 12px);\r
-  font-weight:var(--font-weight-medium, 500); text-align:center; pointer-events:none; }\r
-/* The header strip fills the whole bar at z-index 6 — keep the sockets above\r
-   it so their inner half is not clipped/covered by the opaque head background. */\r
-.icn--cleanup .vue-flow__handle, .icn--text_merge .vue-flow__handle { z-index:10; }\r
-.icn--cleanup .icn__body, .icn--text_merge .icn__body { display:none; }\r
-.icn--cleanup .icn__tag,\r
-.icn--cleanup .icn__tools,\r
-.icn--cleanup .icn__rz,\r
-.icn--cleanup .icn__file,\r
-.icn--cleanup .icn__tagmenu,\r
-.icn--text_merge .icn__tag,\r
-.icn--text_merge .icn__tools,\r
-.icn--text_merge .icn__rz,\r
-.icn--text_merge .icn__file,\r
-.icn--text_merge .icn__tagmenu { display:none !important; }\r
-/* A quick click flash confirms the job was queued. */\r
-.icn--cleanup.is-cleaning .icn__head { box-shadow:inset 0 0 0 1px var(--primary, #0B8CE9); }\r
-\r
 /* ComfyUI draws the title as BARE TEXT inside the header band (NodeHeader.vue\r
    wraps an EditableText, whose resting state is a plain span and whose editing\r
    state is a borderless input: rounded-none, zero padding, no focus ring).\r
@@ -2859,6 +2829,43 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   font-size: var(--text-xs, 12px); text-align: left; cursor: pointer;\r
 }\r
 :where(#infcanvas-vueflow) .icn__tagmenu-item:hover { background: var(--studio-accent); }\r
+\r
+/* ---- Quick-cleanup / text-collage pill nodes — canonical node styling ------ */\r
+:where(#infcanvas-vueflow) .icn--cleanup,\r
+:where(#infcanvas-vueflow) .icn--text_merge {\r
+  border-radius: var(--studio-radius-control);\r
+  background: var(--node-header);\r
+}\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__head,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__head {\r
+  height: 100%; padding: 0 10px; justify-content: center;\r
+  border-radius: var(--studio-radius-control);\r
+  background: var(--node-header); color: var(--studio-foreground);\r
+  pointer-events: auto;\r
+}\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__name,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__name {\r
+  max-width: 100%; color: var(--studio-foreground);\r
+  font-size: var(--node-title-font-size); font-weight: var(--font-weight-medium, 500);\r
+  text-align: center; pointer-events: none;\r
+}\r
+:where(#infcanvas-vueflow) .icn--cleanup .vue-flow__handle,\r
+:where(#infcanvas-vueflow) .icn--text_merge .vue-flow__handle { z-index: 10; }\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__body,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__body { display: none; }\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__tag,\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__tools,\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__rz,\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__file,\r
+:where(#infcanvas-vueflow) .icn--cleanup .icn__tagmenu,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__tag,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__tools,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__rz,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__file,\r
+:where(#infcanvas-vueflow) .icn--text_merge .icn__tagmenu { display: none !important; }\r
+:where(#infcanvas-vueflow) .icn--cleanup.is-cleaning .icn__head {\r
+  box-shadow: inset 0 0 0 1px var(--primary);\r
+}\r
 `;
 
 // style-entry.js
