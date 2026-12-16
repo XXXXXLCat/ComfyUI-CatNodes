@@ -1822,7 +1822,15 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .ds-input::placeholder { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__st-pop .ds-input:focus-visible { box-shadow:0 0 0 1px var(--studio-ring, var(--ring)); }\r
 .icn__st-pop--seed .ds-input { width:calc(100% - 20px); margin:2px 10px 8px; }\r
-.icn__st-pop--maxLength .ds-input { width:calc(100% - 20px); margin:2px 10px 4px; }\r
+.icn__st-pop--maxLength { gap:0; }\r
+.icn__st-pop--maxLength .scrub-head { display:flex; align-items:baseline; justify-content:space-between; padding-right:10px; }\r
+.icn__st-pop--maxLength .scrub-head .pop-title { padding:6px 10px 4px; }\r
+.icn__st-pop--maxLength .scrub-now { font-variant-numeric:tabular-nums; font-size:14px; }\r
+.icn__st-pop--maxLength .ds-slider { display:block; width:calc(100% - 20px); margin:10px; cursor:pointer; touch-action:none; appearance:none; padding-block:8px; background-color:transparent; }\r
+.icn__st-pop--maxLength .ds-slider::-webkit-slider-runnable-track { height:2px; background-color:color-mix(in oklab, var(--muted-foreground, #b1b1b1) 20%, transparent); border-radius:9999px; width:100%; overflow:visible; }\r
+.icn__st-pop--maxLength .ds-slider::-webkit-slider-thumb { width:14px; height:14px; cursor:grab; appearance:none; background-color:var(--foreground, #f3f3f3); box-shadow:0 1px 4px var(--shadow-color, oklch(0% 0 0 / 0.4)); border-radius:9999px; display:block; position:relative; margin-top:-6px; }\r
+.icn__st-pop--maxLength .ds-slider:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 2px var(--foreground, #f3f3f3), 0 1px 4px var(--shadow-color, oklch(0% 0 0 / 0.4)); }\r
+.icn__st-pop--maxLength .scrub-ends { display:flex; justify-content:space-between; padding:0 10px 6px; color:var(--muted-foreground, #b1b1b1); font-size:12px; }\r
 .icn__st-pop--lora > .ds-input { margin:2px 0 4px; }\r
 .icn__st-pop .model-list { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r

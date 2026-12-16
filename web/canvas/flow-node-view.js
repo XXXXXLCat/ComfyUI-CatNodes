@@ -644,11 +644,6 @@ const IcNode = {
       if (next !== studioMaxLength.value) patch({ studioMaxLength: next });
       return next;
     };
-    const onStudioMaxLengthChange = (event) => {
-      const el = event?.target || null;
-      const next = setStudioMaxLength(el ? el.value : event);
-      if (el) el.value = String(next);
-    };
     const studioThinking = computed(() => !!data.studioThinking);
     const studioThinkingAvailable = computed(() => studioText.value && !!studioSpec.value.thinking);
     const toggleStudioThinking = () => {
@@ -3269,7 +3264,7 @@ const IcNode = {
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioAudio, studioText, studioHasSecondBox,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
-      onStudioMaxLengthChange, studioThinking, studioThinkingAvailable, toggleStudioThinking,
+      studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,

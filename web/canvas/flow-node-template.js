@@ -563,15 +563,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSeconds }}s</span>
               </span>
             </button>
-            <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
-                    :aria-checked="studioThinking ? 'true' : 'false'"
-                    :data-variant="studioThinking ? 'inverted' : null"
-                    data-size="icon"
-                    :aria-label="$t('field.thinking')"
-                    v-tip="$t('studio.thinkingTip')"
-                    @click.stop="toggleStudioThinking()">
-              <IcIcon :local="true" name="brain" :size="14" />
-            </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
                     v-tip="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
@@ -586,6 +577,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 </span>
                 <span class="model-name">{{ studioSeed === '' ? $t('field.seed') : studioSeed }}</span>
               </span>
+            </button>
+            <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioThinking ? 'true' : 'false'"
+                    :data-variant="studioThinking ? 'inverted' : null"
+                    data-size="icon"
+                    :aria-label="$t('field.thinking')"
+                    v-tip="$t('studio.thinkingTip')"
+                    @click.stop="toggleStudioThinking()">
+              <IcIcon :local="true" name="brain" :size="14" />
             </button>
             <button v-if="studioAudio" class="icn__st-btn" type="button" data-st-pop="format" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'format' ? 'true' : 'false'"
@@ -713,13 +713,19 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'maxLength'">
-            <div class="pop-title">{{ $t('field.maxLength') }}</div>
-            <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
+            <div class="scrub-head">
+              <span class="pop-title">{{ $t('field.maxLength') }}</span>
+              <b class="scrub-now">{{ studioMaxLength }}</b>
+            </div>
+            <input class="ds-slider" type="range" :min="studioMaxLengthMin" :max="studioMaxLengthMax" step="1"
                    :value="studioMaxLength" :aria-label="$t('field.maxLength')"
                    v-tip="$t('studio.maxLengthTip')"
-                   @change.stop="onStudioMaxLengthChange($event)"
-                   @keydown.enter.stop="$event.target.blur()" />
-            <div class="pop-title">{{ studioMaxLengthMin }} – {{ studioMaxLengthMax }}</div>
+                   @input.stop="setStudioMaxLength($event.target.value)"
+                   @change.stop="setStudioMaxLength($event.target.value)" />
+            <div class="scrub-ends">
+              <span>{{ studioMaxLengthMin }}</span>
+              <span>{{ studioMaxLengthMax }}</span>
+            </div>
           </template>
           <template v-else-if="stPop === 'size'">
             <div class="pop-title">{{ $t('studio.size') }}</div>
