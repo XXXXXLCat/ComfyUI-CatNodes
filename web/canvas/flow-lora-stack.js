@@ -46,9 +46,11 @@ export function useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, 
   let loraMainRO = null;
   const fitLoraSize = () => {
     if (!isLora || !loraMainH.value) return;
-    const cur = Array.isArray(data.size) ? data.size : [LORA_MIN_W, loraFitBody.value + HEAD_H];
+    /* The title is a badge above the card, so the whole frame height is
+       body height (no header strip to reserve). */
+    const cur = Array.isArray(data.size) ? data.size : [LORA_MIN_W, loraFitBody.value];
     const width = Math.max(LORA_MIN_W, Math.round(Number(cur[0]) || LORA_MIN_W));
-    const height = Math.round(HEAD_H + loraFitBody.value);
+    const height = Math.round(loraFitBody.value);
     if (Math.round(cur[0]) !== width || Math.round(cur[1]) !== height) {
       patch({ size: [width, height] }, { silent: true });
     }

@@ -3,7 +3,7 @@
    genBarHtml(), imported here directly; there is no closure state. */
 import { genBarHtml } from "./flow-gen-bar.js";
 
-export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }]" :style="rootStyle"
+export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle }]" :style="rootStyle"
          :data-cleanup="isCleanup ? data.cleanupMode : null"
          @dblclick.stop="isPill ? null : startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">

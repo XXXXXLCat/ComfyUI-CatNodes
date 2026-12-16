@@ -148,6 +148,10 @@ const IcNode = {
        plain data.role flag (not a Vue nodeType) so it shares the frame, resize
        grips, selection ring and out-handle with every other node. */
     const isLora = data.role === "lora";
+    /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
+       compact badge above the card's top-right corner, not a header band. */
+    const badgeTitle = computed(() => isLora || isStudioImage(data));
+    const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* Quick-cleanup pill: a 30px solid bar with one AnyType socket on each
        end. Clicking the bar runs the cleanup (no generator panel involved). */
     const isCleanup = data.role === "cleanup";
@@ -244,21 +248,21 @@ const IcNode = {
       if (isGen.value && data.status === "running") {
         return data.genPreviewUrl && genPreviewH.value > 0
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
-          : Math.max(GEN_RUN_BODY_H, size.value[1] - HEAD_H);
+          : Math.max(GEN_RUN_BODY_H, size.value[1] - frameHead.value);
       }
       return isLora
-        ? Math.max(80, size.value[1] - HEAD_H, loraFitBody.value)
-        : Math.max(80, size.value[1] - HEAD_H);
+        ? Math.max(80, size.value[1] - frameHead.value, loraFitBody.value)
+        : Math.max(80, size.value[1] - frameHead.value);
     });
     const rootStyle = computed(() => ({
       width: Math.max(isPill ? 160 : 0, size.value[0]) + "px",
-      height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
+      height: (isPill ? 30 : bodyH.value + frameHead.value) + "px",
     }));
     /* Ports sit on the body, not on the card: keep them centred on the content
        area so a wire never lands on the header edge. A cleanup pill has no body,
        so its single socket sits dead centre of the 30px bar. */
     const handleTop = (index, count = 1) =>
-      isPill ? "50%" : `calc(50% + ${HEAD_H / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
+      isPill ? "50%" : `calc(50% + ${frameHead.value / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
 
     /* ---- resize (four corners) ---- */
     /* `corner` is a compass label: "nw" | "ne" | "sw" | "se". Each handle
@@ -288,7 +292,9 @@ const IcNode = {
       const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
       /* LoRA stacks share the 320px media floor like every frameless card. */
       const MINW = isPill ? 160 : (isMediaLike || isLora) ? ASSET_MIN_W : 160;
-      const MINH = isPill ? 30 : isLora ? HEAD_H + loraFitBody.value : HEAD_H + 80;
+      const MINH = isPill ? 30
+        : badgeTitle.value ? (isLora ? loraFitBody.value : 80)
+        : isLora ? HEAD_H + loraFitBody.value : HEAD_H + 80;
       resizing.value = corner;
       const move = (ev) => {
         const dx = (ev.clientX - startX) / zoom;
@@ -2261,7 +2267,7 @@ const IcNode = {
     watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
 
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,

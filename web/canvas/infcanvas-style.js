@@ -985,6 +985,27 @@ var infcanvas_vueflow_default = `\r
 .icn__tag-chip-name { display:inline-flex; align-items:center; height:100%; min-width:0;\r
   line-height:1; overflow:hidden; white-space:nowrap; }\r
 .icn__tag-chip:hover { filter:brightness(1.12); }\r
+/* ---- ComfyUI badge title (Studio image + LoRA stack only) ----\r
+   The native canvas draws its badge row just ABOVE the node's top-right corner\r
+   (LGraphNode.drawBadges: height 20, radius 5, --accent plate, --ic-soft text).\r
+   These two cards drop the full-width title band: the node title is the first\r
+   badge and the existing tag control is the second one. */\r
+.icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 2px);\r
+  height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:2px;\r
+  background:transparent; border-radius:0; overflow:visible; pointer-events:none; }\r
+.icn--badge-title .icn__name { display:inline-flex; align-items:center; box-sizing:border-box; height:20px;\r
+  padding:0 6px; border-radius:5px; background:var(--accent, #313235); color:var(--ic-soft, #8a8a8a);\r
+  font-size:var(--text-xs, 12px); line-height:1; pointer-events:auto; }\r
+.icn--badge-title .icn__name--edit { min-width:60px; max-width:260px; }\r
+.icn--badge-title .icn__tag { margin-left:0; height:20px; }\r
+.icn--badge-title .icn__tag-add { width:20px; height:20px; border-radius:5px;\r
+  background:var(--accent, #313235); color:var(--ic-soft, #8a8a8a); }\r
+.icn--badge-title .icn__tag-chip { height:20px; border-radius:5px; padding:0 6px; gap:5px; }\r
+.icn--badge-title .icn__status-flag { margin-left:0; box-sizing:border-box; height:20px; min-width:20px;\r
+  padding:0 5px; border-radius:5px; background:var(--accent, #313235); }\r
+.icn--badge-title .icn__tagmenu { top:24px; }\r
+.icn--badge-title .icn__head-progress { top:22px; bottom:auto; left:0; height:2px; border-radius:0; }\r
+.icn--badge-title .icn__body { border-radius:12px; }\r
 /* Palette menu: same dark floating card language as the other pickers. */\r
 .icn__tagmenu { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70;\r
   box-sizing:border-box; min-width:132px; padding:4px; border-radius:8px;\r
