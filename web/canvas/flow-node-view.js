@@ -660,7 +660,7 @@ const IcNode = {
       if (m.kind === "audio") {
         const max = Number(m.seconds?.[1]) || 0;
         if (max > 0) facts.push({ icon: "clock", text: `${max}s` });
-        if (m.audios) facts.push({ icon: "st-image", text: String(m.audios.max) });
+        if (m.audios) facts.push({ icon: "st-sound", text: String(m.audios.max) });
         return facts;
       }
       const top = m.sizes[m.sizes.length - 1];
