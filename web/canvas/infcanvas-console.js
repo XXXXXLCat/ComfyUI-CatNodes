@@ -57,7 +57,10 @@
      These are OUR canvas shortcuts (gathered from core.js onKeyDown,
      controls.js onShortcut and infcanvas.js keybindings), grouped the same
      way. Labels are i18n source keys (zh verbatim, EN via dictionary). */
-  const KEY_FMT = { Enter: "↵", Delete: "⌦", Backspace: "⌫", Escape: "Esc", Tab: "⇥", " ": "Space" };
+  const KEY_FMT = {
+    Control: "Ctrl", Meta: "Cmd", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
+    Enter: "↵", Delete: "⌦", Backspace: "⌫", Escape: "Esc", Tab: "⇥", " ": "Space",
+  };
   const fmtKey = (k) => KEY_FMT[k] || k;
   const SHORTCUT_PANELS = [
     {
@@ -109,6 +112,126 @@
     },
   ];
 
+  /* Native shortcuts content source (ShortcutsList.vue / EssentialsPanel.vue /
+     ViewControlsPanel.vue / useCommandSubcategories.ts): the panel lists the
+     HOST command store's commands that have a keybinding, categorised as
+     'essentials' or 'view-controls' and grouped by the same id-inclusion rules
+     the native composable uses. Reading it live keeps labels, key caps, user
+     rebindings and command additions identical to the native shortcuts panel;
+     SHORTCUT_PANELS above is the fallback when the host store is unreachable. */
+  const NATIVE_SUBCATEGORY_KEYS = {
+    workflow: "shortcuts.subcategories.workflow",
+    node: "shortcuts.subcategories.node",
+    queue: "shortcuts.subcategories.queue",
+    view: "shortcuts.subcategories.view",
+    "panel-controls": "shortcuts.subcategories.panelControls",
+  };
+  const FALLBACK_SUBCATEGORY_KEYS = {
+    workflow: "shortcuts.group.workflow",
+    node: "shortcuts.group.node",
+    queue: "shortcuts.group.queue",
+    view: "shortcuts.group.view",
+    "panel-controls": "shortcuts.group.panels",
+  };
+  /* useCommandSubcategories.ts configs — first match wins, default first. */
+  const NATIVE_SUBCATEGORY_CONFIG = {
+    essentials: {
+      defaultSubcategory: "workflow",
+      rules: [
+        ["Workflow", "workflow"], ["Node", "node"], ["Queue", "queue"],
+      ],
+    },
+    "view-controls": {
+      defaultSubcategory: "view",
+      rules: [
+        ["Zoom", "view"], ["Fit", "view"], ["Panel", "panel-controls"], ["Sidebar", "panel-controls"],
+      ],
+    },
+  };
+
+  /* Host i18n lookup: app.use(i18n) installs $i18n on globalProperties, so the
+     shortcuts labels/titles resolve through the same catalogue (and locale) as
+     the rest of ComfyUI. Returns null when the key/store is unavailable. */
+  function hostT(key) {
+    if (!key) return null;
+    try {
+      const vueRoot = document.querySelector("#vue-app")?.__vue_app__;
+      const i18n = vueRoot?.config?.globalProperties?.$i18n;
+      const g = i18n?.global || i18n;
+      if (!g || typeof g.t !== "function") return null;
+      const value = g.t(key);
+      return typeof value === "string" && value && value !== key ? value : null;
+    } catch (e) { return null; }
+  }
+  function hostCommands() {
+    try {
+      const app = window.comfyAPI?.app?.app || NS.app;
+      const list = app?.extensionManager?.command?.commands;
+      return Array.isArray(list) ? list : null;
+    } catch (e) { return null; }
+  }
+  /* normalizeI18nKey in the native ShortcutsList: dots -> underscores. */
+  const normalizeI18nKey = (key) => String(key || "").replace(/\./g, "_");
+  function commandLabel(cmd) {
+    const key = "commands." + normalizeI18nKey(cmd.id) + ".label";
+    const translated = hostT(key);
+    if (translated) return translated;
+    try {
+      const raw = typeof cmd.label === "function" ? cmd.label() : cmd.label;
+      if (raw) return String(raw);
+    } catch (e) { /* fall through to id */ }
+    return String(cmd.id || "");
+  }
+  function readNativeShortcutPanels() {
+    const commands = hostCommands();
+    if (!commands || !commands.length) return null;
+    const panels = [];
+    for (const panelDef of SHORTCUT_PANELS) {
+      const config = NATIVE_SUBCATEGORY_CONFIG[panelDef.id];
+      if (!config) continue;
+      const buckets = new Map();
+      for (const cmd of commands) {
+        if (!cmd || cmd.category !== panelDef.id) continue;
+        let combo = null;
+        try { combo = cmd.keybinding?.combo; } catch (e) { combo = null; }
+        let keys = null;
+        try { keys = combo?.getKeySequences?.(); } catch (e) { keys = null; }
+        if (!Array.isArray(keys) || !keys.length) continue;
+        let sub = config.defaultSubcategory;
+        for (const [pattern, target] of config.rules) {
+          if (String(cmd.id || "").includes(pattern)) { sub = target; break; }
+        }
+        if (!buckets.has(sub)) buckets.set(sub, []);
+        buckets.get(sub).push({ label: commandLabel(cmd), keys: keys.map(fmtKey) });
+      }
+      if (!buckets.size) return null;
+      const groups = [];
+      for (const [sub, items] of buckets) {
+        const title = hostT(NATIVE_SUBCATEGORY_KEYS[sub]) || t(FALLBACK_SUBCATEGORY_KEYS[sub] || sub);
+        groups.push({ title, items });
+      }
+      const labelKey = panelDef.id === "essentials" ? "shortcuts.essentials" : "shortcuts.viewControls";
+      panels.push({
+        id: panelDef.id,
+        label: hostT(labelKey) || t(panelDef.label),
+        groups,
+      });
+    }
+    return panels.length ? panels : null;
+  }
+  function readShortcutPanels() {
+    const native = readNativeShortcutPanels();
+    if (native) return native;
+    return SHORTCUT_PANELS.map((panelDef) => ({
+      id: panelDef.id,
+      label: t(panelDef.label),
+      groups: panelDef.groups.map((group) => ({
+        title: t(group.title),
+        items: group.items.map((item) => ({ label: t(item.label), keys: item.keys })),
+      })),
+    }));
+  }
+
   let root = null;
   let screen = null;            // scrolling log viewport
   let titleEl = null;
@@ -119,6 +242,7 @@
   let opened = false;
   let activePanel = "terminal"; // "terminal" | "shortcuts" (BottomPanel.activePanel)
   let activeShortcutTab = "essentials"; // "essentials" | "view-controls"
+  let shortcutPanels = [];      // resolved Essentials / View Controls models
   let tabsContainer = null;
   let terminalView = null;      // LOGS content wrapper
   let shortcutsView = null;     // shortcuts content wrapper
@@ -143,16 +267,52 @@
   const NATIVE_BTN_SECONDARY_SM =
     NATIVE_BTN_SM_BASE + " bg-secondary text-foreground hover:bg-accent";
 
-  /* TabsTrigger variant=panel, verbatim from tabs.variants.ts. The bottom
-     panel strip is the same component; `data-state` drives the active pill. */
+  /* TabsTrigger variant=panel. tabsTriggerVariants base carries px-2.5 and
+     panel adds p-3; cn()'s tailwind-merge drops px-2.5, so only p-3 applies
+     (keeping both would let stylesheet order pick the 10px side padding).
+     The bottom panel strip is the same component; `data-state` drives the
+     active pill. */
   const NATIVE_TABS_TRIGGER =
     "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 " +
-    "rounded-lg border-none bg-transparent px-2.5 text-sm whitespace-nowrap " +
+    "rounded-lg border-none bg-transparent text-sm whitespace-nowrap " +
     "text-muted-foreground transition-all duration-200 outline-none " +
     "focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none " +
     "disabled:opacity-50 data-[state=active]:bg-secondary " +
     "data-[state=active]:text-foreground data-[state=inactive]:hover:bg-secondary/50 " +
     "m-1 mx-2 p-3";
+  /* BottomPanel.vue's lone-tab branch: cn() merges the active pill away so
+     the LOGS trigger stays transparent + muted (pointer-events-none). */
+  const NATIVE_TABS_TRIGGER_SOLO =
+    "pointer-events-none inline-flex h-8 shrink-0 items-center justify-center gap-2 " +
+    "rounded-lg border-none bg-transparent text-sm whitespace-nowrap " +
+    "text-muted-foreground transition-all duration-200 outline-none " +
+    "data-[state=active]:bg-transparent data-[state=active]:text-muted-foreground " +
+    "m-1 mx-2 p-3";
+
+  /* TabsList variant="panel" (tabs.variants.ts) + BottomPanel's w-full/shrink-0. */
+  const NATIVE_TABS_LIST_PANEL =
+    "inline-flex items-center gap-2 border-b border-solid bg-transparent py-2 w-full shrink-0";
+
+  /* SplitterResizeHandle.vue (orientation=vertical / horizontal divider) plus
+     LiteGraphCanvasSplitterOverlay's translate-y-1 + rounded-t-lg. `relative`
+     is omitted because the console overlays the panel and positions it
+     absolutely via #infcanvas-console's stylesheet hook. */
+  const NATIVE_SPLITTER_HANDLE =
+    "pointer-events-auto z-10 flex w-px shrink-0 items-center justify-center bg-border outline-none " +
+    "after:absolute after:inset-y-0 after:left-1/2 after:w-2.75 after:-translate-x-1/2 " +
+    "pointer-coarse:data-[orientation=horizontal]:after:w-7.75 " +
+    "hover:bg-primary data-[state=drag]:bg-primary focus-visible:ring-1 focus-visible:ring-ring " +
+    "data-[orientation=vertical]:h-px data-[orientation=vertical]:w-full " +
+    "data-[orientation=vertical]:after:inset-x-0 data-[orientation=vertical]:after:top-1/2 " +
+    "data-[orientation=vertical]:after:h-2.75 data-[orientation=vertical]:after:w-full " +
+    "data-[orientation=vertical]:after:translate-x-0 " +
+    "data-[orientation=vertical]:after:-translate-y-1/2 " +
+    "pointer-coarse:data-[orientation=vertical]:after:h-7.75 " +
+    "translate-y-1 rounded-t-lg";
+
+  /* BaseTerminal.vue's hidden copy button state: cn() swaps transition-colors
+     from the Button base for transition-opacity. */
+  const COPY_HIDDEN_CLASSES = "pointer-events-none opacity-0 select-none";
 
   /* Publish the distance from the console's TOP edge to the viewport bottom
      so floating widgets pinned bottom-right (minimap / control toolbar) ride
@@ -209,7 +369,7 @@
     if (!root || e.button > 0) return;
     e.preventDefault();
     dragState = { startY: e.clientY, startH: root.getBoundingClientRect().height };
-    resizeHandle.classList.add("is-dragging");
+    resizeHandle.setAttribute("data-state", "drag");
     /* pointer capture keeps move/up on the handle even outside the panel. */
     try { resizeHandle.setPointerCapture(e.pointerId); } catch (err) { /* no-op */ }
     window.addEventListener("pointermove", onResizeMove);
@@ -223,7 +383,7 @@
   function onResizeEnd() {
     if (!dragState) return;
     dragState = null;
-    resizeHandle.classList.remove("is-dragging");
+    resizeHandle.setAttribute("data-state", "inactive");
     window.removeEventListener("pointermove", onResizeMove);
     window.removeEventListener("pointerup", onResizeEnd);
     persistHeight();
@@ -370,10 +530,83 @@
   }
 
   /* ---- DOM --------------------------------------------------------------- */
+  /* Rebuild the two shortcuts panes from the live model (native host command
+     store when available, canvas fallback list otherwise). Called at build,
+     on opening the shortcuts panel (picks up rebinds) and on locale change. */
+  function renderShortcutsDom() {
+    if (!shortcutsView) return;
+    shortcutPanels = readShortcutPanels();
+    shortcutsView.replaceChildren();
+    for (const panelDef of shortcutPanels) {
+      /* EssentialsPanel.vue / ViewControlsPanel.vue: root flex h-full
+         flex-col p-4 > min-h-0 flex-1 overflow-auto > ShortcutsList. */
+      const pane = mk("div");
+      pane.className = "ic-shortcuts-pane flex h-full flex-col p-4";
+      pane.dataset.shortcutTab = panelDef.id;
+      const scroller = mk("div");
+      scroller.className = "min-h-0 flex-1 overflow-auto";
+      const list = mk("div");
+      list.className = "shortcuts-list flex justify-center";
+      const grid = mk("div");
+      grid.className =
+        "shortcuts-columns grid h-full w-[90%] grid-cols-1 gap-4 md:grid-cols-3 md:gap-24";
+      grid.setAttribute("data-testid", "shortcuts-columns");
+      for (const group of panelDef.groups) {
+        const col = mk("div");
+        col.className = "flex flex-col";
+        const h3 = mk("h3");
+        h3.className =
+          "subcategory-title mb-4 text-xs font-bold tracking-wide text-muted-foreground uppercase";
+        h3.textContent = group.title;
+        col.appendChild(h3);
+        const rows = mk("div");
+        rows.className = "flex flex-col gap-1";
+        for (const item of group.items) {
+          const row = mk("div");
+          row.className =
+            "shortcut-item flex items-center justify-between rounded-sm py-2 transition-colors duration-200";
+          const info = mk("div");
+          info.className = "shortcut-info grow pr-4";
+          const name = mk("div");
+          name.className = "shortcut-name text-sm font-medium";
+          name.textContent = item.label;
+          info.appendChild(name);
+          const display = mk("div");
+          display.className = "keybinding-display shrink-0";
+          const combo = mk("div");
+          combo.className = "keybinding-combo flex gap-1";
+          combo.dataset.keys = item.keys.join(" + ");
+          combo.setAttribute("aria-label", t("shortcuts.keyboardShortcuts") + ": " + item.keys.join(" + "));
+          for (const key of item.keys) {
+            const badge = mk("span");
+            badge.className =
+              "key-badge min-w-6 rounded-sm bg-muted px-2 py-1 text-center font-mono text-xs";
+            badge.textContent = key;
+            combo.appendChild(badge);
+          }
+          display.appendChild(combo);
+          row.append(info, display);
+          rows.appendChild(row);
+        }
+        col.appendChild(rows);
+        grid.appendChild(col);
+      }
+      list.appendChild(grid);
+      scroller.appendChild(list);
+      pane.appendChild(scroller);
+      shortcutsView.appendChild(pane);
+    }
+    if (!shortcutPanels.some((p) => p.id === activeShortcutTab)) {
+      activeShortcutTab = shortcutPanels[0]?.id || "essentials";
+    }
+  }
+
   function build() {
     const el = mk("div");
     el.id = "infcanvas-console";
-    el.className = "ic-console";
+    /* Native bottom-panel card: LiteGraphCanvasSplitterOverlay.vue's
+       `rounded-lg border bg-background`; geometry stays in the stylesheet. */
+    el.className = "ic-console rounded-lg border bg-background";
     el.setAttribute("role", "region");
     el.setAttribute("aria-label", t("console.title"));
     el.setAttribute("data-testid", "infcanvas-console");
@@ -383,114 +616,84 @@
       el.addEventListener(type, (e) => e.stopPropagation());
     });
 
-    /* Native BottomPanel.vue: TabsList variant="panel" (border-b, py-2) with a
-       tab per bottomPanelStore.bottomPanelTabs and a close button on the right.
-       The active tab list depends on which panel is open: terminal -> LOGS;
-       shortcuts -> ESSENTIALS + VIEW CONTROLS (useShortcutsTab.ts). */
+    /* Native BottomPanel.vue: TabsList variant="panel" (w-full shrink-0,
+       border-b, py-2) holding a flex w-full justify-between row: tabs left,
+       action buttons right (flex items-center gap-2). The active tab list
+       depends on which panel is open: terminal -> LOGS; shortcuts ->
+       ESSENTIALS + VIEW CONTROLS (useShortcutsTab.ts). */
     const bar = mk("div");
-    bar.className = "ic-console-bar";
+    bar.className = "ic-console-bar " + NATIVE_TABS_LIST_PANEL;
+
+    const barRow = mk("div");
+    barRow.className = "flex w-full justify-between";
 
     tabsContainer = mk("div");
-    tabsContainer.className = "ic-console-tabs-container";
+    tabsContainer.className = "tabs-container";
     tabsContainer.setAttribute("data-testid", "infcanvas-console-tabs");
 
-    /* flex w-full justify-between: tabs left, close right. */
     const rightOps = mk("div");
-    rightOps.className = "ic-console-ops";
+    rightOps.className = "flex items-center gap-2";
     closeBtn = mk("button");
     closeBtn.type = "button";
-    closeBtn.className = NATIVE_BTN_MUTED_SM + " ic-console-close";
-    closeBtn.innerHTML = '<i class="icon-[lucide--x] size-3.5"></i>';
+    closeBtn.className = NATIVE_BTN_MUTED_SM + " justify-self-end ic-console-close";
+    closeBtn.innerHTML = '<i aria-hidden="true" class="icon-[lucide--x]"></i>';
     closeBtn.addEventListener("click", () => hide());
     rightOps.appendChild(closeBtn);
 
-    bar.append(tabsContainer, rightOps);
+    barRow.append(tabsContainer, rightOps);
+    bar.appendChild(barRow);
 
     /* Native BaseTerminal.vue: root relative/overflow-hidden/bg-neutral-900;
-       inner p-2 xterm host; copy button absolute top-2 right-8, secondary/sm,
-       hidden until the terminal root is hovered. */
+       inner size-full p-2 around the terminal host; copy Button secondary/sm
+       absolute top-2 right-8, hidden (opacity-0 pointer-events-none
+       select-none) until the terminal root is hovered. */
     terminalView = mk("div");
-    terminalView.className = "ic-console-view ic-console-terminal";
+    terminalView.className =
+      "ic-console-view ic-console-terminal relative h-0 grow overflow-hidden bg-neutral-900";
     terminalView.setAttribute("data-panel-view", "terminal");
     const termInner = mk("div");
-    termInner.className = "ic-console-terminal-inner";
+    termInner.className = "ic-console-terminal-inner size-full p-2";
     screen = mk("div");
-    screen.className = "ic-console-screen";
+    screen.className = "ic-console-screen h-full";
     screen.setAttribute("data-testid", "infcanvas-console-screen");
     termInner.appendChild(screen);
 
     copyBtn = mk("button");
     copyBtn.type = "button";
-    copyBtn.className = NATIVE_BTN_SECONDARY_SM + " ic-console-copy";
-    copyBtn.innerHTML = '<i class="icon-[lucide--copy] size-3.5"></i>';
+    copyBtn.className =
+      NATIVE_BTN_SECONDARY_SM.replace("transition-colors", "transition-opacity") +
+      " ic-console-copy absolute top-2 right-8 " + COPY_HIDDEN_CLASSES;
+    copyBtn.innerHTML = '<i aria-hidden="true" class="icon-[lucide--copy]"></i>';
     copyBtn.addEventListener("click", copyAll);
     terminalView.append(termInner, copyBtn);
-    /* Hover state drives the copy button's opacity, exactly like useElementHover
-       on BaseTerminal's rootEl. */
-    terminalView.addEventListener("mouseenter", () => terminalView.classList.add("is-hovered"));
-    terminalView.addEventListener("mouseleave", () => terminalView.classList.remove("is-hovered"));
+    /* Hover state drives the copy button's hidden classes, exactly like
+       useElementHover on BaseTerminal's rootEl. */
+    const syncCopyHover = (hovered) => {
+      copyBtn.classList.toggle("pointer-events-none", !hovered);
+      copyBtn.classList.toggle("opacity-0", !hovered);
+      copyBtn.classList.toggle("select-none", !hovered);
+    };
+    terminalView.addEventListener("mouseenter", () => syncCopyHover(true));
+    terminalView.addEventListener("mouseleave", () => syncCopyHover(false));
 
     /* Shortcuts panel — EssentialsPanel / ViewControlsPanel both mount the same
-       ShortcutsList.vue. We build both tab contents up front and toggle them. */
+       ShortcutsList.vue grid; its contents are rebuilt from the live host
+       command/keybinding store by renderShortcutsDom(). */
     shortcutsView = mk("div");
-    shortcutsView.className = "ic-console-view ic-console-shortcuts";
+    shortcutsView.className = "ic-console-view ic-console-shortcuts h-0 grow";
     shortcutsView.setAttribute("data-panel-view", "shortcuts");
     shortcutsView.setAttribute("data-testid", "infcanvas-console-shortcuts");
-    for (const panelDef of SHORTCUT_PANELS) {
-      const pane = mk("div");
-      pane.className = "ic-shortcuts-pane";
-      pane.dataset.shortcutTab = panelDef.id;
-      const list = mk("div");
-      list.className = "ic-shortcuts-list flex justify-center";
-      const grid = mk("div");
-      grid.className = "ic-shortcuts-columns grid";
-      grid.setAttribute("data-testid", "shortcuts-columns");
-      for (const group of panelDef.groups) {
-        const col = mk("div");
-        col.className = "ic-shortcuts-group flex flex-col";
-        const h3 = mk("h3");
-        h3.className = "ic-shortcuts-subtitle";
-        h3.textContent = t(group.title);
-        h3.dataset.i18n = group.title;
-        col.appendChild(h3);
-        const rows = mk("div");
-        rows.className = "ic-shortcuts-items flex flex-col";
-        for (const item of group.items) {
-          const row = mk("div");
-          row.className = "ic-shortcut-item flex items-center justify-between";
-          const name = mk("div");
-          name.className = "ic-shortcut-name";
-          name.textContent = t(item.label);
-          name.dataset.i18n = item.label;
-          const combo = mk("div");
-          combo.className = "ic-keybinding-combo flex gap-1";
-          combo.dataset.i18nAria = "shortcuts.keyboardShortcuts";
-          combo.dataset.keys = item.keys.join(" + ");
-          combo.setAttribute("aria-label", t("shortcuts.keyboardShortcuts") + ": " + item.keys.join(" + "));
-          for (const key of item.keys) {
-            const badge = mk("span");
-            badge.className = "ic-key-badge";
-            badge.textContent = fmtKey(key);
-            combo.appendChild(badge);
-          }
-          row.append(name, combo);
-          rows.appendChild(row);
-        }
-        col.appendChild(rows);
-        grid.appendChild(col);
-      }
-      list.appendChild(grid);
-      pane.appendChild(list);
-      shortcutsView.appendChild(pane);
-    }
+    renderShortcutsDom();
 
     /* Native vertical SplitterResizeHandle between the graph and bottom panel:
-       1px hairline with a larger (4px) hit area, turns primary on hover/drag.
+       1px hairline with the native ::after hit area, primary on hover/drag.
        Dragging it resizes this panel and persists the split (see resize fns). */
     resizeHandle = mk("div");
-    resizeHandle.className = "ic-console-resize-handle";
+    resizeHandle.className = "ic-console-resize-handle " + NATIVE_SPLITTER_HANDLE;
     resizeHandle.setAttribute("role", "separator");
     resizeHandle.setAttribute("aria-orientation", "horizontal");
+    resizeHandle.setAttribute("data-orientation", "vertical");
+    resizeHandle.setAttribute("data-state", "inactive");
     resizeHandle.setAttribute("data-testid", "infcanvas-console-resize");
     resizeHandle.setAttribute("tabindex", "0");
     resizeHandle.addEventListener("pointerdown", onResizeStart);
@@ -508,10 +711,10 @@
     tabsContainer.replaceChildren();
     if (activePanel === "terminal") {
       const tab = mk("div");
-      tab.className = NATIVE_TABS_TRIGGER + " pointer-events-none "
-        + "data-[state=active]:bg-transparent "
-        + "data-[state=active]:text-muted-foreground ic-console-tab is-solo";
+      tab.className = NATIVE_TABS_TRIGGER_SOLO + " ic-console-tab is-solo";
       tab.setAttribute("data-state", "active");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", "true");
       tab.setAttribute("data-testid", "infcanvas-console-tab-logs");
       titleEl = mk("span");
       titleEl.className = "font-normal";
@@ -521,24 +724,24 @@
       return;
     }
     titleEl = null;
-    for (const def of SHORTCUT_PANELS) {
+    for (const def of shortcutPanels) {
       const tab = mk("button");
       tab.type = "button";
       tab.className = NATIVE_TABS_TRIGGER + " ic-console-tab";
       tab.setAttribute("data-state", def.id === activeShortcutTab ? "active" : "inactive");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", def.id === activeShortcutTab ? "true" : "false");
       tab.setAttribute("data-testid", "infcanvas-console-tab-" + def.id);
       tab.dataset.shortcutTab = def.id;
       const span = mk("span");
       span.className = "font-normal";
-      span.textContent = t(def.label);
-      span.dataset.i18n = def.label;
+      span.textContent = def.label;
       tab.appendChild(span);
       tab.addEventListener("click", () => {
         if (activeShortcutTab === def.id) return;
         activeShortcutTab = def.id;
         renderTabs();
         renderPanel();
-        repaintLocale();
       });
       tabsContainer.appendChild(tab);
     }
@@ -548,13 +751,14 @@
   function renderPanel() {
     if (!root) return;
     root.setAttribute("data-panel", activePanel);
-    /* Use an explicit value, not "" — clearing inline display would fall back
-       to the stylesheet's display:none on the shortcuts view. */
+    /* TabsContent is `h-0 grow`; the two panel views carry those utilities and
+       are shown with inline display. The shortcut pane root is flex-col, so
+       it needs display:flex when active. */
     if (terminalView) terminalView.style.display = activePanel === "terminal" ? "block" : "none";
     if (shortcutsView) {
       shortcutsView.style.display = activePanel === "shortcuts" ? "block" : "none";
       for (const pane of shortcutsView.children) {
-        pane.style.display = pane.dataset.shortcutTab === activeShortcutTab ? "block" : "none";
+        pane.style.display = pane.dataset.shortcutTab === activeShortcutTab ? "flex" : "none";
       }
     }
     syncOffset();
@@ -582,6 +786,9 @@
     activePanel = panel === "shortcuts" ? "shortcuts" : "terminal";
     root.classList.add("is-open");
     opened = true;
+    /* Opening shortcuts re-reads the host command store (rebinds may have
+       changed since the last open). */
+    if (activePanel === "shortcuts") renderShortcutsDom();
     renderTabs();
     renderPanel();
     syncButton();
@@ -642,6 +849,7 @@
     if (root) { root.remove(); root = null; }
     screen = null; titleEl = null; copyBtn = null; closeBtn = null; resizeHandle = null;
     tabsContainer = null; terminalView = null; shortcutsView = null;
+    shortcutPanels = [];
     opened = false; lineCount = 0; activePanel = "terminal"; activeShortcutTab = "essentials";
   }
 
@@ -649,13 +857,19 @@
     if (!root) return;
     root.setAttribute("aria-label", t(activePanel === "shortcuts" ? "shortcuts.title" : "console.title"));
     if (titleEl) titleEl.textContent = t("console.logs").toUpperCase();
-    if (copyBtn) bindTip(copyBtn, () => t("console.copyLogs"));
-    if (closeBtn) bindTip(closeBtn, () => t("console.close"));
-    /* Repaint every i18n-tagged node inside the dynamic tabs + shortcut grid. */
-    const nodes = root.querySelectorAll("[data-i18n]");
-    for (const node of nodes) node.textContent = t(node.dataset.i18n);
-    for (const node of root.querySelectorAll("[data-i18n-aria]"))
-      node.setAttribute("aria-label", t(node.dataset.i18nAria) + ": " + (node.dataset.keys || ""));
+    if (copyBtn) {
+      copyBtn.setAttribute("aria-label", t("console.copyLogs"));
+      bindTip(copyBtn, () => t("console.copyLogs"), "left");
+    }
+    if (closeBtn) closeBtn.setAttribute("aria-label", t("console.close"));
+    /* Shortcuts content is resolved from host i18n at render time, so a locale
+       change rebuilds it (labels + tabs + visible pane); the terminal pane has
+       no i18n-tagged descendants. */
+    if (shortcutsView) {
+      renderShortcutsDom();
+      renderTabs();
+      if (opened) renderPanel();
+    }
   }
 
   NS.consolePanel = {

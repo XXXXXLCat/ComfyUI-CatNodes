@@ -4,6 +4,8 @@
    TYPE_BY_KIND, ...) and compiler helpers are injected; SAFE_INT_MAX is
    imported from the compiler module (single source of truth). */
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
+import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun } from "./studio-image.js";
+import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph } from "./studio-video.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -785,13 +787,19 @@ NS.generate = {
       return;
     }
     const kind = data.kind;
-    const templateName = data.workflow || kind;
-    let template;
-    try { template = await backend.workflow(templateName); }
-    catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
-    if (template?._requires_config) {
-      note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
-      return;
+    /* Studio node (data.studio): no workflow template is fetched or inspected;
+       the API prompt is assembled in code from the node's model/ratio/size/
+       count/seed/turbo/lora/refs fields (see studio-image.js). */
+    const studio = isStudioImage(data) || isStudioVideo(data);
+    let template = null;
+    if (!studio) {
+      const templateName = data.workflow || kind;
+      try { template = await backend.workflow(templateName); }
+      catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
+      if (template?._requires_config) {
+        note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
+        return;
+      }
     }
     /* collectInputs walks edges by NODE id, so it needs the node, not its
        data object (data has no id — passing it silently yielded zero
@@ -799,15 +807,34 @@ NS.generate = {
     const inputs = collectInputs(node);
     /* Every exposed multiline box must have content: a wired slot's effective value
        comes from the wire, not the typed text, so validation must read effectiveTextData
-       (as buildPrompt does), or "wired but empty" is wrongly rejected. */
+       (as buildPrompt does), or "wired but empty" is wrongly rejected. Studio
+       mode has exactly one prompt box (the node's own prompt / wired text). */
     const effective = effectiveTextData(data, inputs, kind);
-    const missingTexts = missingRequiredTexts(effective, tr);
-    if (missingTexts.length) {
-      note("warning", tr("core.pleaseFillAllTextInputs"), missingTexts.map((label) => tr("core.punctQuoteOpen") + label + tr("core.punctQuoteClose")).join(tr("core.punctListSep")));
-      return;
+    if (studio) {
+      if (!String(effective.prompt || "").trim()) {
+        note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
+        return;
+      }
+    } else {
+      const missingTexts = missingRequiredTexts(effective, tr);
+      if (missingTexts.length) {
+        note("warning", tr("core.pleaseFillAllTextInputs"), missingTexts.map((label) => tr("core.punctQuoteOpen") + label + tr("core.punctQuoteClose")).join(tr("core.punctListSep")));
+        return;
+      }
     }
     let prompt;
-    try { prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node)); }
+    let studioResult = null;
+    try {
+      if (isStudioVideo(data)) {
+        studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));
+        prompt = studioResult.graph;
+      } else if (isStudioImage(data)) {
+        studioResult = buildStudioPrompt(data, effective.prompt, collectLoras(node));
+        prompt = studioResult.graph;
+      } else {
+        prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node));
+      }
+    }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
     /* Cleanup pills wired upstream run BEFORE generation: submit their jobs to
        the native queue first (FIFO → memory reclaimed, then generation runs),
@@ -874,6 +901,17 @@ NS.generate = {
       if (!outputs.length) throw new Error(window.InfCanvas.i18n.t("core.doneNoOutput"));
       attachResults(node, outputs);
       data.status = "done";
+      /* Native seedAfterRun: advance the seed field per its After each run
+         mode (random clears, fixed keeps the used seed, up/down step by the
+         batch count). Only after a successful run. */
+      if (studio && studioResult) {
+        const nextSeed = seedAfterRun(studioResult.seedMode || data.studioSeedMode || "random",
+          studioResult.seeds[0], studioResult.count);
+        if (nextSeed !== String(data.studioSeed ?? "")) {
+          data.studioSeed = nextSeed;
+          NS.flow?.updateNodeData?.(nodeId, { studioSeed: nextSeed });
+        }
+      }
     } catch (error) {
       if (promptId && cancelledJobs.has(promptId)) {
         /* cancel() already reset the node to idle — swallow the abort and
@@ -896,6 +934,12 @@ NS.generate = {
         genProgress.finish(promptId, terminal);
         cancelledJobs.delete(promptId);
         data.genPromptId = "";
+        /* Studio "Cleanup" toggle: after the node's run settles (success or
+           error, never a user cancel), queue the same VRAM+RAM sweep as the
+           cleanup pill. */
+        if (data.studioCleanup && terminal !== "cancelled") {
+          try { await NS.canvasMonitor?.runCleanup?.("both"); } catch (e) { /* best effort */ }
+        }
       }
     }
     markDirty();
@@ -997,6 +1041,24 @@ NS.translate = {
   text: translateText, model: translateModel, langName: translateLangName,
   defaultModel: TRANSLATE_MODEL_DEFAULT,
 };
+
+/* Studio Enhance: rewrite the prompt with the shared MOSS text reader
+   (TextGenerateV2, see enhanceGraph) through the native queue, returning the
+   rewritten caption. Used by the Studio node's Enhance button. */
+async function enhancePrompt(prompt, seed = 0, video = null) {
+  const output = video
+    ? videoEnhanceGraph({ ...video, prompt, seed })
+    : enhanceGraph({ prompt, seed });
+  const queued = await API().queuePrompt(0, { output, workflow: {} });
+  const promptId = queued?.prompt_id;
+  if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
+  const outputs = await pollHistory(promptId);
+  const hit = (outputs || []).find((a) => a && a.kind === "text" && String(a.text || "").trim());
+  if (!hit) throw new Error(window.InfCanvas.i18n.t("studio.noEnhanced"));
+  return String(hit.text).trim();
+}
+
+NS.studio = { enhance: enhancePrompt };
 
   return {
     extractOutputs,

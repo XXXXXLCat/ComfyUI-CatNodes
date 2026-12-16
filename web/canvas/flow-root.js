@@ -1040,7 +1040,7 @@ const Root = {
       /* Image generator: a picture just arrived. 图像编辑 is the widest
          picture-consuming mode, so that is where a pure-prompt (or now
          over-filled) mode steps aside to. */
-      if (isImageGenData(targetNode?.data)) {
+      if (isImageGenData(targetNode?.data) && !targetNode.data.studio) {
         const mode = targetNode.data.imageMode || IMAGE_MODES[0];
         const counts = incomingKindCounts(params.target, state.edges.value, nodes);
         if (modeReasonFor(mode, counts, IMAGE_INPUT_RULES)) {
@@ -1080,6 +1080,8 @@ const Root = {
       for (const node of nodes) {
         const data = node.data;
         if (!data) continue;
+        /* Studio nodes have no workflow mode tabs: wires never touch them. */
+        if (data.studio) continue;
         const kind = data.role === "text" ? "text"
           : (data.role === "media" && !data.asset ? data.kind : "");
         if (kind !== "image" && kind !== "audio" && kind !== "video" && kind !== "text") continue;

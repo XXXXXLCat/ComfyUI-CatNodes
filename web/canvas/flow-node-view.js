@@ -27,16 +27,46 @@ import {
   modeReasonFor,
   wiredTextSources,
 } from "./flow-rules.js";
-import { TagMenu, MediaSlots } from "./flow-components.js";
+import { TagMenu, MediaSlots, videoThumbs } from "./flow-components.js";
 import { useMediaPlayer, useAudioWave } from "./flow-media.js";
 import { icNodeTemplate } from "./flow-node-template.js";
 import { usePromptMention } from "./flow-mention-editor.js";
 import { useLoraStack } from "./flow-lora-stack.js";
 import { useFieldControls } from "./flow-field-controls.js";
-
+import {
+  MODELS as STUDIO_MODELS,
+  MODEL_LIST as STUDIO_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_DEFAULT_MODEL,
+  IMAGE_RATIOS as STUDIO_RATIOS,
+  SEED_MODE_KEYS as STUDIO_SEED_MODE_KEYS,
+  SEED_MODES as STUDIO_SEED_MODES,
+  MAX_COUNT as STUDIO_MAX_COUNT,
+  isStudioImage,
+  modelOf as studioModelOf,
+  specOf as studioSpecOf,
+  ratioStart as studioRatioStart,
+  sizeOf as studioSizeOf,
+  refSize as studioRefSize,
+  sizesFor as studioSizesFor,
+  sizeNow as studioSizeNow,
+  refLimit as studioRefLimit,
+} from "./studio-image.js";
+import {
+  MODELS as STUDIO_VIDEO_MODELS,
+  MODEL_LIST as STUDIO_VIDEO_MODEL_LIST,
+  VIDEO_RATIOS as STUDIO_VIDEO_RATIOS,
+  isStudioVideo,
+  modelOf as studioVideoModelOf,
+  specOf as studioVideoSpecOf,
+  refLimitOf as studioVideoRefLimit,
+  refCapsOf as studioVideoRefCaps,
+  clampSeconds as studioVideoClampSeconds,
+  secondsRange as studioVideoSecondsRange,
+  sizeNowOf as studioVideoSizeNow,
+  dimsOf as studioVideoDims,
+} from "./studio-video.js";
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
-
 /* ---- generator-popover viewport flip (2026-11-22) ------------------------
    Every dropdown used to open downward unconditionally, so a node near the
    bottom of the window pushed its menu off-screen. These pure helpers decide
@@ -75,10 +105,8 @@ const menuTopLocal = (side, rootRect, anchorRect, scale, gap, menuH) => {
     ? local(anchorRect.top) - gap - menuH / scale
     : local(anchorRect.bottom) + gap);
 };
-
 export function createIcNode({ NS, state, t, clamp, bindTip, SHARED_WF_LIST, loadWorkflows, bringToFront, SLOT_STEP, ASSET_MIN_W, ASSET_DEF_W, HEAD_H, ensureVideoThumb }) {
 /* ------------------------------ node view ------------------------------ */
-
 const IcNode = {
   name: "IcNode",
   components: { Handle, IcIcon, MediaSlots, TagMenu },
@@ -129,6 +157,11 @@ const IcNode = {
        plain data.role flag (not a Vue nodeType) so it shares the frame, resize
        grips, selection ring and out-handle with every other node. */
     const isLora = data.role === "lora";
+    /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
+       compact badge above the card's top-right corner, not a header band. */
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data));
+    const badgeTitle = computed(() => isLora || studioNode.value);
+    const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* Quick-cleanup pill: a 30px solid bar with one AnyType socket on each
        end. Clicking the bar runs the cleanup (no generator panel involved). */
     const isCleanup = data.role === "cleanup";
@@ -138,6 +171,7 @@ const IcNode = {
     const isMerge = data.role === "text_merge";
     /* 30px-bar nodes share the pill chrome: cleanup actions and the merge. */
     const isPill = isCleanup || isMerge;
+    const pillIcon = computed(() => isMerge ? "text-pen" : ({ vram: "bolt", ram: "layers", both: "sparkles" }[data.cleanupMode] || "bolt"));
     /* A material node shows its material; a generator shows its last result.
        Material wins: once a node flips to material it never flips back, so a
        stale result can never shadow the file the user dropped on it. */
@@ -151,7 +185,6 @@ const IcNode = {
        glyph and whether its upload slot is still available. */
     const hasText = computed(() =>
       !!(data.text || data.asset?.text || data.asset?.name || "").trim());
-
     /* Is anything wired into this node's input? Live, so the upload action
        appears/disappears the moment a wire is connected or cut. */
     const hasIncoming = computed(() => {
@@ -194,7 +227,6 @@ const IcNode = {
     /* Which nodes own a bottom generator panel: all media generators plus an
        empty text node. Kept separate from isGen because the text node still
        renders its body as editable text / upload slot, not as media. */
-
     const media = useMediaPlayer(() => url.value);
     const wave = useAudioWave(() => url.value, () => media.el.value, () => displayKind.value === "audio", () => state.viewport.value.zoom);
     /* Every generator popover now lives inside .icn__genpanel / .icn__gpa-pop
@@ -205,11 +237,9 @@ const IcNode = {
        shows the result it keeps in data.result. */
     const bar = computed(() => (displayKind.value === "video" || displayKind.value === "audio") && !!assetOf.value);
     const hasMedia = computed(() => !!assetOf.value && (displayKind.value === "image" || displayKind.value === "video" || displayKind.value === "audio"));
-
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
-       The LoRA stack is content-driven — height follows the enabled row
-       count (see flow-lora-stack.js:loraFitHeight).    /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
+       /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
        by core.js/genProgress. Its natural aspect drives the running node height;
        measured on img load, cleared implicitly when genPreviewUrl resets. */
     const genPreviewH = ref(0);
@@ -226,22 +256,21 @@ const IcNode = {
       if (isGen.value && data.status === "running") {
         return data.genPreviewUrl && genPreviewH.value > 0
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
-          : Math.max(GEN_RUN_BODY_H, size.value[1] - HEAD_H);
+          : Math.max(GEN_RUN_BODY_H, size.value[1] - frameHead.value);
       }
       return isLora
-        ? Math.max(80, size.value[1] - HEAD_H, loraFitHeight(loras.value.length) - HEAD_H)
-        : Math.max(80, size.value[1] - HEAD_H);
+        ? Math.max(80, size.value[1] - frameHead.value, loraFitBody.value)
+        : Math.max(80, size.value[1] - frameHead.value);
     });
     const rootStyle = computed(() => ({
-      width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
-      height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
+      width: Math.max(isPill ? 160 : 0, size.value[0]) + "px",
+      height: (isPill ? 30 : bodyH.value + frameHead.value) + "px",
     }));
     /* Ports sit on the body, not on the card: keep them centred on the content
        area so a wire never lands on the header edge. A cleanup pill has no body,
        so its single socket sits dead centre of the 30px bar. */
     const handleTop = (index, count = 1) =>
-      isPill ? "50%" : `calc(50% + ${HEAD_H / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
-
+      isPill ? "50%" : `calc(50% + ${frameHead.value / 2 + (index - (count - 1) / 2) * SLOT_STEP}px)`;
     /* ---- resize (four corners) ---- */
     /* `corner` is a compass label: "nw" | "ne" | "sw" | "se". Each handle
        keeps the OPPOSITE edges fixed and only moves its own two edges, so
@@ -268,13 +297,11 @@ const IcNode = {
       /* Asset media, generated media and text nodes all use the frameless
          320px-minimum card; only the legacy unknown kinds keep 160. */
       const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
-      /* LoRA stacks share the 320px media floor and a content-derived height
-         floor (never smaller than fitHeight for the current row count), so a
-         manual resize can't shrink them back over their own rows. */
+      /* LoRA stacks share the 320px media floor like every frameless card. */
       const MINW = isPill ? 160 : (isMediaLike || isLora) ? ASSET_MIN_W : 160;
-      const MINH = isPill ? 30 : isLora
-        ? loraFitHeight(loras.value.length)
-        : HEAD_H + 80;
+      const MINH = isPill ? 30
+        : badgeTitle.value ? (isLora ? loraFitBody.value : 80)
+        : isLora ? HEAD_H + loraFitBody.value : HEAD_H + 80;
       resizing.value = corner;
       const move = (ev) => {
         const dx = (ev.clientX - startX) / zoom;
@@ -310,7 +337,6 @@ const IcNode = {
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
     };
-
     /* Vue Flow's parseNode() copies each node into its own store. The node
        component edits that copy, while the document (and therefore `save`)
        holds the source array. Every mutation must touch both. */
@@ -348,16 +374,16 @@ const IcNode = {
       if (data.text !== value) patch({ text: value }, { silent: true });
     }, { immediate: true });
     /* ---- LoRA stack (see flow-lora-stack.js) ----
-       Model list + searched name combobox + content-driven height are now a
-       composable. These bindings are re-exported unchanged; geometry below
-       (bodyH / rootStyle / resize) keeps using loraFitHeight / LORA_MIN_W. */
+       The node card stays a plain card; its body borrows the Studio
+       bottom-sheet CSS for the stack editor (rows / name picker / trigger
+       words) and resizes itself to fit the row count. */
     const {
-      loras, loraOptions, loadLoraOptions, addLora, removeLora, setLoraName,
-      setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      loraSelIndex, loraQuery, loraSelStyle, loraSearchEl, loraSelName,
-      filteredLoraOptions, closeLoraSel, setLoraSearchEl, toggleLoraSel, pickLoraSel,
-      loraFitHeight, LORA_MIN_W, enabledTriggers, setTriggerEl,
-    } = useLoraStack({ data, patch, NS, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal });
+      loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
+      filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
+      readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
+      enabledTriggers, setLoraMainEl, loraFitBody,
+      loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
+    } = useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal });
     /* Typing in the prompt box (rich editor or plain textarea) marks the
        value as the user's own, so a later API-default fetch never overwrites
        it. Other fields keep the plain write. */
@@ -393,6 +419,412 @@ const IcNode = {
     const isGenImage = computed(() => isGen.value && kind.value === "image");
     const imageMode = computed(() => (imageModes.indexOf(data.imageMode) >= 0
       ? data.imageMode : imageModes[0]));
+    /* Dedicated Studio node (data.studio, spec infcanvas/studio_image): the
+       composer mirrors the official Image and Video Studio app — model table,
+       ratio/size/count/seed/LoRA/Turbo/Enhance buttons with their popovers,
+       a code-built API graph and no workflow picker. Workflow-backed image
+       generators keep their mode tabs and workflow panel untouched. */
+    const studioVideo = computed(() => isStudioVideo(data));
+    const studioMode = computed(() => (isGen.value && (isStudioImage(data) || studioVideo.value)));
+    const studioModels = computed(() => (studioVideo.value ? STUDIO_VIDEO_MODEL_LIST : STUDIO_MODEL_LIST));
+    const studioRatios = computed(() => (studioVideo.value ? STUDIO_VIDEO_RATIOS : STUDIO_RATIOS));
+    const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
+      value,
+      key: STUDIO_SEED_MODES[value][0],
+      fallback: STUDIO_SEED_MODES[value][1],
+    }));
+    const studioModel = computed(() => {
+      const map = studioVideo.value ? STUDIO_VIDEO_MODELS : STUDIO_MODELS;
+      const fallback = studioVideo.value ? STUDIO_VIDEO_MODEL_LIST[0].id : STUDIO_DEFAULT_MODEL;
+      return map[data.studioModel] ? data.studioModel : fallback;
+    });
+    const studioInfo = computed(() => (studioVideo.value
+      ? studioVideoModelOf(studioModel.value) : studioModelOf(studioModel.value)));
+    const studioSpec = computed(() => (studioVideo.value
+      ? studioVideoSpecOf(studioModel.value) : studioSpecOf(studioModel.value)));
+    const studioRefs = computed(() => (Array.isArray(data.studioRefs) ? data.studioRefs : []).filter((r) => r && r.name));
+    const studioHasRefs = computed(() => studioRefs.value.length > 0);
+    const studioRefMax = computed(() => (studioVideo.value
+      ? studioVideoRefLimit(studioModel.value) : studioRefLimit({ studioModel: studioModel.value })));
+    /* The active workflow decides how many assets of each kind may be wired in. */
+    const studioRefCaps = computed(() => (studioVideo.value
+      ? studioVideoRefCaps(studioModel.value)
+      : { image: studioRefMax.value, video: 0, audio: 0, total: studioRefMax.value }));
+    const studioSizes = computed(() => (studioVideo.value
+      ? studioSpec.value.sizes : studioSizesFor(studioInfo.value, studioHasRefs.value)));
+    const studioSize = computed(() => (studioVideo.value
+      ? studioVideoSizeNow(studioModel.value, data.studioSize)
+      : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value)));
+    const studioSizeWord = computed(() => studioSize.value.toUpperCase());
+    const studioRatio = computed(() => {
+      const value = String(data.studioRatio || "");
+      if (studioRatios.value.includes(value)) return value;
+      const start = studioVideo.value ? "16:9" : studioRatioStart(studioInfo.value, studioSize.value);
+      return studioRatios.value.includes(start) ? start : studioRatios.value[0];
+    });
+    const studioSecondsRange = computed(() => (studioVideo.value
+      ? studioVideoSecondsRange(studioModel.value) : [1, 1]));
+    const studioSeconds = computed(() => (studioVideo.value
+      ? studioVideoClampSeconds(studioModel.value, data.studioSeconds) : 1));
+    const studioMinSeconds = computed(() => studioSecondsRange.value[0]);
+    const studioMaxSeconds = computed(() => studioSecondsRange.value[1]);
+    /* Native ratioShape(): a 14px-max outline inside the 18px icon box. */
+    const studioRatioRectOf = (value) => {
+      const [a, b] = String(value || "1:1").split(":").map(Number);
+      const scale = 14 / Math.max(a || 1, b || 1);
+      const w = Math.max(5, (a || 1) * scale);
+      const h = Math.max(5, (b || 1) * scale);
+      return {
+        x: ((18 - w) / 2).toFixed(2),
+        y: ((18 - h) / 2).toFixed(2),
+        w: w.toFixed(2),
+        h: h.toFixed(2),
+      };
+    };
+    const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
+    const studioRatioOptions = computed(() => studioRatios.value.map((value) => ({ value, rect: studioRatioRectOf(value) })));
+    const studioCount = computed(() => 1);
+    const studioMaxCount = STUDIO_MAX_COUNT;
+    const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
+    const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
+      ? data.studioSeedMode : "random"));
+    const studioTurboAvailable = computed(() => (studioVideo.value
+      ? !!studioSpec.value.fast : !!studioSpec.value.turbo));
+    const studioTurbo = computed(() => {
+      if (!studioTurboAvailable.value) return false;
+      return data.studioTurbo == null ? !!studioTurboAvailable.value : !!data.studioTurbo;
+    });
+    const studioDims = computed(() => {
+      if (studioVideo.value) {
+        return studioVideoDims(studioModel.value, studioRatio.value, studioSize.value);
+      }
+      const first = studioRefs.value[0];
+      if (studioHasRefs.value && first?.w && first?.h) {
+        return studioRefSize(studioModel.value, studioSize.value, first.w, first.h);
+      }
+      return studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
+    });
+    const studioSizeLabel = computed(() => studioDims.value.join("×"));
+    /* ---- Studio popovers: native model / ratio / size / seed / LoRA cards.
+       One at a time per node, teleported to #infcanvas-root (untransformed)
+       and placed in viewport px from the trigger's rect, like the native app's
+       fixed popovers. ---- */
+    const stPop = ref("");
+    const stPopStyle = ref(null);
+    const stPopEl = ref(null);
+    const stModelQuery = ref("");
+    const stSearchEl = ref(null);
+        const stRowEl = ref(null);
+    const stRowLeftHidden = ref(true);
+    const stRowRightHidden = ref(true);
+    const stPromptH = ref(0);
+    const stStatus = ref("");
+    const stStatusBad = ref(false);
+    const stUndo = ref(null);
+    const stPendingEnhanced = ref("");
+    const stEnhancing = ref(false);
+    const studioPromptValue = computed(() => (boxWiredAt(0) ? wiredTextAt(0) : String(data.prompt || "")));
+    const studioPromptWired = computed(() => !!boxWiredAt(0));
+    const setStudioPrompt = (value) => {
+      stUndo.value = null;
+      stPendingEnhanced.value = "";
+      stStatus.value = "";
+      stStatusBad.value = false;
+      setField("prompt", value);
+    };
+    const setStudioStatus = (text, bad = false) => {
+      stStatus.value = text || "";
+      stStatusBad.value = !!bad;
+      if (text) { stUndo.value = null; stPendingEnhanced.value = ""; }
+    };
+    /* Model popover rows: search + facts (top size, refs count). */
+    const studioFilteredModels = computed(() => {
+      const q = stModelQuery.value.trim().toLowerCase();
+      return studioModels.value.filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
+    });
+    const studioModelFacts = (m) => {
+      const facts = [];
+      const top = m.sizes[m.sizes.length - 1];
+      if (top) facts.push({ icon: "st-gem", text: top.toUpperCase() });
+      if (m.refs) facts.push({ icon: "st-image", text: String(m.refs) });
+      return facts;
+    };
+    const studioRatioWord = (value) => (value === "auto" ? t("studio.ratioAuto") : String(value));
+    const studioSeedModeLabel = (mode) => {
+      const entry = studioSeedModes.find((m) => m.value === mode) || studioSeedModes[0];
+      const label = t(entry.key);
+      return label === entry.key ? entry.fallback : label;
+    };
+    const stPopSize = (id) => {
+      if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
+      if (id === "seed") return 230;
+      if (id === "ratio") return 16 + 2 * 92;
+      if (id === "role") return 196;
+      if (id === "duration") return 260;
+      if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
+      return 180;
+    };
+    const closeStPop = () => {
+      stPop.value = "";
+      stPopStyle.value = null;
+    };
+    const placeStPop = (id, at) => {
+      nextTick(() => {
+        const el = stPopEl.value;
+        if (!el || stPop.value !== id || !at) return;
+        const rect = el.getBoundingClientRect();
+        const width = stPopSize(id);
+        const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
+        if (id === "ratio" || id === "size") {
+          stPopStyle.value = {
+            left: left + "px",
+            top: Math.max(8, at.top - rect.height - 6) + "px",
+            width: width + "px",
+            maxHeight: Math.max(160, at.top - 20) + "px",
+          };
+        } else {
+          stPopStyle.value = {
+            left: left + "px",
+            top: Math.max(8, at.top - rect.height - 6) + "px",
+            width: width + "px",
+          };
+        }
+        /* Focus only after the card is visible: a visibility:hidden element
+           refuses focus, so the previous open-time focus call was a no-op. */
+        if (id === "model") nextTick(() => stSearchEl.value?.focus?.());
+      });
+    };
+    const openStPop = (id, event) => {
+      if (stPop.value === id) { closeStPop(); return; }
+      const at = event?.currentTarget?.getBoundingClientRect?.();
+      if (!at) return;
+      stPop.value = id;
+      stPopStyle.value = {
+        left: Math.max(8, at.left) + "px",
+        top: Math.max(8, at.top - 8) + "px",
+        width: stPopSize(id) + "px",
+        visibility: "hidden",
+      };
+      if (id === "model") {
+        stModelQuery.value = "";
+      }
+      placeStPop(id, at);
+    };
+    const stOnDocDown = (event) => {
+      if (!stPop.value) return;
+      const target = event.target;
+      if (target?.closest?.(".icn__st-pop")) return;
+      if (target?.closest?.("[data-st-pop]")) {
+        const nodeEl = target.closest(".vue-flow__node");
+        if (nodeEl && nodeEl.getAttribute("data-id") === props.id) return;
+      }
+      closeStPop();
+    };
+    const stOnDocKey = (event) => {
+      if (event.key === "Escape" && stPop.value) closeStPop();
+    };
+    /* Native row-box arrows: the control row scrolls horizontally (scrollbar
+       hidden) and each edge arrow shows only while more chips are hidden past
+       that edge, exactly like rowLeft / rowRight in the composer. */
+    let stRowRO = null;
+    let stRowQueued = false;
+    const syncStRowArrows = () => {
+      if (stRowQueued) return;
+      stRowQueued = true;
+      nextTick(() => {
+        stRowQueued = false;
+        const row = stRowEl.value;
+        if (!row) return;
+        stRowLeftHidden.value = row.scrollLeft <= 2;
+        stRowRightHidden.value = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+      });
+    };
+    const scrollStRow = (by) => {
+      stRowEl.value?.scrollBy?.({ left: by, behavior: "smooth" });
+    };
+    /* Prompt textarea resize grip (bottom-end corner of the prompt): drag
+       between the 52px minimum and the native 332px ceiling; double-click
+       clears the fixed height so the textarea auto-grows with its content. */
+    let stGripDrag = null;
+    const onStudioGripDown = (event) => {
+      if (event.button != null && event.button !== 0) return;
+      const grip = event.currentTarget;
+      const ta = grip?.parentElement?.querySelector?.(".icn__st-textarea");
+      if (!grip || !ta) return;
+      const startH = Math.round(ta.getBoundingClientRect().height) || 52;
+      const maxH = Math.max(52, Math.min(332, window.innerHeight - 340));
+      stGripDrag = { id: event.pointerId, grip, startY: event.clientY, startH, maxH };
+      try { grip.setPointerCapture?.(event.pointerId); } catch (error) { /* optional */ }
+    };
+    const onStudioGripMove = (event) => {
+      const drag = stGripDrag;
+      if (!drag || event.pointerId !== drag.id) return;
+      const h = drag.startH + (event.clientY - drag.startY);
+      stPromptH.value = Math.max(52, Math.min(drag.maxH, Math.round(h)));
+    };
+    const onStudioGripUp = (event) => {
+      const drag = stGripDrag;
+      if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
+      try { drag.grip.releasePointerCapture?.(drag.id); } catch (error) { /* optional */ }
+      stGripDrag = null;
+    };
+    const resetStudioPromptH = () => {
+      stGripDrag = null;
+      stPromptH.value = 0;
+    };
+    onMounted(() => {
+      document.addEventListener("pointerdown", stOnDocDown, true);
+      document.addEventListener("keydown", stOnDocKey, true);
+      window.addEventListener("resize", syncStRowArrows);
+      nextTick(() => {
+        syncStRowArrows();
+        try {
+          stRowRO = new ResizeObserver(syncStRowArrows);
+          if (stRowEl.value) stRowRO.observe(stRowEl.value);
+        } catch (error) { /* ResizeObserver optional */ }
+      });
+    });
+    onBeforeUnmount(() => {
+      document.removeEventListener("pointerdown", stOnDocDown, true);
+      document.removeEventListener("keydown", stOnDocKey, true);
+      window.removeEventListener("resize", syncStRowArrows);
+      try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
+    });
+    watch(
+      [studioModel, () => studioTurboAvailable.value, () => studioSizes.value.length,
+        () => studioRefMax.value, () => studioInfo.value.writer],
+      () => { syncStRowArrows(); },
+    );
+    const pickStudioModel = (id) => {
+      const map = studioVideo.value ? STUDIO_VIDEO_MODELS : STUDIO_MODELS;
+      if (!map[id]) return;
+      const next = studioVideo.value ? studioVideoModelOf(id) : studioModelOf(id);
+      const fields = {
+        studioModel: id,
+        studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
+        studioTurbo: null,
+      };
+      if (studioVideo.value) {
+        fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
+      }
+      const limit = studioVideo.value ? studioVideoRefLimit(id) : studioRefLimit({ studioModel: id });
+      if (studioRefs.value.length > limit) fields.studioRefs = studioRefs.value.slice(0, limit);
+      patch(fields);
+      closeStPop();
+      setStudioStatus("");
+    };
+    const pickStudioRatio = (value) => {
+      if (!studioRatios.value.includes(value)) return;
+      patch({ studioRatio: value });
+      closeStPop();
+    };
+    const pickStudioSize = (value) => {
+      if (studioSizes.value.includes(value)) patch({ studioSize: value });
+      closeStPop();
+    };
+    const setStudioCount = (value) => {
+      const n = Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(value)) || 1));
+      if (n !== studioCount.value) patch({ studioCount: n });
+    };
+    const setStudioSeconds = (value) => {
+      const n = studioVideoClampSeconds(studioModel.value, value);
+      if (n !== studioSeconds.value) patch({ studioSeconds: n });
+    };
+    /* Native seed input handler: digits only, 10 max; typing a value moves
+       the mode to Fixed, clearing it moves back to Randomize. */
+    const onStudioSeedInput = (event) => {
+      const el = event && event.target ? event.target : null;
+      const raw = el ? el.value : event;
+      const seed = String(raw ?? "").replace(/\D/g, "").slice(0, 10);
+      const mode = studioSeedMode.value;
+      const fields = { studioSeed: seed };
+      if (seed !== "" && mode === "random") fields.studioSeedMode = "fixed";
+      if (seed === "" && mode !== "random") fields.studioSeedMode = "random";
+      patch(fields);
+      /* Keep the DOM in sync even when the sanitized value is unchanged
+         (typing a letter into an empty seed leaves data.studioSeed at ""). */
+      if (el && el.value !== seed) el.value = seed;
+    };
+    const pickStudioSeedMode = (mode) => {
+      if (!STUDIO_SEED_MODE_KEYS.includes(mode)) return;
+      patch({ studioSeedMode: mode, ...(mode === "random" ? { studioSeed: "" } : {}) });
+    };
+    const toggleStudioTurbo = () => {
+      if (!studioTurboAvailable.value) return;
+      patch({ studioTurbo: !studioTurbo.value });
+    };
+    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
+    const studioCleanup = computed(() => !!data.studioCleanup);
+    const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
+    const studioRunning = computed(() => data.status === "running");
+    const studioRunStatus = computed(() => {
+      if (stStatus.value) return stStatus.value;
+      if (data.status === "running") return data.genPhaseText || t("studio.generating");
+      if (data.status === "error" && data.error) return String(data.error);
+      return "";
+    });
+    const applyPendingEnhanced = () => {
+      if (!stPendingEnhanced.value) return;
+      stUndo.value = studioPromptValue.value;
+      setField("prompt", stPendingEnhanced.value);
+      stPendingEnhanced.value = "";
+      stStatus.value = t("studio.enhancedNote");
+      stStatusBad.value = false;
+    };
+    const undoStudioEnhance = () => {
+      if (stUndo.value == null) return;
+      setField("prompt", stUndo.value);
+      stUndo.value = null;
+      stStatus.value = "";
+      stStatusBad.value = false;
+    };
+    const studioEnhance = async () => {
+      if (stEnhancing.value) return;
+      const prompt = String(studioPromptValue.value || "").trim();
+      if (!prompt) { setStudioStatus(t("studio.writeFirst"), true); return; }
+      const typed = studioPromptValue.value;
+      stEnhancing.value = true;
+      stStatus.value = "";
+      stStatusBad.value = false;
+      try {
+        const text = await NS.studio?.enhance?.(prompt, 0, studioVideo.value ? {
+          model: studioModel.value,
+          width: studioDims.value[0],
+          height: studioDims.value[1],
+          seconds: studioSeconds.value,
+          start: studioRefs.value[0]?.name || null,
+          end: studioRefs.value[1]?.name || null,
+          refs: studioRefs.value.map((ref) => ({ kind: "image", name: ref.name })),
+        } : null);
+        if (!text) throw new Error(t("studio.noEnhanced"));
+        if (studioPromptValue.value !== typed) {
+          stPendingEnhanced.value = text;
+          stStatus.value = t("studio.enhanceEdited");
+          stStatusBad.value = false;
+          return;
+        }
+        stUndo.value = studioPromptValue.value;
+        setField("prompt", text);
+        stStatus.value = t("studio.enhancedNote");
+        stStatusBad.value = false;
+      } catch (error) {
+        setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
+      } finally {
+        stEnhancing.value = false;
+      }
+    };
+    const studioRun = () => {
+      closeStPop();
+      if (studioRunning.value) return;
+      if (!String(studioPromptValue.value || "").trim()) {
+        setStudioStatus(t("studio.writeFirst"), true);
+        return;
+      }
+      stStatus.value = "";
+      stStatusBad.value = false;
+      run();
+    };
+    const studioCancel = () => cancelGen();
     /* Same contract as setVideoMode / setTextMode: the wired pictures decide
        which modes can be entered (see IMAGE_INPUT_RULES). */
     const setImageMode = (mode) => {
@@ -467,6 +899,13 @@ const IcNode = {
           id: src.id,
           kind,
           name: asset?.name || asset?.filename || src.data?.title || "wire.asset",
+          filename: asset?.filename || asset?.name || "",
+          title: src.data?.title || asset?.title || "",
+          w: Number(asset?.w ?? asset?.width ?? src.data?.w ?? 0) || 0,
+          h: Number(asset?.h ?? asset?.height ?? src.data?.h ?? 0) || 0,
+          length: Number(asset?.length ?? asset?.duration ?? src.data?.length ?? src.data?.duration ?? 0) || 0,
+          subfolder: asset?.subfolder || "",
+          type: asset?.type || "input",
           /* The @ reference label is stored in the prompt as plain text, so it
              follows the UI language at insert time: 图片1 / 视频1 in Chinese,
              Image1 / Video1 in English. The parser accepts both spellings. */
@@ -476,6 +915,46 @@ const IcNode = {
       }
       return out;
     });
+    /* Studio composer no longer owns an upload button: its reference stack is
+       a live mirror of image wires landing on this node. Each source keeps one
+       slot, in wire order, with the same fields the old upload path produced. */
+    const studioWiredRefs = computed(() => {
+      if (!studioMode.value) return [];
+      const caps = studioRefCaps.value;
+      if (!caps.total) return [];
+      const counts = { image: 0, video: 0, audio: 0 };
+      const refs = [];
+      for (const a of incomingAssets.value) {
+        const kind = counts[a.kind] === undefined ? "image" : a.kind;
+        if (!(caps[kind] > counts[kind]) || refs.length >= caps.total) continue;
+        if (!(a.url || a.filename)) continue;
+        counts[kind] += 1;
+        refs.push({
+          id: "wire_" + a.id,
+          kind,
+          name: a.filename || a.name,
+          filename: a.filename || a.name,
+          url: a.url,
+          w: a.w || 0,
+          h: a.h || 0,
+          length: a.length || 0,
+          start: 0,
+          sound: kind === "video",
+          title: a.title || a.name,
+          subfolder: a.subfolder || "",
+          type: a.type || "input",
+          no: counts[kind],
+        });
+      }
+      return refs;
+    });
+    let lastStudioWiredRefs = "";
+    watch(studioWiredRefs, (refs) => {
+      const key = JSON.stringify(refs);
+      if (key === lastStudioWiredRefs) return;
+      lastStudioWiredRefs = key;
+      patch({ studioRefs: refs });
+    }, { immediate: true });
     /* ---- mode availability: WIRED ASSETS are the cause, SELECTABLE MODES
        the effect (never the reverse). A mode is selectable only when it can
        accommodate every asset currently feeding this node. Returns "" when
@@ -561,7 +1040,6 @@ const IcNode = {
     watch(incomingAssets, (assets) => {
       for (const a of assets) if (a.kind === "video" && a.url) ensureVideoThumb(a.url);
     }, { immediate: true });
-
     /* ---- AUDIO generator panel: 4 modes / TWO prompt areas / API bar ----
        The audio generator has a different shape from image & video:
           文生音乐 / 音乐翻唱  → 提示词 + 歌词
@@ -636,7 +1114,6 @@ const IcNode = {
         a: { label: "prompt.toneVoice", ph: "prompt.describeTone" },
         b: { label: "prompt.textRead", ph: "prompt.enterTextReadAloud" },
       }));
-
     /* ---- top-level group tabs (2026-11-22) ----
        Each generator shows only its own groups: image=图像/图像工具, video=视频/视频工具,
        audio=音乐/音频, text=LLM (one group, row not rendered). A group or mode with
@@ -787,7 +1264,6 @@ const IcNode = {
        through a literal placeholder in the template. With neither, drawing
        a box would promise an input the workflow cannot receive. */
     const hasPromptArea = computed(() => promptTextFields.value.length > 0 || promptSlot.value);
-
     /* ---- one box <=> one wire: per-box occupancy & disabled state --------
        The wire #i (in connection order) owns text box #i — EXACTLY the mapping
        effectiveTextData uses at run time (wired[i] -> fields[i]). A wired box
@@ -805,7 +1281,7 @@ const IcNode = {
     /* Number of real boxes. A legacy {{prompt}} template exposes no field but
        still has one implicit box, so never render fewer than one. */
     const boxCount = computed(() => Math.max(1, promptTextFields.value.length));
-    const noTextWorkflow = computed(() => noWorkflow.value || (!promptTextFields.value.length && !promptSlot.value));
+    const noTextWorkflow = computed(() => (studioMode.value ? false : (noWorkflow.value || (!promptTextFields.value.length && !promptSlot.value))));
     /* Box #i (0-based, top to bottom): the wired source that owns it, if any. */
     const boxWiredAt = (i) => textWires.value[i] || null;
     const boxDisabledAt = (i) => !!boxWiredAt(i) || noTextWorkflow.value;
@@ -844,7 +1320,6 @@ const IcNode = {
       : apiBarFields.value.filter((field) => !isAdvancedField(field))));
     /* Per node, like ComfyUI's node.showAdvanced: collapsed by default. */
     const toggleAdvanced = () => patch({ showAdvanced: !data.showAdvanced });
-
     /* ---- settings popover: the exposed API parameters -------------------
        Rendering every parameter inline turned the 30px bar into a wrapping
        mess on a workflow with 6+ params (and squeezed the API selector), so
@@ -914,7 +1389,6 @@ const IcNode = {
        config dialog exposes 种子 with type "random" (随机数). Nothing here
        keys off a widget name; a plain number stays a plain number. */
     const isRandomField = (field) => field?.type === "random";
-
     /* ---- value control: ValueControlButton + ValueControlPopover ---------
        The badge is NOT a "randomize now" button. It picks what happens to the
        value each time the workflow runs, exactly like the host. Modes and
@@ -1068,6 +1542,7 @@ const IcNode = {
     };
     let fieldsToken = 0;
     const loadApiFields = async () => {
+      if (studioMode.value) { apiFields.value = []; promptSlot.value = false; return; }
       if (fieldsSuppressed.value) { apiFields.value = []; promptSlot.value = false; return; }
       if (!isGen.value && !isGenText.value) { apiFields.value = []; return; }
       const name = data.workflow || kind.value;
@@ -1111,12 +1586,11 @@ const IcNode = {
       syncPromptMap();
       seedPromptDefault();
     };
-    watch([() => data.workflow, isGenText], () => { loadApiFields(); }, { immediate: true });
+    watch([() => data.workflow, isGenText, studioMode], () => { loadApiFields(); }, { immediate: true });
     watch(audioFamily, () => { syncAudioMap(); });
     const onWorkflowsChanged = () => { if (!noWorkflow.value) loadApiFields(); };
     onMounted(() => window.addEventListener("infcanvas:workflows-changed", onWorkflowsChanged));
     onBeforeUnmount(() => window.removeEventListener("infcanvas:workflows-changed", onWorkflowsChanged));
-
     /* ---- "@" quick reference (see flow-mention-editor.js) ----
        The whole editor (chips, caret, IME, hover preview) is now a composable;
        this node supplies its runtime inputs and re-exports the bindings the
@@ -1140,6 +1614,9 @@ const IcNode = {
       selOpen.value = null;
       setOpen.value = false;
       closeModes();
+      closeStPop();
+      stStatus.value = "";
+      stStatusBad.value = false;
     });
     /* Keep the shared list loaded for the bottom-left selector; the API 配置
        dialog refreshes it through the same workflows-changed event. */
@@ -1331,7 +1808,7 @@ const IcNode = {
        disabled: showing the previous mode's workflow here would be a lie, and
        its parameters have nothing to write into. A finished node keeps its
        own deleted-template option, so that case is not "no workflow". */
-    const noWorkflow = computed(() => !!activeCategory.value && !wfOptions.value.length);
+    const noWorkflow = computed(() => (studioMode.value ? false : (!!activeCategory.value && !wfOptions.value.length)));
     watch(noWorkflow, (empty) => {
       if (empty) {
         setOpen.value = false; selOpen.value = null;
@@ -1349,12 +1826,11 @@ const IcNode = {
       }
     }, { immediate: true });
     /* Default template follows the node's medium, so a fresh text generator
-
     /* ---- exposed-parameter controls (numeric widget + bar summary) ----
        Injected only; isRandomField stays with the data layer (syncFieldSpecs).
        Placed after noWorkflow is defined to avoid a TDZ on that injected ref. */
     const { fieldStep, fieldMin, fieldMax, fieldNum, decimalsOf, fieldText, plainParams, fieldLabelText, paramLabel,
-      paramText, openSetFromBar, fieldFill, clampField, bumpField, commitFieldNum, stepField, canFieldDec, 
+      paramText, openSetFromBar, fieldFill, clampField, bumpField, commitFieldNum, stepField, canFieldDec,
       canFieldInc, editingField, scrubStart, scrubMove, scrubCancel, scrubEnd } = useFieldControls({ fieldValue, setFieldValue, fieldId, apiBarFields, isAdvancedField, noWorkflow, t });
     /* Default template follows the node's medium, so a fresh text generator
        offers 生成文本 rather than a leftover video workflow. */
@@ -1421,9 +1897,6 @@ const IcNode = {
          click handler (which toggles), hence the badge exemption. */
       if (modeOpen.value && !event.target?.closest?.(".icn__gpa-modes")
         && !event.target?.closest?.("[data-vc-badge]")) closeModes();
-      /* LoRA name listbox: trigger + floating menu share [data-lora-sel];
-         a press anywhere else closes it. */
-      if (loraSelIndex.value != null && !event.target?.closest?.("[data-lora-sel]")) closeLoraSel();
       if (!selOpen.value) return;
       if (event.target?.closest?.(".icn__selwrap")) return;
       /* The list lives inside the card now, but a press on its search row
@@ -1433,7 +1906,7 @@ const IcNode = {
       selOpen.value = null;
     };
     const onSelKey = (event) => {
-      if (!selOpen.value && !setOpen.value && !modeOpen.value && loraSelIndex.value == null && !tagOpen.value) return;
+      if (!selOpen.value && !setOpen.value && !modeOpen.value && !tagOpen.value) return;
       if (event.key !== "Escape" && event.key !== "Esc") return;
       /* Swallow it: Vue Flow uses Escape for its own selection handling, which
          would deselect the node and hide the panel just because a list closed. */
@@ -1442,7 +1915,6 @@ const IcNode = {
       tagOpen.value = false;
       selOpen.value = null;
       setOpen.value = false;
-      closeLoraSel();
       closeModes();
     };
     onMounted(() => {
@@ -1458,7 +1930,6 @@ const IcNode = {
       if (result?.url) window.open(result.url, "_blank");
       else NS.api?.toast?.("info", t("core.noResultsYet"));
     };
-
     /* Per-kind hover actions (image / video / audio / text / gen / empty).
        The tool set itself lives in js/infcanvas-tools.js and the video/audio
        handlers in js/infcanvas-media-tools.js. */
@@ -1474,15 +1945,16 @@ const IcNode = {
       if (isText) return !data.asset && !hasText.value;
       return isGen.value;
     });
-
     /* Big centred glyph for a generator that has produced nothing yet. */
     const EMPTY_ICONS = { image: "image", video: "video", audio: "audio-lines", text: "text-pen", omni: "sparkles" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
     /* Scales with the frame (a resized node keeps its proportions) but never
        smaller than a legible glyph nor larger than a tasteful watermark. */
-    const emptyIconSize = computed(() =>
-      Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
-
+    /* Studio image keeps the same centred glyph but scales it up: the
+       card borrows the LoRA node's surface and reads as an empty canvas. */
+    const emptyIconSize = computed(() => studioNode.value
+      ? Math.max(96, Math.min(160, Math.round(bodyH.value * 0.42)))
+      : Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
     const actions = computed(() => NS.tools?.actionsFor?.(data, {
       canUpload: canUpload.value,
     }) || []);
@@ -1495,7 +1967,6 @@ const IcNode = {
       button: event?.currentTarget || null,
       pickFile,
     });
-
     /* Text nodes render Markdown but enter a source editor on double click,
        exactly like the reference xcat-text-edit.js / xcat-markdown.js pair. */
     const editing = ref(false);
@@ -1615,7 +2086,6 @@ const IcNode = {
        wired text node is a locked consumer, no manual textarea. Discard the
        draft (do NOT commit) — the incoming asset is now the text source. */
     watch(hasIncoming, (wired) => { if (wired && editing.value) editing.value = false; });
-
     /* ---- node name (double click the capsule) ----
        The name is the only free-form label a node has: it defaults to the
        medium ("core.image"), becomes the file name when material is dropped in, and
@@ -1625,7 +2095,7 @@ const IcNode = {
     const DEFAULT_TITLE = {
       image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack",
       cleanup_vram: "core.clearVram", cleanup_ram: "core.clearRam", cleanup_both: "core.clearVramRam",
-      text_merge: "core.textCollage",
+      text_merge: "core.textCollage", studio_image: "core.studioImage",
     };
     /* Titles are persisted as the Chinese medium name (an internal key, same
        as the category keys), but the capsule must read Text / Image / Video /
@@ -1642,6 +2112,7 @@ const IcNode = {
       "core.clearVramRam": "cleanup_both", "Clear VRAM & RAM": "cleanup_both",
       "core.textCollage": "text_merge", "Text Collage": "text_merge",
       "core.mergeText": "text_merge", "Merge Text": "text_merge", "Text Merge": "text_merge",
+      "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
       "shortcuts.group.node": "node", "Node": "node",
     };
     const canonicalTitle = (name) => {
@@ -1694,7 +2165,6 @@ const IcNode = {
       const text = String(event.clipboardData?.getData("text/plain") || "").replace(/\s+/g, " ");
       try { document.execCommand("insertText", false, text); } catch (error) { /* optional */ }
     };
-
     /* ---- header tag (one colour capsule per node) ----
        Clicking the tag icon in the header opens a palette of NODE_TAGS. Picking
        one stores its name in data.tag (persisted, like title); the palette
@@ -1708,7 +2178,6 @@ const IcNode = {
       const next = name || null;
       if (next !== data.tag) patch({ tag: next });
     };
-
     /* Right-click a node: Copy / Delete / Add tag. A right-click on a node
        that is already in a multi-selection keeps that selection; otherwise
        the menu acts on the node under the pointer alone. */
@@ -1731,11 +2200,9 @@ const IcNode = {
         { label: t("core.addTag"), icon: "pi pi-tag", onPick: () => { tagOpen.value = true; } },
       ]);
     };
-
     /* Kept for extensions written against the earlier two-button build. */
     const download = () => onAction("download");
     const remove = () => onAction("delete");
-
     /* Empty asset nodes are one big upload hit area, like the reference
        .node-upload. Uploading turns this very node into the matching media
        node instead of creating a second one. */
@@ -1796,7 +2263,6 @@ const IcNode = {
         NS.api?.toast?.("error", t("panel.uploadFailed"), file.name + " · " + String(error));
       }
     };
-
     /* Asset media nodes fit their frame to the source aspect ratio on load:
        width is pinned to 320 and height follows the source. `fitKey` remembers
        which asset we already auto-fitted, so re-entering the canvas (which
@@ -1836,19 +2302,33 @@ const IcNode = {
     /* Live preview MIME can be video/mp4 (KJNodes) or image/* (native b_preview,
        animated WebP). The template picks <video> vs <img> off this field. */
     const isVideoMime = (mime) => typeof mime === "string" && mime.startsWith("video/");
-
     onMounted(() => nextTick(() => media.install()));
     watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
-
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
-      loras, loraOptions, loadLoraOptions, addLora, removeLora, setLoraName,
-      setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      loraSelIndex, loraQuery, loraSelStyle, loraSelName, filteredLoraOptions,
-      closeLoraSel, toggleLoraSel, pickLoraSel, setLoraSearchEl,
-      enabledTriggers, setTriggerEl,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
+      loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
+      filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
+      readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
+      enabledTriggers, setLoraMainEl, loraFitBody,
+      loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
+      studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
+      studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
+      videoThumbs,
+      studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
+      studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
+      studioDims,
+      studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,
+      stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
+      stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
+      stStatus, stStatusBad, stUndo,
+      stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
+      setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
+      setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
+       studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
+      studioEnhance, studioRun, studioCancel,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,
@@ -1877,12 +2357,11 @@ const IcNode = {
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
-      hasText, hasDisplayText, showTextBody, isCleanup, isMerge, isPill, isGenOmni,
+      hasText, hasDisplayText, showTextBody, isCleanup, isMerge, isPill, pillIcon, isGenOmni,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
     };
   },
   template: icNodeTemplate,
 };
-
   return IcNode;
 }

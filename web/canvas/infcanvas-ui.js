@@ -696,7 +696,7 @@
     /* Shortcuts: 1:1 against ComfyUI's SidebarShortcutsToggleButton. */
     const shortcutsItem = {
       key: "shortcuts", icon: "icon-[lucide--keyboard]",
-      label: "shortcuts.title", tip: () => t("shortcuts.keyboardShortcuts"),
+      label: "shortcuts.shortcuts", tip: () => t("shortcuts.keyboardShortcuts"),
     };
     const shortcutsButton = makeSideButton(shortcutsItem);
     shortcutsButton.addEventListener("click", (event) => {
@@ -1809,7 +1809,7 @@
     else if (key === "lora") renderLoraLibrary(shell.panelBody);
     else if (key === "prompts") renderPrompts(shell.panelBody);
     else if (key === "canvases") renderCanvasList(shell.panelBody);
-    else if (key === "job-history") NS.controls?.renderJobHistoryPanel?.(shell.panelBody);
+    else if (key === "job-history") NS.controls?.renderJobHistoryPanel?.(shell.panelBody, { headerSlot: shell.panelHeaderSlot, toolSlot: shell.panelToolSlot });
   }
 
   /* Repaint every native-DOM string in the shell when language changes.
@@ -1911,12 +1911,38 @@
     if (!isCurrent(container, "prompts")) return;
     /* No .ic-panel here: its hand-written padding/gap/font would override
        the native utilities below (our injected CSS comes after the host's). */
-    const panel = node("div", "ic-prompt-panel flex h-full min-h-0 flex-col gap-2 pt-2 pb-4 text-sm text-foreground");
+    const panel = node("div", "ic-prompt-panel flex h-full min-h-0 flex-col gap-2 pb-4 text-sm text-foreground");
 
-    const addBtn = node("button", NATIVE_BTN + " mx-4");
+    /* SidebarTabTemplate's #header slot in SidebarTopArea form (flex
+       items-center gap-2 px-4 py-2 > min-w-0 flex-1): native tabs keep their
+       fixed top controls above the scrolling body instead of inside it. */
+    const shell = st().shell;
+    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const headerCell = node("div", "min-w-0 flex-1");
+    const addBtn = node("button", NATIVE_BTN + " w-full");
     addBtn.type = "button";
     addBtn.textContent = t("media.addPrompt");
-    panel.appendChild(addBtn);
+    headerCell.appendChild(addBtn);
+    header.appendChild(headerCell);
+    if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
+    else panel.appendChild(header);
+
+    /* SidebarTabTemplate's #tool-buttons slot — same native hover-only wrapper
+       the LoRA and 资产 panels use for refresh (revealed on sidebar hover or
+       focus-within). No backend cache: load() re-reads prompts.json each call. */
+    const refresh = shell?.panelToolSlot
+      ? node("button", NATIVE_BTN_MUTED_ICON + " ic-prompt-refresh")
+      : null;
+    if (refresh) {
+      refresh.type = "button";
+      refresh.setAttribute("data-variant", "muted-textonly");
+      bindTip(refresh, () => t("panel.refreshPromptList"), "bottom");
+      refresh.setAttribute("aria-label", t("panel.refreshPromptList"));
+      refresh.innerHTML = '<i aria-hidden="true" class="icon-[lucide--refresh-cw]"></i>';
+      refresh.addEventListener("click", () => { if (!refresh.disabled) load(); });
+      shell.panelToolSlot.hidden = false;
+      shell.panelToolSlot.replaceChildren(refresh);
+    }
 
     /* The editor is created lazily and toggled, so the list stays put. */
     const editor = node("div", "mx-4 flex flex-col gap-2 hidden");
@@ -1986,13 +2012,28 @@
 
     const load = async () => {
       if (!isCurrent(container, "prompts")) return;
+      if (refresh) {
+        refresh.disabled = true;
+        refresh.setAttribute("aria-busy", "true");
+        refresh.querySelector("i")?.classList.add("animate-spin");
+      }
       let items = [];
       try {
         const data = await api().listPrompts();
         items = Array.isArray(data?.items) ? data.items : [];
       } catch (error) {
+        if (refresh) {
+          refresh.disabled = false;
+          refresh.removeAttribute("aria-busy");
+          refresh.querySelector("i")?.classList.remove("animate-spin");
+        }
         list.replaceChildren(promptPlaceholder(t("media.couldNotLoadPrompts"), "exclamation-triangle"));
         return;
+      }
+      if (refresh) {
+        refresh.disabled = false;
+        refresh.removeAttribute("aria-busy");
+        refresh.querySelector("i")?.classList.remove("animate-spin");
       }
       if (!isCurrent(container, "prompts")) return;
       if (!items.length) {
@@ -2328,8 +2369,11 @@
     if (!isCurrent(container, "lora")) return;
     closeLoraLightbox();
     closeLoraViewMenu();
-    const panel = panelHeader(null);
-    panel.classList.add("ic-panel--lora");
+    /* Same scroll chain as the prompts/node panels: native flex utilities on
+       the panel root (h-full min-h-0 flex-col) and a single inner scroller
+       (min-h-0 flex-1 overflow-y-auto, overscroll contained). No .ic-panel
+       base here — its fixed height/padding would fight these utilities. */
+    const panel = node("div", "ic-lora-panel flex h-full min-h-0 flex-col gap-2 pb-4 text-sm text-foreground");
     /* Folder Select — native SelectTrigger.vue size=md (text + SelectIcon
        chevron), opens a fixed menu of all lora folders in alphabetical order.
        First entry 全部 clears the filter and shows every lora. */
@@ -2351,15 +2395,20 @@
     const folderWrap = node("div", "ic-lora-folder");
     folderWrap.appendChild(folderBtn);
 
-    /* SidebarTabTemplate's #header slot: SidebarTopArea (flex items-center
-       gap-2 px-4 py-2) with a native SearchInput md (clear button + debounced
-       search) and the 资产 panel's view-settings button in its actions slot.
-       The body keeps only the folder Select, count and preview grid. */
+    /* SidebarTabTemplate's #header slot stacks two rows, both 16px inset and
+       8px apart: the folder Select on top (user-specified order), then the
+       native SearchInput md (clear button + debounced search) with the 资产
+       panel's view-settings button in its actions slot. The body keeps only
+       the count and preview grid. */
     const shell = st().shell;
-    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const header = node("div", "flex flex-col gap-2 px-4 py-2");
+    const searchRow = node("div", "flex items-center gap-2");
     const searchCell = node("div", "min-w-0 flex-1");
-    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-search ic-lora-search");
-    search.appendChild(node("i", NATIVE_SEARCH_ICON + " ic-search-glyph"));
+    /* Native SearchInput md sits directly in SidebarTopArea's wrapper; no
+       local margin/width hook (that lived on the old .ic-search class). */
+    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-lora-search");
+    const searchGlyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
+    search.appendChild(searchGlyph);
     const searchInput = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
     searchInput.type = "text";
     searchInput.setAttribute("role", "combobox");
@@ -2391,17 +2440,17 @@
     viewMenu.hidden = true;
     viewWrap.append(viewBtn, viewMenu);
     actions.appendChild(viewWrap);
-    header.append(searchCell, actions);
+    searchRow.append(searchCell, actions);
+    header.append(folderWrap, searchRow);
     if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
     else panel.appendChild(header);
-    panel.appendChild(folderWrap);
     const countWrap = node("div", "ic-lora-count-wrap px-4 pt-1");
     countEl = node("span", "text-xs text-muted-foreground whitespace-nowrap ic-lora-count");
     countEl.setAttribute("aria-label", t("panel.loraCount"));
     countWrap.appendChild(countEl);
     panel.appendChild(countWrap);
 
-    const listWrap = node("div", "ic-lora-list scrollbar-custom");
+    const listWrap = node("div", "ic-lora-list scrollbar-custom min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-gutter-stable overscroll-none");
     panel.appendChild(listWrap);
     container.replaceChildren(panel);
 
@@ -2551,7 +2600,12 @@
       currentGrid = grid;
       applyViewToGrid(getLoraViewMode());
       for (const it of matched) {
-        const card = node("button", "ic-lora-card");
+        /* Root classes are MediaAssetCard.vue's own: the card reads as a
+           padded poster + two-line title + muted meta line, with the native
+           hover tint. .ic-lora-card keeps only geometry hooks + list mode. */
+        const card = node("button",
+          "ic-lora-card flex cursor-pointer flex-col gap-2 overflow-hidden rounded-lg p-2 " +
+          "transition-colors duration-200 select-none hover:bg-accent/20");
         card.type = "button";
         /* Drag onto the canvas: an empty spot seeds a new LoRA stack with this
            lora; dropping on an existing stack appends it. Uses the same MIME
@@ -2622,9 +2676,24 @@
           });
           card.appendChild(badge);
         }
-        const label = node("span", "ic-lora-name", it.stem);
+        /* Text block mirrors MediaAssetCard.vue exactly: native MediaTitle
+           (line-clamp-2 — wraps to at most two lines with ellipsis) above the
+           muted meta line, which shows the LoRA's base model (底模) read from
+           its sidecar metadata. */
+        const bottom = node("div", "flex-1 min-w-0");
+        const row = node("div", "flex items-end justify-between gap-1.5");
+        const info = node("div", "flex min-w-0 flex-col gap-1");
+        const label = node("p", "ic-lora-name m-0 line-clamp-2 text-sm/tight break-all text-foreground", it.stem);
         bindTip(label, it.name, "bottom");
-        card.appendChild(label);
+        info.appendChild(label);
+        if (it.baseModel) {
+          const metaRow = node("div", "ic-lora-meta flex items-center gap-1.5 text-xs text-muted-foreground");
+          metaRow.appendChild(node("span", "min-w-0 truncate", it.baseModel));
+          info.appendChild(metaRow);
+        }
+        row.appendChild(info);
+        bottom.appendChild(row);
+        card.appendChild(bottom);
         card.addEventListener("click", () => openLoraLightbox(it, matched));
         card.addEventListener("contextmenu", (ev) => {
           ev.preventDefault();
@@ -2652,7 +2721,10 @@
 
     let searchTimer = 0;
     searchInput.addEventListener("input", () => {
-      searchClear.hidden = !searchInput.value;
+      const hasValue = !!searchInput.value;
+      searchClear.hidden = !hasValue;
+      /* Native SearchInput swaps the magnifier for the clear X (v-if/v-else). */
+      searchGlyph.style.display = hasValue ? "none" : "";
       window.clearTimeout(searchTimer);
       searchTimer = window.setTimeout(() => {
         if (isCurrent(container, "lora")) render();
@@ -2662,6 +2734,7 @@
       event.stopPropagation();
       searchInput.value = "";
       searchClear.hidden = true;
+      searchGlyph.style.display = "";
       window.clearTimeout(searchTimer);
       render();
       searchInput.focus();
@@ -2781,9 +2854,9 @@
       else openLoraViewMenu();
     });
 
-    /* SidebarTabTemplate's #tool-buttons slot — the same native wrapper the
-       资产 panel uses for its refresh. Kept out of headSlot so LoRA follows
-       ModelLibrarySidebarTab.vue's muted-textonly icon Button placement. */
+    /* SidebarTabTemplate's #tool-buttons slot — the same native hover-only
+       wrapper the 资产 panel uses for its refresh (immediately left of the
+       close X, revealed on sidebar hover/focus-within). */
     if (shell?.panelToolSlot) {
       const refresh = node("button", NATIVE_BTN_MUTED_ICON + " ic-lora-refresh");
       refresh.type = "button";
@@ -2955,9 +3028,8 @@
       let shown = 0;
       for (const group of GROUPS) {
         if (groupFilter !== "all" && group.id !== groupFilter) continue;
-        let specs = group.kinds
-          .map((kind) => allSpecs.find((entry) => entry.kind === kind))
-          .filter(Boolean)
+        let specs = allSpecs
+          .filter((spec) => group.kinds.includes(spec.kind))
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
             || String(spec.kind).toLowerCase().includes(q));
@@ -3038,9 +3110,8 @@
       clear.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
       const syncClear = () => {
         const has = !!input.value;
-        /* .ic-search-clear is display:none in panels.css until .has-value,
-           so set the resolved display inline (clear stays inline-flex when
-           shown, matching SearchInput.vue's clear Button slot). */
+        /* Swap glyph/clear with inline display (matching SearchInput.vue's
+           v-if/v-else clear Button slot). */
         glyph.style.display = has ? "none" : "";
         clear.style.display = has ? "inline-flex" : "none";
       };
@@ -3110,33 +3181,52 @@
     /* Native sidebar body has no padding/gap wrapper (see .ic-panel--canvases). */
     panel.classList.add("ic-panel--canvases");
 
-    /* BaseWorkflowsSidebarTab puts a SearchInput in the header slot; its
-       TextDivider is a left label followed by a growing dashed rule.
-       SearchInput.vue md: icon-[lucide--search] size-4 at left-2.5, and the
-       clear Button (variant=textonly, size=icon-sm) REPLACES it at the same
-       left-2.5 spot — it does not sit on the right. */
-    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-search");
-    search.appendChild(node("i", NATIVE_SEARCH_ICON + " ic-search-glyph"));
+    /* BaseWorkflowsSidebarTab mounts its SearchInput in SidebarTabTemplate's
+       #header slot inside SidebarTopArea (flex items-center gap-2 px-4 py-2
+       > min-w-0 flex-1). SearchInput.vue md: icon-[lucide--search] size-4 at
+       left-3, and the clear Button (variant=textonly, size=icon-sm) REPLACES
+       it at the same spot (v-if/v-else). The body starts flush with the tree. */
+    const shell = st().shell;
+    const header = node("div", "flex items-center gap-2 px-4 py-2");
+    const searchCell = node("div", "min-w-0 flex-1");
+    const search = node("div", NATIVE_SEARCH_ANCHOR + " ic-canvas-search");
+    const searchGlyph = node("i", NATIVE_SEARCH_ICON + " ic-search-glyph");
+    search.appendChild(searchGlyph);
     const searchInput = node("input", NATIVE_SEARCH_INPUT + " ic-search-input");
     searchInput.type = "text";
     /* Native: $t('g.searchPlaceholder', { subject }) -> "搜索 {subject}…"
        with the space; subject for this tab is 画布. */
     searchInput.placeholder = t("panel.searchCanvases");
     searchInput.setAttribute("aria-label", t("panel.searchCanvasInput"));
-    searchInput.addEventListener("input", render);
     search.appendChild(searchInput);
-    const clear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-search-clear");
+    const clear = node("button", NATIVE_BTN_TEXTONLY_ICON + " absolute left-2.5 ic-canvas-search-clear");
     clear.type = "button";
+    clear.hidden = true;
     bindTip(clear, () => t("panel.clearSearch"));
+    clear.setAttribute("aria-label", t("panel.clearSearch"));
     clear.innerHTML = '<i class="icon-[lucide--x] size-4"></i>';
+    search.appendChild(clear);
+    const syncSearch = () => {
+      const has = !!searchInput.value;
+      clear.hidden = !has;
+      /* Native SearchInput swaps the magnifier for the clear X (v-if/v-else). */
+      searchGlyph.style.display = has ? "none" : "";
+    };
+    searchInput.addEventListener("input", () => {
+      syncSearch();
+      render();
+    });
     clear.addEventListener("click", () => {
       searchInput.value = "";
+      syncSearch();
       render();
       searchInput.focus();
     });
-    search.appendChild(clear);
-    panel.appendChild(search);
-    const refreshBtn = st().shell?.panelRefresh;
+    searchCell.appendChild(search);
+    header.appendChild(searchCell);
+    if (shell?.panelHeaderSlot) shell.panelHeaderSlot.replaceChildren(header);
+    else panel.appendChild(header);
+    const refreshBtn = shell?.panelRefresh;
     if (refreshBtn) refreshBtn.onclick = load;
 
     const list = node("div", "ic-list ic-canvas-list scrollbar-custom");
@@ -3219,7 +3309,6 @@
     }
 
     function render() {
-      search.classList.toggle("has-value", !!searchInput.value);
       const query = String(searchInput.value || "").trim().toLocaleLowerCase();
       const filtered = canvases.filter(
         (canvas) => String(canvas.name).toLocaleLowerCase().includes(query));

@@ -1,4 +1,6 @@
 import { createBackend } from "./infcanvas-backend.js";
+import { isStudioImage, withRef } from "./studio-image.js";
+import { isStudioVideo, withVideoRef } from "./studio-video.js";
 import { createPromptCompiler, SAFE_INT_MAX } from "./infcanvas-prompt-compiler.js";
 import { createDndClipboard } from "./infcanvas-dnd-clipboard.js";
 import { createModel } from "./infcanvas-model.js";
@@ -408,6 +410,68 @@ import { createKeys } from "./infcanvas-keys.js";
     if (files.length > 1) toast("info", tr("core.onlyFirstFileAccepted"), file.name);
     const kind = kindOfFile(file);
     if (!kind) { toast("warning", tr("panel.unsupportedFileType"), file.name); return; }
+    /* Studio video: a dropped picture becomes a reference / frame, same
+       contract as the image Studio but with the native video ref limit. */
+    if (isStudioVideo(data)) {
+      if (kind !== "image") {
+        toast("warning", tr("core.fileTypeMismatch"), tr("studio.imageOnly"));
+        return;
+      }
+      try {
+        const asset = await backend.upload(file);
+        let dims = [0, 0];
+        try {
+          const bmp = await createImageBitmap(file);
+          dims = [bmp.width, bmp.height];
+          bmp.close?.();
+        } catch (error) { /* dimensions stay 0 - ratio size */ }
+        asset.url = refreshViewUrl(asset).url || viewUrl(asset);
+        const added = withVideoRef(data, {
+          name: asset.filename, filename: asset.filename, url: asset.url,
+          w: dims[0], h: dims[1], title: file.name,
+        });
+        if (!added.ok) {
+          toast("warning", tr("core.cannotDropAsset"), added.reason === "noRefs"
+            ? tr("studio.noRefs")
+            : tr("studio.refsFull", { max: added.max }));
+          return;
+        }
+        NS.flow?.updateNodeData?.(node.id, { studioRefs: added.refs });
+        markDirty();
+      } catch (error) { toast("error", tr("panel.uploadFailed"), file.name + " - " + String(error)); }
+      return;
+    }
+    /* Studio node: a dropped picture becomes a reference image (same as the
+       native Add images picker). Never flips the node into a material. */
+    if (isStudioImage(data)) {
+      if (kind !== "image") {
+        toast("warning", tr("core.fileTypeMismatch"), tr("studio.imageOnly"));
+        return;
+      }
+      try {
+        const asset = await backend.upload(file);
+        let dims = [0, 0];
+        try {
+          const bmp = await createImageBitmap(file);
+          dims = [bmp.width, bmp.height];
+          bmp.close?.();
+        } catch (error) { /* dimensions stay 0 → ratio size */ }
+        asset.url = refreshViewUrl(asset).url || viewUrl(asset);
+        const added = withRef(data, {
+          name: asset.filename, filename: asset.filename, url: asset.url,
+          w: dims[0], h: dims[1], title: file.name,
+        });
+        if (!added.ok) {
+          toast("warning", tr("core.cannotDropAsset"), added.reason === "noRefs"
+            ? tr("studio.noRefs")
+            : tr("studio.refsFull", { max: added.max }));
+          return;
+        }
+        NS.flow?.updateNodeData?.(node.id, { studioRefs: added.refs });
+        markDirty();
+      } catch (error) { toast("error", tr("panel.uploadFailed"), file.name + " · " + String(error)); }
+      return;
+    }
     const reason = absorbReason(node);
     if (reason) { toast("warning", tr("core.cannotDropAsset"), reason); return; }
     if (kind !== data.kind) {
@@ -539,6 +603,18 @@ import { createKeys } from "./infcanvas-keys.js";
     return loraNamesCache;
   }
 
+  /* Studio LoRA picker reads the LoraLoader list (same node the native
+     Studio uses for its LoRAs popover), bypassing the cached ModelOnly list. */
+  let studioLoraCache = null;
+  async function studioLoraNames(force = false) {
+    if (!force && studioLoraCache) return studioLoraCache;
+    const defs = await API().getNodeDefs();
+    const combo = defs?.LoraLoader?.input?.required?.lora_name;
+    const names = Array.isArray(combo?.[0]) ? combo[0] : [];
+    studioLoraCache = names.slice();
+    return studioLoraCache;
+  }
+
   NS.api = {
     init, enter, exit, toast, confirmDialog, promptDialog, viewUrl, resolveMediaUrl,
     markDirty, saveActive, closeDoc, closeDocsAt, openByName, newCanvas,
@@ -550,7 +626,7 @@ import { createKeys } from "./infcanvas-keys.js";
     renameCanvas, duplicateCanvas, isBookmarked, toggleBookmark,
     addNodeByType, removeNode, revealNode, freeSpot, pastePoint, activeDoc, kindFromFile, esc,
     readTextFile, pickFiles,
-    addToFavorites, loraNames, listPrompts, addPrompt, removePrompt, updatePrompt,
+    addToFavorites, loraNames, studioLoraNames, listPrompts, addPrompt, removePrompt, updatePrompt,
     docs: () => state.docs, activeId: () => state.activeId,
     isActive: () => state.active,
     /** @deprecated kept for extensions written against the LiteGraph build. */

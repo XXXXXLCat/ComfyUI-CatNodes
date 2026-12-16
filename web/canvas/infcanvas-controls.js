@@ -34,6 +34,20 @@
     sep: "my-1 h-px bg-border/50",
   };
   const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
+  /* Host i18n lookup for native JobHistorySidebarTab strings (its own keys are
+     in the host catalogue, not the canvas dictionary). `app.use(i18n)` puts
+     $i18n on globalProperties; plural forms are selected by passing the count
+     as the third argument. Returns null when the host catalogue is absent. */
+  const hostT = (key, params, plural) => {
+    try {
+      const vueRoot = document.querySelector("#vue-app")?.__vue_app__;
+      const i18n = vueRoot?.config?.globalProperties?.$i18n;
+      const g = i18n?.global || i18n;
+      if (!g || typeof g.t !== "function") return null;
+      const value = plural === undefined ? g.t(key, params) : g.t(key, params, plural);
+      return typeof value === "string" && value && value !== key ? value : null;
+    } catch (error) { return null; }
+  };
   const api = () => NS.api;
 
   /* Button.vue renders cn(buttonVariants({ variant: 'secondary', size: 'md' }),
@@ -127,8 +141,13 @@
     taskInterrupt: null,
     taskList: null,
     taskListBody: null,
+    taskListHost: null,
+    taskHeaderSlot: null,
+    taskToolSlot: null,
+    taskTabPanel: null,
     taskTabs: null,
     taskTab: "all",
+    taskQuery: "",
     taskUnsub: null,
     taskListSig: "",
     /* Queue filter/sort state (native useJobList defaults). */
@@ -275,6 +294,7 @@
     ui.taskList = null;
     ui.taskListBody = null;
     ui.taskTabs = null;
+    ui.taskTabPanel = null;
     ui.taskListSig = "";
     /* The collapsed QueueProgressOverlay card and the expanded list are two
        states of the same native overlay — closing the list reveals the card. */
@@ -306,6 +326,28 @@
   const BTN_VARIANT_MUTED_TEXT =
     "bg-transparent text-muted-foreground hover:bg-accent";
   const BTN_SIZE_MD_TAB = "h-8 rounded-lg p-2 text-xs";
+
+  /* Native JobHistorySidebarTab.vue pieces (all verbatim host utilities):
+       Tab.vue + tab.variants.ts -> tab strip (same as Media assets / Nodes)
+       SearchInput.vue md        -> JobFilterActions search field
+       JobAssetsList.vue         -> scrolling body + rows                          */
+  const NATIVE_TAB_BASE =
+    "flex h-8 shrink-0 items-center justify-center px-2.5 cursor-pointer " +
+    "rounded-lg border-none text-sm outline-hidden transition-all duration-200 " +
+    "focus-visible:ring-1 focus-visible:ring-ring";
+  const NATIVE_TAB_ON = "bg-accent text-foreground";
+  const NATIVE_TAB_OFF = "bg-transparent text-muted-foreground hover:bg-accent focus:bg-accent";
+  const NATIVE_SEARCH_ANCHOR =
+    "relative flex w-full cursor-text items-center rounded-lg bg-secondary " +
+    "text-foreground focus-within:ring-1 focus-within:ring-ring h-8 px-2 py-1.5";
+  const NATIVE_SEARCH_INPUT =
+    "size-full border-none bg-transparent outline-none pl-7 text-xs";
+  const NATIVE_SEARCH_ICON = "pointer-events-none absolute left-3 size-4";
+  const NATIVE_SEARCH_CLEAR =
+    "border-none font-inter text-sm font-medium transition-colors " +
+    "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none " +
+    "rounded-md bg-transparent text-foreground hover:bg-accent size-5 p-0 absolute left-2.5";
+  const JOB_TAB_NATIVE_IDS = { all: "All", done: "Completed" };
 
   /* AssetsListItem.vue task row: h-12 wrapper, inside a flex items-center
      gap-2 rounded-lg p-2 hover:bg-accent; a size-8 rounded-sm bg-secondary
@@ -768,6 +810,213 @@
     NS.api?.toast?.("info", t("core.queueCleared"));
   }
 
+  /* Native JobHistorySidebarTab.vue header (#header slot) + #tool-buttons:
+       header 1: div.overflow-x-auto.px-4.pt-2.pb-px > TabList (All / Completed)
+       header 2: JobFilterActions  div.flex.min-w-0.items-center.gap-2.px-4.py-2
+                 > SearchInput + filter-by + sort-by icon Buttons
+       header 3: summary row      div.flex.items-center.justify-between.px-4.pb-2
+                 > active queue summary + clear-queue label + destructive icon
+       tool    : JobHistoryActionsMenu (muted-textonly icon more-horizontal) in
+                 SidebarTabTemplate's #tool-buttons slot.
+     The floating queue overlay keeps its own QueueOverlayHeader/Filters. */
+  function buildJobHistorySideHeader(tasks, headerHost, toolHost) {
+    if (!headerHost) return;
+    headerHost.replaceChildren();
+
+    /* ---- Header 1: native TabList / Tab ---------------------------------- */
+    const tabsWrap = el("div", "overflow-x-auto px-4 pt-2 pb-px");
+    const tablist = el("div", "flex w-full items-center gap-2");
+    tablist.setAttribute("role", "tablist");
+    tablist.setAttribute("aria-label", hostT("queue.jobHistory") || t("core.jobHistory"));
+    const tabDefs = [
+      { id: "all", label: hostT("g.all") || t("core.all"), nativeId: JOB_TAB_NATIVE_IDS.all },
+      { id: "done", label: hostT("g.completed") || t("core.completed"), nativeId: JOB_TAB_NATIVE_IDS.done },
+    ];
+    const tabButtons = {};
+    const paintTabs = () => {
+      for (const def of tabDefs) {
+        const btn = tabButtons[def.id];
+        const active = ui.taskTab === def.id;
+        btn.className = NATIVE_TAB_BASE + " " + (active ? NATIVE_TAB_ON : NATIVE_TAB_OFF);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.setAttribute("data-state", active ? "active" : "inactive");
+        btn.tabIndex = active ? 0 : -1;
+      }
+      if (ui.taskTabPanel) {
+        const nativeId = JOB_TAB_NATIVE_IDS[ui.taskTab] || JOB_TAB_NATIVE_IDS.all;
+        ui.taskTabPanel.id = "tabpanel-" + nativeId;
+        ui.taskTabPanel.setAttribute("aria-labelledby", "tab-" + nativeId);
+      }
+    };
+    const showCurrent = () => {
+      const list = ui.taskTabs?.tasks || tasks;
+      renderQueueList(ui.taskTab === "done" ? list.filter(isSettled) : list);
+    };
+    tablist.addEventListener("keydown", (event) => {
+      const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+      if (!tabs.length) return;
+      const current = tabs.indexOf(document.activeElement);
+      let target = -1;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") target = (current + 1) % tabs.length;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") target = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") target = 0;
+      else if (event.key === "End") target = tabs.length - 1;
+      if (target !== -1) { event.preventDefault(); tabs[target].focus(); }
+    });
+    for (const def of tabDefs) {
+      const btn = el("button", NATIVE_TAB_BASE + " " + NATIVE_TAB_OFF);
+      btn.type = "button";
+      btn.id = "tab-" + def.nativeId;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "tabpanel-" + def.nativeId);
+      btn.setAttribute("aria-selected", "false");
+      btn.tabIndex = -1;
+      btn.textContent = def.label;
+      btn.addEventListener("click", () => {
+        if (ui.taskTab === def.id) return;
+        ui.taskTab = def.id;
+        paintTabs();
+        showCurrent();
+      });
+      tabButtons[def.id] = btn;
+      tablist.appendChild(btn);
+    }
+    tabsWrap.appendChild(tablist);
+
+    /* ---- Header 2: JobFilterActions -------------------------------------- */
+    const filterRow = el("div", "flex min-w-0 items-center gap-2 px-4 py-2");
+    const searchCell = el("div", "min-w-0 flex-1");
+    const anchor = el("div", NATIVE_SEARCH_ANCHOR);
+    const searchGlyph = el("i", NATIVE_SEARCH_ICON + " icon-[lucide--search]");
+    searchGlyph.setAttribute("aria-hidden", "true");
+    const input = el("input", NATIVE_SEARCH_INPUT);
+    input.type = "text";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("spellcheck", "false");
+    const jobsSubject = hostT("g.jobs") || t("core.jobHistory");
+    const searchPh = hostT("g.searchPlaceholder", { subject: jobsSubject }) || t("core.searchJobs");
+    input.placeholder = searchPh;
+    input.setAttribute("aria-label", searchPh);
+    input.value = ui.taskQuery || "";
+    const clearBtn = el("button", NATIVE_SEARCH_CLEAR);
+    clearBtn.type = "button";
+    clearBtn.setAttribute("aria-label", hostT("g.clear") || t("core.clear"));
+    clearBtn.innerHTML = '<i class="icon-[lucide--x] size-4" aria-hidden="true"></i>';
+    const syncSearch = () => {
+      const has = !!input.value;
+      searchGlyph.style.display = has ? "none" : "";
+      clearBtn.style.display = has ? "inline-flex" : "none";
+    };
+    syncSearch();
+    const applySearch = () => {
+      ui.taskQuery = input.value;
+      syncSearch();
+      if (ui.taskTabs) ui.taskTabs.tasks = applyTaskView(NS.genProgress?.snapshot?.() || []);
+      showCurrent();
+    };
+    input.addEventListener("input", applySearch);
+    clearBtn.addEventListener("click", () => {
+      input.value = "";
+      applySearch();
+      input.focus();
+    });
+    anchor.append(searchGlyph, input, clearBtn);
+    searchCell.appendChild(anchor);
+
+    const actions = el("div", "flex shrink-0 items-center gap-2");
+    const mkAction = (iconCls, tip, aria, onClick, indicator) => {
+      const b = el("button", BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_ICON);
+      b.type = "button";
+      const glyph = el("i", iconCls + " size-4");
+      glyph.setAttribute("aria-hidden", "true");
+      b.appendChild(glyph);
+      if (indicator) {
+        const dot = el("span",
+          "pointer-events-none absolute -top-1 -right-1 size-2 rounded-full bg-foreground");
+        dot.setAttribute("aria-hidden", "true");
+        b.appendChild(dot);
+      }
+      b.setAttribute("aria-label", aria);
+      bindTip(b, () => tip, "bottom");
+      b.addEventListener("click", (e) => { e.stopPropagation(); onClick(b); });
+      return b;
+    };
+    actions.append(
+      mkAction("icon-[lucide--list-filter]",
+        hostT("sideToolbar.queueProgressOverlay.filterBy") || t("core.filter"),
+        hostT("sideToolbar.queueProgressOverlay.filterJobs") || t("core.filterJobs"),
+        (b) => toggleTaskMenu(b, "scope"), ui.taskScope !== "all"),
+      mkAction("icon-[lucide--arrow-up-down]",
+        hostT("sideToolbar.queueProgressOverlay.sortBy") || t("core.sort"),
+        hostT("sideToolbar.queueProgressOverlay.sortJobs") || t("core.sortJobs"),
+        (b) => toggleTaskMenu(b, "sort"), ui.taskSort !== "mostRecent")
+    );
+    filterRow.append(searchCell, actions);
+
+    /* ---- Header 3: active summary + clear queue -------------------------- */
+    const summaryRow = el("div", "flex items-center justify-between px-4 pb-2 text-xs leading-none");
+    const summaryText = el("span", "text-muted-foreground");
+    const right = el("div", "flex items-center gap-2");
+    const clearLabel = el("span");
+    clearLabel.textContent = hostT("sideToolbar.queueProgressOverlay.clearQueueTooltip") || t("core.clearQueue");
+    const clearQueueBtn = el("button", BTN_BASE + " " + BTN_VARIANT_DESTRUCTIVE + " " + BTN_SIZE_ICON);
+    clearQueueBtn.type = "button";
+    clearQueueBtn.setAttribute("aria-label", hostT("sideToolbar.queueProgressOverlay.clearQueueTooltip") || t("core.clearQueue"));
+    clearQueueBtn.appendChild(icon("list-x", "size-4"));
+    clearQueueBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const raw = NS.genProgress?.snapshot?.() || [];
+      clearPendingQueue(raw.filter((j) => j.phase === "queued"));
+    });
+    right.append(clearLabel, clearQueueBtn);
+    summaryRow.append(summaryText, right);
+
+    const paintSummary = () => {
+      const raw = NS.genProgress?.snapshot?.() || [];
+      const running = raw.filter((j) => j.phase === "running" || j.phase === "sampling").length;
+      const queued = raw.filter((j) => j.phase === "queued").length;
+      if (!running && !queued) {
+        summaryText.textContent = hostT("sideToolbar.queueProgressOverlay.noActiveJobs") || t("core.noActiveJobs");
+      } else if (!queued) {
+        summaryText.textContent = hostT("sideToolbar.queueProgressOverlay.runningJobsLabel", { count: running }, running)
+          || t("core.runningJobsLabel", { count: running });
+      } else if (!running) {
+        summaryText.textContent = hostT("sideToolbar.queueProgressOverlay.queuedJobsLabel", { count: queued }, queued)
+          || t("core.queuedJobsLabel", { count: queued });
+      } else {
+        const runLabel = hostT("sideToolbar.queueProgressOverlay.runningJobsLabel", { count: running }, running)
+          || t("core.runningJobsLabel", { count: running });
+        const queueLabel = hostT("sideToolbar.queueProgressOverlay.queuedJobsLabel", { count: queued }, queued)
+          || t("core.queuedJobsLabel", { count: queued });
+        summaryText.textContent = hostT("sideToolbar.queueProgressOverlay.runningQueuedSummary", {
+          running: runLabel, queued: queueLabel,
+        }) || t("core.runningQueuedSummary", { running: runLabel, queued: queueLabel });
+      }
+      clearQueueBtn.disabled = queued === 0;
+    };
+    paintSummary();
+
+    headerHost.replaceChildren(tabsWrap, filterRow, summaryRow);
+    ui.taskTabs = { all: tabButtons.all, done: tabButtons.done, tasks, side: true, paint: paintTabs };
+    paintTabs();
+
+    /* ---- #tool-buttons: JobHistoryActionsMenu ---------------------------- */
+    if (toolHost) {
+      const moreLabel = hostT("g.more") || t("core.moreOptions");
+      const more = el("button", BTN_MUTED_ICON);
+      more.type = "button";
+      more.append(icon("more-horizontal", "size-4"));
+      more.setAttribute("aria-label", hostT("sideToolbar.queueProgressOverlay.moreOptions") || t("core.moreOptions"));
+      bindTip(more, () => hostT("g.more") || t("core.moreOptions"), "bottom");
+      more.addEventListener("click", (e) => { e.stopPropagation(); toggleMoreMenu(more); });
+      toolHost.hidden = false;
+      toolHost.replaceChildren(more);
+      ui.taskToolSlot = toolHost;
+    }
+  }
+
   /* QueueOverlayHeader.vue: h-12 flex items-center gap-2 border-b px-2,
      title (min-w-0 flex-1 px-2 text-[14px] font-normal), then an inline-flex
      h-6 gap-2 text-[12px] group holding the "core.clearQueue" label + destructive
@@ -885,6 +1134,11 @@
     if (ui.taskScope === "current") {
       const id = currentDocId();
       out = out.filter((j) => !!id && j.docId === id);
+    }
+    const q = String(ui.taskQuery || "").trim().toLowerCase();
+    if (q) {
+      out = out.filter((j) => [j.title, j.promptId, j.resultAsset?.filename, j.resultAsset?.name]
+        .some((v) => String(v || "").toLowerCase().includes(q)));
     }
     if (ui.taskSort === "totalGenerationTime") {
       out.sort((a, b) => (Number(b.durationMs) || 0) - (Number(a.durationMs) || 0));
@@ -1237,7 +1491,10 @@
   /* Re-apply scope/sort to the raw snapshot and rebuild the open overlay. */
   function refreshTaskList() {
     if (!ui.taskList) return;
-    openTaskList(NS.genProgress?.snapshot?.() || [], { side: ui.taskListSide });
+    const side = ui.taskListSide;
+    openTaskList(NS.genProgress?.snapshot?.() || [], side
+      ? { side: true, host: ui.taskListHost, headerSlot: ui.taskHeaderSlot, toolSlot: ui.taskToolSlot }
+      : {});
   }
 
   /* JobAssetsList.vue: h-full overflow-y-auto pb-4; each group header is
@@ -1249,10 +1506,14 @@
     body.replaceChildren();
     /* Keep tab visual state in sync (may be rebuilt on progress ticks). */
     if (ui.taskTabs) {
-      const sel = ui.taskTab === "done" ? ui.taskTabs.done : ui.taskTabs.all;
-      const other = sel === ui.taskTabs.done ? ui.taskTabs.all : ui.taskTabs.done;
-      sel.className = BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_MD_TAB;
-      other.className = BTN_BASE + " " + BTN_VARIANT_MUTED_TEXT + " " + BTN_SIZE_MD_TAB;
+      if (ui.taskTabs.side) {
+        ui.taskTabs.paint?.();
+      } else {
+        const sel = ui.taskTab === "done" ? ui.taskTabs.done : ui.taskTabs.all;
+        const other = sel === ui.taskTabs.done ? ui.taskTabs.all : ui.taskTabs.done;
+        sel.className = BTN_BASE + " " + BTN_VARIANT_SECONDARY + " " + BTN_SIZE_MD_TAB;
+        other.className = BTN_BASE + " " + BTN_VARIANT_MUTED_TEXT + " " + BTN_SIZE_MD_TAB;
+      }
     }
     if (!tasks.length) {
       /* NoResultsPlaceholder.vue without icon/button: h-full p-8 wrapping a
@@ -1286,6 +1547,7 @@
        of the actionbar) and the sidebar "job-history" tab. The sidebar variant
        fills the drawer body instead of floating/positioning. */
     const side = !!(opts && opts.side);
+    if (!side) ui.taskQuery = "";
     const sideHost = side
       ? (opts.host || document.getElementById("infcanvas-panel-body")) : null;
     /* QueueProgressOverlay.vue: pointer-events-auto flex max-h-[60vh]
@@ -1321,23 +1583,48 @@
       pop.style.right = aRect ? (hRect.right - aRect.right) + "px" : GUTTER;
     }
 
-    /* QueueOverlayExpanded.vue wraps header + filters + list in gap-4. */
-    const expanded = el("div", "flex w-full flex-col gap-4");
-    expanded.append(buildQueueHeader(tasks, side), buildQueueFilters(tasks, side));
-    const listWrap = el("div", "min-h-0 flex-1");
+    /* JobAssetsList.vue: h-full overflow-y-auto pb-4 (+ class
+       scrollbar-custom min-h-0 flex-1 from JobHistorySidebarTab). */
     const body = el("div", side
-      ? "h-full min-h-0 flex-1 overflow-y-auto pb-4"
+      ? "h-full min-h-0 flex-1 scrollbar-custom overflow-y-auto pb-4"
       : "h-full max-h-[46vh] overflow-y-auto pb-4");
-    listWrap.appendChild(body);
-    expanded.appendChild(listWrap);
-    pop.appendChild(expanded);
+    if (ui.taskTab !== "done") ui.taskTab = "all";
+    if (side) {
+      /* Native JobHistorySidebarTab.vue: #header (tabs + filters + summary)
+         in SidebarTabTemplate's header slot, #tool-buttons in its tool slot,
+         body = div.flex.h-full.min-h-0.flex-col > [role=tabpanel] >
+         JobAssetsList. No QueueOverlayHeader / gap-4 wrapper here. */
+      const headerHost = (opts && opts.headerSlot) || el("div", "");
+      ui.taskListHost = sideHost;
+      ui.taskHeaderSlot = (opts && opts.headerSlot) || null;
+      ui.taskToolSlot = (opts && opts.toolSlot) || null;
+      ui.taskListSide = true;
+      const contentRoot = el("div", "flex h-full min-h-0 flex-col");
+      const tabPanel = el("div", "flex min-h-0 flex-1 flex-col");
+      tabPanel.id = "tabpanel-All";
+      tabPanel.setAttribute("role", "tabpanel");
+      tabPanel.setAttribute("aria-labelledby", "tab-All");
+      tabPanel.appendChild(body);
+      contentRoot.appendChild(tabPanel);
+      if (!(opts && opts.headerSlot)) pop.appendChild(headerHost);
+      pop.appendChild(contentRoot);
+      ui.taskTabPanel = tabPanel;
+      buildJobHistorySideHeader(tasks, headerHost, (opts && opts.toolSlot) || null);
+    } else {
+      /* QueueOverlayExpanded.vue wraps header + filters + list in gap-4. */
+      const expanded = el("div", "flex w-full flex-col gap-4");
+      expanded.append(buildQueueHeader(tasks, side), buildQueueFilters(tasks, side));
+      const listWrap = el("div", "min-h-0 flex-1");
+      listWrap.appendChild(body);
+      expanded.appendChild(listWrap);
+      pop.appendChild(expanded);
+    }
     host.appendChild(pop);
 
     ui.taskList = pop;
     ui.taskListBody = body;
     ui.taskListSide = side;
     syncQueueToggleState();
-    if (ui.taskTab !== "done") ui.taskTab = "all";
     const shown = ui.taskTab === "done"
       ? tasks.filter((j) => j.phase === "done" || j.phase === "error") : tasks;
     renderQueueList(shown);
@@ -1573,7 +1860,12 @@
     if (ui.taskList) {
       const view = applyTaskView(list);
       const sig = view.map((j) => j.promptId + ":" + j.phase).join("|");
-      if (sig !== ui.taskListSig) openTaskList(list, { side: ui.taskListSide });
+      if (sig !== ui.taskListSig) {
+        const side = ui.taskListSide;
+        openTaskList(list, side
+          ? { side: true, host: ui.taskListHost, headerSlot: ui.taskHeaderSlot, toolSlot: ui.taskToolSlot }
+          : {});
+      }
     }
   }
 
@@ -2432,11 +2724,16 @@
     unmount();
     mount(stage);
   }
-  /* Sidebar job-history tab renders the same header/filters/rows as the
-     floating overlay, kept live by the genProgress subscription. */
-  function renderJobHistoryPanel(host) {
+  /* Sidebar job-history tab renders the native JobHistorySidebarTab layout
+     (#header tabs/filters/summary + #tool-buttons more menu + rows). */
+  function renderJobHistoryPanel(host, opts) {
     if (!host) return;
-    openTaskList(NS.genProgress?.snapshot?.() || [], { side: true, host });
+    openTaskList(NS.genProgress?.snapshot?.() || [], {
+      side: true,
+      host,
+      headerSlot: opts?.headerSlot || null,
+      toolSlot: opts?.toolSlot || null,
+    });
   }
   NS.controls = {
     mount, unmount, tick, fitView, toggleMinimap, syncMapButton,

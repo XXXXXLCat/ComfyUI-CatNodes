@@ -2,9 +2,20 @@
    and every document/tab command. Extracted from infcanvas-core.js. Host
    helpers (toast/dialogs/storage/state/flow/backend) are injected explicitly;
    all symbols are returned so core can rebind them without changing callers. */
+import { DEFAULT_MODEL as STUDIO_DEFAULT_MODEL } from "./studio-image.js";
+import { DEFAULT_MODEL as STUDIO_VIDEO_DEFAULT_MODEL } from "./studio-video.js";
+
 export function createModel({ NS, tr, API, refreshViewUrl, renewDocGalleryUrls, backend, uid, readTextFile, toast, confirmDialog, promptDialog, state, TABS_KEY, DRAFT_KEY, META_KEY, storageRead, storageWrite, storageRemove, flow, activeDoc, autoSaveEnabled, autoSaveDelay }) {
 const SPECS = [
   { type: "infcanvas/media_image", role: "media", kind: "image", title: "core.image", desc: "core.imageAssetGenerateImageComfyui", icon: "pi pi-image", workflow: "image", size: [480, 270] },
+  /* Studio image node: same generator role/handles as the image generator but
+     its own composer — model table + code-built API graph (see studio-image.js),
+     mirroring the native Image and Video Studio app instead of importing a
+     workflow JSON. The `studio: true` flag survives save/load on data. */
+  { type: "infcanvas/studio_image", role: "media", kind: "image", studio: true, studioKind: "image", title: "core.studioImage", desc: "core.studioImageHint", icon: "pi pi-sparkles", workflow: "", size: [560, 300] },
+  /* Studio video node: the same native composer and code-built graph,
+     driven by studio-video.js (open-video model list and sampling graphs). */
+  { type: "infcanvas/studio_video", role: "media", kind: "video", studio: true, studioKind: "video", title: "core.studioVideo", desc: "core.studioVideoHint", icon: "pi pi-video", workflow: "", size: [560, 300] },
   { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
   { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
   { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
@@ -20,7 +31,7 @@ const SPECS = [
      MODEL modifier — never carries media, never produces an output file. Its
      loras ride along in data.loras and are injected into the workflow by
      buildPrompt() at run time (LoraLoaderModelOnly chain on the MODEL input). */
-  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 270] },
+  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
   /* Cleanup pills: pass-through nodes rendered as a 30px bar. Wire them
      between two nodes; when generation flows through, they reclaim resources
      before the job is submitted. `cleanupMode` (== kind) selects the job. */
@@ -149,6 +160,24 @@ function nodeFromSpec(spec, position, asset = null) {
        material node are the same thing, so the name must not advertise which
        state the node happens to be in. */
   }
+  if (spec.studio) {
+    /* Studio composer state (see studio-image.js): the native app's
+       image plan fields, kept on the node so the graph is reproducible. */
+    Object.assign(data, {
+      studio: true,
+      studioKind: spec.studioKind || "image",
+      studioModel: spec.studioKind === "video" ? STUDIO_VIDEO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL,
+      studioRatio: spec.studioKind === "video" ? "16:9" : "1:1",
+      studioSize: "",
+      studioCount: 1,
+      studioSeconds: spec.studioKind === "video" ? 5 : 1,
+      studioSeed: "",
+      studioSeedMode: "random",
+      studioTurbo: null,
+      studioCleanup: false,
+      studioRefs: [],
+    });
+  }
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
 }
 
@@ -271,7 +300,32 @@ function normalizeNodeData(data) {
   refreshViewUrl(data.asset);
   refreshViewUrl(data.result);
   if (data.role === "media" || data.role === "text") {
-    const spec = SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
+    /* Studio nodes keep their own spec: legacyType resolves image vs video
+       so saved canvases reopen with the right composer and model list. */
+    const spec = data.studio
+      ? SPEC_BY_TYPE[data.studioKind === "video"
+          ? "infcanvas/studio_video" : "infcanvas/studio_image"]
+      : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
+    if (data.studio) {
+      Object.assign(data, {
+        studio: true,
+        studioKind: data.studioKind === "video" ? "video" : "image",
+        studioModel: typeof data.studioModel === "string" && data.studioModel
+          ? data.studioModel
+          : (data.studioKind === "video" ? STUDIO_VIDEO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL),
+        studioRatio: typeof data.studioRatio === "string" && data.studioRatio
+          ? data.studioRatio : (data.studioKind === "video" ? "16:9" : "1:1"),
+        studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
+        studioCount: 1,
+        studioSeconds: Math.max(1, Math.min(20, Number(data.studioSeconds) || 5)),
+        studioSeed: data.studioSeed == null ? "" : String(data.studioSeed),
+        studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
+          ? data.studioSeedMode : "random",
+        studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
+        studioCleanup: !!data.studioCleanup,
+        studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
+      });
+    }
     if (spec) {
       data.legacyType = spec.type;
       /* Titles are user-editable, so a saved name must survive a reload. Only
