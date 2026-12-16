@@ -2797,13 +2797,6 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   font-weight: var(--font-weight-medium, 500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\r
   user-select: none; pointer-events: auto; cursor: default;\r
 }\r
-:where(#infcanvas-vueflow) .icn__tag {\r
-  min-height: var(--node-widget-height);\r
-  border-radius: var(--node-widget-radius);\r
-  background: var(--secondary, var(--studio-secondary));\r
-  color: var(--studio-muted-foreground);\r
-}\r
-:where(#infcanvas-vueflow) .icn__rz { border-radius: var(--node-widget-radius); }\r
 :where(#infcanvas-vueflow) .icn__head-progress {\r
   position: absolute; left: 0; top: 0; bottom: 0; z-index: 0;\r
   background: var(--color-ocean-900); pointer-events: none;\r
