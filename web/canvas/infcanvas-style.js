@@ -2833,20 +2833,28 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 /* ---- Quick-cleanup / text-collage pill nodes — canonical node styling ------ */\r
 :where(#infcanvas-vueflow) .icn--cleanup,\r
 :where(#infcanvas-vueflow) .icn--text_merge {\r
+  /* Native ds-button data-size="md": 32px high, 8px radius, 12px/16px 500,\r
+     secondary 6% surface, accent 10% hover. */\r
   border-radius: var(--studio-radius-control);\r
-  background: var(--node-header);\r
+  background: var(--studio-secondary);\r
+  color: var(--studio-foreground);\r
+  transition: background-color .15s ease;\r
+}\r
+:where(#infcanvas-vueflow) .icn--cleanup:hover,\r
+:where(#infcanvas-vueflow) .icn--text_merge:hover {\r
+  background: var(--studio-accent);\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .icn__head,\r
 :where(#infcanvas-vueflow) .icn--text_merge .icn__head {\r
-  height: 100%; padding: 0 10px; justify-content: center;\r
+  height: 100%; padding: 0 8px; justify-content: center;\r
   border-radius: var(--studio-radius-control);\r
-  background: var(--node-header); color: var(--studio-foreground);\r
+  background: transparent; color: inherit;\r
   pointer-events: auto;\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .icn__name,\r
 :where(#infcanvas-vueflow) .icn--text_merge .icn__name {\r
-  max-width: 100%; color: var(--studio-foreground);\r
-  font-size: var(--node-title-font-size); font-weight: var(--font-weight-medium, 500);\r
+  max-width: 100%; color: inherit;\r
+  font-size: 12px; line-height: 16px; font-weight: var(--font-weight-medium, 500);\r
   text-align: center; pointer-events: none;\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .vue-flow__handle,\r
