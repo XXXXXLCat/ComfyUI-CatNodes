@@ -174,6 +174,7 @@ function nodeFromSpec(spec, position, asset = null) {
       studioSeed: "",
       studioSeedMode: "random",
       studioTurbo: null,
+      studioCleanup: false,
       studioRefs: [],
     });
   }
@@ -321,6 +322,7 @@ function normalizeNodeData(data) {
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
           ? data.studioSeedMode : "random",
         studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
+        studioCleanup: !!data.studioCleanup,
         studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
       });
     }

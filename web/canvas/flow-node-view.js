@@ -754,6 +754,8 @@ const IcNode = {
       patch({ studioTurbo: !studioTurbo.value });
     };
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
+    const studioCleanup = computed(() => !!data.studioCleanup);
+    const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
     const studioRunning = computed(() => data.status === "running");
     const studioRunStatus = computed(() => {
       if (stStatus.value) return stStatus.value;
@@ -2315,7 +2317,7 @@ const IcNode = {
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
-      studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable,
+      studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,

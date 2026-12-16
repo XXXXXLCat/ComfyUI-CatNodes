@@ -934,6 +934,12 @@ NS.generate = {
         genProgress.finish(promptId, terminal);
         cancelledJobs.delete(promptId);
         data.genPromptId = "";
+        /* Studio "Cleanup" toggle: after the node's run settles (success or
+           error, never a user cancel), queue the same VRAM+RAM sweep as the
+           cleanup pill. */
+        if (data.studioCleanup && terminal !== "cancelled") {
+          try { await NS.canvasMonitor?.runCleanup?.("both"); } catch (e) { /* best effort */ }
+        }
       }
     }
     markDirty();

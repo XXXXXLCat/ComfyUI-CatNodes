@@ -551,6 +551,14 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon :local="true" name="bolt" :size="14" />
               <span>{{ $t('studio.turbo') }}</span>
             </button>
+            <button class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioCleanup ? 'true' : 'false'"
+                    :data-variant="studioCleanup ? 'inverted' : null"
+                    v-tip="$t('studio.cleanupTip')"
+                    @click.stop="toggleStudioCleanup()">
+              <IcIcon :local="true" name="st-eraser" :size="14" />
+              <span>{{ $t('studio.cleanup') }}</span>
+            </button>
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
               <span class="cs-spin"></span><IcIcon :local="true" name="magic" :size="14" /><span>{{ $t('studio.enhance') }}</span>
