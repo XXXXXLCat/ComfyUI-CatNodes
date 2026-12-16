@@ -150,7 +150,8 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const badgeTitle = computed(() => isLora || isStudioImage(data));
+    const studioNode = computed(() => isStudioImage(data));
+    const badgeTitle = computed(() => isLora || studioNode.value);
     const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* Quick-cleanup pill: a 30px solid bar with one AnyType socket on each
        end. Clicking the bar runs the cleanup (no generator panel involved). */
@@ -1905,8 +1906,11 @@ const IcNode = {
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
     /* Scales with the frame (a resized node keeps its proportions) but never
        smaller than a legible glyph nor larger than a tasteful watermark. */
-    const emptyIconSize = computed(() =>
-      Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
+    /* Studio image keeps the same centred glyph but scales it up: the
+       card borrows the LoRA node's surface and reads as an empty canvas. */
+    const emptyIconSize = computed(() => studioNode.value
+      ? Math.max(96, Math.min(160, Math.round(bodyH.value * 0.42)))
+      : Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
 
     const actions = computed(() => NS.tools?.actionsFor?.(data, {
       canUpload: canUpload.value,
@@ -2267,7 +2271,7 @@ const IcNode = {
     watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
 
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,

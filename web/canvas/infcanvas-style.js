@@ -1006,6 +1006,12 @@ var infcanvas_vueflow_default = `\r
 .icn--badge-title .icn__tagmenu { top:24px; }\r
 .icn--badge-title .icn__head-progress { top:24px; bottom:auto; left:0; height:2px; border-radius:0; }\r
 .icn--badge-title .icn__body { border-radius:12px; }\r
+/* Studio image card uses the LoRA node surface (dark sheet + the same radial\r
+   highlight) so the two new node types read as one family. Only the Studio\r
+   node is targeted; media/text results keep their original backgrounds. */\r
+.icn--studio .icn__body, .icn--studio .icn__gen-empty {\r
+  background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), #151515; }\r
+.icn--studio .icn__gen-empty > i { width:var(--ic-empty-size, 120px); height:var(--ic-empty-size, 120px); line-height:1; }\r
 /* Palette menu: same dark floating card language as the other pickers. */\r
 .icn__tagmenu { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70;\r
   box-sizing:border-box; min-width:132px; padding:4px; border-radius:8px;\r

@@ -3,7 +3,7 @@
    genBarHtml(), imported here directly; there is no closure state. */
 import { genBarHtml } from "./flow-gen-bar.js";
 
-export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle }]" :style="rootStyle"
+export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle, 'icn--studio': studioNode }]" :style="rootStyle"
          :data-cleanup="isCleanup ? data.cleanupMode : null"
          @dblclick.stop="isPill ? null : startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
@@ -173,7 +173,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              result they show only the glyph of their medium. Feeding one from
              the disk is the hover-row upload action (visible only while the
              input is free). -->
-        <div v-else-if="isGen" v-show="data.status !== 'running'" class="icn__gen-empty">
+        <div v-else-if="isGen" v-show="data.status !== 'running'" class="icn__gen-empty"
+             :style="studioNode ? { '--ic-empty-size': emptyIconSize + 'px' } : null">
           <IcIcon :name="emptyIcon" :size="emptyIconSize" />
         </div>
         <button v-else class="icn__empty" type="button" v-tip="emptyHint" @click="pickFile">
