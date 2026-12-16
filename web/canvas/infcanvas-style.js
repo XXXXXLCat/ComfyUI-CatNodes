@@ -2653,6 +2653,8 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   --node-widget-radius: .375rem;      /* 6px */\r
   --node-widget-border-width: 0;\r
   --node-widget-gap: .25rem;          /* 4px */\r
+  --node-header-height: 30px;         /* litegraph dark theme node-header-height */\r
+  --node-card-radius: var(--radius-2xl, 1rem); /* Vue node root rounded-2xl = 16px */\r
   --node: var(--card, #262729);\r
   --component-node-background: var(--node);\r
   --component-node-widget-background: var(--input, var(--accent, #313235));\r
@@ -2833,28 +2835,27 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 /* ---- Quick-cleanup / text-collage pill nodes — canonical node styling ------ */\r
 :where(#infcanvas-vueflow) .icn--cleanup,\r
 :where(#infcanvas-vueflow) .icn--text_merge {\r
-  /* Native ds-button data-size="md": 32px high, 8px radius, 12px/16px 500,\r
-     secondary 6% surface, accent 10% hover. */\r
-  border-radius: var(--studio-radius-control);\r
-  background: var(--studio-secondary);\r
-  color: var(--studio-foreground);\r
-  transition: background-color .15s ease;\r
-}\r
-:where(#infcanvas-vueflow) .icn--cleanup:hover,\r
-:where(#infcanvas-vueflow) .icn--text_merge:hover {\r
-  background: var(--studio-accent);\r
+  /* Native Vue node card (LGraphNode.vue): rounded-2xl border border-node-border\r
+     bg-node pb-1 text-xs text-node-foreground; header h-(--node-header-height)\r
+     text-12px leading-4. */\r
+  border: 1px solid var(--node-border);\r
+  border-radius: var(--node-card-radius);\r
+  background: var(--node);\r
+  color: var(--node-foreground);\r
+  padding-bottom: 4px;\r
+  box-sizing: border-box;\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .icn__head,\r
 :where(#infcanvas-vueflow) .icn--text_merge .icn__head {\r
-  height: 100%; padding: 0 8px; justify-content: center;\r
-  border-radius: var(--studio-radius-control);\r
+  height: var(--node-header-height); padding: 4px 8px 4px 4px; justify-content: center;\r
+  border-radius: var(--node-radius) var(--node-radius) 0 0;\r
   background: transparent; color: inherit;\r
   pointer-events: auto;\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .icn__name,\r
 :where(#infcanvas-vueflow) .icn--text_merge .icn__name {\r
-  max-width: 100%; color: inherit;\r
-  font-size: 12px; line-height: 16px; font-weight: var(--font-weight-medium, 500);\r
+  max-width: 100%; color: var(--color-muted-foreground, var(--node-foreground));\r
+  font-size: var(--node-title-font-size); line-height: 1rem; font-weight: var(--font-weight-medium, 500);\r
   text-align: center; pointer-events: none;\r
 }\r
 :where(#infcanvas-vueflow) .icn--cleanup .vue-flow__handle,\r
