@@ -1320,56 +1320,56 @@ var infcanvas_vueflow_default = `\r
    surface (gradient, dark palette, 32px controls) instead of the old tiny\r
    ComfyUI widgets. Height is content-driven: flow-lora-stack.js measures\r
    .icn__lp-main and resizes the card as rows are added or removed. */\r
-.icn__lora { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
-  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
-  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
+.icn__lora { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
+  --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
+  --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
   position:absolute; inset:0; box-sizing:border-box; display:flex; flex-direction:column;\r
   padding:10px; overflow:hidden; color:var(--ic-text);\r
   background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface); }\r
 .icn__lora .icn__lp-main { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }\r
 .icn__lora.is-drop { outline:2px solid var(--primary, #0B8CE9); outline-offset:-2px; }\r
 .icn__lora .icn__lp-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }\r
-.icn__lora .icn__lp-title { color:var(--muted-foreground); font-size:12px; }\r
-.icn__lora .icn__lp-sub { flex:none; padding:0 2px; color:var(--muted-foreground); font-size:12px; }\r
-.icn__lora .icn__lp-ibtn { flex:none; display:inline-grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:6px;\r
+.icn__lora .icn__lp-title { color:var(--muted-foreground); font-size:var(--studio-text-ui); }\r
+.icn__lora .icn__lp-sub { flex:none; padding:0 2px; color:var(--muted-foreground); font-size:var(--studio-text-ui); }\r
+.icn__lora .icn__lp-ibtn { flex:none; display:inline-grid; place-items:center; width:var(--studio-control-height); height:var(--studio-control-height); padding:0; border:0; border-radius:6px;\r
   background:transparent; color:var(--muted-foreground); cursor:pointer; }\r
-.icn__lora .icn__lp-ibtn:hover { background:color-mix(in srgb, var(--ic-text) 10%, transparent); color:var(--ic-text); }\r
+.icn__lora .icn__lp-ibtn:hover { background:var(--studio-accent); color:var(--ic-text); }\r
 .icn__lora .lora-stack { flex:none; display:grid; gap:6px; margin:0; padding:0; list-style:none; }\r
 .icn__lora .lora-stack li { display:grid; grid-template-columns:28px minmax(0, 1fr) 112px 28px; align-items:center; gap:6px; }\r
 .icn__lora .lora-stack li.is-off .icn__lp-sel,\r
 .icn__lora .lora-stack li.is-off .lora-strength { opacity:.62; }\r
-.icn__lora .icn__lp-sel { display:flex; align-items:center; gap:8px; min-width:0; height:32px; padding:0 8px 0 12px; border:0; border-radius:8px;\r
-  background:color-mix(in srgb, var(--ic-text) 6%, transparent); color:var(--ic-text); font:inherit; font-size:13px; text-align:left; cursor:pointer; }\r
-.icn__lora .icn__lp-sel:hover, .icn__lora .icn__lp-sel.is-open { background:color-mix(in srgb, var(--ic-text) 10%, transparent); }\r
+.icn__lora .icn__lp-sel { display:flex; align-items:center; gap:8px; min-width:0; height:var(--studio-control-height); padding:0 8px 0 12px; border:0; border-radius:var(--studio-radius-control);\r
+  background:var(--studio-secondary); color:var(--ic-text); font:inherit; font-size:var(--studio-text-ui); text-align:left; cursor:pointer; }\r
+.icn__lora .icn__lp-sel:hover, .icn__lora .icn__lp-sel.is-open { background:var(--studio-accent); }\r
 .icn__lora .icn__lp-selname { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__lora .icn__lp-sel.is-empty .icn__lp-selname { color:var(--muted-foreground); }\r
 .icn__lora .icn__lp-caret { flex:none; color:var(--muted-foreground); }\r
-.icn__lora .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--ic-text); }\r
+.icn__lora .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--studio-text-ui); color:var(--ic-text); }\r
 .icn__lora .icn__lp-switch { position:relative; flex:none; width:26px; height:16px; padding:0; border:0; border-radius:999px;\r
   background:color-mix(in srgb, var(--ic-text) 16%, transparent); cursor:pointer; transition:background-color .15s ease; }\r
 .icn__lora .icn__lp-switch[aria-checked="true"] { background:var(--foreground); }\r
 .icn__lora .icn__lp-knob { position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%;\r
   background:var(--surface); transition:transform .15s ease; }\r
 .icn__lora .icn__lp-switch[aria-checked="true"] .icn__lp-knob { transform:translateX(10px); }\r
-.icn__lora .lora-strength { display:flex; align-items:stretch; min-width:0; height:32px; border-radius:8px;\r
-  background:color-mix(in srgb, var(--ic-text) 6%, transparent); overflow:hidden; }\r
+.icn__lora .lora-strength { display:flex; align-items:stretch; min-width:0; height:var(--studio-control-height); border-radius:var(--studio-radius-control);\r
+  background:var(--studio-secondary); overflow:hidden; }\r
 .icn__lora .icn__lp-wbtn { flex:0 0 30px; width:30px; height:100%; padding:0; border:0; background:transparent; color:var(--muted-foreground); cursor:pointer;\r
   display:inline-grid; place-items:center; }\r
-.icn__lora .icn__lp-wbtn:hover { background:color-mix(in srgb, var(--ic-text) 10%, transparent); color:var(--ic-text); }\r
+.icn__lora .icn__lp-wbtn:hover { background:var(--studio-accent); color:var(--ic-text); }\r
 .icn__lora .icn__lp-winput { flex:1 1 0; width:0; min-width:0; height:100%; padding:0 2px; border:0; outline:none; background:transparent;\r
-  color:var(--ic-text); font:inherit; font-size:13px; text-align:center; font-variant-numeric:tabular-nums; }\r
-.icn__lora .lora-note { flex:none; margin:0 2px; color:var(--muted-foreground); font-size:12px; overflow-wrap:anywhere; }\r
+  color:var(--ic-text); font:inherit; font-size:var(--studio-text-ui); text-align:center; font-variant-numeric:tabular-nums; }\r
+.icn__lora .lora-note { flex:none; margin:0 2px; color:var(--muted-foreground); font-size:var(--studio-text-ui); overflow-wrap:anywhere; }\r
 .icn__lora .lora-note:empty { display:none; }\r
-.icn__lora .icn__lp-triggers { flex:none; padding:6px 10px; border-radius:8px;\r
-  background:color-mix(in srgb, var(--ic-text) 6%, transparent);\r
-  color:var(--ic-text); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }\r
+.icn__lora .icn__lp-triggers { flex:none; padding:6px 10px; border-radius:var(--studio-radius-control);\r
+  background:var(--studio-secondary);\r
+  color:var(--ic-text); font-size:var(--studio-text-ui); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }\r
 .icn__lora .lora-wait { flex:none; display:grid; gap:6px; margin:2px 0; }\r
 .icn__lora .lora-wait-head { display:flex; align-items:center; gap:8px; padding:4px; font-weight:500; }\r
 .icn__lora .lora-wait-head .cs-spin { flex:none; box-sizing:border-box; width:16px; height:16px;\r
   border:2px solid color-mix(in srgb, var(--ic-text) 20%, transparent); border-top-color:currentColor;\r
   border-radius:50%; animation:icnStSpin .8s linear infinite; }\r
-.icn__lora .lora-wait i { display:block; height:32px; border-radius:8px;\r
-  background:linear-gradient(110deg, color-mix(in srgb, var(--ic-text) 6%, transparent) 30%, color-mix(in srgb, var(--ic-text) 12%, transparent) 50%, color-mix(in srgb, var(--ic-text) 6%, transparent) 70%) 0 0 / 200% 100%;\r
+.icn__lora .lora-wait i { display:block; height:var(--studio-control-height); border-radius:var(--studio-radius-control);\r
+  background:linear-gradient(110deg, var(--studio-secondary) 30%, color-mix(in srgb, var(--ic-text) 12%, transparent) 50%, var(--studio-secondary) 70%) 0 0 / 200% 100%;\r
   animation:icnStShine 1.6s linear infinite; }\r
 .icn__lora .lora-wait i:nth-child(3) { opacity:.7; }\r
 .icn__lora .lora-wait i:nth-child(4) { opacity:.4; }\r
@@ -1378,26 +1378,26 @@ var infcanvas_vueflow_default = `\r
 /* LoRA name picker dropdown: a node-local popover (inside .icn, so it scales\r
    with the canvas and moves with the node) opened from a row's select or the\r
    Add LoRA button. Search row pinned on top, scrollable name list below. */\r
-.icn__lora-menu { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515; --ic-text:#f0f0f0;\r
+.icn__lora-menu { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface); --ic-text:var(--studio-foreground);\r
   position:absolute; z-index:66; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; padding:6px;\r
-  border-radius:10px; background:var(--card); border:1px solid rgba(255,255,255,.08);\r
-  box-shadow:0 12px 32px rgba(0,0,0,.55); color:var(--ic-text); text-align:left; }\r
-.icn__lora-menu .lora-search { flex:none; display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border-radius:8px;\r
-  background:color-mix(in srgb, var(--ic-text) 6%, transparent); color:var(--muted-foreground); }\r
+  border-radius:var(--studio-radius-card); background:var(--card); border:1px solid var(--studio-border);\r
+  box-shadow:var(--studio-shadow-popover); color:var(--ic-text); text-align:left; }\r
+.icn__lora-menu .lora-search { flex:none; display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border-radius:var(--studio-radius-control);\r
+  background:var(--studio-secondary); color:var(--muted-foreground); }\r
 .icn__lora-menu .lora-search-input { flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none; background:transparent;\r
-  color:var(--ic-text); font:inherit; font-size:13px; }\r
+  color:var(--ic-text); font:inherit; font-size:var(--studio-text-ui); }\r
 .icn__lora-menu .lora-search-input::placeholder { color:var(--muted-foreground); }\r
 .icn__lora-menu .lora-options { flex:1 1 auto; min-height:0; max-height:240px; overflow-y:auto; margin-top:6px;\r
   display:flex; flex-direction:column; gap:1px; scrollbar-width:thin; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar { width:6px; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border-radius:3px; }\r
 .icn__lora-menu .model-item { flex:none; display:flex; align-items:center; gap:10px; width:100%; height:34px; padding:0 10px; border:0; border-radius:6px;\r
-  background:transparent; color:inherit; font:inherit; font-size:13px; text-align:left; cursor:pointer; }\r
-.icn__lora-menu .model-item:hover { background:color-mix(in srgb, var(--ic-text) 6%, transparent); }\r
+  background:transparent; color:inherit; font:inherit; font-size:var(--studio-text-ui); text-align:left; cursor:pointer; }\r
+.icn__lora-menu .model-item:hover { background:var(--studio-secondary); }\r
 .icn__lora-menu .model-item.is-on { background:color-mix(in srgb, var(--ic-text) 9%, transparent); }\r
 .icn__lora-menu .lora-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__lora-menu .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
-.icn__lora-menu .model-none { margin:0; padding:10px; color:var(--muted-foreground); font-size:12px; line-height:1.4; }\r
+.icn__lora-menu .model-none { margin:0; padding:10px; color:var(--muted-foreground); font-size:var(--studio-text-ui); line-height:1.4; }\r
 \r
 /* ---- generate-node parameter PANEL: the body above is an asset-identical\r
    media card; this whole block appears BELOW it only when the node is selected.\r
@@ -1416,7 +1416,7 @@ var infcanvas_vueflow_default = `\r
 .icn__genpanel { position:absolute; left:50%; top:calc(100% + 20px); z-index:32;\r
   box-sizing:border-box; width:840px;\r
   display:flex; flex-direction:column; gap:0;\r
-  padding:8px; border-radius:8px; border:1px solid var(--border, #494a50);\r
+  padding:8px; border-radius:var(--studio-radius-control); border:1px solid var(--border, #494a50);\r
   background:var(--background, #171718); box-shadow:0 2px 16px 0 var(--shadow-color, rgba(0,0,0,.4)); color:var(--foreground, #ffffff);\r
   opacity:0; visibility:hidden; transform-origin:top center; transform:translate(-50%, -6px) scale(var(--ic-iz, 1));\r
   transition:opacity .14s ease, transform .14s ease, visibility 0s linear .14s; }\r
@@ -1473,7 +1473,7 @@ var infcanvas_vueflow_default = `\r
    overflow the panel on purpose: .icn does not clip, .icn__body does. */\r
 .icn__selwrap { position:relative; display:inline-flex; min-width:0; }\r
 .icn__sel { display:inline-flex; align-items:center; gap:6px; height:var(--ic-ctrl-h, 30px);\r
-  padding:0 8px 0 10px; border:0; border-radius:8px; background:var(--icnw-bg, #313235);\r
+  padding:0 8px 0 10px; border:0; border-radius:var(--studio-radius-control); background:var(--icnw-bg, #313235);\r
   color:var(--ic-text, #ffffff); font:inherit; font-size:var(--text-xs, 12px); line-height:1;\r
   max-width:172px; min-width:0; cursor:pointer; transition:background-color .15s ease; }\r
 .icn__sel:hover, .icn__sel.is-open { background:var(--icnw-hover, #3c3d42); }\r
@@ -1484,7 +1484,7 @@ var infcanvas_vueflow_default = `\r
 .icn__sel-caret { flex:0 0 auto; color:var(--ic-soft, #8a8a8a); }\r
 .icn__selmenu { position:absolute; left:0; top:calc(100% + 8px); z-index:60;\r
   box-sizing:border-box; min-width:max(100%, 148px); max-height:240px; overflow:auto;\r
-  display:flex; flex-direction:column; padding:8px; border-radius:8px;\r
+  display:flex; flex-direction:column; padding:8px; border-radius:var(--studio-radius-control);\r
   background:var(--background, #171718); border:1px solid var(--ic-line, #494a50);\r
   box-shadow:0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent); }\r
 /* Searched select menus (workflow picker + API field dropdown): same pinned\r
@@ -1527,14 +1527,14 @@ var infcanvas_vueflow_default = `\r
 .icn__gp-num input::-webkit-inner-spin-button, .icn__gp-num input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }\r
 .icn__gp-send { flex:0 0 auto; height:var(--ic-ctrl-h, 30px); padding:0 12px; margin-left:auto;\r
   display:inline-flex; align-items:center; justify-content:center; border:0;\r
-  border-radius:8px; background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
+  border-radius:var(--studio-radius-control); background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
 .icn__gp-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
 .icn__gp-send:disabled { opacity:.5; cursor:default; }\r
 /* Run row: 取消 (secondary) + run/sending button, kept together on the right. */\r
 .icn__gp-run { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto; }\r
 .icn__gp-run > .icn__gpv-send, .icn__gp-run > .icn__gp-send { margin-left:0; }\r
-.icn__gp-cancel { height:var(--ic-ctrl-h, 30px); padding:0 12px; border:0; border-radius:8px;\r
+.icn__gp-cancel { height:var(--ic-ctrl-h, 30px); padding:0 12px; border:0; border-radius:var(--studio-radius-control);\r
   background:var(--icnw-bg, #313235); color:var(--ic-text, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
 .icn__gp-cancel:hover { background:var(--icnw-hover, #3c3d42); }\r
@@ -1644,7 +1644,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv-input { position:relative; margin-bottom:9px; }\r
 .icn__gpv-atmenu { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:8;\r
   display:flex; flex-direction:column; gap:2px; padding:4px; max-height:132px; overflow:auto;\r
-  border-radius:8px; border:1px solid color-mix(in srgb, var(--color-white) 9%, transparent);\r
+  border-radius:var(--studio-radius-control); border:1px solid color-mix(in srgb, var(--color-white) 9%, transparent);\r
   background:var(--icnw-panel, #262729); box-shadow:0 12px 32px color-mix(in srgb, var(--color-black) 55%, transparent); }\r
 .icn__gpv-atitem { display:flex; align-items:center; gap:8px; width:100%; min-height:28px;\r
   padding:0 6px; border:0; border-radius:4px; background:transparent;\r
@@ -1714,7 +1714,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv-bar { display:flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__gpv-send { margin-left:auto; flex:0 0 auto; height:var(--ic-ctrl-h, 30px); padding:0 12px;\r
   display:inline-flex; align-items:center; justify-content:center; border:0;\r
-  border-radius:8px; background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
+  border-radius:var(--studio-radius-control); background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
 .icn__gpv-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
 .icn__gpv-send:disabled { opacity:.5; cursor:default; }\r
