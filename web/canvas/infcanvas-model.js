@@ -37,10 +37,10 @@ const SPECS = [
   /* Material nodes (asset-only): hold a single file / text and expose ONLY
      an output port — no composer panel, no input handle. Dropped, imported
      and pasted files/text land here; wire them into a Studio generator. */
-  { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [480, 270] },
-  { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [480, 270] },
-  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [480, 270] },
-  { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [480, 270] },
+  { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [560, 300] },
+  { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [560, 300] },
+  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [560, 300] },
+  { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [560, 300] },
   /* Universal generator: accepts a wire from ANY node and can run ANY
      workflow. Unlike the medium-specific generators it has no fixed input
      vocabulary and no mode tabs, so the workflow picker is deliberately left

@@ -239,7 +239,10 @@ const IcNode = {
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
     const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioAudio(data) || isStudioText(data));
-    const badgeTitle = computed(() => isLora || studioNode.value);
+    /* Material nodes share the Studio card skin (badge title + dark surface),
+       but stay output-only: no composer panel and no target handle. */
+    const materialNode = computed(() => !!data.assetOnly);
+    const badgeTitle = computed(() => isLora || studioNode.value || materialNode.value);
     const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* A material node shows its material; a generator shows its last result.
        Material wins: once a node flips to material it never flips back, so a
@@ -2894,7 +2897,7 @@ const IcNode = {
        smaller than a legible glyph nor larger than a tasteful watermark. */
     /* Studio image keeps the same centred glyph but scales it up: the
        card borrows the LoRA node's surface and reads as an empty canvas. */
-    const emptyIconSize = computed(() => studioNode.value
+    const emptyIconSize = computed(() => (studioNode.value || materialNode.value)
       ? Math.max(96, Math.min(160, Math.round(bodyH.value * 0.42)))
       : Math.max(32, Math.min(72, Math.round(bodyH.value * 0.3))));
     const actions = computed(() => NS.tools?.actionsFor?.(data, {
@@ -3253,7 +3256,7 @@ const IcNode = {
     onMounted(() => nextTick(() => media.install()));
     watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, materialNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
