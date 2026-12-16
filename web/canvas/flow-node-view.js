@@ -521,6 +521,9 @@ const IcNode = {
     const stModelQuery = ref("");
     const stSearchEl = ref(null);
     const stRefInput = ref(null);
+    const stRefPreviewId = ref(null);
+    const onStudioRefEnter = (item) => { stRefPreviewId.value = item?.id || null; };
+    const onStudioRefLeave = () => { stRefPreviewId.value = null; };
     const stRowEl = ref(null);
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
@@ -800,6 +803,12 @@ const IcNode = {
       if (full) setStudioStatus(t("studio.refsFull", { max: limit }), true);
     };
     const removeStudioRef = (id) => {
+      const key = String(id || "");
+      if (key.startsWith("wire_")) {
+        const source = key.slice(5);
+        const edge = (NS.flow?.edgesOf?.() || []).find((e) => e.target === props.id && e.source === source);
+        if (edge) { NS.flow?.removeEdges?.([edge.id]); return; }
+      }
       patch({ studioRefs: studioRefs.value.filter((r) => r.id !== id) });
     };
 
@@ -947,6 +956,12 @@ const IcNode = {
           id: src.id,
           kind,
           name: asset?.name || asset?.filename || src.data?.title || "wire.asset",
+          filename: asset?.filename || asset?.name || "",
+          title: src.data?.title || asset?.title || "",
+          w: Number(asset?.w ?? asset?.width ?? src.data?.w ?? 0) || 0,
+          h: Number(asset?.h ?? asset?.height ?? src.data?.h ?? 0) || 0,
+          subfolder: asset?.subfolder || "",
+          type: asset?.type || "input",
           /* The @ reference label is stored in the prompt as plain text, so it
              follows the UI language at insert time: 图片1 / 视频1 in Chinese,
              Image1 / Video1 in English. The parser accepts both spellings. */
@@ -956,6 +971,36 @@ const IcNode = {
       }
       return out;
     });
+    /* Studio composer no longer owns an upload button: its reference stack is
+       a live mirror of image wires landing on this node. Each source keeps one
+       slot, in wire order, with the same fields the old upload path produced. */
+    const studioWiredRefs = computed(() => {
+      if (!studioMode.value) return [];
+      const limit = studioRefMax.value;
+      if (limit <= 0) return [];
+      return incomingAssets.value
+        .filter((a) => a.kind === "image" && (a.url || a.filename))
+        .slice(0, limit)
+        .map((a, i) => ({
+          id: "wire_" + a.id,
+          name: a.filename || a.name,
+          filename: a.filename || a.name,
+          url: a.url,
+          w: a.w || 0,
+          h: a.h || 0,
+          title: a.title || a.name,
+          subfolder: a.subfolder || "",
+          type: a.type || "input",
+          no: i + 1,
+        }));
+    });
+    let lastStudioWiredRefs = "";
+    watch(studioWiredRefs, (refs) => {
+      const key = JSON.stringify(refs);
+      if (key === lastStudioWiredRefs) return;
+      lastStudioWiredRefs = key;
+      patch({ studioRefs: refs });
+    }, { immediate: true });
     /* ---- mode availability: WIRED ASSETS are the cause, SELECTABLE MODES
        the effect (never the reverse). A mode is selectable only when it can
        accommodate every asset currently feeding this node. Returns "" when
@@ -2340,6 +2385,7 @@ const IcNode = {
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput,
+      stRefPreviewId, onStudioRefEnter, onStudioRefLeave,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,

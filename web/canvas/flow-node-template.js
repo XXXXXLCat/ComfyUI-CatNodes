@@ -449,11 +449,18 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           <div class="icn__st-main">
           <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <div v-if="studioRefs.length" class="icn__st-pics">
-              <div v-for="r in studioRefs" :key="r.id" class="icn__st-thumb">
+              <div v-for="(r, i) in studioRefs" :key="r.id" class="icn__st-thumb"
+                   @mouseenter="onStudioRefEnter(r)" @mouseleave="onStudioRefLeave">
                 <img :src="r.url" alt="" draggable="false" />
+                <span class="icn__st-thumb-no">{{ i + 1 }}</span>
                 <button class="icn__st-thumb-del" type="button" :aria-label="$t('studio.loraRemove')" :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
                   <IcIcon name="close" :size="12" />
                 </button>
+                <div v-if="r.url && stRefPreviewId === r.id" class="icn__gpv-preview nodrag nopan"
+                     @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+                  <img class="icn__gpv-preview-media" :src="r.url" alt="" draggable="false" />
+                  <div class="icn__gpv-preview-name">{{ i + 1 }}</div>
+                </div>
               </div>
             </div>
             <input ref="stRefInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onStudioRefFiles" />
@@ -483,13 +490,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon name="chevron-left" :size="14" />
             </button>
             <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
-            <button class="icn__st-btn" type="button" data-size="icon" data-st-pop="add"
-                    :disabled="studioRefMax <= 0"
-                    v-tip="studioVideo ? $t('studio.addFrames') : $t('studio.addImages')"
-                    :aria-label="studioVideo ? $t('studio.addFrames') : $t('studio.addImages')"
-                    @click.stop="pickStudioRefs()">
-              <IcIcon name="plus" :size="16" />
-            </button>
             <button class="icn__st-btn" type="button" data-st-pop="model" role="button" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'model' ? 'true' : 'false'"
                     v-tip="$t('field.model')" :aria-label="$t('field.model')"
