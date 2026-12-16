@@ -3007,11 +3007,24 @@ const IcNode = {
       if (!(naturalW > 0) || !(naturalH > 0) || !hasMedia.value) return;
       const asset = assetOf.value;
       const key = asset?.filename || asset?.url || url.value;
-      if (!key || data.fitKey === key) return;
+      if (!key) return;
       const bodyTarget = Math.max(80, Math.round(ASSET_DEF_W * naturalH / naturalW));
+      if (data.fitKey === key) {
+        /* Repair Studio cards saved by the old fit, which reserved HEAD_H even
+           though badge-title cards draw no header band. Only the exact old
+           auto-fit box is touched, so a hand-resized card is left alone. */
+        const staleH = bodyTarget + HEAD_H;
+        if (frameHead.value === 0 && size.value[0] === ASSET_DEF_W && size.value[1] === staleH) {
+          patch({ size: [ASSET_DEF_W, bodyTarget] }, { silent: true });
+        }
+        return;
+      }
       /* Auto-fit is the node's own normalisation, not an edit the user made.
-         The header is added on top so the media keeps its own aspect ratio. */
-      patch({ fitKey: key, size: [ASSET_DEF_W, bodyTarget + HEAD_H] }, { silent: true });
+         Only nodes that actually draw the header band reserve HEAD_H for it;
+         Studio cards use the badge-title layout (frameHead = 0), so adding the
+         header here made the body taller than the media and object-fit:contain
+         letterboxed the picture top and bottom. */
+      patch({ fitKey: key, size: [ASSET_DEF_W, bodyTarget + frameHead.value] }, { silent: true });
     };
     const onImageLoad = (event) => {
       const img = event?.target;
