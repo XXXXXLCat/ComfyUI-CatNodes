@@ -2747,7 +2747,7 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   /* Canvas runtime defaults (set dynamically where applicable) */\r
   --ic-conn-tone: var(--foreground);\r
   --ic-edge-tone: var(--foreground);\r
-  --ic-empty-size: 24px;\r
+  --ic-empty-size: 120px;\r
   --ic-group-title-h: 40px;\r
   --ic-iz: 1;\r
   --ic-sidebar-width: 300px;\r
@@ -2764,8 +2764,8 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
    their own rules while every new node inherits the native geometry. */\r
 \r
 /* ---- Node chassis — every canvas node inherits native geometry from here --- */\r
-#infcanvas-vueflow .vue-flow__node { font-family: var(--studio-font-sans); }\r
-#infcanvas-vueflow .icn {\r
+:where(#infcanvas-vueflow) .vue-flow__node { font-family: var(--studio-font-sans); }\r
+:where(#infcanvas-vueflow) .icn {\r
   position: relative;\r
   border-radius: var(--node-radius);\r
   background: var(--node-header);\r
@@ -2773,52 +2773,52 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   user-select: none;\r
   filter: drop-shadow(0 9px 7px var(--shadow-color, rgba(0, 0, 0, .4)));\r
 }\r
-#infcanvas-vueflow .icn.is-selected { box-shadow: 0 0 0 3px var(--foreground, var(--studio-foreground)); }\r
-#infcanvas-vueflow .icn.is-running,\r
-#infcanvas-vueflow .icn.is-running.is-selected { box-shadow: 0 0 0 3px var(--primary, var(--studio-foreground)); }\r
-#infcanvas-vueflow .icn__head {\r
+:where(#infcanvas-vueflow) .icn.is-selected { box-shadow: 0 0 0 3px var(--foreground, var(--studio-foreground)); }\r
+:where(#infcanvas-vueflow) .icn.is-running,\r
+:where(#infcanvas-vueflow) .icn.is-running.is-selected { box-shadow: 0 0 0 3px var(--primary, var(--studio-foreground)); }\r
+:where(#infcanvas-vueflow) .icn__head {\r
   position: relative; z-index: 6; box-sizing: border-box;\r
   height: var(--ic-head-h, 28px); padding: 0 10px; display: flex; align-items: center;\r
   border-radius: var(--node-radius) var(--node-radius) 0 0;\r
   background: var(--node-header); color: var(--studio-foreground);\r
   overflow: hidden; pointer-events: none;\r
 }\r
-#infcanvas-vueflow .icn__body {\r
+:where(#infcanvas-vueflow) .icn__body {\r
   position: relative; overflow: hidden;\r
   background: var(--node);\r
 }\r
-#infcanvas-vueflow .icn--media .icn__body,\r
-#infcanvas-vueflow .icn--text .icn__body,\r
-#infcanvas-vueflow .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r
-#infcanvas-vueflow .icn__name {\r
+:where(#infcanvas-vueflow) .icn--media .icn__body,\r
+:where(#infcanvas-vueflow) .icn--text .icn__body,\r
+:where(#infcanvas-vueflow) .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r
+:where(#infcanvas-vueflow) .icn__name {\r
   display: inline-block; max-width: 100%; box-sizing: border-box;\r
   padding: 0; border-radius: 0; background: transparent;\r
   color: var(--studio-foreground); font-size: var(--node-title-font-size); line-height: 1;\r
   font-weight: var(--font-weight-medium, 500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\r
   user-select: none; pointer-events: auto; cursor: default;\r
 }\r
-#infcanvas-vueflow .icn__tag {\r
+:where(#infcanvas-vueflow) .icn__tag {\r
   min-height: var(--node-widget-height);\r
   border-radius: var(--node-widget-radius);\r
   background: var(--secondary, var(--studio-secondary));\r
   color: var(--studio-muted-foreground);\r
 }\r
-#infcanvas-vueflow .icn__rz { border-radius: var(--node-widget-radius); }\r
-#infcanvas-vueflow .icn__head-progress {\r
+:where(#infcanvas-vueflow) .icn__rz { border-radius: var(--node-widget-radius); }\r
+:where(#infcanvas-vueflow) .icn__head-progress {\r
   position: absolute; left: 0; top: 0; bottom: 0; z-index: 0;\r
   background: var(--color-ocean-900); pointer-events: none;\r
   transition: width .25s ease;\r
 }\r
-#infcanvas-vueflow .icn__head.is-generating .icn__name { position: relative; z-index: 1; }\r
+:where(#infcanvas-vueflow) .icn__head.is-generating .icn__name { position: relative; z-index: 1; }\r
 \r
 /* ---- Groups — same native card radius/border; translucent backdrop --------- */\r
-#infcanvas-vueflow .ic-group {\r
+:where(#infcanvas-vueflow) .ic-group {\r
   border-radius: var(--node-radius);\r
   border: 1px solid var(--studio-border-strong);\r
   background: color-mix(in srgb, var(--studio-foreground) 10%, transparent);\r
   color: color-mix(in srgb, var(--studio-foreground) 82%, transparent);\r
 }\r
-#infcanvas-vueflow .ic-group.is-selected {\r
+:where(#infcanvas-vueflow) .ic-group.is-selected {\r
   border-color: color-mix(in srgb, var(--studio-foreground) 85%, transparent);\r
   outline: 3px solid var(--studio-foreground); outline-offset: 0;\r
 }\r
