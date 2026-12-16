@@ -323,6 +323,8 @@ export function textSlotCount(data) {
   if (data?.studio && data.studioKind === "audio") {
     return audioSpecOf(data.studioModel).boxes;
   }
+  /* Studio text composer owns one prompt box independent of any workflow. */
+  if (data?.studio && data.studioKind === "text") return 1;
   const fields = textFieldsOf(data);
   if (fields.length) return fields.length;
   /* No field snapshot yet / legacy placeholder template: still one box. */

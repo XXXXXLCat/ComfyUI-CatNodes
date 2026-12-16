@@ -2,6 +2,7 @@ import { createBackend } from "./infcanvas-backend.js";
 import { isStudioImage } from "./studio-image.js";
 import { isStudioVideo } from "./studio-video.js";
 import { isStudioAudio } from "./studio-audio.js";
+import { isStudioText } from "./studio-text.js";
 import { createPromptCompiler, SAFE_INT_MAX } from "./infcanvas-prompt-compiler.js";
 import { createDndClipboard } from "./infcanvas-dnd-clipboard.js";
 import { createModel } from "./infcanvas-model.js";
@@ -409,7 +410,7 @@ import { createKeys } from "./infcanvas-keys.js";
     if (!files?.length) return;
     /* Studio nodes take references from wired media only: local upload and
        drops were removed so every reference owns a visible edge. */
-    if (isStudioVideo(data) || isStudioImage(data) || isStudioAudio(data)) {
+    if (isStudioVideo(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data)) {
       toast("warning", tr("core.cannotDropAsset"), tr("studio.wireOnly"));
       return;
     }

@@ -13,6 +13,11 @@ import {
   audioEnhanceGraph,
   pickRulesOf as studioAudioPickRules,
 } from "./studio-audio.js";
+import {
+  isStudioText,
+  buildStudioTextPrompt,
+  pickRulesOf as studioTextPickRules,
+} from "./studio-text.js";
 import { picturesIssue, normalizePick } from "./studio-refs.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
@@ -799,7 +804,8 @@ NS.generate = {
        the API prompt is assembled in code from the node's model/ratio/size/
        count/seed/turbo/lora/refs fields (see studio-image.js). */
     const studioAudio = isStudioAudio(data);
-    const studio = isStudioImage(data) || isStudioVideo(data) || studioAudio;
+    const studioText = isStudioText(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioAudio || studioText;
     /* Same gate as the Studio panel's Generate button: a node whose stored
        references do not fit the active model never reaches the queue (group
        runs bypass the disabled button). Rejected wired refs stay connected
@@ -807,8 +813,10 @@ NS.generate = {
     if (studio) {
       const pickRules = studioAudio
         ? studioAudioPickRules(data.studioModel)
-        : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
-            : studioImagePickRules(data.studioModel));
+        : (studioText
+            ? studioTextPickRules(data.studioModel)
+            : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
+                : studioImagePickRules(data.studioModel)));
       const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
         .map((p, i) => normalizePick(p, i, pickRules));
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
@@ -862,6 +870,29 @@ NS.generate = {
         return;
       }
     }
+    /* Studio references may be generated outputs (type "output") that
+       LoadImage / LoadVideo / LoadAudio cannot read: copy them into input/
+       once via the backend import route. Studio text uses it for every
+       accepted reference kind (image / video / audio). */
+    const ensureStudioRef = async (pick, failKey) => {
+      const subfolder = pick.subfolder || "";
+      const filename = pick.filename || pick.name;
+      const type = pick.type || "input";
+      if (type === "input") return (subfolder ? subfolder + "/" : "") + filename;
+      const res = await API().fetchApi("/infcanvas/media/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename, subfolder, type }),
+      });
+      if (res?.ok) {
+        const payload = await res.json();
+        const next = payload?.asset;
+        if (next?.filename) {
+          return (next.subfolder ? next.subfolder + "/" : "") + next.filename;
+        }
+      }
+      throw new Error(tr(failKey));
+    };
     let prompt;
     let studioResult = null;
     try {
@@ -875,25 +906,12 @@ NS.generate = {
         studioResult = await buildStudioAudioPrompt(data, effective.prompt, {
           lyrics: effective.lyrics,
           template,
-          ensureAudio: async (pick) => {
-            const subfolder = pick.subfolder || "";
-            const filename = pick.filename || pick.name;
-            const type = pick.type || "input";
-            if (type === "input") return (subfolder ? subfolder + "/" : "") + filename;
-            const res = await API().fetchApi("/infcanvas/media/import", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ filename, subfolder, type }),
-            });
-            if (res?.ok) {
-              const payload = await res.json();
-              const next = payload?.asset;
-              if (next?.filename) {
-                return (next.subfolder ? next.subfolder + "/" : "") + next.filename;
-              }
-            }
-            throw new Error(tr("studio.soundUnreadable"));
-          },
+          ensureAudio: (pick) => ensureStudioRef(pick, "studio.soundUnreadable"),
+        });
+        prompt = studioResult.graph;
+      } else if (studioText) {
+        studioResult = await buildStudioTextPrompt(data, effective.prompt, {
+          ensureRef: (pick) => ensureStudioRef(pick, "studio.refUnreadable"),
         });
         prompt = studioResult.graph;
       } else {

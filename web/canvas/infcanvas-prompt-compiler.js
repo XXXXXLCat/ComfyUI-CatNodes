@@ -22,7 +22,8 @@ export function effectiveTextData(data, inputs, kind) {
   const fields = textFieldsOf(data);
   const audio = String(kind) === "audio";
   const studioAudio = !!data && data.studio === true && data.studioKind === "audio";
-  const boxes = studioAudio ? textSlotCount(data) : fields.length;
+  const studioText = !!data && data.studio === true && data.studioKind === "text";
+  const boxes = studioAudio || studioText ? textSlotCount(data) : fields.length;
   const eff = { ...data, apiValues: { ...(data.apiValues || {}) } };
   const typedAt = (i) => {
     if (i === 0) return data.prompt || "";

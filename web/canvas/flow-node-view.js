@@ -83,6 +83,17 @@ import {
   formatOf as studioAudioFormatOf,
 } from "./studio-audio.js";
 import {
+  MODELS as STUDIO_TEXT_MODELS,
+  MODEL_LIST as STUDIO_TEXT_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_TEXT_DEFAULT_MODEL,
+  isStudioText,
+  modelOf as studioTextModelOf,
+  specOf as studioTextSpecOf,
+  pickRulesOf as studioTextPickRules,
+  clampMaxLength as studioTextClampMaxLength,
+  maxLengthRange as studioTextMaxLengthRange,
+} from "./studio-text.js";
+import {
   tenth,
   clockText,
   isClip,
@@ -127,6 +138,7 @@ const STUDIO_LOGO_FILES = {
   "Black Forest Labs": "bfl.svg",
   MOSS: "moss.svg",
   Qwen: "qwen.svg",
+  Google: "gemini.svg",
   SenseTime: "sensenova.svg",
   "Tongyi-MAI": "qwen.svg",
 };
@@ -226,7 +238,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioAudio(data));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioAudio(data) || isStudioText(data));
     const badgeTitle = computed(() => isLora || studioNode.value);
     const frameHead = computed(() => (badgeTitle.value ? 0 : HEAD_H));
     /* A material node shows its material; a generator shows its last result.
@@ -442,7 +454,8 @@ const IcNode = {
        for the BODY only, leaving isGen / panel branches untouched. */
     const showTextBody = computed(() =>
       (kind.value === "text" && !isGen.value) ||
-      (isGenOmni.value && displayKind.value === "text" && !!assetOf.value));
+      (isGenOmni.value && displayKind.value === "text" && !!assetOf.value) ||
+      (isStudioText(data) && !!assetOf.value));
     const hasDisplayText = computed(() =>
       hasText.value || !!(data.result?.text && String(data.result.text).trim()));
     const isGenImage = computed(() => isGen.value && kind.value === "image");
@@ -455,13 +468,17 @@ const IcNode = {
        generators keep their mode tabs and workflow panel untouched. */
     const studioVideo = computed(() => isStudioVideo(data));
     const studioAudio = computed(() => isStudioAudio(data));
-    const studioMode = computed(() => (isGen.value && (isStudioImage(data) || studioVideo.value || studioAudio.value)));
+    const studioText = computed(() => isStudioText(data));
+    const studioMode = computed(() => ((isGen.value || studioText.value)
+      && (isStudioImage(data) || studioVideo.value || studioAudio.value || studioText.value)));
     const studioModels = computed(() => (studioVideo.value
       ? STUDIO_VIDEO_MODEL_LIST
-      : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST)));
+      : (studioText.value
+          ? STUDIO_TEXT_MODEL_LIST
+          : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST))));
     const studioRatios = computed(() => (studioVideo.value
       ? STUDIO_VIDEO_RATIOS
-      : (studioAudio.value ? [] : STUDIO_RATIOS)));
+      : (studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
     const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
       value,
       key: STUDIO_SEED_MODES[value][0],
@@ -470,18 +487,26 @@ const IcNode = {
     const studioModel = computed(() => {
       const map = studioVideo.value
         ? STUDIO_VIDEO_MODELS
-        : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS);
+        : (studioText.value
+            ? STUDIO_TEXT_MODELS
+            : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS));
       const fallback = studioVideo.value
         ? STUDIO_VIDEO_MODEL_LIST[0].id
-        : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL);
+        : (studioText.value
+            ? STUDIO_TEXT_DEFAULT_MODEL
+            : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL));
       return map[data.studioModel] ? data.studioModel : fallback;
     });
     const studioInfo = computed(() => (studioVideo.value
       ? studioVideoModelOf(studioModel.value)
-      : (studioAudio.value ? studioAudioModelOf(studioModel.value) : studioModelOf(studioModel.value))));
+      : (studioAudio.value
+          ? studioAudioModelOf(studioModel.value)
+          : (studioText.value ? studioTextModelOf(studioModel.value) : studioModelOf(studioModel.value)))));
     const studioSpec = computed(() => (studioVideo.value
       ? studioVideoSpecOf(studioModel.value)
-      : (studioAudio.value ? studioAudioSpecOf(studioModel.value) : studioSpecOf(studioModel.value))));
+      : (studioAudio.value
+          ? studioAudioSpecOf(studioModel.value)
+          : (studioText.value ? studioTextSpecOf(studioModel.value) : studioSpecOf(studioModel.value)))));
     /* ---- Studio reference picks (official Image and Video Studio area) ----
        Picks live in data.studioRefs: reference images, video clips and audio
        clips with a role (ref / start / end) and a trim span (from/to, in
@@ -491,7 +516,9 @@ const IcNode = {
       ? studioVideoPickRules(studioModel.value)
       : (studioAudio.value
           ? studioAudioPickRules(studioModel.value)
-          : studioImagePickRules(studioModel.value))));
+          : (studioText.value
+              ? studioTextPickRules(studioModel.value)
+              : studioImagePickRules(studioModel.value)))));
     const studioRoles = computed(() => rolesFor(studioPickRules.value));
     const studioRoleLabel = (role) => ({
       ref: t("studio.roleRef"),
@@ -542,6 +569,12 @@ const IcNode = {
         const audio = m.audios?.max ?? 0;
         return { image: 0, video: 0, audio, total: audio };
       }
+      if (m.kind === "text") {
+        const image = m.refs ?? 0;
+        const video = m.clips?.max ?? 0;
+        const audio = m.audios?.max ?? 0;
+        return { image, video, audio, total: image + video + audio };
+      }
       if (m.kind !== "video") return { image: m.refs ?? 0, video: 0, audio: 0, total: m.refs ?? 0 };
       const image = (m.refs ?? 0) > 0 ? m.refs : (m.start ? 2 : 0);
       const video = m.clips?.max ?? 0;
@@ -551,15 +584,15 @@ const IcNode = {
     });
     const studioSizes = computed(() => (studioVideo.value
       ? studioSpec.value.sizes
-      : (studioAudio.value ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value))));
+      : (studioAudio.value || studioText.value ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value))));
     const studioSize = computed(() => (studioVideo.value
       ? studioVideoSizeNow(studioModel.value, data.studioSize)
-      : (studioAudio.value
+      : (studioAudio.value || studioText.value
           ? ""
           : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value))));
     const studioSizeWord = computed(() => String(studioSize.value).toUpperCase());
     const studioRatio = computed(() => {
-      if (studioAudio.value) return "1:1";
+      if (studioAudio.value || studioText.value) return "1:1";
       const value = String(data.studioRatio || "");
       if (studioRatios.value.includes(value)) return value;
       const start = studioVideo.value ? "16:9" : studioRatioStart(studioInfo.value, studioSize.value);
@@ -599,14 +632,37 @@ const IcNode = {
       patch({ studioFormat: value });
       closeStPop();
     };
+    /* Studio text controls: max length (clamped to TextGenerateV2's range,
+       untouched values follow the active model's shipped default) and the
+       thinking switch. */
+    const studioMaxLengthRange = computed(() => studioTextMaxLengthRange());
+    const studioMaxLengthMin = computed(() => studioMaxLengthRange.value[0]);
+    const studioMaxLengthMax = computed(() => studioMaxLengthRange.value[1]);
+    const studioMaxLength = computed(() => studioTextClampMaxLength(studioModel.value, data.studioMaxLength));
+    const setStudioMaxLength = (value) => {
+      const next = studioTextClampMaxLength(studioModel.value, value);
+      if (next !== studioMaxLength.value) patch({ studioMaxLength: next });
+      return next;
+    };
+    const onStudioMaxLengthChange = (event) => {
+      const el = event?.target || null;
+      const next = setStudioMaxLength(el ? el.value : event);
+      if (el) el.value = String(next);
+    };
+    const studioThinking = computed(() => !!data.studioThinking);
+    const studioThinkingAvailable = computed(() => studioText.value && !!studioSpec.value.thinking);
+    const toggleStudioThinking = () => {
+      if (!studioThinkingAvailable.value) return;
+      patch({ studioThinking: !studioThinking.value });
+    };
     const studioTurboAvailable = computed(() => (studioVideo.value
-      ? !!studioSpec.value.fast : (studioAudio.value ? false : !!studioSpec.value.turbo)));
+      ? !!studioSpec.value.fast : (studioAudio.value || studioText.value ? false : !!studioSpec.value.turbo)));
     const studioTurbo = computed(() => {
       if (!studioTurboAvailable.value) return false;
       return data.studioTurbo == null ? !!studioTurboAvailable.value : !!data.studioTurbo;
     });
     const studioDims = computed(() => {
-      if (studioAudio.value) return [0, 0];
+      if (studioAudio.value || studioText.value) return [0, 0];
       if (studioVideo.value) {
         return studioVideoDims(studioModel.value, studioRatio.value, studioSize.value);
       }
@@ -691,6 +747,7 @@ const IcNode = {
         if (m.audios) facts.push({ icon: "wave", text: String(m.audios.max) });
         return facts;
       }
+      if (m.maxLength) facts.push({ icon: "ruler", text: String(m.maxLength) });
       const top = m.sizes[m.sizes.length - 1];
       if (top) facts.push({ icon: "st-gem", text: top.toUpperCase() });
       if (m.refs) facts.push({ icon: "st-image", text: String(m.refs) });
@@ -711,6 +768,7 @@ const IcNode = {
       if (id === "role") return 196;
       if (id === "format") return 132;
       if (id === "duration") return 260;
+      if (id === "maxLength") return 200;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
@@ -856,11 +914,15 @@ const IcNode = {
     const pickStudioModel = (id) => {
       const map = studioVideo.value
         ? STUDIO_VIDEO_MODELS
-        : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS);
+        : (studioAudio.value
+            ? STUDIO_AUDIO_MODELS
+            : (studioText.value ? STUDIO_TEXT_MODELS : STUDIO_MODELS));
       if (!map[id]) return;
       const next = studioVideo.value
         ? studioVideoModelOf(id)
-        : (studioAudio.value ? studioAudioModelOf(id) : studioModelOf(id));
+        : (studioAudio.value
+            ? studioAudioModelOf(id)
+            : (studioText.value ? studioTextModelOf(id) : studioModelOf(id)));
       const fields = {
         studioModel: id,
         studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
@@ -870,12 +932,22 @@ const IcNode = {
         fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
       } else if (studioAudio.value) {
         fields.studioSeconds = studioAudioClampSeconds(id, data.studioSeconds);
+      } else if (studioText.value) {
+        /* Keep a hand-set max length; an untouched (model default) value
+           follows the newly picked model's shipped default. */
+        const prevDefault = Number(studioSpec.value.defaultMaxLength) || 0;
+        const current = studioTextClampMaxLength(studioModel.value, data.studioMaxLength);
+        fields.studioMaxLength = current === prevDefault
+          ? studioTextClampMaxLength(id, studioTextSpecOf(id).defaultMaxLength)
+          : studioTextClampMaxLength(id, current);
       }
       /* Official fitPicks(): drop picks that no longer fit the model and
          re-role the rest (e.g. H3 references become LTX start/end frames). */
       const rules = studioVideo.value
         ? studioVideoPickRules(id)
-        : (studioAudio.value ? studioAudioPickRules(id) : studioImagePickRules(id));
+        : (studioAudio.value
+            ? studioAudioPickRules(id)
+            : (studioText.value ? studioTextPickRules(id) : studioImagePickRules(id)));
       const before = studioRefs.value.map((p) => ({ ...p }));
       const kept = fitPicks(before, rules).map(cleanPick);
       if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
@@ -3187,7 +3259,9 @@ const IcNode = {
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
-      studioAudio, studioHasSecondBox,
+      studioAudio, studioText, studioHasSecondBox,
+      studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
+      onStudioMaxLengthChange, studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,

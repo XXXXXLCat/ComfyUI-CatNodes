@@ -525,7 +525,16 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
-            <button v-if="!studioAudio" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+            <button v-if="studioText" class="icn__st-btn" type="button" data-st-pop="maxLength" :aria-haspopup="'dialog'"
+                    :aria-expanded="stPop === 'maxLength' ? 'true' : 'false'"
+                    v-tip="$t('field.maxLength')" :aria-label="$t('field.maxLength')"
+                    @click.stop="openStPop('maxLength', $event)">
+              <span class="model-face">
+                <IcIcon :local="true" name="ruler" :size="14" />
+                <span class="model-name">{{ studioMaxLength }}</span>
+              </span>
+            </button>
+            <button v-if="!studioAudio && !studioText" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
                     v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
                     @click.stop="openStPop('ratio', $event)">
@@ -553,6 +562,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon :local="true" name="clock" :size="14" />
                 <span class="model-name">{{ studioSeconds }}s</span>
               </span>
+            </button>
+            <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioThinking ? 'true' : 'false'"
+                    :data-variant="studioThinking ? 'inverted' : null"
+                    data-size="icon"
+                    :aria-label="$t('field.thinking')"
+                    v-tip="$t('studio.thinkingTip')"
+                    @click.stop="toggleStudioThinking()">
+              <IcIcon :local="true" name="brain" :size="14" />
             </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
@@ -693,6 +711,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span>{{ studioMinSeconds }}s</span>
               <span>{{ studioMaxSeconds }}s</span>
             </div>
+          </template>
+          <template v-else-if="stPop === 'maxLength'">
+            <div class="pop-title">{{ $t('field.maxLength') }}</div>
+            <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
+                   :value="studioMaxLength" :aria-label="$t('field.maxLength')"
+                   v-tip="$t('studio.maxLengthTip')"
+                   @change.stop="onStudioMaxLengthChange($event)"
+                   @keydown.enter.stop="$event.target.blur()" />
+            <div class="pop-title">{{ studioMaxLengthMin }} – {{ studioMaxLengthMax }}</div>
           </template>
           <template v-else-if="stPop === 'size'">
             <div class="pop-title">{{ $t('studio.size') }}</div>

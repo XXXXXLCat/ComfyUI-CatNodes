@@ -11,6 +11,11 @@ import {
   formatOf as studioAudioFormatOf,
   specOf as studioAudioSpecOf,
 } from "./studio-audio.js";
+import {
+  DEFAULT_MODEL as STUDIO_TEXT_DEFAULT_MODEL,
+  clampMaxLength as studioTextClampMaxLength,
+  specOf as studioTextSpecOf,
+} from "./studio-text.js";
 
 export function createModel({ NS, tr, API, refreshViewUrl, renewDocGalleryUrls, backend, uid, readTextFile, toast, confirmDialog, promptDialog, state, TABS_KEY, DRAFT_KEY, META_KEY, storageRead, storageWrite, storageRemove, flow, activeDoc, autoSaveEnabled, autoSaveDelay }) {
 const SPECS = [
@@ -26,6 +31,10 @@ const SPECS = [
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
   { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [560, 300] },
+  /* Studio text node: open-weight LLM composer driven by studio-text.js
+     (prompt, max length, thinking, seed and wired image / video / audio
+     references; code-built TextGenerateV2 graph, no workflow JSON). */
+  { type: "infcanvas/studio_text", role: "media", kind: "text", studio: true, studioKind: "text", title: "core.studioText", desc: "core.studioTextHint", icon: "pi pi-align-left", workflow: "", size: [560, 300] },
   { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
   { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
   { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
@@ -159,7 +168,9 @@ function nodeFromSpec(spec, position, asset = null) {
       studioKind: spec.studioKind || "image",
       studioModel: spec.studioKind === "video"
         ? STUDIO_VIDEO_DEFAULT_MODEL
-        : (spec.studioKind === "audio" ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL),
+        : (spec.studioKind === "audio"
+            ? STUDIO_AUDIO_DEFAULT_MODEL
+            : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)),
       studioRatio: spec.studioKind === "video" ? "16:9" : "1:1",
       studioSize: "",
       studioCount: 1,
@@ -173,6 +184,12 @@ function nodeFromSpec(spec, position, asset = null) {
       studioTurbo: null,
       studioCleanup: false,
       studioRefs: [],
+      ...(spec.studioKind === "text"
+        ? {
+            studioMaxLength: studioTextSpecOf(STUDIO_TEXT_DEFAULT_MODEL).defaultMaxLength,
+            studioThinking: false,
+          }
+        : {}),
     });
   }
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
@@ -300,18 +317,25 @@ function normalizeNodeData(data) {
     /* Studio nodes keep their own spec: legacyType resolves image vs video
        so saved canvases reopen with the right composer and model list. */
     const studioKind = data.studioKind === "video"
-      ? "video" : (data.studioKind === "audio" ? "audio" : "image");
+      ? "video"
+      : (data.studioKind === "audio"
+          ? "audio" : (data.studioKind === "text" ? "text" : "image"));
+    const studioSpecType = studioKind === "video"
+      ? "infcanvas/studio_video"
+      : (studioKind === "audio"
+          ? "infcanvas/studio_audio"
+          : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image"));
     const spec = data.studio
-      ? SPEC_BY_TYPE[studioKind === "video"
-          ? "infcanvas/studio_video"
-          : (studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")]
+      ? SPEC_BY_TYPE[studioSpecType]
       : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
     if (data.studio) {
       const studioModel = typeof data.studioModel === "string" && data.studioModel
         ? data.studioModel
         : (studioKind === "video"
             ? STUDIO_VIDEO_DEFAULT_MODEL
-            : (studioKind === "audio" ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL));
+            : (studioKind === "audio"
+                ? STUDIO_AUDIO_DEFAULT_MODEL
+                : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)));
       Object.assign(data, {
         studio: true,
         studioKind,
@@ -322,9 +346,13 @@ function normalizeNodeData(data) {
         studioCount: 1,
         studioSeconds: studioKind === "audio"
           ? studioAudioClampSeconds(studioModel, data.studioSeconds)
-          : Math.max(1, Math.min(20, Number(data.studioSeconds) || 5)),
+          : (studioKind === "text" ? 1 : Math.max(1, Math.min(20, Number(data.studioSeconds) || 5))),
         studioLyrics: typeof data.studioLyrics === "string" ? data.studioLyrics : "",
         studioFormat: studioKind === "audio" ? studioAudioFormatOf(data.studioFormat) : undefined,
+        studioMaxLength: studioKind === "text"
+          ? studioTextClampMaxLength(studioModel, data.studioMaxLength)
+          : undefined,
+        studioThinking: studioKind === "text" ? !!data.studioThinking : undefined,
         studioSeed: data.studioSeed == null ? "" : String(data.studioSeed),
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
           ? data.studioSeedMode : "random",

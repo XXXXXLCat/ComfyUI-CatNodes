@@ -1822,6 +1822,7 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .ds-input::placeholder { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__st-pop .ds-input:focus-visible { box-shadow:0 0 0 1px var(--studio-ring, var(--ring)); }\r
 .icn__st-pop--seed .ds-input { width:calc(100% - 20px); margin:2px 10px 8px; }\r
+.icn__st-pop--maxLength .ds-input { width:calc(100% - 20px); margin:2px 10px 4px; }\r
 .icn__st-pop--lora > .ds-input { margin:2px 0 4px; }\r
 .icn__st-pop .model-list { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
