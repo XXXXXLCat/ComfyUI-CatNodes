@@ -2599,9 +2599,155 @@ var infcanvas_api_config_default = `\r
 // ../../web/canvas/css/infcanvas-control-panel.css
 var infcanvas_control_panel_default = '\r\n.__XCAT_CP_P__ { box-sizing: border-box; font-family: inherit; font-size:var(--text-xs, 12px); line-height: 1.45;\r\n  color: var(--node-component-slot-text, #d8d8d8);\r\n  padding: __XCAT_CP_LIST_PAD__px; user-select: none; overflow: hidden; }\r\n.__XCAT_CP_P__ * { box-sizing: border-box; }\r\n.__XCAT_CP_P__-list { overflow: visible; }\r\n.__XCAT_CP_P__-row { position: relative; display: flex; align-items: center; gap: 10px;\r\n  height: __XCAT_CP_ROW_H__px; padding: 0 8px 0 15px; border-radius: 6px; cursor: pointer;\r\n  transition: background .12s ease; }\r\n.__XCAT_CP_P__-row::before { content: ""; position: absolute; left: 6px; top: 50%;\r\n  transform: translateY(-50%); width: 3px; height: 12px; border-radius: 2px;\r\n  background: var(--__XCAT_CP_P__-tint, transparent); }\r\n.__XCAT_CP_P__-row:hover { background: var(--node-component-surface-hovered, #2b2b2b); }\r\n.__XCAT_CP_P__-name { flex: 1 1 auto; overflow: hidden; white-space: nowrap;\r\n  text-overflow: ellipsis; font-size:var(--text-xs, 12px); }\r\n.__XCAT_CP_P__-row.off .__XCAT_CP_P__-name { color: var(--p-text-muted-color, #8a8a8a); }\r\n.__XCAT_CP_P__-sw { position: relative; flex: 0 0 auto; width: 32px; height: 18px;\r\n  border-radius: 999px; background: var(--node-component-border, #4a4a4a);\r\n  border: 1px solid var(--node-component-border, #4a4a4a);\r\n  transition: background .15s ease, border-color .15s ease; }\r\n.__XCAT_CP_P__-sw i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;\r\n  border-radius: 50%; background: var(--node-component-slot-text, #e6e6e6);\r\n  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-black) 35%, transparent); transition: transform .15s ease; }\r\n.__XCAT_CP_P__-sw.on { background: var(--p-primary-color, #6d9dc5);\r\n  border-color: var(--p-primary-color, #6d9dc5); }\r\n.__XCAT_CP_P__-sw.on i { transform: translateX(14px); background: var(--color-white); }\r\n.__XCAT_CP_P__-foot { display: flex; justify-content: center; align-items: center;\r\n  height: __XCAT_CP_FOOT_H__px; margin-top: 4px; padding-top: 6px;\r\n  border-top: 1px solid var(--node-divider, #303030); }\r\n.__XCAT_CP_P__-gear { width: 100%; height: 26px; display: flex; align-items: center;\r\n  justify-content: center; gap: 6px; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #ccc);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  transition: background .12s ease, border-color .12s ease; }\r\n.__XCAT_CP_P__-gear:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-gear:active { background: var(--button-active-surface, #3a3a3a); }\r\n.__XCAT_CP_P__-empty { padding: 10px; text-align: center; color: var(--p-text-muted-color, #777); }\r\n.__XCAT_CP_P__-hint { margin: -6px 0 10px; font-size:var(--text-xs, 12px);\r\n  color: var(--p-text-muted-color, #8a8a8a); }\r\n.__XCAT_CP_P__-mask { position: fixed; inset: 0; z-index: 100000; backdrop-filter: blur(2px);\r\n  background: color-mix(in srgb, var(--color-black) 55%, transparent); }\r\n.__XCAT_CP_P__-panel { position: fixed; z-index: 100001; left: 50%; top: 50%;\r\n  transform: translate(-50%, -50%); width: 340px; max-height: 86vh; overflow-y: auto;\r\n  padding: 16px; border-radius: 12px; background: var(--dialog-surface, #1f1f1f);\r\n  border: 1px solid var(--border-default, #3d3d3d);\r\n  box-shadow: 0 16px 48px color-mix(in srgb, var(--color-black) 50%, transparent); color: var(--p-text-color, #ddd);\r\n  font-family: inherit; font-size:var(--text-xs, 12px); line-height: 1.5; }\r\n.__XCAT_CP_P__-panel h3 { margin: 0 0 12px; font-size:var(--text-sm, 14px); font-weight: var(--font-weight-semibold, 600);\r\n  color: var(--p-text-color, #fff); }\r\n.__XCAT_CP_P__-field { margin-bottom: 12px; }\r\n.__XCAT_CP_P__-field > span { display: block; margin-bottom: 6px; font-size:var(--text-xs, 12px);\r\n  color: var(--p-text-muted-color, #9a9a9a); }\r\n.__XCAT_CP_P__-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }\r\n.__XCAT_CP_P__-segbtn { padding: 5px 0; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #bbb);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  transition: background .12s ease, color .12s ease, border-color .12s ease; }\r\n.__XCAT_CP_P__-segbtn:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-segbtn.sel { background: var(--p-primary-color, #3b5a75);\r\n  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }\r\n.__XCAT_CP_P__-input { width: 100%; padding: 6px 8px; border-radius: 6px; outline: none;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--node-component-widget-input-surface, #141414);\r\n  color: var(--p-text-color, #ddd);\r\n  border: 1px solid var(--p-form-field-border-color, #3f3f3f); }\r\n.__XCAT_CP_P__-input:focus { border-color: var(--p-primary-color, #4d7ea1);\r\n  box-shadow: 0 0 0 2px color-mix(in srgb, var(--p-primary-color, #4d7ea1) 30%, transparent); }\r\n.__XCAT_CP_P__-swatches { display: flex; flex-wrap: wrap; gap: 8px; }\r\n.__XCAT_CP_P__-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer;\r\n  border: 1px solid var(--border-default, #3f3f3f); transition: transform .1s ease; }\r\n.__XCAT_CP_P__-swatch:hover { transform: scale(1.08); }\r\n.__XCAT_CP_P__-swatch.sel { outline: 2px solid var(--p-primary-color, #6d9dc5); outline-offset: 2px; }\r\n.__XCAT_CP_P__-none { color: var(--p-text-muted-color, #777); }\r\n.__XCAT_CP_P__-actions { display: flex; gap: 8px; margin-top: 16px; }\r\n.__XCAT_CP_P__-actions button { flex: 1 1 0; padding: 7px 0; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #ccc); }\r\n.__XCAT_CP_P__-actions button:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-actions button.primary { background: var(--p-primary-color, #3b5a75);\r\n  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }\r\n';
 
+// ../../web/canvas/css/infcanvas-nodes.css
+var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) --------------------------------\r
+   Source of truth for EVERY canvas node, node accessory, edge, handle, widget\r
+   and group. Sidebar / floating bars / tabs (already finished) are intentionally\r
+   out of scope.\r
+\r
+   Tokens below are copied verbatim from:\r
+   1) ComfyUI frontend main CSS :root node tokens (dark theme)\r
+      --node-header / --node-border / --node / --node-radius /\r
+      --node-title-font-size / --node-widget-height / --node-widget-radius /\r
+      --node-widget-border-width / --node-widget-gap\r
+   2) Image and Video Studio desktop source (ivstudio-app.css :root) for the\r
+      card/control typography and radii the Studio composer/popup follows.\r
+\r
+   New node UI must consume these variables (never hardcode colours/sizes).\r
+   Scoping on #infcanvas-vueflow keeps them off ComfyUI's own UI.\r
+--------------------------------------------------------------------------- */\r
+#infcanvas-vueflow {\r
+  /* ComfyUI dark-theme palette (main CSS :root) */\r
+  --color-charcoal-100: #55565e;\r
+  --color-charcoal-200: #494a50;\r
+  --color-charcoal-300: #3c3d42;\r
+  --color-charcoal-400: #313235;\r
+  --color-charcoal-500: #2d2e32;\r
+  --color-charcoal-600: #262729;\r
+  --color-charcoal-700: #202121;\r
+  --color-charcoal-800: #171718;\r
+  --color-charcoal-950: #09090a;\r
+  --color-smoke-100: #f3f3f3;\r
+  --color-smoke-200: #e9e9e9;\r
+  --color-smoke-400: #d9d9d9;\r
+  --color-smoke-500: #c5c5c5;\r
+  --color-smoke-600: #b4b4b4;\r
+  --color-smoke-700: #a0a0a0;\r
+  --color-smoke-800: #8a8a8a;\r
+\r
+  /* Native node tokens (ComfyUI main CSS :root) */\r
+  --node-foreground: var(--color-smoke-700);\r
+  --node-header: var(--color-charcoal-700);\r
+  --node-border: var(--color-charcoal-100);\r
+  --node-radius: .75rem;              /* 12px */\r
+  --node-title-font-size: .75rem;     /* 12px */\r
+  --node-widget-height: 1.5rem;       /* 24px */\r
+  --node-widget-radius: .375rem;      /* 6px */\r
+  --node-widget-border-width: 0;\r
+  --node-widget-gap: .25rem;          /* 4px */\r
+  --node: var(--card, #262729);\r
+  --component-node-background: var(--node);\r
+  --component-node-widget-background: var(--input, var(--accent, #313235));\r
+  --component-node-widget-background-hovered: var(--accent, #313235);\r
+\r
+  /* Native Studio desktop palette (ivstudio-app.css :root) */\r
+  --studio-window: oklch(0.119 0 0);\r
+  --studio-content: oklch(0.14 0 0);\r
+  --studio-surface: oklch(0.196 0 0);\r
+  --studio-card: oklch(0.23 0 0);\r
+  --studio-card-hover: oklch(0.265 0 0);\r
+  --studio-foreground: oklch(0.955 0 0);\r
+  --studio-muted-foreground: oklch(0.76 0 0);\r
+  --studio-secondary: oklch(1 0 0 / 0.06);\r
+  --studio-accent: oklch(1 0 0 / 0.1);\r
+  --studio-border: oklch(1 0 0 / 0.08);\r
+  --studio-border-strong: oklch(1 0 0 / 0.14);\r
+  --studio-ring: oklch(1 0 0 / 0.45);\r
+  --studio-media-overlay: oklch(0 0 0 / 0.55);\r
+  --studio-media-overlay-strong: oklch(0 0 0 / 0.6);\r
+  --studio-radius-panel: 16px;\r
+  --studio-radius-card: 12px;\r
+  --studio-radius-control: 8px;\r
+  --studio-control-height: 32px;\r
+  --studio-shadow-popover: inset 0 1px 0 oklch(1 0 0 / 0.07), 0 12px 32px oklch(0 0 0 / 0.45);\r
+  --studio-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;\r
+  --studio-text-ui: 13px;\r
+  --studio-text-body: 14px;\r
+  --studio-text-heading: 16px;\r
+  --studio-text-title: 22px;\r
+\r
+  /* Canvas aliases — existing node rules consume these; keep one direction:\r
+     canvas alias -> native token, never a raw hex. */\r
+  --ic-node-bg: var(--node);\r
+  --ic-head-bg: var(--node-header);\r
+  --ic-head-h: calc(var(--node-widget-height) + var(--node-widget-gap)); /* 28px */\r
+  --ic-radius: var(--node-radius);\r
+  --ic-text: var(--studio-foreground);\r
+  --ic-soft: var(--studio-muted-foreground);\r
+  --ic-line: var(--studio-border);\r
+  --ic-hover: var(--studio-accent);\r
+  --ic-panel: var(--studio-card);\r
+  --ic-input: var(--studio-surface);\r
+  --ic-ctrl-h: var(--studio-control-height);\r
+  --ic-ctrl-r: var(--studio-radius-control);\r
+  --ic-ctrl-fs: 12px; /* ds-button md: --text-xs */\r
+  --icnw-height: var(--node-widget-height);\r
+  --icnw-r: var(--node-widget-radius);\r
+  --icnw-border: var(--node-widget-border-width);\r
+  --icnw-gap: var(--node-widget-gap);\r
+  --icnw-bg: var(--component-node-widget-background);\r
+  --icnw-hover: var(--component-node-widget-background-hovered);\r
+  --icnw-ring: var(--ring, var(--studio-ring));\r
+  --icnw-panel: var(--studio-card);\r
+}\r
+\r
+/* Base chassis — low specificity (:where) so variant classes and Studio keep\r
+   their own rules while every new node inherits the native geometry. */\r
+:where(#infcanvas-vueflow .vue-flow__node) { font-family: var(--studio-font-sans); }\r
+:where(#infcanvas-vueflow .icn) {\r
+  position: relative;\r
+  border-radius: var(--node-radius);\r
+  background: var(--node-header);\r
+  color: var(--studio-foreground);\r
+  user-select: none;\r
+}\r
+:where(#infcanvas-vueflow .icn__head) {\r
+  height: var(--ic-head-h);\r
+  border-radius: calc(var(--node-radius) - 2px) calc(var(--node-radius) - 2px) 0 0;\r
+  background: var(--node-header);\r
+  color: var(--studio-foreground);\r
+}\r
+:where(#infcanvas-vueflow .icn__body) {\r
+  background: var(--node);\r
+  border-radius: 0 0 var(--node-radius) var(--node-radius);\r
+}\r
+:where(#infcanvas-vueflow .icn__name) {\r
+  font-size: var(--node-title-font-size);\r
+  font-weight: 500;\r
+  line-height: 1;\r
+  color: var(--studio-foreground);\r
+}\r
+:where(#infcanvas-vueflow .icn__tag) {\r
+  min-height: var(--node-widget-height);\r
+  border-radius: var(--node-widget-radius);\r
+  background: var(--secondary, var(--studio-secondary));\r
+  color: var(--studio-muted-foreground);\r
+}\r
+:where(#infcanvas-vueflow .icn__rz) {\r
+  border-radius: var(--node-widget-radius);\r
+}\r
+:where(#infcanvas-vueflow .ic-group) {\r
+  border-radius: var(--node-radius);\r
+  border-color: var(--studio-border-strong);\r
+  background: var(--secondary, var(--studio-secondary));\r
+  color: var(--studio-foreground);\r
+}\r
+`;
+
 // style-entry.js
 var CSS = [infcanvas_isolation_default, infcanvas_tokens_default, infcanvas_layout_default, infcanvas_panels_default, infcanvas_overlays_default, infcanvas_lora_default, infcanvas_console_default].join("\n");
 var CSS_VUEFLOW = infcanvas_vueflow_default;
+var CSS_NODES = infcanvas_nodes_default;
 var CSS_GALLERY = infcanvas_gallery_default;
 var CSS_TOOLS = infcanvas_tools_default;
 var CSS_API_CONFIG = infcanvas_api_config_default;
@@ -2614,6 +2760,7 @@ export {
   CSS_API_CONFIG,
   CSS_CONTROL_PANEL,
   CSS_GALLERY,
+  CSS_NODES,
   CSS_TOOLS,
   CSS_VUEFLOW
 };
