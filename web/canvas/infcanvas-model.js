@@ -2,9 +2,16 @@
    and every document/tab command. Extracted from infcanvas-core.js. Host
    helpers (toast/dialogs/storage/state/flow/backend) are injected explicitly;
    all symbols are returned so core can rebind them without changing callers. */
+import { DEFAULT_MODEL as STUDIO_DEFAULT_MODEL } from "./studio-image.js";
+
 export function createModel({ NS, tr, API, refreshViewUrl, renewDocGalleryUrls, backend, uid, readTextFile, toast, confirmDialog, promptDialog, state, TABS_KEY, DRAFT_KEY, META_KEY, storageRead, storageWrite, storageRemove, flow, activeDoc, autoSaveEnabled, autoSaveDelay }) {
 const SPECS = [
   { type: "infcanvas/media_image", role: "media", kind: "image", title: "core.image", desc: "core.imageAssetGenerateImageComfyui", icon: "pi pi-image", workflow: "image", size: [480, 270] },
+  /* Studio image node: same generator role/handles as the image generator but
+     its own composer — model table + code-built API graph (see studio-image.js),
+     mirroring the native Image and Video Studio app instead of importing a
+     workflow JSON. The `studio: true` flag survives save/load on data. */
+  { type: "infcanvas/studio_image", role: "media", kind: "image", studio: true, title: "core.studioImage", desc: "core.studioImageHint", icon: "pi pi-sparkles", workflow: "", size: [560, 300] },
   { type: "infcanvas/media_video", role: "media", kind: "video", title: "field.video", desc: "core.videoAssetGenerateVideoComfyui", icon: "pi pi-video", workflow: "video", size: [480, 270] },
   { type: "infcanvas/media_audio", role: "media", kind: "audio", title: "field.audio", desc: "core.audioAssetGenerateAudioComfyui", icon: "pi pi-volume-up", workflow: "audio", size: [480, 270] },
   { type: "infcanvas/asset_text", role: "text", kind: "text", title: "field.text", desc: "core.textAsset", icon: "pi pi-align-left", size: [480, 270] },
@@ -149,6 +156,23 @@ function nodeFromSpec(spec, position, asset = null) {
        material node are the same thing, so the name must not advertise which
        state the node happens to be in. */
   }
+  if (spec.studio) {
+    /* Studio composer state (see studio-image.js): the native app's
+       image plan fields, kept on the node so the graph is reproducible. */
+    Object.assign(data, {
+      studio: true,
+      studioModel: STUDIO_DEFAULT_MODEL,
+      studioRatio: "1:1",
+      studioSize: "",
+      studioCount: 1,
+      studioSeed: "",
+      studioSeedMode: "random",
+      studioTurbo: null,
+      studioLoras: [],
+      studioLoraPicks: {},
+      studioRefs: [],
+    });
+  }
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
 }
 
@@ -271,7 +295,29 @@ function normalizeNodeData(data) {
   refreshViewUrl(data.asset);
   refreshViewUrl(data.result);
   if (data.role === "media" || data.role === "text") {
-    const spec = SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
+    /* Studio nodes keep their own spec: legacyType "infcanvas/studio_image"
+       is what tells them apart from workflow-backed generators. */
+    const spec = data.studio
+      ? SPEC_BY_TYPE["infcanvas/studio_image"]
+      : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
+    if (data.studio) {
+      Object.assign(data, {
+        studio: true,
+        studioModel: typeof data.studioModel === "string" && data.studioModel
+          ? data.studioModel : STUDIO_DEFAULT_MODEL,
+        studioRatio: typeof data.studioRatio === "string" && data.studioRatio
+          ? data.studioRatio : "1:1",
+        studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
+        studioCount: Math.max(1, Math.min(4, Number(data.studioCount) || 1)),
+        studioSeed: data.studioSeed == null ? "" : String(data.studioSeed),
+        studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
+          ? data.studioSeedMode : "random",
+        studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
+        studioLoraPicks: data.studioLoraPicks && typeof data.studioLoraPicks === "object"
+          ? data.studioLoraPicks : {},
+        studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
+      });
+    }
     if (spec) {
       data.legacyType = spec.type;
       /* Titles are user-editable, so a saved name must survive a reload. Only

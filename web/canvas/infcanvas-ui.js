@@ -3028,9 +3028,8 @@
       let shown = 0;
       for (const group of GROUPS) {
         if (groupFilter !== "all" && group.id !== groupFilter) continue;
-        let specs = group.kinds
-          .map((kind) => allSpecs.find((entry) => entry.kind === kind))
-          .filter(Boolean)
+        let specs = allSpecs
+          .filter((spec) => group.kinds.includes(spec.kind))
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
             || String(spec.kind).toLowerCase().includes(q));

@@ -37,11 +37,30 @@ import {
   MODELS as STUDIO_MODELS,
   MODEL_LIST as STUDIO_MODEL_LIST,
   DEFAULT_MODEL as STUDIO_DEFAULT_MODEL,
-  RATIOS as STUDIO_RATIOS,
+  IMAGE_RATIOS as STUDIO_RATIOS,
+  SEED_MODE_KEYS as STUDIO_SEED_MODE_KEYS,
+  SEED_MODES as STUDIO_SEED_MODES,
+  MAX_COUNT as STUDIO_MAX_COUNT,
+  LORA_MOST as STUDIO_LORA_MOST,
+  LORA_MIN as STUDIO_LORA_MIN,
+  LORA_MAX as STUDIO_LORA_MAX,
+  LORA_STEP as STUDIO_LORA_STEP,
   isStudioImage,
   modelOf as studioModelOf,
-  ratioOf as studioRatioOf,
+  specOf as studioSpecOf,
+  ratioStart as studioRatioStart,
   sizeOf as studioSizeOf,
+  refSize as studioRefSize,
+  sizesFor as studioSizesFor,
+  sizeNow as studioSizeNow,
+  takesLoras as studioAllowsLoras,
+  includedLoras as studioIncludedLoras,
+  loraFits as studioLoraFits,
+  stepStrength as studioStepStrength,
+  strengthOf as studioStrengthOf,
+  shortName as studioShortName,
+  refLimit as studioRefLimit,
+  withRef as studioWithRef,
 } from "./studio-image.js";
 
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
@@ -242,10 +261,16 @@ const IcNode = {
         ? Math.max(80, size.value[1] - HEAD_H, loraFitHeight(loras.value.length) - HEAD_H)
         : Math.max(80, size.value[1] - HEAD_H);
     });
-    const rootStyle = computed(() => ({
-      width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
-      height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
-    }));
+    const rootStyle = computed(() => {
+      /* Studio node: the card IS the composer (title strip + always-visible
+         native form), so it sizes to its content at the fixed 580px width
+         instead of the stored [w, h] media frame. */
+      if (studioMode.value) return { width: "580px" };
+      return {
+        width: Math.max(isPill ? 160 : isLora ? LORA_MIN_W : 0, size.value[0]) + "px",
+        height: (isPill ? 30 : bodyH.value + HEAD_H) + "px",
+      };
+    });
     /* Ports sit on the body, not on the card: keep them centred on the content
        area so a wire never lands on the header edge. A cleanup pill has no body,
        so its single socket sits dead centre of the 30px bar. */
@@ -403,19 +428,37 @@ const IcNode = {
     const isGenImage = computed(() => isGen.value && kind.value === "image");
     const imageMode = computed(() => (imageModes.indexOf(data.imageMode) >= 0
       ? data.imageMode : imageModes[0]));
-    /* Studio-style image generator (text-to-image): model table + code-built
-       API graph instead of a picked workflow JSON. Other image modes keep the
-       workflow-backed panel until they are migrated one by one. */
-    const studioMode = computed(() => isGenImage.value
-      && isStudioImage({ kind: kind.value, role: data.role, imageMode: imageMode.value }));
+    /* Dedicated Studio node (data.studio, spec infcanvas/studio_image): the
+       composer mirrors the official Image and Video Studio app — model table,
+       ratio/size/count/seed/LoRA/Turbo/Enhance buttons with their popovers,
+       a code-built API graph and no workflow picker. Workflow-backed image
+       generators keep their mode tabs and workflow panel untouched. */
+    const studioMode = computed(() => isGenImage.value && isStudioImage(data));
     const studioModels = STUDIO_MODEL_LIST;
     const studioRatios = STUDIO_RATIOS;
+    const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
+      value,
+      key: STUDIO_SEED_MODES[value][0],
+      fallback: STUDIO_SEED_MODES[value][1],
+    }));
     const studioModel = computed(() => (STUDIO_MODELS[data.studioModel] ? data.studioModel : STUDIO_DEFAULT_MODEL));
     const studioInfo = computed(() => studioModelOf(studioModel.value));
-    const studioRatio = computed(() => studioRatioOf(data.studioRatio));
+    const studioSpec = computed(() => studioSpecOf(studioModel.value));
+    const studioRefs = computed(() => (Array.isArray(data.studioRefs) ? data.studioRefs : []).filter((r) => r && r.name));
+    const studioHasRefs = computed(() => studioRefs.value.length > 0);
+    const studioRefMax = computed(() => studioRefLimit({ studioModel: studioModel.value }));
+    const studioSizes = computed(() => studioSizesFor(studioInfo.value, studioHasRefs.value));
+    const studioSize = computed(() => studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value));
+    const studioSizeWord = computed(() => studioSize.value.toUpperCase());
+    const studioRatio = computed(() => {
+      const value = String(data.studioRatio || "");
+      if (STUDIO_RATIOS.includes(value)) return value;
+      const start = studioRatioStart(studioInfo.value, studioSize.value);
+      return STUDIO_RATIOS.includes(start) ? start : "1:1";
+    });
     /* Native ratioShape(): a 14px-max outline inside the 18px icon box. */
-    const studioRatioRect = computed(() => {
-      const [a, b] = studioRatio.value.split(":").map(Number);
+    const studioRatioRectOf = (value) => {
+      const [a, b] = String(value || "1:1").split(":").map(Number);
       const scale = 14 / Math.max(a || 1, b || 1);
       const w = Math.max(5, (a || 1) * scale);
       const h = Math.max(5, (b || 1) * scale);
@@ -425,32 +468,460 @@ const IcNode = {
         w: w.toFixed(2),
         h: h.toFixed(2),
       };
-    });
-    const studioSize = computed(() => (studioInfo.value.sizes.includes(data.studioSize)
-      ? data.studioSize : studioInfo.value.size));
-    const studioCount = computed(() => Math.max(1, Math.min(studioInfo.value.maxCount, Number(data.studioCount) || 1)));
+    };
+    const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
+    const studioRatioOptions = computed(() => studioRatios.map((value) => ({ value, rect: studioRatioRectOf(value) })));
+    const studioCount = computed(() => Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(data.studioCount)) || 1)));
+    const studioMaxCount = STUDIO_MAX_COUNT;
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
-    const studioSizeLabel = computed(() => {
-      const [w, h] = studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
-      return w + "×" + h;
+    const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
+      ? data.studioSeedMode : "random"));
+    const studioTurbo = computed(() => {
+      if (!studioSpec.value.turbo) return false;
+      return data.studioTurbo == null ? !!studioSpec.value.turbo : !!data.studioTurbo;
     });
-    const setStudioModel = (value) => {
-      if (!STUDIO_MODELS[value]) return;
-      const info = STUDIO_MODELS[value];
-      patch({
-        studioModel: value,
-        ...(info.sizes.includes(data.studioSize) ? {} : { studioSize: info.size }),
+    const studioLoraPicks = computed(() => (data.studioLoraPicks && typeof data.studioLoraPicks === "object"
+      ? data.studioLoraPicks : {}));
+    const studioLoras = computed(() => {
+      const list = studioLoraPicks.value[studioModel.value];
+      return Array.isArray(list) ? list : [];
+    });
+    const studioIncluded = computed(() => studioIncludedLoras(studioModel.value, studioTurbo.value, studioHasRefs.value));
+    const studioLorasRun = computed(() => studioLoras.value.filter(({ name }) => !studioIncluded.value.includes(name)));
+    const studioTakesLoras = computed(() => studioAllowsLoras(studioInfo.value));
+    const studioDims = computed(() => {
+      const first = studioRefs.value[0];
+      if (studioHasRefs.value && first?.w && first?.h) {
+        return studioRefSize(studioModel.value, studioSize.value, first.w, first.h);
+      }
+      return studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
+    });
+    const studioSizeLabel = computed(() => studioDims.value.join("×"));
+
+    /* ---- Studio popovers: native model / ratio / size / seed / LoRA cards.
+       One at a time per node, teleported to #infcanvas-root (untransformed)
+       and placed in viewport px from the trigger's rect, like the native app's
+       fixed popovers. ---- */
+    const stPop = ref("");
+    const stPopStyle = ref(null);
+    const stPopEl = ref(null);
+    const stModelQuery = ref("");
+    const stSearchEl = ref(null);
+    const stRefInput = ref(null);
+    const stRowEl = ref(null);
+    const stRowLeftHidden = ref(true);
+    const stRowRightHidden = ref(true);
+    const stLoras = ref([]);
+    const stLoraAll = ref(false);
+    const stLoraQuery = ref("");
+    const stLoraLoading = ref(false);
+    const stLoraListed = ref(false);
+    const stLoraStatus = ref("");
+    let stLoraTurn = 0;
+    const stStatus = ref("");
+    const stStatusBad = ref(false);
+    const stUndo = ref(null);
+    const stPendingEnhanced = ref("");
+    const stEnhancing = ref(false);
+
+    const studioPromptValue = computed(() => (boxWiredAt(0) ? wiredTextAt(0) : String(data.prompt || "")));
+    const studioPromptWired = computed(() => !!boxWiredAt(0));
+    const setStudioPrompt = (value) => {
+      stUndo.value = null;
+      stPendingEnhanced.value = "";
+      stStatus.value = "";
+      stStatusBad.value = false;
+      setField("prompt", value);
+    };
+    const setStudioStatus = (text, bad = false) => {
+      stStatus.value = text || "";
+      stStatusBad.value = !!bad;
+      if (text) { stUndo.value = null; stPendingEnhanced.value = ""; }
+    };
+
+    /* Model popover rows: search + facts (top size, refs count). */
+    const studioFilteredModels = computed(() => {
+      const q = stModelQuery.value.trim().toLowerCase();
+      return studioModels.filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
+    });
+    const studioModelFacts = (m) => {
+      const facts = [];
+      const top = m.sizes[m.sizes.length - 1];
+      if (top) facts.push({ icon: "gem", text: top.toUpperCase() });
+      if (m.refs) facts.push({ icon: "image", text: String(m.refs) });
+      return facts;
+    };
+    const studioRatioWord = (value) => (value === "auto" ? t("studio.ratioAuto") : String(value));
+    const studioSeedModeLabel = (mode) => {
+      const entry = studioSeedModes.find((m) => m.value === mode) || studioSeedModes[0];
+      const label = t(entry.key);
+      return label === entry.key ? entry.fallback : label;
+    };
+
+    const stPopSize = (id) => {
+      if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
+      if (id === "seed") return 230;
+      if (id === "lora") return Math.min(340, Math.max(240, window.innerWidth - 16));
+      if (id === "ratio") return 16 + (studioRatios.length > 10 ? 3 : 2) * 92;
+      return 180;
+    };
+    const closeStPop = () => {
+      stPop.value = "";
+      stPopStyle.value = null;
+    };
+    const placeStPop = (id, at) => {
+      nextTick(() => {
+        const el = stPopEl.value;
+        if (!el || stPop.value !== id || !at) return;
+        const rect = el.getBoundingClientRect();
+        const width = stPopSize(id);
+        const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
+        if (id === "lora") {
+          stPopStyle.value = {
+            left: left + "px",
+            top: "auto",
+            bottom: Math.max(8, window.innerHeight - at.top + 6) + "px",
+            width: width + "px",
+            maxHeight: Math.max(120, at.top - 14) + "px",
+          };
+        } else if (id === "ratio" || id === "size") {
+          stPopStyle.value = {
+            left: left + "px",
+            top: Math.max(8, at.top - rect.height - 6) + "px",
+            width: width + "px",
+            maxHeight: Math.max(160, at.top - 20) + "px",
+          };
+        } else {
+          stPopStyle.value = {
+            left: left + "px",
+            top: Math.max(8, at.top - rect.height - 6) + "px",
+            width: width + "px",
+          };
+        }
+        /* Focus only after the card is visible: a visibility:hidden element
+           refuses focus, so the previous open-time focus call was a no-op. */
+        if (id === "model" || id === "lora") nextTick(() => stSearchEl.value?.focus?.());
       });
     };
-    const setStudioRatio = (value) => patch({ studioRatio: studioRatioOf(value) });
-    const setStudioSize = (value) => {
-      if (studioInfo.value.sizes.includes(value)) patch({ studioSize: value });
+    const openStPop = (id, event) => {
+      if (stPop.value === id) { closeStPop(); return; }
+      const at = event?.currentTarget?.getBoundingClientRect?.();
+      if (!at) return;
+      stPop.value = id;
+      stPopStyle.value = {
+        left: Math.max(8, at.left) + "px",
+        top: Math.max(8, at.top - 8) + "px",
+        width: stPopSize(id) + "px",
+        visibility: "hidden",
+      };
+      if (id === "model") {
+        stModelQuery.value = "";
+      }
+      if (id === "lora") {
+        stLoraQuery.value = "";
+        readStudioLoras();
+      }
+      placeStPop(id, at);
+    };
+    const stOnDocDown = (event) => {
+      if (!stPop.value) return;
+      const target = event.target;
+      if (target?.closest?.(".icn__st-pop")) return;
+      if (target?.closest?.("[data-st-pop]")) {
+        const nodeEl = target.closest(".vue-flow__node");
+        if (nodeEl && nodeEl.getAttribute("data-id") === props.id) return;
+      }
+      closeStPop();
+    };
+    const stOnDocKey = (event) => {
+      if (event.key === "Escape" && stPop.value) closeStPop();
+    };
+    /* Native row-box arrows: the control row scrolls horizontally (scrollbar
+       hidden) and each edge arrow shows only while more chips are hidden past
+       that edge, exactly like rowLeft / rowRight in the composer. */
+    let stRowRO = null;
+    let stRowQueued = false;
+    const syncStRowArrows = () => {
+      if (stRowQueued) return;
+      stRowQueued = true;
+      nextTick(() => {
+        stRowQueued = false;
+        const row = stRowEl.value;
+        if (!row) return;
+        stRowLeftHidden.value = row.scrollLeft <= 2;
+        stRowRightHidden.value = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+      });
+    };
+    const scrollStRow = (by) => {
+      stRowEl.value?.scrollBy?.({ left: by, behavior: "smooth" });
+    };
+    onMounted(() => {
+      document.addEventListener("pointerdown", stOnDocDown, true);
+      document.addEventListener("keydown", stOnDocKey, true);
+      window.addEventListener("resize", syncStRowArrows);
+      nextTick(() => {
+        syncStRowArrows();
+        try {
+          stRowRO = new ResizeObserver(syncStRowArrows);
+          if (stRowEl.value) stRowRO.observe(stRowEl.value);
+        } catch (error) { /* ResizeObserver optional */ }
+      });
+    });
+    onBeforeUnmount(() => {
+      document.removeEventListener("pointerdown", stOnDocDown, true);
+      document.removeEventListener("keydown", stOnDocKey, true);
+      window.removeEventListener("resize", syncStRowArrows);
+      try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
+    });
+    watch(
+      [studioModel, studioTakesLoras, () => studioSpec.value.turbo, () => studioSizes.value.length,
+        () => studioRefMax.value, () => studioInfo.value.writer],
+      () => { syncStRowArrows(); },
+    );
+
+    const pickStudioModel = (id) => {
+      if (!STUDIO_MODELS[id]) return;
+      const next = studioModelOf(id);
+      const fields = {
+        studioModel: id,
+        studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
+        studioTurbo: null,
+      };
+      const limit = studioRefLimit({ studioModel: id });
+      if (studioRefs.value.length > limit) fields.studioRefs = studioRefs.value.slice(0, limit);
+      patch(fields);
+      closeStPop();
+      setStudioStatus("");
+    };
+    const pickStudioRatio = (value) => {
+      if (!STUDIO_RATIOS.includes(value)) return;
+      patch({ studioRatio: value });
+      closeStPop();
+    };
+    const pickStudioSize = (value) => {
+      if (studioSizes.value.includes(value)) patch({ studioSize: value });
+      closeStPop();
     };
     const setStudioCount = (value) => {
-      const n = Math.max(1, Math.min(studioInfo.value.maxCount, Math.round(Number(value) || 1)));
-      patch({ studioCount: n });
+      const n = Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(value)) || 1));
+      if (n !== studioCount.value) patch({ studioCount: n });
     };
-    const setStudioSeed = (value) => patch({ studioSeed: String(value || "").replace(/[^\d]/g, "") });
+    /* Native seed input handler: digits only, 10 max; typing a value moves
+       the mode to Fixed, clearing it moves back to Randomize. */
+    const onStudioSeedInput = (event) => {
+      const el = event && event.target ? event.target : null;
+      const raw = el ? el.value : event;
+      const seed = String(raw ?? "").replace(/\D/g, "").slice(0, 10);
+      const mode = studioSeedMode.value;
+      const fields = { studioSeed: seed };
+      if (seed !== "" && mode === "random") fields.studioSeedMode = "fixed";
+      if (seed === "" && mode !== "random") fields.studioSeedMode = "random";
+      patch(fields);
+      /* Keep the DOM in sync even when the sanitized value is unchanged
+         (typing a letter into an empty seed leaves data.studioSeed at ""). */
+      if (el && el.value !== seed) el.value = seed;
+    };
+    const pickStudioSeedMode = (mode) => {
+      if (!STUDIO_SEED_MODE_KEYS.includes(mode)) return;
+      patch({ studioSeedMode: mode, ...(mode === "random" ? { studioSeed: "" } : {}) });
+    };
+    const toggleStudioTurbo = () => {
+      if (!studioSpec.value.turbo) return;
+      patch({ studioTurbo: !studioTurbo.value });
+    };
+
+    /* Add images: upload each picture and append it to studioRefs (native
+       Add images picker / drop onto the composer). */
+    const pickStudioRefs = () => stRefInput.value?.click?.();
+    const onStudioRefFiles = async (event) => {
+      const files = Array.from(event.target?.files || []);
+      if (event.target) event.target.value = "";
+      const limit = studioRefLimit({ studioModel: studioModel.value });
+      if (limit <= 0) { setStudioStatus(t("studio.noRefs"), true); return; }
+      let refs = studioRefs.value.slice();
+      let full = false;
+      for (const file of files) {
+        if (!/^image\//i.test(file.type || "")) continue;
+        if (refs.length >= limit) { full = true; break; }
+        try {
+          const asset = await NS.backend.upload(file);
+          let w = 0;
+          let h = 0;
+          try {
+            const bmp = await createImageBitmap(file);
+            w = bmp.width;
+            h = bmp.height;
+            bmp.close?.();
+          } catch (error) { /* dimensions unknown → plain ratio size */ }
+          const url = NS.api?.viewUrl?.(asset) || asset.url || "";
+          const added = studioWithRef({ ...data, studioRefs: refs }, {
+            name: asset.filename, filename: asset.filename, url, w, h, title: file.name,
+          });
+          if (!added.ok) { full = added.reason === "full"; break; }
+          refs = added.refs;
+        } catch (error) {
+          NS.api?.toast?.("error", t("panel.uploadFailed"), `${file.name} · ${String(error)}`);
+        }
+      }
+      if (refs.length !== studioRefs.value.length) patch({ studioRefs: refs });
+      if (full) setStudioStatus(t("studio.refsFull", { max: limit }), true);
+    };
+    const removeStudioRef = (id) => {
+      patch({ studioRefs: studioRefs.value.filter((r) => r.id !== id) });
+    };
+
+    /* ---- LoRAs popover (native loraPop): stack + search + list + show all. */
+    const stLoraIncludedText = computed(() => {
+      const names = studioIncluded.value;
+      return names.length ? t("studio.loraIncluded", { names: names.map(studioShortName).join(", ") }) : "";
+    });
+    const stLoraShown = computed(() => (stLoraAll.value
+      ? stLoras.value : stLoras.value.filter((name) => studioLoraFits(name, studioInfo.value))));
+    const stLoraFree = computed(() => {
+      const used = studioLoras.value.map((x) => x.name);
+      return stLoraShown.value.filter((name) => !used.includes(name) && !studioIncluded.value.includes(name));
+    });
+    const stLoraChoices = computed(() => {
+      const q = stLoraQuery.value.trim().toLowerCase();
+      return stLoraFree.value.filter((name) => !q || name.toLowerCase().includes(q));
+    });
+    const stLoraFull = computed(() => studioLorasRun.value.length >= STUDIO_LORA_MOST);
+    const stLoraNote = computed(() => {
+      if (stLoraLoading.value) return "";
+      if (stLoraStatus.value) return stLoraStatus.value;
+      if (!stLoraListed.value) return "";
+      // Native order: empty list → localNone; full → loraFull; everything
+      // already picked → loraAllUsed (only when something is shown); show-all
+      // → loraPick; otherwise model-matched note or none-for-model.
+      if (!stLoras.value.length) return t("studio.loraLocalNone");
+      if (stLoraFull.value) return t("studio.loraFull", { count: STUDIO_LORA_MOST });
+      if (stLoraShown.value.length && !stLoraFree.value.length) return t("studio.loraAllUsed");
+      if (stLoraAll.value) return t("studio.loraPick");
+      return stLoraShown.value.length
+        ? t("studio.loraForModel", { model: studioInfo.value.name })
+        : t("studio.loraNoneForModel", { model: studioInfo.value.name });
+    });
+    const readStudioLoras = async () => {
+      const turn = ++stLoraTurn;
+      stLoraListed.value = false;
+      stLoras.value = [];
+      stLoraLoading.value = true;
+      stLoraStatus.value = "";
+      try {
+        const names = await NS.api?.studioLoraNames?.(true);
+        if (turn !== stLoraTurn) return;
+        stLoras.value = Array.isArray(names) ? names.slice() : [];
+        stLoraListed.value = true;
+      } catch (error) {
+        if (turn !== stLoraTurn) return;
+        stLoraStatus.value = t("studio.loraListFailed");
+      } finally {
+        if (turn === stLoraTurn) stLoraLoading.value = false;
+      }
+    };
+    const setStudioLoras = (list) => {
+      const picks = { ...studioLoraPicks.value, [studioModel.value]: list };
+      patch({ studioLoraPicks: picks, studioLoras: list });
+    };
+    const addStudioLora = (name) => {
+      if (studioLorasRun.value.length >= STUDIO_LORA_MOST) return;
+      setStudioLoras(studioLoras.value.concat([{ name, strength: 1 }]));
+      stLoraQuery.value = "";
+      nextTick(() => {
+        stPopEl.value?.querySelector?.(".lora-stack li input")?.focus?.();
+      });
+    };
+    const removeStudioLora = (index) => {
+      const list = studioLoras.value.slice();
+      list.splice(index, 1);
+      setStudioLoras(list);
+    };
+    const setStudioLoraStrength = (index, text) => {
+      const list = studioLoras.value.slice();
+      const entry = list[index];
+      if (!entry) return;
+      const raw = String(text ?? "");
+      const n = studioStrengthOf(raw);
+      list[index] = {
+        ...entry,
+        text: raw,
+        strength: Number.isFinite(n)
+          ? Math.min(STUDIO_LORA_MAX, Math.max(STUDIO_LORA_MIN, n)) : entry.strength,
+      };
+      setStudioLoras(list);
+    };
+    const nudgeStudioLora = (index, by) => {
+      const list = studioLoras.value.slice();
+      const entry = list[index];
+      if (!entry) return;
+      const next = { ...entry, strength: studioStepStrength(Number(entry.strength), by) };
+      delete next.text;
+      list[index] = next;
+      setStudioLoras(list);
+    };
+
+    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
+    const studioRunning = computed(() => data.status === "running");
+    const studioRunStatus = computed(() => {
+      if (stStatus.value) return stStatus.value;
+      if (data.status === "running") return data.genPhaseText || t("studio.generating");
+      if (data.status === "error" && data.error) return String(data.error);
+      return "";
+    });
+    const applyPendingEnhanced = () => {
+      if (!stPendingEnhanced.value) return;
+      stUndo.value = studioPromptValue.value;
+      setField("prompt", stPendingEnhanced.value);
+      stPendingEnhanced.value = "";
+      stStatus.value = t("studio.enhancedNote");
+      stStatusBad.value = false;
+    };
+    const undoStudioEnhance = () => {
+      if (stUndo.value == null) return;
+      setField("prompt", stUndo.value);
+      stUndo.value = null;
+      stStatus.value = "";
+      stStatusBad.value = false;
+    };
+    const studioEnhance = async () => {
+      if (stEnhancing.value) return;
+      const prompt = String(studioPromptValue.value || "").trim();
+      if (!prompt) { setStudioStatus(t("studio.writeFirst"), true); return; }
+      const typed = studioPromptValue.value;
+      stEnhancing.value = true;
+      stStatus.value = "";
+      stStatusBad.value = false;
+      try {
+        const text = await NS.studio?.enhance?.(prompt, 0);
+        if (!text) throw new Error(t("studio.noEnhanced"));
+        if (studioPromptValue.value !== typed) {
+          stPendingEnhanced.value = text;
+          stStatus.value = t("studio.enhanceEdited");
+          stStatusBad.value = false;
+          return;
+        }
+        stUndo.value = studioPromptValue.value;
+        setField("prompt", text);
+        stStatus.value = t("studio.enhancedNote");
+        stStatusBad.value = false;
+      } catch (error) {
+        setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
+      } finally {
+        stEnhancing.value = false;
+      }
+    };
+    const studioRun = () => {
+      closeStPop();
+      if (studioRunning.value) return;
+      if (!String(studioPromptValue.value || "").trim()) {
+        setStudioStatus(t("studio.writeFirst"), true);
+        return;
+      }
+      stStatus.value = "";
+      stStatusBad.value = false;
+      run();
+    };
+    const studioCancel = () => cancelGen();
     /* Same contract as setVideoMode / setTextMode: the wired pictures decide
        which modes can be entered (see IMAGE_INPUT_RULES). */
     const setImageMode = (mode) => {
@@ -1199,6 +1670,9 @@ const IcNode = {
       selOpen.value = null;
       setOpen.value = false;
       closeModes();
+      closeStPop();
+      stStatus.value = "";
+      stStatusBad.value = false;
     });
     /* Keep the shared list loaded for the bottom-left selector; the API 配置
        dialog refreshes it through the same workflows-changed event. */
@@ -1684,7 +2158,7 @@ const IcNode = {
     const DEFAULT_TITLE = {
       image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack",
       cleanup_vram: "core.clearVram", cleanup_ram: "core.clearRam", cleanup_both: "core.clearVramRam",
-      text_merge: "core.textCollage",
+      text_merge: "core.textCollage", studio_image: "core.studioImage",
     };
     /* Titles are persisted as the Chinese medium name (an internal key, same
        as the category keys), but the capsule must read Text / Image / Video /
@@ -1701,6 +2175,7 @@ const IcNode = {
       "core.clearVramRam": "cleanup_both", "Clear VRAM & RAM": "cleanup_both",
       "core.textCollage": "text_merge", "Text Collage": "text_merge",
       "core.mergeText": "text_merge", "Merge Text": "text_merge", "Text Merge": "text_merge",
+      "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
       "shortcuts.group.node": "node", "Node": "node",
     };
     const canonicalTitle = (name) => {
@@ -1908,9 +2383,21 @@ const IcNode = {
       enabledTriggers, setTriggerEl,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
-      studioMode, studioModels, studioRatios, studioModel, studioInfo, studioRatio, studioRatioRect, studioSize,
-      studioCount, studioSeed, studioSizeLabel, setStudioModel, setStudioRatio, setStudioSize,
-      setStudioCount, setStudioSeed,
+      studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
+      studioRefs, studioHasRefs, studioRefMax, studioSizes, studioSize, studioSizeWord, studioRatio,
+      studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
+      studioLoraPicks, studioLoras, studioIncluded, studioLorasRun, studioTakesLoras, studioDims,
+      studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput, stLoras, stLoraAll,
+      stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
+      stLoraQuery, stLoraLoading, stLoraListed, stLoraStatus, stStatus, stStatusBad, stUndo,
+      stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
+      setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
+      setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo, pickStudioRefs,
+      onStudioRefFiles, removeStudioRef, stLoraIncludedText, stLoraShown, stLoraFree, stLoraChoices,
+      stLoraFull, stLoraNote, readStudioLoras, addStudioLora, removeStudioLora, setStudioLoraStrength,
+      nudgeStudioLora, studioShortName, studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
+      studioEnhance, studioRun, studioCancel,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,

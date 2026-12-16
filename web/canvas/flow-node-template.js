@@ -3,7 +3,7 @@
    genBarHtml(), imported here directly; there is no closure state. */
 import { genBarHtml } from "./flow-gen-bar.js";
 
-export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }]" :style="rootStyle"
+export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'icn--studio': studioMode, 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored }]" :style="rootStyle"
          :data-cleanup="isCleanup ? data.cleanupMode : null"
          @dblclick.stop="isPill ? null : startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
@@ -33,7 +33,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <!-- Tag palette hangs off the node root: the header clips overflow, so
            the menu must be a sibling of .icn__head, not its child. -->
       <TagMenu v-if="tagOpen" :current="data.tag || ''" @pick="pickTag" />
-      <div class="icn__body" :style="{ height: bodyH + 'px' }">
+      <div v-if="!studioMode || hasMedia" class="icn__body" :style="{ height: bodyH + 'px' }">
         <!-- Live generation progress (native ComfyUI WebSocket events, routed
              by prompt_id in core.js genProgress). The HEADER band carries the
              full-width progress fill (.icn__head-progress); the body shows the
@@ -398,7 +398,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         </div>
         <!-- Medium generators keep their fine mode tabs; omni runs any picked
              workflow and therefore shows no mode row. -->
-        <div v-if="!isGenOmni" class="icn__gpv-modes">
+        <div v-if="!isGenOmni && !studioMode" class="icn__gpv-modes">
           <button v-for="m in topModes" :key="m" class="icn__gpv-mode"
                   :class="{ 'is-on': imageMode === m, 'is-disabled': !imageModeAvailable(m) }"
                   type="button"
@@ -407,9 +407,9 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <!-- Wired assets: the SAME row the video generator uses, so a node in
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->
-        <MediaSlots :slots="assetSlots" />
+        <MediaSlots v-if="!studioMode" :slots="assetSlots" />
         <label v-if="(promptTextFields.length && !studioMode) || (studioMode && boxWiredAt(0))" class="icn__gpv-label">{{ studioMode ? $t('field.prompt') : textAreaLabel(promptTextFields[0], 0) }}<span v-if="boxWiredAt(0)" class="icn__gpa-wired" v-tip="wiredTextAt(0)"> · {{$t('core.textNodeConnected')}}</span></label>
-        <div class="icn__gpv-input">
+        <div v-if="!studioMode" class="icn__gpv-input">
           <!-- "@" picker + rich prompt box: identical to the video generator
                (same markup, same handlers, same chip hover card). -->
           <div v-if="mention" class="icn__gpv-atmenu"
@@ -458,7 +458,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         </div>
         <!-- Any further exposed multiline-text fields get their own box,
              in the workflow's own order, right under the rich editor. -->
-        <div v-if="promptTextFields.length > 1" class="icn__gpv-extras">
+        <div v-if="!studioMode && promptTextFields.length > 1" class="icn__gpv-extras">
           <label v-for="(field, i) in promptTextFields.slice(1)" :key="fieldId(field)" class="icn__gpa-box">
             <span class="icn__gpa-label">{{ textAreaLabel(field, i + 1) }}<span v-if="boxWiredAt(i + 1)" class="icn__gpa-wired" v-tip="wiredTextAt(i + 1)"> · {{$t('core.textNodeConnected')}}</span></span>
             <textarea class="icn__gpa-area icn__gpa-area--b" :value="boxWiredAt(i + 1) ? wiredTextAt(i + 1) : textAreaValue(field, i + 1)"
@@ -470,69 +470,129 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </label>
         </div>
         <template v-if="studioMode">
-          <div class="icn__studio-bar">
-            <div class="icn__studio-row" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
-              <label class="icn__studio-chip icn__studio-chip--model" v-tip="$t('field.model')">
-                <span class="icn__studio-logo" aria-hidden="true">{{ studioInfo.maker.slice(0, 1) }}</span>
-                <span class="icn__studio-chip-text">{{ studioInfo.name }}</span>
-                <IcIcon name="chevron-down" :size="14" class="icn__studio-chev" />
-                <select class="icn__studio-over" :value="studioModel" :aria-label="$t('field.model')"
-                        @change="setStudioModel($event.target.value)">
-                  <option v-for="m in studioModels" :key="m.id" :value="m.id">{{ m.name }}</option>
-                </select>
-              </label>
-              <label class="icn__studio-chip" v-tip="$t('core.ratio')">
-                <svg class="icn__studio-ico" width="14" height="14" viewBox="0 0 18 18" fill="none"
-                     stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                  <rect :x="studioRatioRect.x" :y="studioRatioRect.y" :width="studioRatioRect.w" :height="studioRatioRect.h" rx="1.5" />
-                </svg>
-                <span class="icn__studio-chip-text">{{ studioRatio }}</span>
-                <select class="icn__studio-over" :value="studioRatio" :aria-label="$t('core.ratio')"
-                        @change="setStudioRatio($event.target.value)">
-                  <option v-for="r in studioRatios" :key="r" :value="r">{{ r }}</option>
-                </select>
-              </label>
-              <label class="icn__studio-chip" v-tip="$t('studio.size')">
-                <svg class="icn__studio-ico" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M6 3h12l4 6-10 13L2 9Z" /><path d="M11 3 8 9l4 13 4-13-3-6" /><path d="M2 9h20" />
-                </svg>
-                <span class="icn__studio-chip-text">{{ studioSize.toUpperCase() }}</span>
-                <select class="icn__studio-over" :value="studioSize" :aria-label="$t('studio.size')"
-                        @change="setStudioSize($event.target.value)">
-                  <option v-for="sz in studioInfo.sizes" :key="sz" :value="sz">{{ sz.toUpperCase() }}</option>
-                </select>
-              </label>
-              <div class="icn__studio-stepper" role="group" :aria-label="$t('studio.count')">
-                <button class="icn__studio-step" type="button" :disabled="studioCount <= 1"
-                        :aria-label="$t('studio.fewer')" @click.stop="setStudioCount(studioCount - 1)">
-                  <IcIcon name="minus" :size="14" />
-                </button>
-                <span>{{ studioCount }}/{{ studioInfo.maxCount }}</span>
-                <button class="icn__studio-step" type="button" :disabled="studioCount >= studioInfo.maxCount"
-                        :aria-label="$t('studio.more')" @click.stop="setStudioCount(studioCount + 1)">
-                  <IcIcon name="plus" :size="14" />
+          <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+            <div v-if="studioRefs.length" class="icn__st-pics">
+              <div v-for="r in studioRefs" :key="r.id" class="icn__st-thumb">
+                <img :src="r.url" alt="" draggable="false" />
+                <button class="icn__st-thumb-del" type="button" :aria-label="$t('studio.loraRemove')" :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
+                  <IcIcon name="close" :size="12" />
                 </button>
               </div>
-              <label class="icn__studio-chip icn__studio-seed" v-tip="$t('field.seed')">
-                <IcIcon name="shuffle" :size="14" class="icn__studio-ico" />
-                <input class="icn__studio-seedinput" type="text" inputmode="numeric" spellcheck="false"
-                       :value="studioSeed" :placeholder="$t('field.seed')" :aria-label="$t('field.seed')"
-                       :style="{ width: (studioSeed ? studioSeed.length : 4) + 'ch' }"
-                       @input="setStudioSeed($event.target.value)" />
-              </label>
             </div>
-            <div class="icn__bar2-row icn__bar2-runrow">
-              <span class="icn__studio-meta">{{ studioInfo.name }} · {{ studioSizeLabel }}</span>
-              <div class="icn__gp-run">
-                <button v-if="data.status === 'running'" class="icn__gp-cancel" type="button"
-                        v-tip="$t('core.cancelJob')" @click.stop="cancelGen">{{$t('api.cancel')}}</button>
-                <button class="icn__gp-send" type="button"
-                        v-tip="data.status === 'running' ? (isWaiting ? $t('core.waiting') : $t('core.running')) : $t('core.runGeneration')"
-                        :disabled="data.status === 'running'" @click.stop="run">{{ data.status === 'running' ? (isWaiting ? $t('core.waiting') : $t('core.running')) : $t('core.run') }}</button>
-              </div>
-            </div>
+            <input ref="stRefInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onStudioRefFiles" />
+            <textarea class="icn__st-textarea" rows="2" spellcheck="false"
+              :value="studioPromptValue" :disabled="studioPromptWired"
+              :placeholder="studioPromptWired ? studioPromptValue : $t('core.describeWhatWantGenerate')"
+              :aria-label="$t('field.prompt')"
+              @input="setStudioPrompt($event.target.value)"
+              @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
           </div>
+          <div class="icn__st-rowbox" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+            <button class="icn__st-rowarrow is-left" type="button" :hidden="stRowLeftHidden"
+                    v-tip="$t('studio.rowEarlier')" :aria-label="$t('studio.rowEarlier')"
+                    @click.stop="scrollStRow(-240)">
+              <IcIcon name="chevron-left" :size="14" />
+            </button>
+            <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
+            <button class="icn__st-btn" type="button" data-size="icon" data-st-pop="add"
+                    :disabled="studioRefMax <= 0"
+                    v-tip="$t('studio.addImages')" :aria-label="$t('studio.addImages')"
+                    @click.stop="pickStudioRefs()">
+              <IcIcon name="plus" :size="16" />
+            </button>
+            <button class="icn__st-btn" type="button" data-st-pop="model" role="button" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'model' ? 'true' : 'false'"
+                    v-tip="$t('field.model')" :aria-label="$t('field.model')"
+                    @click.stop="openStPop('model', $event)">
+              <span class="model-face">
+                <span class="model-logo" aria-hidden="true">{{ studioInfo.maker.slice(0, 1) }}</span>
+                <span class="model-name">{{ studioInfo.name }}</span>
+                <IcIcon name="chevron-down" :size="16" />
+              </span>
+            </button>
+            <button class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
+                    v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
+                    @click.stop="openStPop('ratio', $event)">
+              <span class="model-face">
+                <span class="ratio-shape">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="studioRatioRect.x" :y="studioRatioRect.y" :width="studioRatioRect.w" :height="studioRatioRect.h" rx="1.5" /></svg>
+                </span>
+                <span class="model-name">{{ studioRatioWord(studioRatio) }}</span>
+              </span>
+            </button>
+            <button v-if="studioSizes.length > 1" class="icn__st-btn" type="button" data-st-pop="size"
+                    :aria-haspopup="'listbox'" :aria-expanded="stPop === 'size' ? 'true' : 'false'"
+                    v-tip="$t('studio.size')" :aria-label="$t('studio.size')"
+                    @click.stop="openStPop('size', $event)">
+              <span class="model-face">
+                <IcIcon name="gem" :size="14" />
+                <span class="model-name">{{ studioSizeWord }}</span>
+              </span>
+            </button>
+            <div class="stepper" role="group" :aria-label="$t('studio.images')">
+              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
+                      :disabled="studioCount <= 1" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
+                      @click.stop="setStudioCount(studioCount - 1)">
+                <IcIcon name="minus" :size="14" />
+              </button>
+              <span>{{ studioCount }}/{{ studioMaxCount }}</span>
+              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
+                      :disabled="studioCount >= studioMaxCount" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
+                      @click.stop="setStudioCount(studioCount + 1)">
+                <IcIcon name="plus" :size="14" />
+              </button>
+            </div>
+            <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
+                    :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
+                    v-tip="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
+                    :aria-label="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
+                    @click.stop="openStPop('seed', $event)">
+              <span class="model-face">
+                <span class="seed-mark" aria-hidden="true">
+                  <IcIcon v-if="studioSeedMode === 'random'" name="shuffle" :size="14" />
+                  <IcIcon v-else-if="studioSeedMode === 'fixed'" name="pencil-off" :size="14" />
+                  <template v-else-if="studioSeedMode === 'up'">+1</template>
+                  <template v-else>−1</template>
+                </span>
+                <span class="model-name">{{ studioSeed === '' ? $t('field.seed') : studioSeed }}</span>
+              </span>
+            </button>
+            <button v-if="studioTakesLoras" class="icn__st-btn icn__st-lora-face" type="button" data-st-pop="lora"
+                    :aria-haspopup="'dialog'" :aria-expanded="stPop === 'lora' ? 'true' : 'false'"
+                    v-tip="$t('studio.loras')" :aria-label="$t('studio.loras')"
+                    @click.stop="openStPop('lora', $event)">
+              <span class="model-face">
+                <IcIcon name="layers" :size="14" />
+                <span class="model-name">{{ studioLorasRun.length ? $t('studio.loras') + ' · ' + studioLorasRun.length : $t('studio.loras') }}</span>
+              </span>
+            </button>
+            <button v-if="studioSpec.turbo" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioTurbo ? 'true' : 'false'"
+                    :data-variant="studioTurbo ? 'inverted' : null"
+                    v-tip="$t('studio.turboTip')" @click.stop="toggleStudioTurbo()">
+              <IcIcon name="bolt" :size="14" /><span>{{ $t('studio.turbo') }}</span>
+            </button>
+            <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
+                    :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
+              <span class="cs-spin"></span><IcIcon name="magic" :size="14" /><span>{{ $t('studio.enhance') }}</span>
+            </button>
+            </div>
+            <button class="icn__st-rowarrow is-right" type="button" :hidden="stRowRightHidden"
+                    v-tip="$t('studio.rowLater')" :aria-label="$t('studio.rowLater')"
+                    @click.stop="scrollStRow(240)">
+              <IcIcon name="chevron-right" :size="14" />
+            </button>
+          </div>
+          <div class="icn__st-run">
+            <button v-if="studioRunning" class="icn__st-cancel" type="button" v-tip="$t('core.cancelJob')" @click.stop="studioCancel()">{{ $t('api.cancel') }}</button>
+            <button class="go" type="button" :disabled="studioRunning" @click.stop="studioRun()">{{ $t('studio.generate') }}</button>
+          </div>
+          <p v-if="stStatus || stUndo != null || stPendingEnhanced || studioRunning" class="status" :class="{ 'is-bad': stStatusBad || data.status === 'error' }">
+            <span>{{ studioRunStatus }}</span>
+            <button v-if="stUndo != null" class="icn__st-link" type="button" @click.stop="undoStudioEnhance()">{{ $t('studio.undo') }}</button>
+            <button v-if="stPendingEnhanced" class="icn__st-link" type="button" @click.stop="applyPendingEnhanced()">{{ $t('studio.usePrompt') }}</button>
+          </p>
         </template>
         <template v-else>${genBarHtml({ barClass: "icn__gp-bar", wfTip: "$t('core.apiWorkflow') + wfLabel", sendClass: "icn__gp-send" })}</template>
       </div>
@@ -566,6 +626,143 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
 
       <!-- ValueControlPopover now lives inside .icn__gpa-pop (see genBarHtml):
            like the field list it inherits the panel's whole-panel --ic-iz. -->
+      <!-- Studio popovers: model catalog, aspect ratio grid, quality size,
+           seed + after-run mode, and the LoRAs stack manager. Teleported to
+           #infcanvas-root and fixed-positioned in viewport px (the node panel
+           is transformed/clipped; native popovers are top-layer cards). -->
+      <Teleport to="#infcanvas-root">
+        <div v-if="stPop" ref="stPopEl" class="icn__st-pop" :class="'icn__st-pop--' + stPop" :style="stPopStyle"
+             @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop @click.stop>
+          <template v-if="stPop === 'model'">
+            <input ref="stSearchEl" v-model="stModelQuery" class="ds-input" type="text" spellcheck="false"
+                   :placeholder="$t('studio.modelSearch')" :aria-label="$t('studio.modelSearch')" />
+            <div class="model-list" role="listbox" :aria-label="$t('field.model')">
+              <template v-if="studioFilteredModels.length">
+                <div class="model-group">{{ $t('studio.groupOpen') }}</div>
+                <button v-for="m in studioFilteredModels" :key="m.id" class="model-item" type="button" role="option"
+                        :aria-selected="m.id === studioModel ? 'true' : 'false'"
+                        @click.stop="pickStudioModel(m.id)">
+                  <span class="model-logo" aria-hidden="true">{{ m.maker.slice(0, 1) }}</span>
+                  <span class="model-text">
+                    <span class="model-line">
+                      <span class="model-name">{{ m.name }}</span>
+                      <span v-if="m.tag === 'new'" class="model-tag">{{ $t('studio.tagNew') }}</span>
+                    </span>
+                    <span class="model-note">
+                      <span v-for="f in studioModelFacts(m)" :key="f.icon + ':' + f.text" class="model-fact">
+                        <IcIcon :name="f.icon" :size="12" /><span>{{ f.text }}</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="model-maker">{{ m.maker }}</span>
+                  <span class="model-check"><IcIcon v-if="m.id === studioModel" name="check" :size="16" /></span>
+                </button>
+              </template>
+              <p v-else class="model-none">{{ $t('studio.noModels') }}</p>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'ratio'">
+            <div class="pop-title">{{ $t('studio.ratioTitle') }}</div>
+            <div class="pop-grid" :style="{ '--cols': studioRatios.length > 10 ? 3 : 2 }">
+              <button v-for="opt in studioRatioOptions" :key="opt.value" class="model-item" type="button" role="option"
+                      :aria-selected="opt.value === studioRatio ? 'true' : 'false'"
+                      :aria-label="opt.value + ', ' + studioRatioWord(opt.value)"
+                      @click.stop="pickStudioRatio(opt.value)">
+                <span class="ratio-shape">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="opt.rect.x" :y="opt.rect.y" :width="opt.rect.w" :height="opt.rect.h" rx="1.5" /></svg>
+                </span>
+                <span class="ratio-value">{{ studioRatioWord(opt.value) }}</span>
+              </button>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'size'">
+            <div class="pop-title">{{ $t('studio.size') }}</div>
+            <button v-for="sz in studioSizes" :key="sz" class="model-item" type="button" role="option"
+                    :aria-selected="sz === studioSize ? 'true' : 'false'"
+                    @click.stop="pickStudioSize(sz)">
+              <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
+              <span class="model-check" style="margin-left:auto"><IcIcon v-if="sz === studioSize" name="check" :size="16" /></span>
+            </button>
+          </template>
+          <template v-else-if="stPop === 'seed'">
+            <div class="pop-title">{{ $t('field.seed') }}</div>
+            <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
+                   :value="studioSeed" :aria-label="$t('field.seed')" :placeholder="$t('studio.random')"
+                   @input="onStudioSeedInput($event)" />
+            <div class="pop-title">{{ $t('studio.seedAfter') }}</div>
+            <div role="listbox">
+              <button v-for="m in studioSeedModes" :key="m.value" class="model-item" type="button" role="option"
+                      :aria-selected="m.value === studioSeedMode ? 'true' : 'false'"
+                      @click.stop="pickStudioSeedMode(m.value)">
+                <span class="seed-mark" aria-hidden="true">
+                  <IcIcon v-if="m.value === 'random'" name="shuffle" :size="14" />
+                  <IcIcon v-else-if="m.value === 'fixed'" name="pencil-off" :size="14" />
+                  <template v-else-if="m.value === 'up'">+1</template>
+                  <template v-else>−1</template>
+                </span>
+                <span class="ratio-value">{{ studioSeedModeLabel(m.value) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
+              </button>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'lora'">
+            <div class="lora-top">
+              <span class="pop-title">{{ $t('studio.loras') }}</span>
+              <button class="icn__st-ibtn" type="button" :aria-label="$t('studio.loraRefresh')" :title="$t('studio.loraRefresh')" @click.stop="readStudioLoras()">
+                <IcIcon name="refresh-cw" :size="14" />
+              </button>
+            </div>
+            <p v-if="stLoraIncludedText" class="lora-note">{{ stLoraIncludedText }}</p>
+            <ul v-if="studioLoras.length" class="lora-stack">
+              <li v-for="(picked, i) in studioLoras" :key="picked.name + ':' + i">
+                <span class="lora-name" :title="studioShortName(picked.name)">{{ studioShortName(picked.name) }}</span>
+                <span class="lora-strength">
+                  <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
+                         :value="picked.text ?? String(picked.strength)"
+                         :aria-label="$t('studio.loraStrengthFor', { name: studioShortName(picked.name) })"
+                         @input="setStudioLoraStrength(i, $event.target.value)" />
+                  <button class="icn__st-ibtn" type="button" :title="$t('studio.loraLower')"
+                          :aria-label="$t('studio.loraLowerFor', { name: studioShortName(picked.name) })"
+                          @click.stop="nudgeStudioLora(i, -0.05)">
+                    <IcIcon name="chevron-down" :size="14" />
+                  </button>
+                  <button class="icn__st-ibtn" type="button" :title="$t('studio.loraRaise')"
+                          :aria-label="$t('studio.loraRaiseFor', { name: studioShortName(picked.name) })"
+                          @click.stop="nudgeStudioLora(i, 0.05)">
+                    <IcIcon name="chevron-up" :size="14" />
+                  </button>
+                </span>
+                <button class="icn__st-ibtn" type="button" :title="$t('studio.loraRemove')"
+                        :aria-label="$t('studio.loraRemoveName', { name: studioShortName(picked.name) })"
+                        @click.stop="removeStudioLora(i)">
+                  <IcIcon name="close" :size="14" />
+                </button>
+              </li>
+            </ul>
+            <div v-if="stLoraLoading" class="lora-wait">
+              <div class="lora-wait-head" role="status">
+                <span class="cs-spin"></span><span>{{ $t('studio.loraReading') }}</span>
+              </div>
+              <i></i><i></i><i></i>
+            </div>
+            <input v-if="!stLoraFull && stLoraFree.length" ref="stSearchEl" v-model="stLoraQuery" class="ds-input"
+                   type="text" spellcheck="false" :placeholder="$t('studio.loraSearch')" :aria-label="$t('studio.loraSearch')" />
+            <div v-if="!stLoraFull" class="lora-list" role="listbox" :aria-label="$t('studio.loraAdd')">
+              <button v-for="name in stLoraChoices" :key="name" class="model-item" type="button" role="option"
+                      aria-selected="false" :title="studioShortName(name)" @click.stop="addStudioLora(name)">
+                <span class="lora-name">{{ studioShortName(name) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon name="plus" :size="14" /></span>
+              </button>
+            </div>
+            <label v-if="!stLoraFull && stLoras.length" class="lora-all">
+              <input v-model="stLoraAll" type="checkbox" />
+              <span>{{ $t('studio.loraShowAll') }}</span>
+            </label>
+            <p v-if="stLoraNote" class="lora-note" role="status">{{ stLoraNote }}</p>
+          </template>
+        </div>
+      </Teleport>
+
       <div class="icn__tools">
         <button v-for="action in actions" :key="action.key" class="icn__tool" type="button"
                 :data-action="action.key" :class="{ 'icn__tool--danger': action.key === 'delete' }"

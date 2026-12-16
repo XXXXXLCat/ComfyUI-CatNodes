@@ -4,7 +4,7 @@
    TYPE_BY_KIND, ...) and compiler helpers are injected; SAFE_INT_MAX is
    imported from the compiler module (single source of truth). */
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
-import { isStudioImage, buildStudioPrompt } from "./studio-image.js";
+import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun } from "./studio-image.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -786,10 +786,10 @@ NS.generate = {
       return;
     }
     const kind = data.kind;
-    /* Studio-style image generator (text-to-image): no workflow template is
-       fetched or inspected; the API prompt is assembled in code from the node's
-       model/ratio/size/count/seed fields (see studio-image.js). */
-    const studio = isStudioImage({ kind, role: data.role, imageMode: data.imageMode });
+    /* Studio node (data.studio): no workflow template is fetched or inspected;
+       the API prompt is assembled in code from the node's model/ratio/size/
+       count/seed/turbo/lora/refs fields (see studio-image.js). */
+    const studio = isStudioImage(data);
     let template = null;
     if (!studio) {
       const templateName = data.workflow || kind;
@@ -822,10 +822,14 @@ NS.generate = {
       }
     }
     let prompt;
+    let studioResult = null;
     try {
-      prompt = studio
-        ? buildStudioPrompt(data, effective.prompt, collectLoras(node)).graph
-        : await buildPrompt(kind, template, data, inputs, collectLoras(node));
+      if (studio) {
+        studioResult = buildStudioPrompt(data, effective.prompt, collectLoras(node));
+        prompt = studioResult.graph;
+      } else {
+        prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node));
+      }
     }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
     /* Cleanup pills wired upstream run BEFORE generation: submit their jobs to
@@ -893,6 +897,17 @@ NS.generate = {
       if (!outputs.length) throw new Error(window.InfCanvas.i18n.t("core.doneNoOutput"));
       attachResults(node, outputs);
       data.status = "done";
+      /* Native seedAfterRun: advance the seed field per its After each run
+         mode (random clears, fixed keeps the used seed, up/down step by the
+         batch count). Only after a successful run. */
+      if (studio && studioResult) {
+        const nextSeed = seedAfterRun(studioResult.seedMode || data.studioSeedMode || "random",
+          studioResult.seeds[0], studioResult.count);
+        if (nextSeed !== String(data.studioSeed ?? "")) {
+          data.studioSeed = nextSeed;
+          NS.flow?.updateNodeData?.(nodeId, { studioSeed: nextSeed });
+        }
+      }
     } catch (error) {
       if (promptId && cancelledJobs.has(promptId)) {
         /* cancel() already reset the node to idle — swallow the abort and
@@ -1016,6 +1031,22 @@ NS.translate = {
   text: translateText, model: translateModel, langName: translateLangName,
   defaultModel: TRANSLATE_MODEL_DEFAULT,
 };
+
+/* Studio Enhance: rewrite the prompt with the shared MOSS text reader
+   (TextGenerateV2, see enhanceGraph) through the native queue, returning the
+   rewritten caption. Used by the Studio node's Enhance button. */
+async function enhancePrompt(prompt, seed = 0) {
+  const output = enhanceGraph({ prompt, seed });
+  const queued = await API().queuePrompt(0, { output, workflow: {} });
+  const promptId = queued?.prompt_id;
+  if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
+  const outputs = await pollHistory(promptId);
+  const hit = (outputs || []).find((a) => a && a.kind === "text" && String(a.text || "").trim());
+  if (!hit) throw new Error(window.InfCanvas.i18n.t("studio.noEnhanced"));
+  return String(hit.text).trim();
+}
+
+NS.studio = { enhance: enhancePrompt };
 
   return {
     extractOutputs,
