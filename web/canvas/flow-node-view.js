@@ -50,7 +50,6 @@ import {
   sizesFor as studioSizesFor,
   sizeNow as studioSizeNow,
   refLimit as studioRefLimit,
-  withRef as studioWithRef,
 } from "./studio-image.js";
 import {
   MODELS as STUDIO_VIDEO_MODELS,
@@ -65,7 +64,6 @@ import {
   secondsRange as studioVideoSecondsRange,
   sizeNowOf as studioVideoSizeNow,
   dimsOf as studioVideoDims,
-  withVideoRef as studioVideoWithRef,
 } from "./studio-video.js";
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;

@@ -1759,25 +1759,6 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-pics { display:flex; flex-wrap:wrap; align-items:center; gap:6px;\r
   position:relative; z-index:5; overflow:visible; }\r
 /* Native openClip(): clip header, video/audio player, trim bar + note + sound checkbox. */\r
-.icn__gpv--studio .clip-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }\r
-.icn__gpv--studio .clip-head .pop-title { padding:0; }\r
-.icn__gpv--studio .ds-check-label { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; line-height:1.25; color:var(--foreground, #f3f3f3); cursor:pointer; }\r
-.icn__gpv--studio .ds-checkbox { width:16px; height:16px; margin:0; flex-shrink:0; appearance:none; border:1px solid var(--border-strong, oklch(1 0 0 / 0.14)); border-radius:4px; background-color:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; outline:none; }\r
-.icn__gpv--studio .ds-checkbox:checked { border-color:var(--foreground, #f3f3f3); background-color:var(--foreground, #f3f3f3); -webkit-mask-image:var(--svg); mask-image:var(--svg); --svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); }\r
-.icn__gpv--studio .ds-checkbox:focus-visible { box-shadow:0 0 0 1px var(--ring, oklch(1 0 0 / 0.45)); }\r
-.icn__gpv--studio .trim { position:relative; height:48px; margin-top:8px; padding:0 14px; border-radius:10px; background:var(--secondary, #313235); touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }\r
-.icn__gpv--studio .trim-rail { position:relative; height:100%; }\r
-.icn__gpv--studio .trim-film { position:absolute; top:4px; left:0; display:block; width:100%; height:calc(100% - 8px); border-radius:3px; color:var(--muted-foreground, #8a8a8a); }\r
-.icn__gpv--studio .trim-off { position:absolute; top:4px; bottom:4px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); pointer-events:none; }\r
-.icn__gpv--studio .trim-off.after { right:0; }\r
-.icn__gpv--studio .trim-keep { position:absolute; top:0; bottom:0; border-block:3px solid var(--foreground, #fff); cursor:grab; }\r
-.icn__gpv--studio .trim-keep:active { cursor:grabbing; }\r
-.icn__gpv--studio .trim-grip { position:absolute; top:0; bottom:0; width:14px; display:grid; place-items:center; background:var(--foreground, #fff); cursor:ew-resize; touch-action:none; }\r
-.icn__gpv--studio .trim-grip::after { content:''; width:2px; height:16px; border-radius:1px; background:var(--window, #1d1d1d); }\r
-.icn__gpv--studio .trim-grip.from { border-radius:8px 0 0 8px; transform:translateX(-100%); }\r
-.icn__gpv--studio .trim-grip.to { border-radius:0 8px 8px 0; }\r
-.icn__gpv--studio .trim-play { position:absolute; top:3px; bottom:3px; width:2px; margin-left:-1px; border-radius:1px; background:var(--foreground, #fff); pointer-events:none; }\r
-.icn__gpv--studio .trim-note { display:flex; justify-content:space-between; gap:8px; margin:8px 2px 0; color:var(--muted-foreground, #8a8a8a); font-size:12px; font-variant-numeric:tabular-nums; }\r
 .icn__gpv--studio .icn__st-textarea { display:block; box-sizing:border-box; width:100%; min-height:52px; max-height:332px;\r
   padding:6px 8px; border:0; border-radius:8px; outline:none; background:transparent; color:inherit;\r
   font:inherit; font-size:14px; line-height:1.5; resize:none; field-sizing:content; }\r
