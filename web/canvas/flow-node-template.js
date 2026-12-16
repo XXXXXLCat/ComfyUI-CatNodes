@@ -556,7 +556,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('studio.format')" :aria-label="$t('studio.format')"
                     @click.stop="openStPop('format', $event)">
               <span class="model-face">
-                <IcIcon :local="true" name="download" :size="14" />
+                <IcIcon :local="true" name="save-plus" :size="14" />
                 <span class="model-name">{{ studioFormat.toUpperCase() }}</span>
               </span>
             </button>

@@ -165,6 +165,12 @@ import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
     gauge: '<path d="m12 14 4-4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
       + '<path d="M3.34 19a10 10 0 1 1 17.32 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
     download: '<path d="M12 3v12m-5-5 5 5 5-5M4 21h16" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    /* lucide save-plus (official 24x24) — audio save-format selector. */
+    "save-plus": '<path d="M12.5 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.2a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M16 13H8a1 1 0 0 0-1 1v7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M19 22v-6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M22 19h-6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M7 3v4a1 1 0 0 0 1 1h7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     /* lucide copy (official 24x24) — text-result copy button. Not in the
        host prebuilt sheet, so draw locally like the other non-host glyphs. */
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2" stroke="currentColor" stroke-width="1.8" fill="none"/>'
