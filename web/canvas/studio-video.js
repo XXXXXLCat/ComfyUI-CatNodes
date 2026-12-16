@@ -1291,6 +1291,67 @@ export const ratioStartOf = () => "16:9";
 export const dimsOf = (id, ratio, size) => sizeOf(id, ratioOf(ratio), sizeNowOf(id, size));
 export const frameCountOf = (id, seconds) => framesOf(id, seconds);
 
+/* Official Studio open-video catalog rules for reference picking: image refs,
+   video clips, audio clips, total reference files and frame roles. */
+export const pickRulesOf = (id) => {
+  const m = MODELS[id] || MODELS[DEFAULT_MODEL];
+  const r = m.refs;
+  return {
+    kind: "video",
+    id: m.id,
+    name: m.name,
+    refs: r?.image ?? 0,
+    files: r?.files ?? 0,
+    clips: r?.video ? { max: r.video, each: r.clip, total: r.total } : null,
+    audios: r?.audio ? { max: r.audio, each: r.clip, total: r.total, alone: false } : null,
+    start: true,
+    end: m.end,
+  };
+};
+
+/* Reference picks -> the buildGraph arguments. Role ref picks become
+   references (H3); start/end picks become first/last frames (LTX and the H3
+   frame mode); frame roles only apply when no reference pick is present. */
+export function refsFor(data) {
+  const id = modelOf(data?.studioModel).id;
+  const spec = specOf(id);
+  const seconds = clampSeconds(id, data?.studioSeconds || spec.seconds[0]);
+  const list = Array.isArray(data?.studioRefs) ? data.studioRefs.filter((r) => r && r.name) : [];
+  const roleOf = (r, i) => {
+    if (["ref", "start", "end"].includes(r.role)) return r.role;
+    if (spec.refs) return "ref";
+    return i === 0 ? "start" : i === 1 ? "end" : "ref";
+  };
+  const seen = list.map((r, i) => ({ r, role: roleOf(r, i) }));
+  const namesOf = (role) => seen.filter((x) => x.role === role).map((x) => x.r.name);
+  if (spec.refs) {
+    const byRefs = seen.some((x) => x.role === "ref");
+    const given = !byRefs ? [] : seen.filter((x) => x.role === "ref").map(({ r }) => {
+      const kind = ["image", "video", "audio"].includes(r.kind) ? r.kind : "image";
+      const from = Math.max(0, Number(r.from != null ? r.from : r.start) || 0);
+      const span = r.to != null ? Number(r.to) - from : NaN;
+      /* A local clip stores its trimmed span (from/to); a legacy wire pick
+         carries only `length` (or nothing, meaning the whole run length). */
+      const length = Number.isFinite(span) && span > 0
+        ? Math.max(0.1, span)
+        : Math.max(0.1, Number(r.length) || seconds);
+      return {
+        kind,
+        name: r.name,
+        start: from,
+        length,
+        sound: kind === "video" ? (r.sound === undefined ? true : !!r.sound) : undefined,
+      };
+    });
+    return {
+      refs: given,
+      start: namesOf("start")[0] || null,
+      end: byRefs ? null : (namesOf("end")[0] || null),
+    };
+  }
+  return { refs: [], start: namesOf("start")[0] || null, end: namesOf("end")[0] || null };
+}
+
 /* Read the node's persisted composer fields into the native buildGraph args. */
 export function planOf(data, promptText) {
   const id = modelOf(data.studioModel).id;
@@ -1299,22 +1360,10 @@ export function planOf(data, promptText) {
   const ratio = ratioOf(data.studioRatio);
   const [width, height] = dimsOf(id, ratio, size);
   const seconds = clampSeconds(id, data.studioSeconds || spec.seconds[0]);
-  const refs = Array.isArray(data.studioRefs) ? data.studioRefs.filter((r) => r && r.name) : [];
+  const { refs: given, start, end } = refsFor(data);
   const seed = data.studioSeed == null ? "" : String(data.studioSeed).replace(/\D/g, "").slice(0, 10);
   const seedNum = seed ? Number(seed) : Math.floor(Math.random() * MAX_SEED);
   const turbo = data.studioTurbo == null ? !!spec.fast : !!data.studioTurbo;
-  const start = spec.family === "ltx" ? refs[0]?.name || null : null;
-  const end = spec.family === "ltx" && refs.length > 1 ? refs[1].name : null;
-  const given = spec.refs ? refs.map((r) => {
-    const kind = ["image", "video", "audio"].includes(r.kind) ? r.kind : "image";
-    return {
-      kind,
-      name: r.name,
-      start: Math.max(0, Number(r.start) || 0),
-      length: Math.max(0.1, Number(r.length) || seconds),
-      sound: kind === "video" ? r.sound !== false : undefined,
-    };
-  }) : [];
   return {
     model: id,
     engine: id,

@@ -448,6 +448,28 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <template v-if="studioMode">
           <div class="icn__st-main">
           <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+            <div class="icn__st-pics pic-strip" :hidden="!studioRefs.length">
+              <div v-for="r in studioPickViews" :key="r.id" class="pic-thumb"
+                   :class="{ 'is-menu-open': stPop === 'role' && studioRolePick && studioRolePick.id === r.id }"
+                   :data-role="r.kind === 'image' ? r.role : 'ref'"
+                   :data-media="r.kind === 'image' ? null : r.kind"
+                   :title="r.title"
+                   @pointerenter="r.kind === 'audio' ? playStudioSound(r) : null"
+                   @pointerleave="r.kind === 'audio' ? stopStudioSound() : null">
+                <video v-if="r.kind === 'video'" :src="r.url" preload="metadata" tabindex="-1" :aria-label="r.label" playsinline muted></video>
+                <span v-else-if="r.kind === 'audio'" class="pic-sound" role="img" :aria-label="r.label"><IcIcon :local="true" name="wave" :size="20" /></span>
+                <img v-else :src="r.url" :alt="r.label" draggable="false" />
+                <span class="pic-role"><template v-if="r.kind === 'video'"><IcIcon :local="true" name="play" :size="8" />{{ r.no }} · {{ r.seconds }}s</template><template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ r.seconds }}s</template><template v-else>{{ r.tag || r.no }}</template></span>
+                <span class="pic-use">
+                  <button v-if="r.kind === 'image'" class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" aria-haspopup="menu" :aria-label="studioUseLabel" :title="studioUseLabel" data-st-pop="role" @click.stop="openStudioRole(r, $event)"><IcIcon :local="true" name="more" :size="14" /></button>
+                  <button v-else class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" aria-haspopup="dialog" :aria-label="$t('studio.trim') + ': ' + r.label" :title="$t('studio.trim')" data-st-pop="trim" :data-trims="r.id" @click.stop="openStudioClip(r, $event)"><IcIcon :local="true" name="scissors" :size="14" /></button>
+                </span>
+                <button class="ds-button" type="button" data-variant="textonly" data-size="icon-sm" :aria-label="$t('studio.removeItem', { name: r.label })" :title="$t('studio.removeItem', { name: r.label })" @click.stop="removeStudioPick(r.id)"><IcIcon :local="true" name="close" :size="12" /></button>
+              </div>
+              <button v-if="studioRefs.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon" :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')" @click.stop="clearStudioRefs()"><IcIcon :local="true" name="trash-2" :size="16" /></button>
+            </div>
+            <input ref="stFileEl" class="icn__st-file" type="file" :accept="PICK_ACCEPT" multiple hidden @change="onStudioPicked" />
+            <input ref="stSwapEl" class="icn__st-file" type="file" :accept="PICTURE_TYPES" hidden @change="onStudioSwapPicked" />
             <div class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
@@ -474,6 +496,11 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon :local="true" name="chevron-left" :size="14" />
             </button>
             <div ref="stRowEl" class="icn__st-row" @scroll.passive="syncStRowArrows">
+            <button class="ds-button icn__st-btn" type="button" data-size="icon" aria-haspopup="dialog"
+                    :aria-label="$t('studio.addImages')" v-tip="$t('studio.addImages')"
+                    @click.stop="pickStudioFiles()">
+              <IcIcon :local="true" name="plus" :size="16" />
+            </button>
             <button class="icn__st-btn" type="button" data-st-pop="model" role="button" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'model' ? 'true' : 'false'"
                     v-tip="$t('field.model')" :aria-label="$t('field.model')"
@@ -669,6 +696,60 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m.value === studioSeedMode" name="st-check" :size="16" /></span>
               </button>
             </div>
+          </template>
+          <template v-else-if="stPop === 'role'">
+            <div v-if="studioRolePick && studioRolePick.w && studioRolePick.h" class="pop-title">{{ studioRolePick.w }} × {{ studioRolePick.h }}</div>
+            <template v-if="studioRoles.length > 1">
+              <div class="pop-title">{{ $t('studio.useAs') }}</div>
+              <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="menuitemradio"
+                      :aria-checked="studioRolePick && studioRolePick.role === role ? 'true' : 'false'"
+                      @click.stop="pickStudioRole(role)">
+                <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="studioRolePick && studioRolePick.role === role" name="st-check" :size="16" /></span>
+              </button>
+              <div class="icn__st-menu-sep"></div>
+            </template>
+            <button class="model-item" type="button" role="menuitem" @click.stop="pickStudioSwapFiles()">
+              <span class="ratio-value">{{ $t('studio.importNewImage') }}</span>
+            </button>
+          </template>
+          <template v-else-if="stPop === 'clip' && studioClipPick">
+            <div class="clip-head">
+              <span class="pop-title">{{ studioClipLabel }}</span>
+              <span class="pop-title">{{ studioClipPick.kind === 'audio' ? clockText(studioClipPick.duration) : studioClipPick.w + ' × ' + studioClipPick.h }}</span>
+            </div>
+            <audio v-if="studioClipPick.kind === 'audio'" ref="trimPlayerEl" :src="studioClipPick.url" loop controls
+                   :aria-label="studioClipLabel"
+                   @playing="onStudioPlayerPlay" @timeupdate="onStudioPlayerTime" @seeked="onStudioPlayerSeek"></audio>
+            <video v-else ref="trimPlayerEl" :src="studioClipPick.url" loop playsinline autoplay controls muted
+                   :style="{ height: studioClipPlayerHeight }"
+                   :aria-label="studioClipLabel"
+                   @playing="onStudioPlayerPlay" @timeupdate="onStudioPlayerTime" @seeked="onStudioPlayerSeek"></video>
+            <div class="trim" :title="studioTrimTitle"
+                 @pointerdown.stop="onStudioTrimDown" @pointermove.stop="onStudioTrimMove"
+                 @pointerup.stop="onStudioTrimUp" @pointercancel.stop="onStudioTrimCancel"
+                 @keydown.stop="onStudioTrimKey">
+              <div class="trim-rail">
+                <canvas ref="trimFilmEl" class="trim-film" aria-hidden="true"></canvas>
+                <div class="trim-off" :style="studioTrimOffStyle('start')"></div>
+                <div class="trim-off after" :style="studioTrimOffStyle('end')"></div>
+                <div class="trim-keep" :style="studioTrimKeepStyle"></div>
+                <i class="trim-play" :style="studioTrimPlayStyle"></i>
+                <span class="trim-grip from" data-edge="start" role="slider" tabindex="0"
+                      :aria-label="$t('studio.trimStart')" v-bind="studioTrimAria.start" :style="studioTrimGripStyle('start')"></span>
+                <span class="trim-grip to" data-edge="end" role="slider" tabindex="0"
+                      :aria-label="$t('studio.trimEnd')" v-bind="studioTrimAria.end" :style="studioTrimGripStyle('end')"></span>
+              </div>
+            </div>
+            <p class="trim-note">
+              <span><b>{{ studioTrimNote.length }} s</b> {{ $t('studio.trimSelected') }}</span>
+              <span>{{ studioTrimNote.range }}</span>
+            </p>
+            <label v-if="studioClipPick.kind === 'video' && studioClipPick.heard" class="ds-check-label icn__st-trim-sound-label">
+              <input type="checkbox" class="ds-checkbox" data-track="reference-sound"
+                     :checked="studioClipPick.sound !== false" @change="setStudioClipSound($event.target.checked)" />
+              <span>{{ $t('studio.useSound') }}</span>
+            </label>
           </template>
         </div>
       </Teleport>

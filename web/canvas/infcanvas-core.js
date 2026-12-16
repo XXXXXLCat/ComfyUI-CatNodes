@@ -405,7 +405,18 @@ import { createKeys } from "./infcanvas-keys.js";
   async function absorbFiles(node, files, point) {
     const data = node?.data;
     if (!data) return;
-    const file = files?.[0];
+    if (!files?.length) return;
+    /* Studio reference area (official Image and Video Studio port): the
+       mounted node view owns addFiles() for images, video clips and audio
+       alike (multi-file drops included), so route the drop there first. */
+    if (isStudioVideo(data) || isStudioImage(data)) {
+      const add = NS.flow?.studioAddFiles?.[node.id];
+      if (typeof add === "function") {
+        await add(files.slice());
+        return;
+      }
+    }
+    const file = files[0];
     if (!file) return;
     if (files.length > 1) toast("info", tr("core.onlyFirstFileAccepted"), file.name);
     const kind = kindOfFile(file);

@@ -50,6 +50,7 @@ import {
   sizesFor as studioSizesFor,
   sizeNow as studioSizeNow,
   refLimit as studioRefLimit,
+  pickRulesOf as studioImagePickRules,
 } from "./studio-image.js";
 import {
   MODELS as STUDIO_VIDEO_MODELS,
@@ -64,7 +65,48 @@ import {
   secondsRange as studioVideoSecondsRange,
   sizeNowOf as studioVideoSizeNow,
   dimsOf as studioVideoDims,
+  pickRulesOf as studioVideoPickRules,
+  refsFor as studioVideoRefsFor,
 } from "./studio-video.js";
+import {
+  PICK_ACCEPT,
+  PICTURE_TYPES,
+  SOUND_EXTS,
+  MAX_CLIP_BYTES,
+  MAX_SOUND_BYTES,
+  fileTypeOf,
+  pictureRefusal,
+  newPickId,
+  tenth,
+  clockText,
+  isClip,
+  isSound,
+  topOf,
+  lengthOf,
+  rolesFor,
+  takesPictures,
+  clipsOf,
+  soundsOf,
+  clipsUsed,
+  soundsUsed,
+  roomFor,
+  fitSpan,
+  trimMoveEdge,
+  trimMoveSpan,
+  clipUnfit,
+  fitPicks,
+  nextRoleFor,
+  refsFull,
+  filesFull,
+  soundAlone,
+  picturesIssue,
+  normalizePick,
+  cleanPick,
+  measureBlob,
+  clipMeta,
+  soundIn,
+  drawStrip,
+} from "./studio-refs.js";
 const { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } = VueNS;
 const { Handle } = FlowNS;
 /* ---- generator-popover viewport flip (2026-11-22) ------------------------
@@ -404,14 +446,67 @@ const IcNode = {
       ? studioVideoModelOf(studioModel.value) : studioModelOf(studioModel.value)));
     const studioSpec = computed(() => (studioVideo.value
       ? studioVideoSpecOf(studioModel.value) : studioSpecOf(studioModel.value)));
-    const studioRefs = computed(() => (Array.isArray(data.studioRefs) ? data.studioRefs : []).filter((r) => r && r.name));
+    /* ---- Studio reference picks (official Image and Video Studio area) ----
+       Picks live in data.studioRefs: reference images, video clips and audio
+       clips with a role (ref / start / end) and a trim span (from/to, in
+       seconds). Wired sources still feed the stack through the merge watcher
+       below; local files come from the plus button and drag-and-drop. */
+    const studioPickRules = computed(() => (studioVideo.value
+      ? studioVideoPickRules(studioModel.value)
+      : studioImagePickRules(studioModel.value)));
+    const studioRoles = computed(() => rolesFor(studioPickRules.value));
+    const studioRoleLabel = (role) => ({
+      ref: t("studio.roleRef"),
+      start: t("studio.roleStart"),
+      end: t("studio.roleEnd"),
+    }[role] || String(role || ""));
+    const studioRoleTag = (role) => ({
+      start: t("studio.roleTagStart"),
+      end: t("studio.roleTagEnd"),
+    }[role] || studioRoleLabel(role));
+    const studioRefs = computed(() => (Array.isArray(data.studioRefs) ? data.studioRefs : [])
+      .filter((r) => r && r.name)
+      .map((r, i) => normalizePick(r, i, studioPickRules.value)));
+    /* Decorated strip rows: the official drawPicks() numbering (reference 1..,
+       reference video 1.., reference audio 1..) and the per-thumb badge text. */
+    const studioPickViews = computed(() => {
+      let n = 0;
+      let v = 0;
+      let a = 0;
+      return studioRefs.value.map((p) => {
+        const seconds = Math.round(lengthOf(p));
+        if (isSound(p)) {
+          a += 1;
+          const label = `${t("studio.referenceAudio")} ${a}`;
+          return { ...p, label, no: a, seconds, tag: "", title: label };
+        }
+        if (isClip(p)) {
+          v += 1;
+          const label = `${t("studio.referenceVideo")} ${v}`;
+          return { ...p, label, no: v, seconds, tag: "", title: label };
+        }
+        const size = p.w && p.h ? ` · ${p.w} × ${p.h}` : "";
+        if (p.role === "ref") {
+          n += 1;
+          const label = `${t("studio.roleRef")} ${n}`;
+          return { ...p, label, no: n, seconds, tag: "", title: label + size };
+        }
+        const label = studioRoleLabel(p.role);
+        return { ...p, label, no: 0, seconds, tag: studioRoleTag(p.role), title: label + size };
+      });
+    });
     const studioHasRefs = computed(() => studioRefs.value.length > 0);
-    const studioRefMax = computed(() => (studioVideo.value
-      ? studioVideoRefLimit(studioModel.value) : studioRefLimit({ studioModel: studioModel.value })));
-    /* The active workflow decides how many assets of each kind may be wired in. */
-    const studioRefCaps = computed(() => (studioVideo.value
-      ? studioVideoRefCaps(studioModel.value)
-      : { image: studioRefMax.value, video: 0, audio: 0, total: studioRefMax.value }));
+    const studioRefMax = computed(() => studioPickRules.value.refs ?? 0);
+    /* The active model decides how many references of each kind may be held. */
+    const studioRefCaps = computed(() => {
+      const m = studioPickRules.value;
+      if (m.kind !== "video") return { image: m.refs ?? 0, video: 0, audio: 0, total: m.refs ?? 0 };
+      const image = (m.refs ?? 0) > 0 ? m.refs : (m.start ? 2 : 0);
+      const video = m.clips?.max ?? 0;
+      const audio = m.audios?.max ?? 0;
+      const total = m.files > 0 ? m.files : image + video + audio;
+      return { image, video, audio, total };
+    });
     const studioSizes = computed(() => (studioVideo.value
       ? studioSpec.value.sizes : studioSizesFor(studioInfo.value, studioHasRefs.value)));
     const studioSize = computed(() => (studioVideo.value
@@ -480,6 +575,23 @@ const IcNode = {
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
     const stPromptH = ref(0);
+    /* ---- Studio reference picks: role menu, trim clip dialog, file pickers ---- */
+    const stRoleId = ref("");
+    const stClipId = ref("");
+    const stFileEl = ref(null);
+    const stSwapEl = ref(null);
+    const stSwapping = ref("");
+    const trimPlayerEl = ref(null);
+    const trimFilmEl = ref(null);
+    const trimTime = ref(0);
+    const trimFrom = ref(0);
+    const trimTo = ref(0);
+    let trimDrag = null;
+    let trimFilmRO = null;
+    let trimFollow = 0;
+    let trimFollowing = false;
+    let studioSoundEl = null;
+    let studioSoundPick = null;
     const stStatus = ref("");
     const stStatusBad = ref(false);
     const stUndo = ref(null);
@@ -524,9 +636,11 @@ const IcNode = {
       if (id === "role") return 196;
       if (id === "duration") return 260;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
+      if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
     };
     const closeStPop = () => {
+      if (stPop.value === "clip") endStudioClipState();
       stPop.value = "";
       stPopStyle.value = null;
     };
@@ -560,6 +674,7 @@ const IcNode = {
       if (stPop.value === id) { closeStPop(); return; }
       const at = event?.currentTarget?.getBoundingClientRect?.();
       if (!at) return;
+      if (stPop.value === "clip") { stopStudioSound(); endStudioClipState(); }
       stPop.value = id;
       stPopStyle.value = {
         left: Math.max(8, at.left) + "px",
@@ -638,6 +753,10 @@ const IcNode = {
       document.addEventListener("pointerdown", stOnDocDown, true);
       document.addEventListener("keydown", stOnDocKey, true);
       window.addEventListener("resize", syncStRowArrows);
+      if (NS.flow) {
+        NS.flow.studioAddFiles = NS.flow.studioAddFiles || {};
+        NS.flow.studioAddFiles[props.id] = addStudioFiles;
+      }
       nextTick(() => {
         syncStRowArrows();
         try {
@@ -650,6 +769,9 @@ const IcNode = {
       document.removeEventListener("pointerdown", stOnDocDown, true);
       document.removeEventListener("keydown", stOnDocKey, true);
       window.removeEventListener("resize", syncStRowArrows);
+      if (NS.flow?.studioAddFiles?.[props.id] === addStudioFiles) delete NS.flow.studioAddFiles[props.id];
+      endStudioClipState();
+      stopStudioSound();
       try { stRowRO?.disconnect?.(); } catch (error) { /* ignore */ }
     });
     watch(
@@ -669,8 +791,14 @@ const IcNode = {
       if (studioVideo.value) {
         fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
       }
-      const limit = studioVideo.value ? studioVideoRefLimit(id) : studioRefLimit({ studioModel: id });
-      if (studioRefs.value.length > limit) fields.studioRefs = studioRefs.value.slice(0, limit);
+      /* Official fitPicks(): drop picks that no longer fit the model and
+         re-role the rest (e.g. H3 references become LTX start/end frames). */
+      const rules = studioVideo.value ? studioVideoPickRules(id) : studioImagePickRules(id);
+      const before = studioRefs.value.map((p) => ({ ...p }));
+      const kept = fitPicks(before, rules).map(cleanPick);
+      if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
+        fields.studioRefs = kept;
+      }
       patch(fields);
       closeStPop();
       setStudioStatus("");
@@ -744,19 +872,22 @@ const IcNode = {
       if (stEnhancing.value) return;
       const prompt = String(studioPromptValue.value || "").trim();
       if (!prompt) { setStudioStatus(t("studio.writeFirst"), true); return; }
+      const wrong = picturesIssue(studioPickRules.value, studioRefs.value, studioSeconds.value);
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params), true); return; }
       const typed = studioPromptValue.value;
       stEnhancing.value = true;
       stStatus.value = "";
       stStatusBad.value = false;
       try {
+        const given = studioVideo.value ? studioVideoRefsFor(data) : null;
         const text = await NS.studio?.enhance?.(prompt, 0, studioVideo.value ? {
           model: studioModel.value,
           width: studioDims.value[0],
           height: studioDims.value[1],
           seconds: studioSeconds.value,
-          start: studioRefs.value[0]?.name || null,
-          end: studioRefs.value[1]?.name || null,
-          refs: studioRefs.value.map((ref) => ({ kind: "image", name: ref.name })),
+          start: given.start,
+          end: given.end,
+          refs: given.refs,
         } : null);
         if (!text) throw new Error(t("studio.noEnhanced"));
         if (studioPromptValue.value !== typed) {
@@ -782,11 +913,593 @@ const IcNode = {
         setStudioStatus(t("studio.writeFirst"), true);
         return;
       }
+      const wrong = picturesIssue(studioPickRules.value, studioRefs.value, studioSeconds.value);
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params), true); return; }
       stStatus.value = "";
       stStatusBad.value = false;
       run();
     };
     const studioCancel = () => cancelGen();
+    /* ---- Studio reference area (official Image and Video Studio port):
+       pic-strip rows + role menu + openClip() trim dialog + hover audio
+       preview. Local files arrive from the plus button (file input) or a
+       drop (infcanvas-core routes drops through NS.flow.studioAddFiles). ---- */
+    const studioUpload = async (file) => {
+      try {
+        const asset = await NS.backend.upload(file);
+        asset.url = asset.url || NS.api?.viewUrl?.(asset) || "";
+        return asset;
+      } catch (error) {
+        NS.api?.toast?.("error", t("panel.uploadFailed"), file.name + " · " + String(error));
+        return null;
+      }
+    };
+    const studioSayIssue = (key, params) => setStudioStatus(t(key, params), true);
+    /* Official sayPicks(): picturesProblem() wins over the optional note. */
+    const commitStudioPicks = (list, message = "") => {
+      patch({ studioRefs: list.map(cleanPick) });
+      const rules = studioPickRules.value;
+      const wrong = picturesIssue(rules, list.map((p, i) => normalizePick(p, i, rules)), studioSeconds.value);
+      setStudioStatus(wrong ? t(wrong.key, wrong.params) : message, !!wrong);
+    };
+    /* Official roomFor()/fitSpan() subtract every pick but the edited one;
+       computed rows are fresh copies, so exclude by id instead of identity. */
+    const otherStudioRefs = (id) => studioRefs.value.filter((r) => r.id !== id);
+    const attachStudioPick = (item, role) => {
+      const m = studioPickRules.value;
+      if (!takesPictures(m)) { studioSayIssue("studio.noPictures", { model: m.name }); return; }
+      const list = studioRefs.value.slice();
+      const wanted = role && role !== "ref" && rolesFor(m).includes("ref") && list.some((p) => p.role === "ref") ? "ref" : role;
+      const as = wanted && rolesFor(m).includes(wanted) ? wanted : nextRoleFor(list, m);
+      if (!as) { studioSayIssue("studio.framesFull", { model: m.name }); return; }
+      if (as === "ref" && refsFull(list, m)) { studioSayIssue("studio.refsFull", { max: m.refs }); return; }
+      if (as === "ref" && filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
+      const next = as === "ref" ? list : list.filter((p) => p.role !== as);
+      next.push({ ...item, id: newPickId(), role: as });
+      const message = as === "ref" && m.refs > 1 && refsFull(next, m)
+        ? t("studio.refsFull", { max: m.refs })
+        : as === "start" ? t("studio.addedStart")
+          : as === "end" ? t("studio.addedEnd")
+            : t("studio.addedReference");
+      commitStudioPicks(next, message);
+    };
+    const referStudioClip = async (file) => {
+      if (Number(file.size) > MAX_CLIP_BYTES) { studioSayIssue("studio.clipTooBig"); return; }
+      if (!studioPickRules.value.clips) { studioSayIssue("studio.noClipModel"); return; }
+      const asset = await studioUpload(file);
+      if (!asset) return;
+      const meta = await clipMeta(asset.url, "video");
+      if (!meta) { studioSayIssue("studio.clipUnreadable"); return; }
+      const heard = await soundIn(file);
+      const m = studioPickRules.value;
+      if (!m.clips) { studioSayIssue("studio.noClipModel"); return; }
+      const list = studioRefs.value.slice();
+      const item = { ...meta, heard, name: file.name };
+      if (clipsOf(list).length >= m.clips.max) { studioSayIssue("studio.clipFull", { model: m.name, max: m.clips.max }); return; }
+      if (filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
+      if (topOf(item) < m.clips.each[0]) { studioSayIssue("studio.clipShort", { min: m.clips.each[0] }); return; }
+      const unfit = clipUnfit(m, item);
+      if (unfit) { studioSayIssue(unfit.kind === "small" ? "studio.clipSmall" : "studio.clipLarge", { model: m.name, w: unfit.w, h: unfit.h }); return; }
+      if (tenth(m.clips.total - clipsUsed(list)) < m.clips.each[0]) { studioSayIssue("studio.clipRoom", { total: m.clips.total }); return; }
+      const kept = list.map((p) => ({ ...p, role: "ref" }));
+      const name = asset.filename || asset.name || file.name;
+      const pick = {
+        id: newPickId(),
+        kind: "video",
+        role: "ref",
+        name,
+        filename: name,
+        subfolder: asset.subfolder || "",
+        type: asset.type || "input",
+        url: asset.url,
+        title: file.name,
+        w: Number(meta.w) || 0,
+        h: Number(meta.h) || 0,
+        duration: Number(meta.duration) || 0,
+        from: 0,
+        to: topOf(item),
+        heard: !!heard,
+        sound: !!heard,
+      };
+      fitSpan(pick, kept, m.clips);
+      kept.push(pick);
+      commitStudioPicks(fitPicks(kept, studioPickRules.value), t("studio.addedReference"));
+    };
+    const referStudioSound = async (file) => {
+      if (Number(file.size) > MAX_SOUND_BYTES) { studioSayIssue("studio.soundTooBig"); return; }
+      if (!studioPickRules.value.audios) { studioSayIssue("studio.noSoundModel"); return; }
+      const asset = await studioUpload(file);
+      if (!asset) return;
+      const meta = await clipMeta(asset.url, "audio");
+      if (!meta) { studioSayIssue("studio.soundUnreadable"); return; }
+      const m = studioPickRules.value;
+      if (!m.audios) { studioSayIssue("studio.noSoundModel"); return; }
+      const list = studioRefs.value.slice();
+      const item = { duration: Number(meta.duration) || 0, name: file.name };
+      if (soundsOf(list).length >= m.audios.max) { studioSayIssue("studio.soundFull", { model: m.name, max: m.audios.max }); return; }
+      if (topOf(item) < m.audios.each[0]) { studioSayIssue("studio.soundShort", { min: m.audios.each[0] }); return; }
+      if (tenth(m.audios.total - soundsUsed(list)) < m.audios.each[0]) { studioSayIssue("studio.soundRoom", { total: m.audios.total }); return; }
+      if (filesFull(list, m)) { studioSayIssue("studio.filesFull", { model: m.name, max: m.files }); return; }
+      const kept = list.map((p) => ({ ...p, role: "ref" }));
+      const name = asset.filename || asset.name || file.name;
+      const pick = {
+        id: newPickId(),
+        kind: "audio",
+        role: "ref",
+        name,
+        filename: name,
+        subfolder: asset.subfolder || "",
+        type: asset.type || "input",
+        url: asset.url,
+        title: file.name,
+        w: 0,
+        h: 0,
+        duration: item.duration,
+        from: 0,
+        to: topOf(item),
+      };
+      fitSpan(pick, kept, m.audios);
+      kept.push(pick);
+      commitStudioPicks(fitPicks(kept, studioPickRules.value), t("studio.addedReference"));
+    };
+    const addStudioPicture = async (file) => {
+      const wrong = pictureRefusal(file);
+      if (wrong) { studioSayIssue(wrong === "big" ? "studio.tooBigImage" : "studio.unreadableImage"); return; }
+      if (!takesPictures(studioPickRules.value)) { studioSayIssue("studio.noPictures", { model: studioPickRules.value.name }); return; }
+      const asset = await studioUpload(file);
+      if (!asset) return;
+      const size = await measureBlob(file);
+      if (!size) { studioSayIssue("studio.unreadableImage"); return; }
+      const name = asset.filename || asset.name || file.name;
+      attachStudioPick({
+        kind: "image",
+        name,
+        filename: name,
+        subfolder: asset.subfolder || "",
+        type: asset.type || "input",
+        url: asset.url,
+        title: file.name,
+        w: size[0],
+        h: size[1],
+        duration: 0,
+        from: 0,
+        to: 0,
+      });
+    };
+    /* Official addFiles(): audio -> referSound, video -> referClip, anything
+       else -> reference picture; every file gets its own outcome message. */
+    const addStudioFiles = async (files) => {
+      for (const file of files || []) {
+        const type = fileTypeOf(file);
+        if (type.startsWith("audio/")) {
+          if (!SOUND_EXTS[type]) { studioSayIssue("studio.soundUnreadable"); continue; }
+          await referStudioSound(file);
+        } else if (type.startsWith("video/")) {
+          await referStudioClip(file);
+        } else {
+          await addStudioPicture(file);
+        }
+      }
+    };
+    const pickStudioFiles = () => {
+      const el = stFileEl.value;
+      if (!el) return;
+      el.value = "";
+      el.click();
+    };
+    const onStudioPicked = (event) => {
+      const files = [...(event.target.files || [])];
+      event.target.value = "";
+      if (files.length) addStudioFiles(files);
+    };
+    /* Official useAs()/detach(): a role swap exchanges the pick that held the
+       target role; removing keeps the rest as they are (problems reported). */
+    const removeStudioPick = (id) => {
+      if (studioSoundPick?.id === id) stopStudioSound();
+      commitStudioPicks(studioRefs.value.filter((p) => p.id !== id), "");
+    };
+    const clearStudioRefs = () => {
+      stopStudioSound();
+      closeStPop();
+      commitStudioPicks([], "");
+    };
+    const useAsStudioRef = (id, role) => {
+      const m = studioPickRules.value;
+      const list = studioRefs.value.map((p) => ({ ...p }));
+      const pick = list.find((p) => p.id === id);
+      if (!pick || pick.role === role || !rolesFor(m).includes(role)) return;
+      if (role === "ref" && refsFull(list, m)) { studioSayIssue("studio.refsFull", { max: m.refs }); return; }
+      const other = role === "ref" ? null : list.find((p) => p.role === role);
+      if (other) other.role = pick.role;
+      pick.role = role;
+      commitStudioPicks(list, "");
+    };
+    const studioRolePick = computed(() => studioRefs.value.find((p) => p.id === stRoleId.value) || null);
+    const studioUseLabel = computed(() => (studioRoles.value.length > 1 ? t("studio.useAs") : t("studio.menuMore")));
+    const openStudioRole = (pick, event) => {
+      if (stPop.value === "role" && stRoleId.value === pick.id) { closeStPop(); return; }
+      if (stPop.value === "clip") endStudioClipState();
+      stopStudioSound();
+      const at = event?.currentTarget?.closest?.(".pic-thumb")?.getBoundingClientRect?.();
+      if (!at) return;
+      const width = stPopSize("role");
+      stRoleId.value = pick.id;
+      stPop.value = "role";
+      stPopStyle.value = {
+        left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)) + "px",
+        top: "0px",
+        width: width + "px",
+        visibility: "hidden",
+      };
+      placeStPop("role", at);
+    };
+    const pickStudioRole = (role) => {
+      const id = stRoleId.value;
+      closeStPop();
+      useAsStudioRef(id, role);
+    };
+    const pickStudioSwapFiles = () => {
+      const pick = studioRolePick.value;
+      if (!pick) return;
+      stSwapping.value = pick.id;
+      closeStPop();
+      const el = stSwapEl.value;
+      if (!el) return;
+      el.value = "";
+      el.click();
+    };
+    const onStudioSwapPicked = async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      const id = stSwapping.value;
+      stSwapping.value = "";
+      if (!file || !id) return;
+      const wrong = pictureRefusal(file);
+      if (wrong) { studioSayIssue(wrong === "big" ? "studio.tooBigImage" : "studio.unreadableImage"); return; }
+      const asset = await studioUpload(file);
+      if (!asset) return;
+      const size = await measureBlob(file);
+      if (!size) { studioSayIssue("studio.unreadableImage"); return; }
+      if (!studioRefs.value.some((p) => p.id === id)) return;
+      const name = asset.filename || asset.name || file.name;
+      const list = studioRefs.value.map((p) => p.id === id
+        ? cleanPick({
+          ...p,
+          kind: "image",
+          name,
+          filename: name,
+          subfolder: asset.subfolder || "",
+          type: asset.type || "input",
+          url: asset.url,
+          title: file.name,
+          w: size[0],
+          h: size[1],
+          duration: 0,
+          from: 0,
+          to: 0,
+        })
+        : cleanPick(p));
+      commitStudioPicks(list, t("studio.imageReplaced"));
+    };
+    /* Hover audio preview (official soundPlayer / playSound / stopSound). */
+    const onStudioSoundTime = () => {
+      const el = studioSoundEl;
+      if (!studioSoundPick || !el) return;
+      if (el.currentTime >= Number(studioSoundPick.to || 0)) stopStudioSound();
+    };
+    const stopStudioSound = () => {
+      studioSoundPick = null;
+      const el = studioSoundEl;
+      if (!el) return;
+      el.removeEventListener("timeupdate", onStudioSoundTime);
+      try { el.pause(); } catch (error) { /* optional */ }
+    };
+    const playStudioSound = (pick) => {
+      if (!pick || !pick.url || stPop.value === "clip") return;
+      if (studioSoundPick === pick && studioSoundEl && !studioSoundEl.paused) return;
+      stopStudioSound();
+      if (!studioSoundEl) studioSoundEl = new Audio();
+      studioSoundEl.src = pick.url;
+      studioSoundPick = pick;
+      try { studioSoundEl.currentTime = Number(pick.from) || 0; } catch (error) { /* optional */ }
+      studioSoundEl.addEventListener("timeupdate", onStudioSoundTime);
+      const played = studioSoundEl.play?.();
+      if (played && typeof played.catch === "function") played.catch(() => {});
+    };
+    /* Official trimBar(): styles derive from trimFrom/trimTo refs, the stored
+       span is written back on drag end / keyboard change (commitStudioTrim). */
+    const studioClipPick = computed(() => {
+      if (!stClipId.value) return null;
+      const found = studioRefs.value.find((r) => r.id === stClipId.value);
+      if (!found) return null;
+      return { ...found, from: trimFrom.value, to: trimTo.value };
+    });
+    const studioClipRules = computed(() => {
+      const p = studioClipPick.value;
+      if (!p) return null;
+      return isSound(p) ? (studioPickRules.value.audios || null) : (studioPickRules.value.clips || null);
+    });
+    const studioTrimPct = (n) => {
+      const p = studioClipPick.value;
+      const total = Number(p?.duration) || 0;
+      if (!(total > 0)) return "0%";
+      return `${(Number(n) / total) * 100}%`;
+    };
+    const studioTrimKeepStyle = computed(() => {
+      const p = studioClipPick.value;
+      return p ? { left: studioTrimPct(p.from), width: studioTrimPct(p.to - p.from) } : {};
+    });
+    const studioTrimOffStyle = (side) => {
+      const p = studioClipPick.value;
+      if (!p) return {};
+      return side === "start"
+        ? { left: "0%", width: studioTrimPct(p.from) }
+        : { left: studioTrimPct(p.to) };
+    };
+    const studioTrimGripStyle = (edge) => {
+      const p = studioClipPick.value;
+      if (!p) return {};
+      return { left: studioTrimPct(edge === "start" ? p.from : p.to) };
+    };
+    const studioTrimPlayStyle = computed(() => {
+      const p = studioClipPick.value;
+      return p ? { left: studioTrimPct(trimTime.value) } : {};
+    });
+    const studioTrimNote = computed(() => {
+      const p = studioClipPick.value;
+      return p
+        ? { length: lengthOf(p).toFixed(1), range: `${clockText(p.from)} – ${clockText(p.to)}` }
+        : { length: "0.0", range: "" };
+    });
+    const studioTrimTitle = computed(() => {
+      const c = studioClipRules.value;
+      return c ? t("studio.trimRange", { min: c.each[0], max: c.each[1], total: c.total }) : "";
+    });
+    const studioClipLabel = computed(() => (studioPickViews.value.find((v) => v.id === stClipId.value) || {}).label || "");
+    const studioClipPlayerHeight = computed(() => {
+      const p = studioClipPick.value;
+      if (!p) return undefined;
+      const h = Number(p.w) > 0 && Number(p.h) > 0 ? Math.min(240, (360 * Number(p.h)) / Number(p.w)) : null;
+      return h == null ? "240px" : `${Math.round(h)}px`;
+    });
+    const studioTrimAria = computed(() => {
+      const p = studioClipPick.value;
+      const c = studioClipRules.value;
+      if (!p || !c) return { start: {}, end: {} };
+      const min = c.each[0];
+      const top = topOf(p);
+      const most = Math.min(top, roomFor(otherStudioRefs(p.id), p, c));
+      const span = (lo, hi, now) => ({
+        "aria-valuemin": tenth(lo).toFixed(1),
+        "aria-valuemax": tenth(hi).toFixed(1),
+        "aria-valuenow": now.toFixed(1),
+        "aria-valuetext": clockText(now),
+      });
+      return {
+        start: span(Math.max(0, p.to - most), p.to - min, p.from),
+        end: span(p.from + min, Math.min(top, p.from + most), p.to),
+      };
+    });
+    const commitStudioTrim = () => {
+      const p = studioClipPick.value;
+      if (!p) return;
+      const id = p.id;
+      const from = tenth(p.from);
+      const to = tenth(p.to);
+      const next = studioRefs.value.map((r) => (r.id === id ? cleanPick({ ...r, from, to }) : cleanPick(r)));
+      patch({ studioRefs: next });
+    };
+    const studioTrimSeek = (t) => {
+      const at = Math.max(0, Number(t) || 0);
+      trimTime.value = at;
+      const pl = trimPlayerEl.value;
+      if (!pl) return;
+      try {
+        const max = Number.isFinite(pl.duration) && pl.duration > 0 ? Math.max(0, pl.duration - 0.01) : at;
+        pl.currentTime = Math.min(at, max);
+      } catch (error) { /* optional */ }
+    };
+    const studioTrimMoveEdge = (edge, t) => {
+      const p = studioClipPick.value;
+      const c = studioClipRules.value;
+      if (!p || !c) return;
+      const moved = trimMoveEdge(p, otherStudioRefs(p.id), c, edge, t);
+      if (moved.from != null) trimFrom.value = moved.from;
+      if (moved.to != null) trimTo.value = moved.to;
+    };
+    const studioTrimMoveSpan = (start) => {
+      const p = studioClipPick.value;
+      if (!p) return;
+      const moved = trimMoveSpan(p, start);
+      trimFrom.value = moved.from;
+      trimTo.value = moved.to;
+    };
+    /* Official changed(edge): preview the edge being moved (end previews the
+       last second so the frame is visible). */
+    const studioTrimChanged = (edge) => {
+      const p = studioClipPick.value;
+      if (!p) return;
+      studioTrimSeek(edge === "end" ? Math.max(p.from, p.to - 1) : p.from);
+    };
+    const studioTrimTimeAt = (event, bar) => {
+      const p = studioClipPick.value;
+      const rail = bar?.querySelector?.(".trim-rail") || bar;
+      const box = rail?.getBoundingClientRect?.();
+      if (!p || !box || !box.width) return 0;
+      return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * (Number(p.duration) || 0);
+    };
+    const onStudioTrimDown = (event) => {
+      if (event.button !== 0) return;
+      const p = studioClipPick.value;
+      const c = studioClipRules.value;
+      const bar = event.currentTarget;
+      if (!p || !c || !bar) return;
+      const player = trimPlayerEl.value;
+      const t = studioTrimTimeAt(event, bar);
+      const grip = event.target?.closest?.(".trim-grip")?.dataset?.edge;
+      if (grip) {
+        trimDrag = { edge: grip, from: t - (grip === "start" ? p.from : p.to), played: !!player && !player.paused };
+      } else if (t >= p.from && t <= p.to) {
+        trimDrag = { span: true, from: t - p.from, played: !!player && !player.paused };
+      } else {
+        trimDrag = { edge: Math.abs(t - p.from) <= Math.abs(t - p.to) ? "start" : "end", from: 0, played: !!player && !player.paused };
+        studioTrimMoveEdge(trimDrag.edge, t);
+      }
+      try { bar.setPointerCapture?.(event.pointerId); } catch (error) { /* optional */ }
+      try { player?.pause?.(); } catch (error) { /* optional */ }
+      studioTrimChanged(trimDrag.edge);
+    };
+    const onStudioTrimMove = (event) => {
+      if (!trimDrag) return;
+      const p = studioClipPick.value;
+      const bar = event.currentTarget;
+      if (!p || !bar) return;
+      const t = studioTrimTimeAt(event, bar) - trimDrag.from;
+      if (trimDrag.span) studioTrimMoveSpan(t);
+      else studioTrimMoveEdge(trimDrag.edge, t);
+      studioTrimChanged(trimDrag.edge);
+    };
+    const endStudioTrimDrag = () => {
+      if (!trimDrag) return;
+      const played = trimDrag.played;
+      const p = studioClipPick.value;
+      trimDrag = null;
+      if (!p) return;
+      /* Official endDrag(): back to the kept start; resume if it was playing. */
+      studioTrimSeek(p.from);
+      commitStudioTrim();
+      if (played) {
+        const resumed = trimPlayerEl.value?.play?.();
+        if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+      }
+    };
+    const onStudioTrimUp = () => endStudioTrimDrag();
+    const onStudioTrimCancel = () => endStudioTrimDrag();
+    const onStudioTrimKey = (event) => {
+      const edge = event.target?.dataset?.edge;
+      if (!edge) return;
+      const p = studioClipPick.value;
+      if (!p) return;
+      const now = edge === "start" ? p.from : p.to;
+      const step = event.shiftKey ? 1 : 0.1;
+      const next = {
+        ArrowLeft: now - step,
+        ArrowDown: now - step,
+        ArrowRight: now + step,
+        ArrowUp: now + step,
+        PageDown: now - 1,
+        PageUp: now + 1,
+        Home: 0,
+        End: p.duration,
+      }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      studioTrimMoveEdge(edge, next);
+      studioTrimChanged(edge);
+      commitStudioTrim();
+    };
+    /* Official follow() loop: keep the preview inside the kept span while it
+       plays and move the playhead line with the player clock. */
+    const onStudioPlayerPlay = () => {
+      if (trimFollowing) return;
+      trimFollowing = true;
+      const tick = () => {
+        const p = studioClipPick.value;
+        const pl = trimPlayerEl.value;
+        if (!p || !pl || !trimFollowing) { trimFollowing = false; trimFollow = 0; return; }
+        if (!trimDrag) {
+          if (pl.currentTime >= p.to || pl.currentTime < p.from - 0.3) studioTrimSeek(p.from);
+          else trimTime.value = pl.currentTime;
+        }
+        if (!pl.paused && pl.isConnected) trimFollow = requestAnimationFrame(tick);
+        else { trimFollowing = false; trimFollow = 0; }
+      };
+      trimFollow = requestAnimationFrame(tick);
+    };
+    const onStudioPlayerTime = () => {
+      if (trimDrag) return;
+      const pl = trimPlayerEl.value;
+      if (pl) trimTime.value = pl.currentTime;
+    };
+    const onStudioPlayerSeek = () => {
+      const pl = trimPlayerEl.value;
+      if (pl) trimTime.value = pl.currentTime;
+    };
+    const setStudioClipSound = (value) => {
+      const p = studioClipPick.value;
+      if (!p) return;
+      const next = studioRefs.value.map((r) => (r.id === p.id ? cleanPick({ ...r, sound: !!value }) : cleanPick(r)));
+      patch({ studioRefs: next });
+    };
+    const endStudioClipState = () => {
+      trimFollowing = false;
+      if (trimFollow) { cancelAnimationFrame(trimFollow); trimFollow = 0; }
+      trimDrag = null;
+      try { trimFilmRO?.disconnect?.(); } catch (error) { /* optional */ }
+      trimFilmRO = null;
+      stClipId.value = "";
+      trimTime.value = 0;
+    };
+    /* Official openClip(): clamp the span with fitSpan, open the dialog above
+       the thumbnail, paint the film strip + waveform, focus the start grip. */
+    const openStudioClip = (pick, event) => {
+      const rules = isSound(pick) ? studioPickRules.value.audios : studioPickRules.value.clips;
+      if (!pick || !rules) return;
+      if (stPop.value === "clip" && stClipId.value === pick.id) { closeStPop(); return; }
+      if (stPop.value === "clip") endStudioClipState();
+      stopStudioSound();
+      const at = event?.currentTarget?.closest?.(".pic-thumb")?.getBoundingClientRect?.();
+      if (!at) return;
+      const width = stPopSize("clip");
+      const draft = { ...pick };
+      fitSpan(draft, otherStudioRefs(pick.id), rules);
+      trimFrom.value = draft.from;
+      trimTo.value = draft.to;
+      trimTime.value = draft.from;
+      stClipId.value = pick.id;
+      stPop.value = "clip";
+      stPopStyle.value = {
+        left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)) + "px",
+        top: "0px",
+        width: width + "px",
+        visibility: "hidden",
+      };
+      nextTick(() => {
+        const el = stPopEl.value;
+        if (!el || stPop.value !== "clip") return;
+        const rect = el.getBoundingClientRect();
+        stPopStyle.value = {
+          left: Math.max(8, Math.min(at.left, window.innerWidth - (rect.width || width) - 8)) + "px",
+          top: Math.max(8, at.top - rect.height - 6) + "px",
+          width: width + "px",
+        };
+        const film = trimFilmEl.value;
+        if (film) {
+          const current = studioClipPick.value;
+          if (current) drawStrip(film, current, current.url).catch(() => {});
+          try {
+            trimFilmRO?.disconnect?.();
+            trimFilmRO = new ResizeObserver(() => {
+              const d = studioClipPick.value;
+              const f = trimFilmEl.value;
+              if (!d || !f || !f.isConnected) {
+                try { trimFilmRO?.disconnect?.(); } catch (error) { /* optional */ }
+                trimFilmRO = null;
+                return;
+              }
+              drawStrip(f, d, d.url).catch(() => {});
+            });
+            trimFilmRO.observe(film);
+          } catch (error) { trimFilmRO = null; }
+        }
+        el.querySelector?.(".trim-grip.from")?.focus?.();
+      });
+      if (tenth(draft.from) !== tenth(pick.from) || tenth(draft.to) !== tenth(pick.to)) commitStudioTrim();
+    };
+    watch(studioRefs, (list) => {
+      if (studioSoundPick && !list.some((p) => p.id === studioSoundPick.id)) stopStudioSound();
+      if (stPop.value === "clip" && stClipId.value && !list.some((p) => p.id === stClipId.value)) closeStPop();
+    });
     /* Same contract as setVideoMode / setTextMode: the wired pictures decide
        which modes can be entered (see IMAGE_INPUT_RULES). */
     const setImageMode = (mode) => {
@@ -911,11 +1624,17 @@ const IcNode = {
       return refs;
     });
     let lastStudioWiredRefs = "";
+    /* Wire mirror: wired sources land as wire-prefixed picks ahead of any
+       locally added reference picks (plus button / drop), so a local pick
+       never gets wiped when the incoming wires recompute (including to []). */
     watch(studioWiredRefs, (refs) => {
       const key = JSON.stringify(refs);
       if (key === lastStudioWiredRefs) return;
       lastStudioWiredRefs = key;
-      patch({ studioRefs: refs });
+      const stored = Array.isArray(data.studioRefs) ? data.studioRefs : [];
+      const local = stored.filter((r) => r && !String(r.id || "").startsWith("wire_"));
+      const next = [...refs, ...local];
+      if (JSON.stringify(next) !== JSON.stringify(stored)) patch({ studioRefs: next });
     }, { immediate: true });
     /* ---- mode availability: WIRED ASSETS are the cause, SELECTABLE MODES
        the effect (never the reverse). A mode is selectable only when it can
@@ -2275,7 +2994,7 @@ const IcNode = {
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
-      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,
+      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stFileEl, stSwapEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,
@@ -2284,6 +3003,17 @@ const IcNode = {
       setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
        studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
+      studioPickViews, studioRoles, studioRoleLabel, studioRoleTag, studioRolePick, studioUseLabel,
+      PICK_ACCEPT, PICTURE_TYPES, clockText,
+      pickStudioFiles, onStudioPicked, onStudioSwapPicked, pickStudioSwapFiles,
+      openStudioRole, pickStudioRole, removeStudioPick, clearStudioRefs,
+      playStudioSound, stopStudioSound, openStudioClip, setStudioClipSound,
+      studioClipPick, studioClipRules, studioClipLabel, studioClipPlayerHeight,
+      studioTrimTitle, studioTrimNote, studioTrimKeepStyle,
+      studioTrimOffStyle, studioTrimGripStyle, studioTrimPlayStyle, studioTrimAria,
+      trimTime, trimFrom, trimTo, trimPlayerEl, trimFilmEl,
+      onStudioTrimDown, onStudioTrimMove, onStudioTrimUp, onStudioTrimCancel, onStudioTrimKey,
+      onStudioPlayerPlay, onStudioPlayerTime, onStudioPlayerSeek,
       sizePresets, sizeValue, setSize,
       isGenVideo, videoModes, videoMode, setVideoMode, modeAvailable, modeReason, incomingAssets, assetSlots,
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,

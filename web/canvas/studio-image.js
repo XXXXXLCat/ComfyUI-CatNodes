@@ -1078,6 +1078,22 @@ export function refLimit(data) {
   return specOf(data?.studioModel).refs?.max ?? 0;
 }
 
+/* Official Studio open-image catalog rules for reference picking. */
+export const pickRulesOf = (id) => {
+  const m = modelOf(id);
+  return {
+    kind: "image",
+    id: m.id,
+    name: m.name,
+    refs: m.refs ?? 0,
+    files: 0,
+    clips: null,
+    audios: null,
+    start: false,
+    end: undefined,
+  };
+};
+
 /* Append one uploaded reference (respecting the model's max refs). */
 export function withRef(data, ref) {
   const limit = refLimit(data);
