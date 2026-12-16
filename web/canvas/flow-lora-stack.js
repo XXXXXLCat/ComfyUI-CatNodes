@@ -1,15 +1,16 @@
-/* LoRA stack node: the per-node model list (add / remove / weight / enable),
-   trigger-word read-back (trainedWords from each LoRA's sidecar json), and
-   the searched name list rendered inside the node card itself, styled with
-   the same dark bottom-sheet CSS as the Studio composer. Extracted
-   from flow-node-view.js (core-module split, 2026-11-22). */
+/* LoRA stack node: the per-node model list (add / remove / select / weight /
+   enable), the searchable LoRA picker dropdown, the content-driven height fit
+   (more rows -> taller card, fewer rows -> shorter card), and the trigger-word
+   read-back (trainedWords from each LoRA's sidecar json). The node card keeps
+   its ordinary frame; its body uses the Studio bottom-sheet CSS instead of the
+   old tiny ComfyUI widgets. */
 import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
 import { ensureLoraMeta, combinedTriggers } from "./lora-meta.js";
 import { shortName as loraShortName } from "./studio-image.js";
 
-const { computed, ref, watch, onMounted } = VueNS;
+const { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } = VueNS;
 
-export function useLoraStack({ data, patch, NS, t, isLora }) {
+export function useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal }) {
   /* ---- LoRA stack: list / add / remove / weight / enable ----
      All writes go through patch() so the Vue Flow copy AND the document
      array stay in sync (see the comment above). Entries are always rebuilt
@@ -30,11 +31,48 @@ export function useLoraStack({ data, patch, NS, t, isLora }) {
     loras.value.filter((item) => item && item.enabled !== false)
   ).join(", "));
   const shortLora = (name) => loraShortName(String(name || ""));
-  const loraSummary = computed(() => {
-    const active = loras.value.filter((item) => item && item.enabled !== false && item.name);
-    if (active.length) return active.map((item) => shortLora(item.name)).join(", ");
-    return loras.value.length ? t("core.loraNoneEnabled") : t("core.noLoraAddedYet");
-  });
+
+  /* ---- content-driven node height ----
+     The body borrows the Studio bottom-sheet padding (10px top/bottom); the
+     main column is a natural-height block (flex:none), so its offsetHeight is
+     the exact content height. A ResizeObserver folds every change (row added
+     or removed, trigger words loaded/wrapped, width change rewrapping text)
+     back into data.size, so the card grows AND shrinks to fit its rows. */
+  const LORA_PAD = 20;
+  const LORA_MIN_W = ASSET_MIN_W || 320;
+  const loraMainH = ref(0);
+  const loraFitBody = computed(() => Math.max(80, loraMainH.value + LORA_PAD));
+  let loraMainEl = null;
+  let loraMainRO = null;
+  const fitLoraSize = () => {
+    if (!isLora || !loraMainH.value) return;
+    const cur = Array.isArray(data.size) ? data.size : [LORA_MIN_W, loraFitBody.value + HEAD_H];
+    const width = Math.max(LORA_MIN_W, Math.round(Number(cur[0]) || LORA_MIN_W));
+    const height = Math.round(HEAD_H + loraFitBody.value);
+    if (Math.round(cur[0]) !== width || Math.round(cur[1]) !== height) {
+      patch({ size: [width, height] }, { silent: true });
+    }
+  };
+  const setLoraMainEl = (el) => {
+    if (el === loraMainEl) return;
+    loraMainEl = el || null;
+    if (loraMainRO) {
+      try { loraMainRO.disconnect(); } catch (error) { /* ignore */ }
+      loraMainRO = null;
+    }
+    if (!el) { loraMainH.value = 0; return; }
+    const measure = () => {
+      const h = Math.ceil(el.offsetHeight || 0);
+      if (h > 0 && h !== loraMainH.value) loraMainH.value = h;
+      fitLoraSize();
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      loraMainRO = new ResizeObserver(measure);
+      loraMainRO.observe(el);
+    }
+  };
+
   /* ---- local LoRA list (same source the native Studio picker reads) ---- */
   const loraOptions = ref([]);
   const loraLoading = ref(false);
@@ -59,14 +97,12 @@ export function useLoraStack({ data, patch, NS, t, isLora }) {
       if (turn === loraTurn) loraLoading.value = false;
     }
   };
-  if (isLora) onMounted(() => { readLoras(false); });
-  const addLora = (name) => {
-    const clean = String(name || "");
-    if (!clean || loras.value.some((item) => item.name === clean)) return;
+
+  const setLoraName = (index, name) => {
     const next = loras.value.map((item) => ({ ...item }));
-    next.push({ name: clean, strength: 1, enabled: true });
+    if (index < 0 || index >= next.length) return;
+    next[index].name = String(name || "");
     patch({ loras: next });
-    loraQuery.value = "";
   };
   const removeLora = (index) => {
     const next = loras.value.map((item) => ({ ...item }));
@@ -96,25 +132,133 @@ export function useLoraStack({ data, patch, NS, t, isLora }) {
     const num = Number(value) || 0;
     return num.toFixed(2);
   };
-  /* ---- searched add-list shown under the stack inside the node ---- */
-  const loraFree = computed(() => {
-    const used = new Set(loras.value.map((item) => item?.name).filter(Boolean));
-    return loraOptions.value.filter((name) => !used.has(name));
-  });
-  const loraChoices = computed(() => {
+
+  /* ---- name picker dropdown (one open at a time) ----
+     Each row's select opens a searchable dropdown attached to that row; the
+     bottom Add LoRA button appends a row and opens the same dropdown on it.
+     The menu is mounted at the node root (inside .icn), so it scales with the
+     canvas and moves with the node, and flips upward near the window bottom. */
+  const loraSelIndex = ref(null);      // open row index, or null
+  const loraSelStyle = ref({});
+  const loraSearchEl = ref(null);
+  const loraSelName = (index) => loras.value[index]?.name || "";
+  const filteredLoraOptions = computed(() => {
     const q = String(loraQuery.value || "").trim().toLowerCase();
-    return loraFree.value.filter((name) => !q || String(name).toLowerCase().includes(q));
+    if (!q) return loraOptions.value;
+    return loraOptions.value.filter((name) => String(name).toLowerCase().includes(q));
   });
-  const loraNote = computed(() => {
-    if (loraLoading.value) return "";
+  const loraMenuNote = computed(() => {
+    if (loraLoading.value) return t("studio.loraReading");
     if (loraStatus.value) return loraStatus.value;
     if (!loraListed.value) return "";
     if (!loraOptions.value.length) return t("studio.loraLocalNone");
-    if (!loraFree.value.length) return t("studio.loraAllUsed");
-    if (loraQuery.value.trim() && !loraChoices.value.length) return t("core.noMatchingLora");
+    if (loraQuery.value.trim() && !filteredLoraOptions.value.length) return t("core.noMatchingLora");
     return "";
   });
-  return { loras, loraSummary, shortLora, loraOptions, loraQuery, loraLoading, loraListed, loraStatus,
-    loraFree, loraChoices, loraNote, readLoras, addLora, removeLora, setLoraStrength, stepLora,
-    toggleLora, loraStrengthText, enabledTriggers };
+  const setLoraSearchEl = (el) => { loraSearchEl.value = el; };
+  const closeLoraSel = () => {
+    loraSelIndex.value = null;
+    loraQuery.value = "";
+  };
+  const openLoraPick = (index, anchor) => {
+    if (!anchor) return;
+    const root = anchor.closest?.(".icn");
+    if (!root) return;
+    loraSelIndex.value = index;
+    loraQuery.value = "";
+    if (!loraListed.value && !loraLoading.value) readLoras(false);
+    const rr = root.getBoundingClientRect();
+    const scale = root.offsetWidth ? rr.width / root.offsetWidth : 1;
+    const ar = anchor.getBoundingClientRect();
+    const width = Math.round(Math.max(ar.width / scale, 180));
+    const left = Math.round((ar.left - rr.left) / scale);
+    loraSelStyle.value = {
+      left: left + "px",
+      top: menuTopLocal("down", rr, ar, scale, 6, 0) + "px",
+      width: width + "px",
+    };
+    const place = () => {
+      const menu = root.querySelector("[data-lora-menu]");
+      if (!menu) return;
+      const mr = menu.getBoundingClientRect();
+      const side = pickMenuSide(ar, mr);
+      loraSelStyle.value = {
+        left: left + "px",
+        top: menuTopLocal(side, rr, ar, scale, 6, mr.height) + "px",
+        width: width + "px",
+      };
+    };
+    nextTick(place);
+    nextTick(() => loraSearchEl.value?.focus?.());
+  };
+  const toggleLoraSel = (index, event) => {
+    if (loraSelIndex.value === index) { closeLoraSel(); return; }
+    const anchor = event?.currentTarget?.closest?.("[data-lora-sel]") || event?.currentTarget;
+    const prev = loraSelIndex.value;
+    let target = index;
+    if (prev != null && prev >= 0 && prev !== index && !String(loras.value[prev]?.name || "")) {
+      removeLora(prev);
+      if (prev < target) target -= 1;
+    }
+    loraSelIndex.value = null;
+    loraQuery.value = "";
+    openLoraPick(target, anchor);
+  };
+  const pickLoraSel = (name) => {
+    const index = loraSelIndex.value;
+    if (index == null) return;
+    setLoraName(index, name);
+    loraSelIndex.value = null;
+    loraQuery.value = "";
+  };
+  const addLora = (event) => {
+    loraSelIndex.value = null;
+    loraQuery.value = "";
+    /* Drop any empty placeholder rows first: clicking Add again while a blank
+       row's picker is open must not stack up empty rows. */
+    const next = loras.value
+      .filter((item) => item && String(item.name || ""))
+      .map((item) => ({ ...item }));
+    next.push({ name: "", strength: 1, enabled: true });
+    const index = next.length - 1;
+    const root = event?.currentTarget?.closest?.(".icn") || null;
+    const addBtn = event?.currentTarget || null;
+    patch({ loras: next });
+    nextTick(() => {
+      const rows = root ? root.querySelectorAll(".lora-stack li") : [];
+      const anchor = rows[index]?.querySelector?.("[data-lora-sel]") || addBtn;
+      openLoraPick(index, anchor);
+    });
+  };
+
+  const loraOnDocDown = (event) => {
+    if (loraSelIndex.value == null) return;
+    const target = event.target;
+    if (target?.closest?.("[data-lora-menu]")) return;
+    if (target?.closest?.("[data-lora-sel]")) return;
+    closeLoraSel();
+  };
+  const loraOnDocKey = (event) => {
+    if (event.key === "Escape" && loraSelIndex.value != null) closeLoraSel();
+  };
+  onMounted(() => {
+    if (!isLora) return;
+    readLoras(false);
+    document.addEventListener("pointerdown", loraOnDocDown, true);
+    document.addEventListener("keydown", loraOnDocKey, true);
+  });
+  onBeforeUnmount(() => {
+    document.removeEventListener("pointerdown", loraOnDocDown, true);
+    document.removeEventListener("keydown", loraOnDocKey, true);
+    if (loraMainRO) {
+      try { loraMainRO.disconnect(); } catch (error) { /* ignore */ }
+      loraMainRO = null;
+    }
+  });
+
+  return { loras, loraOptions, shortLora, readLoras, loraLoading, loraListed, loraStatus,
+    loraQuery, loraSelIndex, loraSelStyle, loraSearchEl, loraSelName, filteredLoraOptions,
+    loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel, addLora,
+    removeLora, setLoraName, setLoraStrength, stepLora, toggleLora, loraStrengthText,
+    enabledTriggers, setLoraMainEl, loraFitBody };
 }

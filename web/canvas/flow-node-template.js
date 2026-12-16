@@ -66,76 +66,67 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         </div>
         <!-- LoRA stack: a config-only node whose body uses the Studio
              bottom-sheet CSS (surface gradient, dark palette, 32px controls).
-             Each row = enable switch / name / weight stepper / remove, with
-             the searched add-list and trigger words below. Pointer/wheel are
-             stopped on the body so scrolling the LoRA list never drags or
-             zooms the canvas; drag or resize the node from its header/grips. -->
+             Each row = enable switch / name select (opens the searchable
+             picker) / weight stepper (minus · value · plus) / remove; trigger
+             words and the Add LoRA button sit below. Height is content-driven
+             from flow-lora-stack.js, so the card grows/shrinks with its rows. -->
         <div v-if="isLora" class="icn__lora nopan" @dblclick.stop
              @pointerdown.stop @mousedown.stop @wheel.stop>
-        <div class="icn__lp-main">
-          <div class="icn__lp-head">
-            <span class="icn__lp-title">{{ $t('core.enabledLorasStackOrder') }}</span>
-            <button class="icn__lp-ibtn" type="button" :aria-label="$t('studio.loraRefresh')" :title="$t('studio.loraRefresh')"
-                    @click.stop="readLoras(true)">
-              <IcIcon name="refresh-cw" :size="14" />
-            </button>
-          </div>
-          <div v-if="loraLoading" class="lora-wait">
-            <div class="lora-wait-head" role="status">
-              <span class="cs-spin"></span><span>{{ $t('studio.loraReading') }}</span>
+          <div :ref="setLoraMainEl" class="icn__lp-main">
+            <div class="icn__lp-head">
+              <span class="icn__lp-title">{{ $t('core.enabledLorasStackOrder') }}</span>
+              <button class="icn__lp-ibtn" type="button" :aria-label="$t('core.addLora')" :title="$t('core.addLora')"
+                      @click.stop="addLora($event)">
+                <IcIcon name="plus" :size="15" />
+              </button>
             </div>
-            <i></i><i></i><i></i>
-          </div>
-          <ul v-if="loras.length" class="lora-stack">
-            <li v-for="(entry, i) in loras" :key="i" :class="{ 'is-off': entry.enabled === false }">
-              <button class="icn__lp-switch" type="button" role="switch"
-                      :aria-checked="entry.enabled !== false ? 'true' : 'false'"
-                      :aria-label="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
-                      v-tip="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
-                      @click.stop="toggleLora(i)">
-                <span class="icn__lp-knob"></span>
-              </button>
-              <span class="lora-name" :title="entry.name">{{ shortLora(entry.name) || $t('core.selectLora') }}</span>
-              <span class="lora-strength">
-                <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
-                       :value="loraStrengthText(entry.strength)"
-                       :aria-label="$t('studio.loraStrengthFor', { name: shortLora(entry.name) })"
-                       @change.stop="setLoraStrength(i, $event.target.value)"
-                       @keydown.enter.stop="$event.target.blur()" />
-                <button class="icn__lp-ibtn" type="button" :title="$t('studio.loraLower')"
-                        :aria-label="$t('studio.loraLowerFor', { name: shortLora(entry.name) })"
-                        @click.stop="stepLora(i, -0.01)">
-                  <IcIcon name="chevron-down" :size="14" />
+            <ul v-if="loras.length" class="lora-stack">
+              <li v-for="(entry, i) in loras" :key="i" :class="{ 'is-off': entry.enabled === false }">
+                <button class="icn__lp-switch" type="button" role="switch"
+                        :aria-checked="entry.enabled !== false ? 'true' : 'false'"
+                        :aria-label="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
+                        v-tip="entry.enabled === false ? $t('core.enableLora') : $t('core.disableLora')"
+                        @click.stop="toggleLora(i)">
+                  <span class="icn__lp-knob"></span>
                 </button>
-                <button class="icn__lp-ibtn" type="button" :title="$t('studio.loraRaise')"
-                        :aria-label="$t('studio.loraRaiseFor', { name: shortLora(entry.name) })"
-                        @click.stop="stepLora(i, 0.01)">
-                  <IcIcon name="chevron-up" :size="14" />
+                <button class="icn__lp-sel" :class="{ 'is-open': loraSelIndex === i, 'is-empty': !entry.name }"
+                        type="button" role="combobox" data-lora-sel
+                        :aria-expanded="loraSelIndex === i ? 'true' : 'false'"
+                        :aria-label="$t('core.selectLora')" :title="entry.name || $t('core.selectLora')"
+                        @click.stop="toggleLoraSel(i, $event)">
+                  <span class="icn__lp-selname">{{ shortLora(entry.name) || $t('core.selectLora') }}</span>
+                  <IcIcon class="icn__lp-caret" name="chevron-down" :size="15" />
                 </button>
-              </span>
-              <button class="icn__lp-ibtn" type="button" :title="$t('studio.loraRemove')"
-                      :aria-label="$t('studio.loraRemoveName', { name: shortLora(entry.name) })"
-                      @click.stop="removeLora(i)">
-                <IcIcon name="close" :size="14" />
-              </button>
-            </li>
-          </ul>
-          <p v-else-if="!loraLoading" class="lora-note">{{ $t('core.noLoraAddedYet') }}</p>
-          <template v-if="enabledTriggers">
-            <span class="icn__lp-sub">{{ $t('core.triggerWords') }}</span>
-            <div class="icn__lp-triggers">{{ enabledTriggers }}</div>
-          </template>
-          <input v-if="loraFree.length" v-model="loraQuery" class="ds-input" type="text" spellcheck="false"
-                 :placeholder="$t('studio.loraSearch')" :aria-label="$t('studio.loraSearch')" />
-          <div v-if="loraFree.length" class="lora-list" role="listbox" :aria-label="$t('studio.loraAdd')">
-            <button v-for="name in loraChoices" :key="name" class="model-item" type="button" role="option"
-                    aria-selected="false" :title="shortLora(name)" @click.stop="addLora(name)">
-              <span class="lora-name">{{ shortLora(name) }}</span>
-              <span class="model-check"><IcIcon name="plus" :size="14" /></span>
-            </button>
+                <span class="lora-strength">
+                  <button class="icn__lp-wbtn" type="button" :title="$t('studio.loraLower')"
+                          :aria-label="$t('studio.loraLowerFor', { name: shortLora(entry.name) })"
+                          @click.stop="stepLora(i, -0.01)">
+                    <IcIcon name="minus" :size="14" />
+                  </button>
+                  <input class="icn__lp-winput" type="text" inputmode="decimal" spellcheck="false"
+                         :value="loraStrengthText(entry.strength)"
+                         :aria-label="$t('studio.loraStrengthFor', { name: shortLora(entry.name) })"
+                         @change.stop="setLoraStrength(i, $event.target.value)"
+                         @keydown.enter.stop="$event.target.blur()" />
+                  <button class="icn__lp-wbtn" type="button" :title="$t('studio.loraRaise')"
+                          :aria-label="$t('studio.loraRaiseFor', { name: shortLora(entry.name) })"
+                          @click.stop="stepLora(i, 0.01)">
+                    <IcIcon name="plus" :size="14" />
+                  </button>
+                </span>
+                <button class="icn__lp-ibtn" type="button" :title="$t('studio.loraRemove')"
+                        :aria-label="$t('studio.loraRemoveName', { name: shortLora(entry.name) || $t('core.selectLora') })"
+                        @click.stop="removeLora(i)">
+                  <IcIcon name="trash-2" :size="15" />
+                </button>
+              </li>
+            </ul>
+            <p v-else class="lora-note">{{ $t('core.noLoraAddedYet') }}</p>
+            <template v-if="enabledTriggers">
+              <span class="icn__lp-sub">{{ $t('core.triggerWords') }}</span>
+              <div class="icn__lp-triggers">{{ enabledTriggers }}</div>
+            </template>
           </div>
-          <p v-if="loraNote" class="lora-note" role="status">{{ loraNote }}</p>
-        </div>
         </div>
         <img v-else-if="hasMedia && displayKind === 'image'" class="icn__media" :src="url" alt="" draggable="false"
              @load="onImageLoad" />
@@ -670,6 +661,30 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
         </div>
       </Teleport>
+
+      <!-- LoRA name picker: node-local popover inside .icn (scales with the
+           canvas and moves with the node), anchored under the row's select or
+           the Add LoRA button and flipped up near the window bottom. Search
+           stays pinned above the scrollable name list like the native picker. -->
+      <div v-if="isLora && loraSelIndex != null" class="icn__lora-menu" :style="loraSelStyle" data-lora-menu
+           @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+        <div class="lora-search">
+          <IcIcon name="search" :size="15" />
+          <input :ref="setLoraSearchEl" v-model="loraQuery" type="text" class="lora-search-input"
+                 :placeholder="$t('core.searchLora')" :aria-label="$t('studio.loraSearch')"
+                 spellcheck="false" @keydown.stop @keydown.escape.stop="closeLoraSel" />
+        </div>
+        <div class="lora-options" role="listbox" :aria-label="$t('core.searchLora')">
+          <button v-for="name in filteredLoraOptions" :key="name" class="model-item" type="button" role="option"
+                  :class="{ 'is-on': loraSelName(loraSelIndex) === name }"
+                  :aria-selected="loraSelName(loraSelIndex) === name ? 'true' : 'false'"
+                  :title="name" @click.stop="pickLoraSel(name)">
+            <span class="lora-name">{{ name }}</span>
+            <span class="model-check"><IcIcon v-if="loraSelName(loraSelIndex) === name" name="check" :size="16" /></span>
+          </button>
+          <p v-if="loraMenuNote" class="model-none" role="status">{{ loraMenuNote }}</p>
+        </div>
+      </div>
 
       <div class="icn__tools">
         <button v-for="action in actions" :key="action.key" class="icn__tool" type="button"

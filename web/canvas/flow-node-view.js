@@ -246,7 +246,9 @@ const IcNode = {
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
           : Math.max(GEN_RUN_BODY_H, size.value[1] - HEAD_H);
       }
-      return Math.max(80, size.value[1] - HEAD_H);
+      return isLora
+        ? Math.max(80, size.value[1] - HEAD_H, loraFitBody.value)
+        : Math.max(80, size.value[1] - HEAD_H);
     });
     const rootStyle = computed(() => ({
       width: Math.max(isPill ? 160 : 0, size.value[0]) + "px",
@@ -286,7 +288,7 @@ const IcNode = {
       const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
       /* LoRA stacks share the 320px media floor like every frameless card. */
       const MINW = isPill ? 160 : (isMediaLike || isLora) ? ASSET_MIN_W : 160;
-      const MINH = isPill ? 30 : HEAD_H + 80;
+      const MINH = isPill ? 30 : isLora ? HEAD_H + loraFitBody.value : HEAD_H + 80;
       resizing.value = corner;
       const move = (ev) => {
         const dx = (ev.clientX - startX) / zoom;
@@ -361,12 +363,14 @@ const IcNode = {
     }, { immediate: true });
     /* ---- LoRA stack (see flow-lora-stack.js) ----
        The node card stays a plain card; its body borrows the Studio
-       bottom-sheet CSS for the stack editor (rows / search / trigger words). */
+       bottom-sheet CSS for the stack editor (rows / name picker / trigger
+       words) and resizes itself to fit the row count. */
     const {
-      loras, shortLora, loraQuery, loraFree, loraChoices, loraNote, loraLoading,
+      loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
+      filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      enabledTriggers,
-    } = useLoraStack({ data, patch, NS, t, isLora });
+      enabledTriggers, setLoraMainEl, loraFitBody,
+    } = useLoraStack({ data, patch, NS, t, isLora, HEAD_H, ASSET_MIN_W, pickMenuSide, menuTopLocal });
     /* Typing in the prompt box (rich editor or plain textarea) marks the
        value as the user's own, so a later API-default fetch never overwrites
        it. Other fields keep the plain write. */
@@ -2258,9 +2262,10 @@ const IcNode = {
 
     return {
       data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
-      loras, shortLora, loraQuery, loraFree, loraChoices, loraNote, loraLoading,
+      loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
+      filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
-      enabledTriggers,
+      enabledTriggers, setLoraMainEl, loraFitBody,
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
