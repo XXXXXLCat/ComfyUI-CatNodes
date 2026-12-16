@@ -1276,7 +1276,7 @@ const IcNode = {
       studioRefineRunning = true;
       while (studioRefineQueue.length) {
         const id = studioRefineQueue.shift();
-        try { await refineStudioPick(id, false); } catch (error) { /* optional */ }
+        try { await refineStudioPick(id, true); } catch (error) { /* optional */ }
       }
       studioRefineRunning = false;
     };
@@ -1692,22 +1692,25 @@ const IcNode = {
       }
       return out;
     });
-    /* Studio composer no longer owns an upload button: its reference stack is
-       a live mirror of image wires landing on this node. Each source keeps one
-       slot, in wire order, with the same fields the old upload path produced. */
+    /* Studio reference stack is a live mirror of media wires landing on this
+       node. Wired sources go through the exact same pipeline as locally
+       imported files (referClip / referSound / attachPick): metadata is
+       probed first (duration / w x h / audio track), the active model's
+       limits are validated with the same status messages, and only then the
+       pick is stored with the same fields. Edits (role / trim / sound) made
+       on an existing wire pick survive whenever the wires recompute. */
     const studioWiredRefs = computed(() => {
       if (!studioMode.value) return [];
-      const caps = studioRefCaps.value;
-      if (!caps.total) return [];
-      const counts = { image: 0, video: 0, audio: 0 };
-      const refs = [];
+      const out = [];
+      const seen = new Set();
       for (const a of incomingAssets.value) {
-        const kind = counts[a.kind] === undefined ? "image" : a.kind;
-        if (!(caps[kind] > counts[kind]) || refs.length >= caps.total) continue;
+        const id = "wire_" + a.id;
+        if (seen.has(id)) continue;
+        const kind = ["image", "video", "audio"].includes(a.kind) ? a.kind : "image";
         if (!(a.url || a.filename)) continue;
-        counts[kind] += 1;
-        refs.push({
-          id: "wire_" + a.id,
+        seen.add(id);
+        out.push({
+          id,
           kind,
           name: a.filename || a.name,
           filename: a.filename || a.name,
@@ -1715,43 +1718,185 @@ const IcNode = {
           w: a.w || 0,
           h: a.h || 0,
           length: a.length || 0,
-          start: 0,
-          sound: kind === "video",
           title: a.title || a.name,
           subfolder: a.subfolder || "",
           type: a.type || "input",
-          no: counts[kind],
         });
       }
-      return refs;
+      return out;
     });
-    let lastStudioWiredRefs = "";
-    /* Wire mirror: wired sources land as wire-prefixed picks ahead of any
-       locally added reference picks (plus button / drop), so a local pick
-       never gets wiped when the incoming wires recompute (including to []). */
-    watch(studioWiredRefs, (refs) => {
-      const key = JSON.stringify(refs);
-      if (key === lastStudioWiredRefs) return;
-      lastStudioWiredRefs = key;
-      const stored = Array.isArray(data.studioRefs) ? data.studioRefs : [];
-      const storedWire = new Map(stored
-        .filter((r) => r && String(r.id || "").startsWith("wire_"))
-        .map((r) => [r.id, r]));
-      const mergedWire = refs.map((r) => {
-        const prev = storedWire.get(r.id);
-        if (!prev) return r;
-        const keep = {};
-        for (const key of ["role", "from", "to", "sound", "heard", "duration"]) {
-          if (prev[key] !== undefined) keep[key] = prev[key];
-        }
-        if (!r.w && prev.w) keep.w = prev.w;
-        if (!r.h && prev.h) keep.h = prev.h;
-        return { ...r, ...keep };
-      });
-      const local = stored.filter((r) => r && !String(r.id || "").startsWith("wire_"));
-      const next = [...mergedWire, ...local];
-      if (JSON.stringify(next) !== JSON.stringify(stored)) patch({ studioRefs: next });
-    }, { immediate: true });
+    const mergeStudioWire = (r, prev) => {
+      const keep = {};
+      for (const key of ["role", "from", "to", "sound", "heard", "duration"]) {
+        if (prev[key] !== undefined) keep[key] = prev[key];
+      }
+      if (!r.w && prev.w) keep.w = prev.w;
+      if (!r.h && prev.h) keep.h = prev.h;
+      return { ...r, ...keep };
+    };
+    const rawStudioRefsNow = () => (Array.isArray(data.studioRefs) ? data.studioRefs : []);
+    const wireRuleSig = (m) => JSON.stringify({
+      id: m.id,
+      kind: m.kind,
+      refs: m.refs,
+      files: m.files,
+      clips: m.clips,
+      audios: m.audios,
+      start: m.start,
+      end: m.end,
+    });
+    const wireRejected = new Map();
+    const wireIssue = (key, params) => ({ __issue: key, params });
+    const validateStudioWire = async (r, m, list) => {
+      if (r.kind === "image") {
+        if (!takesPictures(m)) return wireIssue("studio.noPictures", { model: m.name });
+        const role = nextRoleFor(list, m);
+        if (!role) return wireIssue("studio.framesFull", { model: m.name });
+        if (role === "ref" && refsFull(list, m)) return wireIssue("studio.refsFull", { max: m.refs });
+        if (role === "ref" && filesFull(list, m)) return wireIssue("studio.filesFull", { model: m.name, max: m.files });
+        return cleanPick({
+          id: r.id,
+          kind: "image",
+          role,
+          name: r.name,
+          filename: r.filename || r.name,
+          subfolder: r.subfolder || "",
+          type: r.type || "input",
+          url: r.url,
+          title: r.title || r.name,
+          w: r.w || 0,
+          h: r.h || 0,
+          duration: 0,
+          from: 0,
+          to: 0,
+        });
+      }
+      if (r.kind === "audio") {
+        if (!m.audios) return wireIssue("studio.noSoundModel");
+        const meta = await probeStudioClipMeta(r.url, "audio");
+        if (!meta || !(meta.duration > 0)) return wireIssue("studio.soundUnreadable");
+        const item = { duration: meta.duration, name: r.name };
+        if (soundsOf(list).length >= m.audios.max) return wireIssue("studio.soundFull", { model: m.name, max: m.audios.max });
+        if (topOf(item) < m.audios.each[0]) return wireIssue("studio.soundShort", { min: m.audios.each[0] });
+        if (tenth(m.audios.total - soundsUsed(list)) < m.audios.each[0]) return wireIssue("studio.soundRoom", { total: m.audios.total });
+        if (filesFull(list, m)) return wireIssue("studio.filesFull", { model: m.name, max: m.files });
+        const pick = {
+          id: r.id,
+          kind: "audio",
+          role: "ref",
+          name: r.name,
+          filename: r.filename || r.name,
+          subfolder: r.subfolder || "",
+          type: r.type || "input",
+          url: r.url,
+          title: r.title || r.name,
+          w: 0,
+          h: 0,
+          duration: item.duration,
+          from: 0,
+          to: item.duration,
+        };
+        fitSpan(pick, list, m.audios);
+        return cleanPick(pick);
+      }
+      if (!m.clips) return wireIssue("studio.noClipModel");
+      const meta = await probeStudioClipMeta(r.url, "video");
+      if (!meta || !(meta.duration > 0)) return wireIssue("studio.clipUnreadable");
+      const item = { ...meta, name: r.name };
+      if (clipsOf(list).length >= m.clips.max) return wireIssue("studio.clipFull", { model: m.name, max: m.clips.max });
+      if (filesFull(list, m)) return wireIssue("studio.filesFull", { model: m.name, max: m.files });
+      if (topOf(item) < m.clips.each[0]) return wireIssue("studio.clipShort", { min: m.clips.each[0] });
+      const unfit = clipUnfit(m, item);
+      if (unfit) {
+        return wireIssue(unfit.kind === "small" ? "studio.clipSmall" : "studio.clipLarge",
+          { model: m.name, w: unfit.w, h: unfit.h });
+      }
+      if (tenth(m.clips.total - clipsUsed(list)) < m.clips.each[0]) return wireIssue("studio.clipRoom", { total: m.clips.total });
+      const heard = await soundIn(r.url);
+      const pick = {
+        id: r.id,
+        kind: "video",
+        role: "ref",
+        name: r.name,
+        filename: r.filename || r.name,
+        subfolder: r.subfolder || "",
+        type: r.type || "input",
+        url: r.url,
+        title: r.title || r.name,
+        w: meta.w || 0,
+        h: meta.h || 0,
+        duration: meta.duration,
+        from: 0,
+        to: meta.duration,
+        heard: !!heard,
+        sound: !!heard,
+      };
+      fitSpan(pick, list, m.clips);
+      return cleanPick(pick);
+    };
+    let wireSyncRunning = false;
+    let wireSyncAgain = false;
+    const syncStudioWired = async () => {
+      if (wireSyncRunning) { wireSyncAgain = true; return; }
+      wireSyncRunning = true;
+      try {
+        do {
+          wireSyncAgain = false;
+          const refs = studioWiredRefs.value;
+          const m = studioPickRules.value;
+          const sig = wireRuleSig(m);
+          const built = new Map();
+          let lastReject = null;
+          const rawStart = rawStudioRefsNow();
+          const planned = rawStart.map((p, i) => normalizePick(p, i, m));
+          for (const [id, info] of [...wireRejected]) {
+            if (!refs.some((r) => r.id === id && r.url === info.url)) wireRejected.delete(id);
+          }
+          for (const r of refs) {
+            if (rawStart.some((p) => p && p.id === r.id) || built.has(r.id)) continue;
+            const rej = wireRejected.get(r.id);
+            if (rej && rej.url === r.url && rej.sig === sig) continue;
+            const out = await validateStudioWire(r, m, planned.slice());
+            if (out && out.__issue) {
+              wireRejected.set(r.id, { url: r.url, sig });
+              lastReject = out;
+              continue;
+            }
+            if (out) {
+              built.set(r.id, out);
+              planned.push(normalizePick(out, planned.length, m));
+              wireRejected.delete(r.id);
+            }
+          }
+          const current = rawStudioRefsNow();
+          const storedWire = new Map(current
+            .filter((r) => r && String(r.id || "").startsWith("wire_"))
+            .map((r) => [r.id, r]));
+          const local = current.filter((r) => r && !String(r.id || "").startsWith("wire_"));
+          const mergedWire = [];
+          for (const r of refs) {
+            const prev = storedWire.get(r.id);
+            if (prev) mergedWire.push(mergeStudioWire(r, prev));
+            else if (built.has(r.id)) mergedWire.push(built.get(r.id));
+          }
+          const next = [...mergedWire, ...local];
+          if (JSON.stringify(next) !== JSON.stringify(current)) patch({ studioRefs: next });
+          if (lastReject) studioSayIssue(lastReject.__issue, lastReject.params);
+          else if (built.size) {
+            const view = next.map((p, i) => normalizePick(p, i, m));
+            const wrong = picturesIssue(m, view, studioSeconds.value);
+            setStudioStatus(wrong ? t(wrong.key, wrong.params) : t("studio.addedReference"), !!wrong);
+          }
+        } while (wireSyncAgain);
+      } finally {
+        wireSyncRunning = false;
+      }
+    };
+    const studioWireInput = computed(() => ({
+      sig: wireRuleSig(studioPickRules.value),
+      refs: studioWiredRefs.value,
+    }));
+    watch(studioWireInput, () => { syncStudioWired().catch(() => {}); }, { immediate: true });
     /* ---- mode availability: WIRED ASSETS are the cause, SELECTABLE MODES
        the effect (never the reverse). A mode is selectable only when it can
        accommodate every asset currently feeding this node. Returns "" when
