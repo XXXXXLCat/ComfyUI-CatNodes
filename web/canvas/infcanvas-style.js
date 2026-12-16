@@ -990,7 +990,7 @@ var infcanvas_vueflow_default = `\r
    (LGraphNode.drawBadges: height 20, radius 5, --accent plate, --ic-soft text).\r
    These two cards drop the full-width title band: the node title is the first\r
    badge and the existing tag control is the second one. */\r
-.icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 2px);\r
+.icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 4px);\r
   height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:8px;\r
   background:transparent; border-radius:0; overflow:visible; pointer-events:none; }\r
 .icn--badge-title .icn__name { display:inline-flex; align-items:center; box-sizing:border-box; height:20px;\r
@@ -1004,7 +1004,7 @@ var infcanvas_vueflow_default = `\r
 .icn--badge-title .icn__status-flag { margin-left:0; box-sizing:border-box; height:20px; min-width:20px;\r
   padding:0 5px; border-radius:5px; background:var(--accent, #313235); }\r
 .icn--badge-title .icn__tagmenu { top:24px; }\r
-.icn--badge-title .icn__head-progress { top:22px; bottom:auto; left:0; height:2px; border-radius:0; }\r
+.icn--badge-title .icn__head-progress { top:24px; bottom:auto; left:0; height:2px; border-radius:0; }\r
 .icn--badge-title .icn__body { border-radius:12px; }\r
 /* Palette menu: same dark floating card language as the other pickers. */\r
 .icn__tagmenu { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70;\r
