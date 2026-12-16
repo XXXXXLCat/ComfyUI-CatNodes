@@ -1761,7 +1761,7 @@ var infcanvas_vueflow_default = `\r
 /* Native openClip(): clip header, video/audio player, trim bar + note + sound checkbox. */\r
 .icn__gpv--studio .icn__st-textarea { display:block; box-sizing:border-box; width:100%; min-height:52px; max-height:332px;\r
   padding:6px 8px; border:0; border-radius:8px; outline:none; background:transparent; color:inherit;\r
-  font:inherit; font-size:14px; line-height:1.5; resize:none; field-sizing:content; }\r
+  font:inherit; font-size:14px; line-height:1.42857; resize:none; field-sizing:content; }\r
 .icn__gpv--studio .icn__st-textarea::placeholder { color:color-mix(in srgb, var(--ic-text, #f2f4f8) 76%, transparent); }\r
 .icn__gpv--studio .icn__st-textarea:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 4%, transparent); }\r
 .icn__gpv--studio .icn__st-textarea:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r
@@ -1786,9 +1786,9 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-rowarrow.is-right { right:0; }\r
 .icn__gpv--studio .icn__st-rowarrow:hover { background:#2d2d2d; }\r
 .icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px;\r
-  box-sizing:border-box; height:32px; padding:0 6px; border:0; border-radius:8px;\r
+  box-sizing:border-box; height:32px; padding:0 8px; border:0; border-radius:8px;\r
   background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
-  font:inherit; font-size:13px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer;\r
+  font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
   transition:background-color .15s ease; }\r
 .icn__gpv--studio .icn__st-btn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
 .icn__gpv--studio .icn__st-btn:disabled { opacity:.5; pointer-events:none; cursor:not-allowed; }\r
@@ -1801,7 +1801,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__st-btn > svg,\r
 .icn__gpv--studio .icn__st-btn > i { flex:none; }\r
 .icn__gpv--studio .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
-.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:4px; }\r
+.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:8px; }\r
 .icn__gpv--studio .model-face > :first-child { margin-left:0; }\r
 .icn__gpv--studio .model-face > svg,\r
 .icn__gpv--studio .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
