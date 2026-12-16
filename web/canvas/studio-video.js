@@ -197,12 +197,12 @@ const setOf = (steps, sampler, scheduler = TUNED) => ({
 })
 
 export const RATIOS = [
-  ['16:9', 'Widescreen'],
-  ['9:16', 'Vertical'],
   ['1:1', 'Square'],
-  ['4:3', 'Classic'],
+  ['21:9', 'Ultrawide'],
   ['3:4', 'Traditional'],
-  ['21:9', 'Ultrawide']
+  ['4:3', 'Classic'],
+  ['9:16', 'Vertical'],
+  ['16:9', 'Widescreen']
 ]
 
 const h3Files = ({ refs, fast } = {}) => [
@@ -1269,8 +1269,8 @@ export const sizeNowOf = (id, size) => {
   const spec = specOf(id);
   return spec.sizes.includes(size) ? size : spec.size;
 };
-export const ratioOf = (value) => (VIDEO_RATIOS.includes(value) ? value : VIDEO_RATIOS[0]);
-export const ratioStartOf = () => VIDEO_RATIOS[0];
+export const ratioOf = (value) => (VIDEO_RATIOS.includes(value) ? value : "16:9");
+export const ratioStartOf = () => "16:9";
 export const dimsOf = (id, ratio, size) => sizeOf(id, ratioOf(ratio), sizeNowOf(id, size));
 export const frameCountOf = (id, seconds) => framesOf(id, seconds);
 
