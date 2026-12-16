@@ -4,14 +4,16 @@
    TYPE_BY_KIND, ...) and compiler helpers are injected; SAFE_INT_MAX is
    imported from the compiler module (single source of truth). */
 import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js";
-import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun } from "./studio-image.js";
-import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph } from "./studio-video.js";
+import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun, pickRulesOf as studioImagePickRules } from "./studio-image.js";
+import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph, pickRulesOf as studioVideoPickRules } from "./studio-video.js";
 import {
   isStudioAudio,
   planOf as planStudioAudio,
   buildStudioAudioPrompt,
   audioEnhanceGraph,
+  pickRulesOf as studioAudioPickRules,
 } from "./studio-audio.js";
+import { picturesIssue, normalizePick } from "./studio-refs.js";
 
 /* Every exposed text box must be filled before generation. The live field set is the
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
@@ -798,6 +800,20 @@ NS.generate = {
        count/seed/turbo/lora/refs fields (see studio-image.js). */
     const studioAudio = isStudioAudio(data);
     const studio = isStudioImage(data) || isStudioVideo(data) || studioAudio;
+    /* Same gate as the Studio panel's Generate button: a node whose stored
+       references do not fit the active model never reaches the queue (group
+       runs bypass the disabled button). Rejected wired refs stay connected
+       in the graph; the UI keeps Generate disabled while they are shown. */
+    if (studio) {
+      const pickRules = studioAudio
+        ? studioAudioPickRules(data.studioModel)
+        : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
+            : studioImagePickRules(data.studioModel));
+      const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
+        .map((p, i) => normalizePick(p, i, pickRules));
+      const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
+      if (wrong) { note("warning", tr(wrong.key, wrong.params || {})); return; }
+    }
     let template = null;
     let audioPlan = null;
     if (!studio) {

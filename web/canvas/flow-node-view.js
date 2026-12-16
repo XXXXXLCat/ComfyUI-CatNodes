@@ -618,6 +618,10 @@ const IcNode = {
     let studioSoundPick = null;
     const stStatus = ref("");
     const stStatusBad = ref(false);
+    /* Rejected wired references (model mismatch / capacity): kept reactive so
+       the status line warns continuously and Generate stays disabled while
+       the wire remains connected. */
+    const stWireIssues = ref([]);
     const stUndo = ref(null);
     const stPendingEnhanced = ref("");
     const stEnhancing = ref(false);
@@ -845,11 +849,6 @@ const IcNode = {
       const kept = fitPicks(before, rules).map(cleanPick);
       if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
         fields.studioRefs = kept;
-        if (studioAudio.value) {
-          const keptIds = new Set(kept.map((p) => p.id));
-          const dropped = before.filter((p) => !keptIds.has(p.id)).map((p) => p.id);
-          if (dropped.length) dropStudioWires(dropped);
-        }
       }
       patch(fields);
       closeStPop();
@@ -901,9 +900,22 @@ const IcNode = {
     const studioCleanup = computed(() => !!data.studioCleanup);
     const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
     const studioRunning = computed(() => data.status === "running");
+    /* Connection / reference validity for the active model: a rejected wire
+       (kept connected, never cut) or a pick violating the model rules blocks
+       Generate and shows the same warning text as the pick pipeline. */
+    const studioRunIssue = computed(() => {
+      const wire = stWireIssues.value.find((it) => it && it.key);
+      if (wire) return { key: wire.key, params: wire.params || {} };
+      const rules = studioPickRules.value;
+      if (!rules) return null;
+      const list = studioRefs.value.map((p, i) => normalizePick(p, i, rules));
+      return picturesIssue(rules, list, studioSeconds.value);
+    });
     const studioRunStatus = computed(() => {
-      if (stStatus.value) return stStatus.value;
       if (data.status === "running") return data.genPhaseText || t("studio.generating");
+      const issue = studioRunIssue.value;
+      if (issue) return t(issue.key, issue.params || {});
+      if (stStatus.value) return stStatus.value;
       if (data.status === "error" && data.error) return String(data.error);
       return "";
     });
@@ -926,8 +938,8 @@ const IcNode = {
       if (stEnhancing.value) return;
       const prompt = String(studioPromptValue.value || "").trim();
       if (!prompt) { setStudioStatus(t("studio.writeFirst"), true); return; }
-      const wrong = picturesIssue(studioPickRules.value, studioRefs.value, studioSeconds.value);
-      if (wrong) { setStudioStatus(t(wrong.key, wrong.params), true); return; }
+      const wrong = studioRunIssue.value;
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params || {}), true); return; }
       const typed = studioPromptValue.value;
       stEnhancing.value = true;
       stStatus.value = "";
@@ -971,8 +983,8 @@ const IcNode = {
         setStudioStatus(t("studio.writeFirst"), true);
         return;
       }
-      const wrong = picturesIssue(studioPickRules.value, studioRefs.value, studioSeconds.value);
-      if (wrong) { setStudioStatus(t(wrong.key, wrong.params), true); return; }
+      const wrong = studioRunIssue.value;
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params || {}), true); return; }
       stStatus.value = "";
       stStatusBad.value = false;
       run();
@@ -1721,20 +1733,25 @@ const IcNode = {
           const m = studioPickRules.value;
           const sig = wireRuleSig(m);
           const built = new Map();
-          let lastReject = null;
+          const wireIssues = [];
           const rawStart = rawStudioRefsNow();
+          const storedIds = new Set(rawStart.map((p) => p && p.id));
           const planned = rawStart.map((p, i) => normalizePick(p, i, m));
           for (const [id, info] of [...wireRejected]) {
             if (!refs.some((r) => r.id === id && r.url === info.url)) wireRejected.delete(id);
           }
           for (const r of refs) {
-            if (rawStart.some((p) => p && p.id === r.id) || built.has(r.id)) continue;
+            if (storedIds.has(r.id) || built.has(r.id)) continue;
             const rej = wireRejected.get(r.id);
-            if (rej && rej.url === r.url && rej.sig === sig) continue;
+            if (rej && rej.url === r.url && rej.sig === sig) {
+              wireIssues.push(rej.issue);
+              continue;
+            }
             const out = await validateStudioWire(r, m, planned.slice());
             if (out && out.__issue) {
-              wireRejected.set(r.id, { url: r.url, sig });
-              lastReject = out;
+              const issue = { key: out.__issue, params: out.params || {} };
+              wireRejected.set(r.id, { url: r.url, sig, issue });
+              wireIssues.push(issue);
               continue;
             }
             if (out) {
@@ -1756,8 +1773,8 @@ const IcNode = {
           }
           const next = [...mergedWire, ...local];
           if (JSON.stringify(next) !== JSON.stringify(current)) patch({ studioRefs: next });
-          if (lastReject) studioSayIssue(lastReject.__issue, lastReject.params);
-          else if (built.size) {
+          stWireIssues.value = wireIssues;
+          if (built.size && !wireIssues.length) {
             const view = next.map((p, i) => normalizePick(p, i, m));
             const wrong = picturesIssue(m, view, studioSeconds.value);
             setStudioStatus(wrong ? t(wrong.key, wrong.params) : t("studio.addedReference"), !!wrong);
@@ -3154,7 +3171,7 @@ const IcNode = {
       studioLyricsValue, studioLyricsWired, setStudioLyrics,
       setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
       setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
-       studioRunning, studioRunStatus, applyPendingEnhanced, undoStudioEnhance,
+       studioRunning, studioRunStatus, studioRunIssue, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
       studioPickViews, studioRoles, studioRoleLabel, studioRoleTag, studioRolePick, studioUseLabel,
       clockText,

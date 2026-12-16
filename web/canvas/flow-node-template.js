@@ -586,7 +586,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <button v-if="studioInfo.writer" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     data-size="icon"
                     :aria-label="$t('studio.enhance')"
-                    :disabled="stEnhancing" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
+                    :disabled="stEnhancing || !!studioRunIssue" v-tip="$t('studio.enhanceTip')" @click.stop="studioEnhance()">
               <span class="cs-spin"></span><IcIcon :local="true" name="magic" :size="14" />
             </button>
             </div>
@@ -598,10 +598,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </div>
           <div class="icn__st-run" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <button v-if="studioRunning" class="icn__st-cancel" type="button" v-tip="$t('core.cancelJob')" @click.stop="studioCancel()">{{ $t('api.cancel') }}</button>
-            <button class="go" type="button" :disabled="studioRunning" @click.stop="studioRun()">{{ $t('studio.generate') }}</button>
+            <button class="go" type="button" :disabled="studioRunning || !!studioRunIssue" @click.stop="studioRun()">{{ $t('studio.generate') }}</button>
           </div>
           </div>
-          <p v-if="stStatus || stUndo != null || stPendingEnhanced || studioRunning" class="status" :class="{ 'is-bad': stStatusBad || data.status === 'error' }">
+          <p v-if="studioRunStatus || stUndo != null || stPendingEnhanced || studioRunning" class="status" :class="{ 'is-bad': !!studioRunIssue || stStatusBad || data.status === 'error' }">
             <span>{{ studioRunStatus }}</span>
             <button v-if="stUndo != null" class="icn__st-link" type="button" @click.stop="undoStudioEnhance()">{{ $t('studio.undo') }}</button>
             <button v-if="stPendingEnhanced" class="icn__st-link" type="button" @click.stop="applyPendingEnhanced()">{{ $t('studio.usePrompt') }}</button>

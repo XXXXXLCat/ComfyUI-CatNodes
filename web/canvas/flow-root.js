@@ -8,7 +8,6 @@ import {
   Vue as VueNS, VueFlow as FlowNS, Background,
 } from "./vendor/vueflow.bundle.mjs";
 import { IcIcon } from "./flow-icons.js";
-import { specOf as studioAudioSpecOf } from "./studio-audio.js";
 import {
   KIND_CN,
   AUDIO_INPUT_RULES,
@@ -553,26 +552,22 @@ const Root = {
       const nodes = state.nodes.value;
       const source = nodes.find((n) => n.id === sourceId);
       const srcKind = assetKindOf(source);
-      if (srcKind === "text" && !workflowAcceptsText(nodes.find((n) => n.id === targetId)?.data)) {
+      const targetData = nodes.find((n) => n.id === targetId)?.data;
+      if (srcKind === "text" && !workflowAcceptsText(targetData)) {
         return t("prompt.workflowHasNoPromptInput");
       }
       if (!acceptsKind("audio", srcKind)) {
         return t("prompt.audioNodesOnlyAcceptAudio");
       }
       if (srcKind === "text") return "";
-      const targetData = nodes.find((n) => n.id === targetId)?.data;
-      if (targetData?.studioKind === "audio") {
-        const spec = studioAudioSpecOf(targetData.studioModel);
-        if (!spec.audios) return t("studio.noSoundModel");
-      }
+      /* Studio audio node accepts every audio wire and reports model fit as
+         an in-node warning (Generate disabled) instead of cutting the wire —
+         same contract as wired image/video references on the Studio nodes. */
+      if (targetData?.studioKind === "audio") return "";
       const wired = state.edges.value.filter((e) => e.target === targetId
         && assetKindOf(nodes.find((n) => n.id === e.source)) === "audio");
       if (wired.some((e) => e.source === sourceId)) return "";
-      if (wired.length >= 1) {
-        return targetData?.studioKind === "audio"
-          ? t("studio.soundFull", { model: studioAudioSpecOf(targetData.studioModel).name, max: 1 })
-          : t("prompt.only1AudioClipAllowed");
-      }
+      if (wired.length >= 1) return t("prompt.only1AudioClipAllowed");
       return "";
     };
     /* Image generator gate: it has no video/audio input at all, only images

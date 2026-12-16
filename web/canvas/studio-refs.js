@@ -234,6 +234,17 @@ export const soundAlone = (m, list) =>
 export function picturesIssue(m, list, seconds = 0) {
   const has = (role) => list.some((p) => p.role === role);
   const films = list.filter(isClip);
+  /* A wired asset the active model cannot hold at all still demands a
+     warning (and a disabled Generate) instead of silently being ignored. */
+  if (soundsOf(list).length && !m.audios) {
+    return { key: "studio.noSoundModel", params: {} };
+  }
+  if (films.length && !m.clips) {
+    return { key: "studio.noClipModel", params: {} };
+  }
+  if (list.some((p) => !isTimed(p)) && !takesPictures(m)) {
+    return { key: "studio.noPictures", params: { model: m.name } };
+  }
   if (
     m.clips?.withOutput &&
     films.length &&
