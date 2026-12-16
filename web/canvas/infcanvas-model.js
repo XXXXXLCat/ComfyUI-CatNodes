@@ -157,7 +157,7 @@ function nodeFromSpec(spec, position, asset = null) {
     workflow: spec.workflow || "",
     status: "idle", error: "", result: null,
     size: spec.size.slice(),
-    ...(spec.assetOnly ? { assetOnly: true } : {}),
+    ...(spec.assetOnly ? { assetOnly: true, materialSkinV2: true } : {}),
   };
   if (asset) {
     data.kind = asset.kind || data.kind;
@@ -239,8 +239,9 @@ function migrateLegacyGraph(doc, data) {
         status: props.status || "idle",
         error: props.error || "",
         result: props.result || null,
-        size: [Number(size[0]) || 480, Number(size[1]) || 270],
+        size: spec.assetOnly ? spec.size.slice() : [Number(size[0]) || 480, Number(size[1]) || 270],
         assetOnly: !!spec.assetOnly,
+        materialSkinV2: !!spec.assetOnly,
       },
     };
     /* Old labels were auto-composed ("图像 · a.png"). Keep a real user name,
@@ -325,6 +326,12 @@ function normalizeNodeData(data) {
        opens as a material node (output-only, no composer panel). The universal
        generator (kind omni) keeps its input handle and workflow panel. */
     if (!data.studio && data.kind !== "omni") data.assetOnly = true;
+    /* One-time upgrade from the old 480x270 asset card to the Studio-sized
+       material card. Later manual resizes are preserved by the marker. */
+    if (data.assetOnly && !data.materialSkinV2) {
+      data.size = [560, 300];
+      data.materialSkinV2 = true;
+    }
     /* Studio nodes keep their own spec: legacyType resolves image vs video
        so saved canvases reopen with the right composer and model list. */
     const studioKind = data.studioKind === "video"
@@ -477,6 +484,7 @@ function migrateDemoNodes(doc, data) {
         status: "idle", error: "",
         size: spec.size.slice(),
         assetOnly: !!spec.assetOnly,
+        materialSkinV2: !!spec.assetOnly,
       },
     };
     idMap.set(String(node.id), created);
