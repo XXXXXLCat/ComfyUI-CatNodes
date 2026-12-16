@@ -595,7 +595,7 @@ var infcanvas_vueflow_default = `\r
      --ic-text/--ic-soft/--ic-brand/--ic-danger/--ic-hover/--ic-brand-soft/\r
      --ic-danger-soft) are declared once on #infcanvas-root and resolve to\r
      ComfyUI's own tokens. #infcanvas-vueflow is a descendant, so nodes inherit\r
-     them and follow dark/light themes \u2014 do NOT re-declare them here.\r
+     them and follow dark/light themes — do NOT re-declare them here.\r
      Only canvas-SPECIFIC variables remain, all pointing at native tokens. */\r
   --icw-bg:var(--color-charcoal-300, #232428); --icw-bar:var(--muted-foreground, #8b929e); --icw-played:var(--primary, #4a9eff);\r
   --icw-head:var(--primary, #3d9cff); --icw-head-fg:var(--foreground, #ffffff);\r
@@ -613,12 +613,12 @@ var infcanvas_vueflow_default = `\r
 .ic-flow { background:transparent; position:relative; z-index:2; }\r
 /* Cursor contract mirrors ComfyUI LGraphCanvas._updateCursorStyle: editable\r
    (select) mode shows the normal arrow pointer on empty canvas, while nodes are\r
-   a grab hand \u2014 including while dragging, per user spec. Vue Flow ships\r
+   a grab hand — including while dragging, per user spec. Vue Flow ships\r
    pane.draggable / node.draggable with cursor:grab at specificity (0,2,0),\r
-   which outranks a bare pane default rule even though ours is injected last \u2014\r
+   which outranks a bare pane default rule even though ours is injected last —\r
    so every rule here carries an extra .ic-flow/.mode-* class to win. */\r
 /* Select (editable) mode: arrow pointer on empty canvas, grab hand over EVERY\r
-   node (plain, image, empty \u2014 deliberately uniform rather than the ComfyUI\r
+   node (plain, image, empty — deliberately uniform rather than the ComfyUI\r
    split where only image previews get the hand). Declared on the node root so\r
    it inherits into every node body; the explicit .dragging rule keeps the grab\r
    hand while dragging too (Vue Flow's .node.draggable.dragging would flip it\r
@@ -649,18 +649,18 @@ var infcanvas_vueflow_default = `\r
 .ic-flow.mode-drag .ic-group__rz,\r
 .ic-flow.mode-drag .icn__tagmenu.ic-group-tagmenu { pointer-events:none; }\r
 .vue-flow__node { font-family:var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif)); }\r
-/* Input/output slot (handle) \u2014 two-tone dot per user spec (NOT plain fill):\r
+/* Input/output slot (handle) — two-tone dot per user spec (NOT plain fill):\r
    idle    : centre #AAAAAA 6px (r3), ring #B2B2B2 1px\r
    active  : centre #AAAAAA 7px (r3.5), ring #D4D4D4 1.5px (visual)\r
    On highlight BOTH rings grow 0.5px outwards. The dot is pinned to the handle\r
    centre by a FIXED -3px margin and grown with transform:scale() around\r
-   transform-origin:center \u2014 scale cannot move the centre (one composited\r
+   transform-origin:center — scale cannot move the centre (one composited\r
    property, no interpolation desync). DO NOT animate width+margin together:\r
    their sub-pixel rounding differs mid-transition and the centre jitters even\r
    though both steady states compute equal. box-shadow spread is pre-divided by\r
    the scale (1.5 / (7/6) = 1.286px) so it renders 1.5px when active.\r
-   ::after = 20px invisible hit area (getSlotInPosition \xB110), inverse-scaled by\r
-   --ic-iz so the hit area stays a constant 20 SCREEN px \u2014 easy to grab even\r
+   ::after = 20px invisible hit area (getSlotInPosition ±10), inverse-scaled by\r
+   --ic-iz so the hit area stays a constant 20 SCREEN px — easy to grab even\r
    when the canvas is zoomed far out. Pairs with :connection-radius in flow-root.js. */\r
 .vue-flow__handle { width:6px; height:6px; min-width:6px; min-height:6px;\r
   border-radius:50%; background:transparent; border:0; }\r
@@ -700,7 +700,7 @@ var infcanvas_vueflow_default = `\r
 .ic-edge-dot-halo { fill:transparent; }\r
 .ic-edge-dot-core { fill:var(--ic-edge-tone, var(--color-smoke-700, #9a9)); }   /* fixed r=5 outer size, never grows */\r
 /* Active marker = centre r=3 turns black INSIDE the fixed r=5 core, leaving a\r
-   2px tone-coloured outer ring (user spec: \u4E2D\u5FC3\u9ED1 + \u4FDD\u7559\u5916\u57082px). core size never changes. */\r
+   2px tone-coloured outer ring (user spec: 中心黑 + 保留外圈2px). core size never changes. */\r
 .ic-edge-dot-center { fill:transparent; pointer-events:none; transition:fill .1s ease; }\r
 .ic-edge-dot-hit:hover .ic-edge-dot-center { fill:var(--color-black, #000); }\r
 /* Same-type multi-wire label: same capsule metrics as .icn__tag-chip\r
@@ -796,7 +796,7 @@ var infcanvas_vueflow_default = `\r
 .ic-group__rz { position:absolute; width:20px; height:20px; z-index:2;\r
   opacity:0; transition:opacity .12s ease; pointer-events:auto; }\r
 /* Resize grips appear only while the group is selected (or actively dragged),\r
-   never on hover \u2014 moving the pointer across the title bar must not restyle\r
+   never on hover — moving the pointer across the title bar must not restyle\r
    the group. */\r
 .ic-group-ui.is-selected .ic-group__rz,\r
 .ic-group__rz.is-active { opacity:1; }\r
@@ -869,7 +869,7 @@ var infcanvas_vueflow_default = `\r
 .icn { position:relative; border-radius:12px; background:var(--ic-head-bg, #202121); color:var(--foreground, #ddd); user-select:none;\r
   filter:drop-shadow(0 9px 7px var(--shadow-color, rgba(0,0,0,.4))); }\r
 .icn.is-selected { box-shadow:0 0 0 3px var(--foreground, #fff); }\r
-/* Running ALWAYS shows the blue ring \u2014 identical 3px solid style to the white\r
+/* Running ALWAYS shows the blue ring — identical 3px solid style to the white\r
    selection ring, only a different colour. Running wins over selection: both\r
    selected+running still shows ONE blue ring, never white, never two rings.\r
    Listing the .is-selected variant raises specificity above .is-selected. */\r
@@ -879,7 +879,7 @@ var infcanvas_vueflow_default = `\r
 .icn.is-waiting, .icn.is-waiting.is-selected { box-shadow:0 0 0 3px var(--color-gold-600); }\r
 .icn.is-error, .icn.is-error.is-selected { box-shadow:0 0 0 3px var(--destructive, #B33A3A); }\r
 /* Muted (Ctrl+M) / ignored (Ctrl+B) mirror ComfyUI's node-mode visuals\r
-   (LGraphNode.vue + LiteGraph): BOTH dim to 0.5 opacity \u2014 they never run \u2014\r
+   (LGraphNode.vue + LiteGraph): BOTH dim to 0.5 opacity — they never run —\r
    but only BYPASS gets ComfyUI's 60%-transparent --color-bypass veil\r
    (#6a246a99), the before:bg-bypass/60 overlay. So a muted node reads\r
    neutral/dimmed while an ignored (pass-through) node reads PURPLE. The veil\r
@@ -901,15 +901,15 @@ var infcanvas_vueflow_default = `\r
   color:color-mix(in oklab, var(--color-bypass, #6a246a) 55%, white);\r
 }\r
 .icn__body { position:relative; overflow:hidden; background:var(--ic-node-bg, #262729); }\r
-/* \u6240\u6709\u8282\u70B9\u5361\u7247\u7684\u4E0B\u89D2\u90FD\u4FDD\u6301 12px \u5706\u89D2\uFF08\u4E0E .icn \u5916\u58F3\u4E00\u81F4\uFF09\u3002\u4E4B\u524D\u628A media body\r
-   \u8BBE\u6210\u76F4\u89D2 0\uFF0C\u4E0D\u900F\u660E\u65B9\u5F62\u80CC\u666F\u628A\u5916\u58F3\u7684\u4E0B\u5706\u89D2\u586B\u5E73\uFF0C\u89C6\u89C9\u4E0A\u5DE6\u53F3\u4E0B\u89D2\u53D8\u5C16\u3002\u56FE\u7247\u7528\r
-   object-fit:contain + \u540C\u8272\u80CC\u666F\uFF0Cbody \u5706\u89D2\u53EA\u88C1\u540C\u8272\u7559\u767D\u3001\u4E0D\u4F1A\u88C1\u56FE\u7247\u5185\u5BB9\u3002 */\r
+/* 所有节点卡片的下角都保持 12px 圆角（与 .icn 外壳一致）。之前把 media body\r
+   设成直角 0，不透明方形背景把外壳的下圆角填平，视觉上左右下角变尖。图片用\r
+   object-fit:contain + 同色背景，body 圆角只裁同色留白、不会裁图片内容。 */\r
 .icn--media .icn__body, .icn--text .icn__body, .icn--lora .icn__body { border-radius:0 0 12px 12px; }\r
 \r
 /* ComfyUI 2.0 node header: a REAL strip at the top of the card, not an overlay.\r
    LGraphNode.vue wraps everything in bg-node-header (charcoal-700 #202121) and\r
    paints the body bg-node (charcoal-600 #262729) underneath it, so the title\r
-   band reads as a darker block \u2014 that is the whole trick. NodeHeader.vue is\r
+   band reads as a darker block — that is the whole trick. NodeHeader.vue is\r
    p-1 (4px) around an icon-sm control with a truncating title at text-xs.\r
    The collapse chevron is intentionally omitted (we have no collapse). */\r
 .icn__head { position:relative; z-index:6; box-sizing:border-box;\r
@@ -917,7 +917,7 @@ var infcanvas_vueflow_default = `\r
   border-radius:12px 12px 0 0; background:var(--ic-head-bg, #202121);\r
   overflow:hidden; pointer-events:none; }\r
 /* While generating, the header band itself is the progress bar: a #133A56\r
-   fill grows left\u2192right across the full header width, behind the title text\r
+   fill grows left→right across the full header width, behind the title text\r
    (title keeps pointer-events:auto so it stays legible & editable). */\r
 .icn__head-progress { position:absolute; left:0; top:0; bottom:0; z-index:0;\r
   background:var(--color-ocean-900); pointer-events:none;\r
@@ -937,7 +937,7 @@ var infcanvas_vueflow_default = `\r
 }\r
 .icn--cleanup .icn__name, .icn--text_merge .icn__name { max-width:100%; color:var(--foreground, #cdcdcd); font-size:var(--text-xs, 12px);\r
   font-weight:var(--font-weight-medium, 500); text-align:center; pointer-events:none; }\r
-/* The header strip fills the whole bar at z-index 6 \u2014 keep the sockets above\r
+/* The header strip fills the whole bar at z-index 6 — keep the sockets above\r
    it so their inner half is not clipped/covered by the opaque head background. */\r
 .icn--cleanup .vue-flow__handle, .icn--text_merge .vue-flow__handle { z-index:10; }\r
 .icn--cleanup .icn__body, .icn--text_merge .icn__body { display:none; }\r
@@ -957,7 +957,7 @@ var infcanvas_vueflow_default = `\r
 /* ComfyUI draws the title as BARE TEXT inside the header band (NodeHeader.vue\r
    wraps an EditableText, whose resting state is a plain span and whose editing\r
    state is a borderless input: rounded-none, zero padding, no focus ring).\r
-   No capsule, no chip, no hover plate \u2014 the darker band IS the affordance. */\r
+   No capsule, no chip, no hover plate — the darker band IS the affordance. */\r
 .icn__name { display:inline-block; max-width:100%; box-sizing:border-box;\r
   padding:0; border-radius:0; background:transparent;\r
   color:var(--foreground, #cdcdcd); font-size:var(--text-xs, 12px); line-height:1;\r
@@ -1105,7 +1105,7 @@ var infcanvas_vueflow_default = `\r
 .icn__file { display:none; }\r
 .icn__empty-line { font-size:var(--text-xs, 12px); white-space:nowrap; }\r
 .icn:hover .icn__empty { color:var(--ic-text, #ffffff); }\r
-/* Generate nodes never upload from the body \u2014 a centred glyph of the medium\r
+/* Generate nodes never upload from the body — a centred glyph of the medium\r
    stands in for the result until one exists. Kept low-contrast so the node\r
    frame still reads as empty rather than as a button. */\r
 .icn__gen-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;\r
@@ -1196,7 +1196,7 @@ var infcanvas_vueflow_default = `\r
 .icn__slider-track { background:color-mix(in srgb, var(--color-white, #fff) 20%, transparent); }\r
 /* No transform / will-change here: those promote the fill to its own\r
    composited layer, which the viewport's scale(zoom) then upscales as a\r
-   bitmap \u2014 so it goes blurry when the canvas is zoomed in. */\r
+   bitmap — so it goes blurry when the canvas is zoomed in. */\r
 .icn__slider-fill { background:var(--color-white, #ffffff); right:auto; width:0; }\r
 /* Hover knobs: 12px plain white discs, centred on the 4px line. No border and\r
    no shadow. They only exist while that slider is hovered, focused or dragged. */\r
@@ -1266,7 +1266,7 @@ var infcanvas_vueflow_default = `\r
 .icn__lora-row { display:flex; align-items:center; gap:6px; min-height:24px; height:24px; }\r
 \r
 /* Every LoRA widget uses ComfyUI's native node-control height of 24px (h-6),\r
-   the same as the widgets inside the \u753B\u5E03 API \u53C2\u6570\u9762\u677F (lg-node-widgets) \u2014 NOT\r
+   the same as the widgets inside the 画布 API 参数面板 (lg-node-widgets) — NOT\r
    the 30px --ic-ctrl-h that the bigger action/input bar uses. */\r
 .icn-switch { flex:0 0 40px; width:40px; height:24px; padding:0; border:0; border-radius:0;\r
   display:inline-flex; align-items:center; justify-content:center; background:transparent;\r
@@ -1287,7 +1287,7 @@ var infcanvas_vueflow_default = `\r
   display:inline-flex; align-items:center; justify-content:center; cursor:pointer;\r
   border:0; border-radius:var(--ic-ctrl-r, 8px); background:var(--input, #313235); color:var(--ic-soft, #8a8a8a); }\r
 .icn__lora-del:hover { background:var(--muted, #3c3d42); color:var(--ic-danger, #ff6b6b); }\r
-/* SelectTrigger.md \u2014 w-full, no 172px cap: the name field stretches with the\r
+/* SelectTrigger.md — w-full, no 172px cap: the name field stretches with the\r
    node as it is resized, which is what Node 2.0 widgets do. */\r
 .icn__lora-name, .icn__lora-sel { flex:1 1 auto; min-width:0; max-width:none; height:24px;\r
   padding:0 6px 0 8px; border:2px solid transparent; border-radius:var(--ic-ctrl-r, 8px);\r
@@ -1295,14 +1295,14 @@ var infcanvas_vueflow_default = `\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; outline:none;\r
   cursor:pointer; gap:6px; transition:background-color .2s ease; }\r
 .icn__lora-sel:hover, .icn__lora-sel.is-open { background:var(--muted, #3c3d42); }\r
-/* Two-class specificity beats the later generic .icn__sel \u2014 which sets both\r
-   max-width:172px and height:var(--ic-ctrl-h,30px) \u2014 so the name trigger keeps\r
+/* Two-class specificity beats the later generic .icn__sel — which sets both\r
+   max-width:172px and height:var(--ic-ctrl-h,30px) — so the name trigger keeps\r
    growing with the node AND uses the 24px native-control height. */\r
 .icn__sel.icn__lora-sel { max-width:none; height:24px; }\r
 .icn__lora-sel .icn__sel-caret { color:var(--ic-soft, #8a8a8a); }\r
 \r
 /* ScrubableNumberInput.vue: rounded-md bg-input, square buttons h-full with\r
-   hover:bg-muted. 100px wide \u2014 two 24px \xB1 buttons leave ~48px for the plain\r
+   hover:bg-muted. 100px wide — two 24px ± buttons leave ~48px for the plain\r
    two-decimal value (e.g. "0.85"). All heights use the shared token. */\r
 .icn__lora-weight { flex:0 0 auto; width:100px; display:inline-flex; align-items:stretch; gap:1px;\r
   height:24px; padding:0; border-radius:var(--ic-ctrl-r, 8px);\r
@@ -1318,7 +1318,7 @@ var infcanvas_vueflow_default = `\r
   color:var(--ic-soft, #8a8a8a); font-size:var(--text-xs, 12px); }\r
 /* Trigger words read-back: the same bg-input + 8px radius language as the\r
    widgets above it, but with a real line height so a wrapped list stays\r
-   legible. It never scrolls \u2014 flow-lora-stack.js measures this block and the\r
+   legible. It never scrolls — flow-lora-stack.js measures this block and the\r
    card grows to fit (see setTriggerEl / the triggerH watcher).\r
    The label reuses the head row's type ramp (12px / .04em / soft). */\r
 .icn__lora-triggers-wrap { flex:0 0 auto; display:flex; flex-direction:column; gap:4px; }\r
@@ -1346,7 +1346,7 @@ var infcanvas_vueflow_default = `\r
   padding:10px; overflow:hidden; color:var(--ic-text);\r
   background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface); }\r
 .icn__lora .icn__lp-main { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }\r
-.icn__lora.is-drop { outline:2px solid var(--primary, #0B8CE9); outline-offset:-2px; }
+.icn__lora.is-drop { outline:2px solid var(--primary, #0B8CE9); outline-offset:-2px; }\r
 .icn__lora .icn__lp-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }\r
 .icn__lora .icn__lp-title { color:var(--muted-foreground); font-size:12px; }\r
 .icn__lora .icn__lp-sub { flex:none; padding:0 2px; color:var(--muted-foreground); font-size:12px; }\r
@@ -1424,14 +1424,14 @@ var infcanvas_vueflow_default = `\r
    with a round send button. Sits outside .icn__body so overflow can't clip it. ---- */\r
 /* z-index 32 clears the selected node's action row (z-index 30): the settings\r
    popover grows UPWARD out of the panel, and a workflow with a dozen exposed\r
-   parameters makes it tall enough to reach the \u4E0A\u4F20/\u5220\u9664 buttons \u2014 at 24 those\r
+   parameters makes it tall enough to reach the 上传/删除 buttons — at 24 those\r
    buttons' labels showed through the popover's rows. */\r
 /* Layer-outside like the action row: inverse-scaled by --ic-iz so the panel\r
    keeps a constant SCREEN size at any canvas zoom. Anchor is the top-centre\r
    (top:calc(100% + 20px)), so scale about that edge to keep it pinned under\r
-   the node. Chrome matches .ic-menu / .icn__tools \u2014 one floating-panel look. */\r
-/* 2026-11-24 \u7528\u6237\u5B9A\u7A3F\uFF1A\u6240\u6709\u8282\u70B9\u7684\u53C2\u6570\u9762\u677F\u56FA\u5B9A 840px\uFF0C\u5C4F\u5E55\u5C3A\u5BF8\u6052\u5B9A\uFF0C\r
-   \u4E0D\u518D\u8DDF\u8282\u70B9\u5BBD\u5EA6\u6216\u8282\u70B9\u7C7B\u578B\u8D70\uFF08\u539F\u5148 420/600 \u4E24\u79CD\u8D77\u70B9\u5BFC\u81F4\u5BBD\u5EA6\u4E0D\u4E00\uFF09\u3002 */\r
+   the node. Chrome matches .ic-menu / .icn__tools — one floating-panel look. */\r
+/* 2026-11-24 用户定稿：所有节点的参数面板固定 840px，屏幕尺寸恒定，\r
+   不再跟节点宽度或节点类型走（原先 420/600 两种起点导致宽度不一）。 */\r
 .icn__genpanel { position:absolute; left:50%; top:calc(100% + 20px); z-index:32;\r
   box-sizing:border-box; width:840px;\r
   display:flex; flex-direction:column; gap:0;\r
@@ -1457,12 +1457,12 @@ var infcanvas_vueflow_default = `\r
    chrome hidden for two frames so it can never flash between the two updates. */\r
 .ic-flow.is-grouping .icn__tools,\r
 .ic-flow.is-grouping .icn__genpanel { display:none !important; opacity:0 !important; visibility:hidden !important; }\r
-/* \u5FFD\u7565(Ctrl+B)/\u9759\u97F3(Ctrl+M)\u7684\u8282\u70B9\u4E0D\u8FDB\u5165\u7F16\u8F91\uFF1A\u6574\u8282\u70B9\u53D8\u6697\u3001\u4E0D\u53C2\u4E0E\u8FD0\u884C\uFF0C\r
-   \u9010\u8282\u70B9\u7684\u5DE5\u5177\u6761\u548C\u53C2\u6570\u6846\u4E5F\u4E0D\u8BE5\u5F39\u51FA\u3002\u4E0E\u591A\u9009\u9690\u85CF\u540C\u4E00\u6761\u89C4\u5219\u3001\u540C\u4E00 !important\r
-   \u5F3A\u5EA6\uFF0C\u538B\u8FC7 .icn.is-selected \u7684 .icn__tools / .icn__genpanel \u663E\u793A\u6001\u3002 */\r
+/* 忽略(Ctrl+B)/静音(Ctrl+M)的节点不进入编辑：整节点变暗、不参与运行，\r
+   逐节点的工具条和参数框也不该弹出。与多选隐藏同一条规则、同一 !important\r
+   强度，压过 .icn.is-selected 的 .icn__tools / .icn__genpanel 显示态。 */\r
 .icn.is-muted .icn__tools, .icn.is-muted .icn__genpanel,\r
 .icn.is-ignored .icn__tools, .icn.is-ignored .icn__genpanel { display:none !important; }\r
-/* Workflow switch \u2014 same Nodes 2.0 segmented control as .icn__gpv-modes.\r
+/* Workflow switch — same Nodes 2.0 segmented control as .icn__gpv-modes.\r
    px is 10px instead of the source's px-5: workflow names are arbitrary length\r
    and this row holds 3-6 tabs, so the extra padding would truncate every label. */\r
 .icn__gp-tabs { display:flex; align-items:center; justify-content:center; gap:4px;\r
@@ -1482,13 +1482,13 @@ var infcanvas_vueflow_default = `\r
 /* ---- Nodes 2.0 select (ComfyUI src/components/ui/select) ----------------\r
    Native <select> popups are painted by the OS and cannot be themed, so the\r
    trigger is a button and the list is our own popover:\r
-     trigger  SelectTrigger size="md"  \u2192 rounded-lg, bg-secondary, hover/open\r
+     trigger  SelectTrigger size="md"  → rounded-lg, bg-secondary, hover/open\r
               bg-accent, leading label + chevron-down in muted-foreground;\r
-     content  SelectContent            \u2192 bg-background #171718, rounded-lg,\r
+     content  SelectContent            → bg-background #171718, rounded-lg,\r
               p-2, 8px below the trigger, 1px border + shadow, scrolls;\r
-     item     SelectItem               \u2192 rounded-sm, accent on hover, muted\r
+     item     SelectItem               → rounded-sm, accent on hover, muted\r
               surface + check glyph for the current value.\r
-   Height stays 30px so it lines up with seed / \u6B65\u6570 / \u8FD0\u884C. The menu may\r
+   Height stays 30px so it lines up with seed / 步数 / 运行. The menu may\r
    overflow the panel on purpose: .icn does not clip, .icn__body does. */\r
 .icn__selwrap { position:relative; display:inline-flex; min-width:0; }\r
 .icn__sel { display:inline-flex; align-items:center; gap:6px; height:var(--ic-ctrl-h, 30px);\r
@@ -1550,7 +1550,7 @@ var infcanvas_vueflow_default = `\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
 .icn__gp-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
 .icn__gp-send:disabled { opacity:.5; cursor:default; }\r
-/* Run row: \u53D6\u6D88 (secondary) + run/sending button, kept together on the right. */\r
+/* Run row: 取消 (secondary) + run/sending button, kept together on the right. */\r
 .icn__gp-run { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto; }\r
 .icn__gp-run > .icn__gpv-send, .icn__gp-run > .icn__gp-send { margin-left:0; }\r
 .icn__gp-cancel { height:var(--ic-ctrl-h, 30px); padding:0 12px; border:0; border-radius:8px;\r
@@ -1560,9 +1560,9 @@ var infcanvas_vueflow_default = `\r
 \r
 /* ---- VIDEO generator panel (reference layout) ---- */\r
 .icn__genpanel.icn__gpv, .icn__genpanel:not(.icn__gpv):not(.icn__gpa):not(.icn__gpv--studio) { width:840px; padding:10px; }\r
-/* \u4E00\u7EA7\u5206\u7C7B tab\uFF08\u56FE\u50CF/\u56FE\u50CF\u5DE5\u5177 \xB7 \u89C6\u9891/\u89C6\u9891\u5DE5\u5177 \xB7 \u97F3\u4E50/\u97F3\u9891\uFF09\uFF1A\u590D\u7528\u4E0E\u4E8C\u7EA7\r
-   WidgetToggleSwitch \u76F8\u540C\u7684\u539F\u751F\u89C2\u611F\uFF08bg-input / rounded-md / p-1 / gap-1\uFF09\uFF0C\r
-   \u4F46\u53EA\u5360\u5185\u5BB9\u5BBD\u5EA6\u4E14\u4E0D flex:1\uFF0C\u907F\u514D\u4E24\u9879\u88AB\u62C9\u6EE1\u6574\u884C\uFF1B\u9009\u4E2D\u6001\u540C secondary\u3002 */\r
+/* 一级分类 tab（图像/图像工具 · 视频/视频工具 · 音乐/音频）：复用与二级\r
+   WidgetToggleSwitch 相同的原生观感（bg-input / rounded-md / p-1 / gap-1），\r
+   但只占内容宽度且不 flex:1，避免两项被拉满整行；选中态同 secondary。 */\r
 .icn__gpv-tops { display:flex; align-items:center; justify-content:center; gap:4px;\r
   margin-bottom:8px; padding:4px; border-radius:6px; background:var(--icnw-bg, #313235); }\r
 .icn__gpv-top { display:inline-flex; align-items:center; justify-content:center;\r
@@ -1573,8 +1573,8 @@ var infcanvas_vueflow_default = `\r
   transition:background-color .15s ease, color .15s ease; }\r
 .icn__gpv-top:hover { background:color-mix(in srgb, var(--color-charcoal-600) 50%, transparent); }\r
 .icn__gpv-top.is-on { background:var(--icnw-panel, #262729); color:var(--ic-text, #ffffff); }\r
-/* \u6574\u7EC4\u6CA1\u6709\u4E00\u4E2A\u4E8C\u7EA7\u6A21\u5F0F\u53EF\u7528\u65F6\uFF08\u5982\u89C6\u9891+\u56FE\u7247\u63A5\u5165\u540E\u7684 \u89C6\u9891\u5DE5\u5177\uFF09\uFF0C\u4E00\u7EA7 tab\r
-   \u7F6E\u7070\u4F46\u4FDD\u7559 hover tooltip \u8BF4\u660E\u7F3A\u4EC0\u4E48\uFF0C\u548C\u4E8C\u7EA7 is-disabled \u540C\u4E00\u89C2\u611F\u3002 */\r
+/* 整组没有一个二级模式可用时（如视频+图片接入后的 视频工具），一级 tab\r
+   置灰但保留 hover tooltip 说明缺什么，和二级 is-disabled 同一观感。 */\r
 .icn__gpv-top.is-disabled { opacity:.5; cursor:not-allowed; }\r
 .icn__gpv-top.is-disabled:hover { background:transparent; color:var(--ic-soft, #8a8a8a); }\r
 /* Mode switch = Nodes 2.0 WidgetToggleSwitch (a labelled BOOLEAN widget):\r
@@ -1591,7 +1591,7 @@ var infcanvas_vueflow_default = `\r
   text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;\r
   transition:background-color .15s ease, color .15s ease; }\r
 /* hover only shifts the background (hover:bg-secondary/50); muted-foreground\r
-   text stays put \u2014 only the active item turns white. */\r
+   text stays put — only the active item turns white. */\r
 .icn__gpv-mode:hover { background:color-mix(in srgb, var(--color-charcoal-600) 50%, transparent); }\r
 .icn__gpv-mode.is-on { background:var(--icnw-panel, #262729); color:var(--ic-text, #ffffff); }\r
 /* Kept pointer-events on (the source uses disabled:pointer-events-none) so the\r
@@ -1616,7 +1616,7 @@ var infcanvas_vueflow_default = `\r
   pointer-events:none; }\r
 .icn__gpv-asset--empty { border-style:dashed; border-color:var(--ic-line, #494a50);\r
   background:transparent; color:var(--ic-soft, #8a8a8a); cursor:default; }\r
-/* Per-slot name label (\u56FE\u72471 / \u89C6\u98911 / \u97F3\u98911) pinned to the bottom edge. */\r
+/* Per-slot name label (图片1 / 视频1 / 音频1) pinned to the bottom edge. */\r
 .icn__gpv-asset-label { position:absolute; left:0; right:0; bottom:0; z-index:2;\r
   padding:2px 0 1px; text-align:center; font-size:var(--text-2xs, 10px); line-height:1.1; color:var(--foreground, #fff);\r
   background:linear-gradient(transparent, color-mix(in srgb, var(--color-black, #000) 78%, transparent)); pointer-events:none;\r
@@ -1632,7 +1632,7 @@ var infcanvas_vueflow_default = `\r
    the pointer can travel into the preview without firing mouseleave. */\r
 .icn__gpv-preview::after { content:""; position:absolute; left:0; right:0; top:100%; height:12px; }\r
 /* Media fills the CONTENT box (the card is border-box, so 160px minus the 2px\r
-   border) and its top corners are the card radius minus that border \u2014 otherwise\r
+   border) and its top corners are the card radius minus that border — otherwise\r
    the image bleeds over the 1px frame and the corners read as a double curve. */\r
 .icn__gpv-preview-media { display:block; width:100%; height:auto; max-height:360px; object-fit:contain;\r
   background:var(--color-black); border-radius:calc(var(--ic-radius, 12px) - 1px) calc(var(--ic-radius, 12px) - 1px) 0 0; }\r
@@ -1642,7 +1642,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv-preview-audio-meta { display:flex; align-items:center; gap:8px; min-width:0;\r
   padding:7px 8px; background:var(--ic-input, #171718);\r
   border-radius:calc(var(--ic-radius, 12px) - 1px); }\r
-/* Label (\u97F3\u98911) comes first and takes the remaining space; duration trails on\r
+/* Label (音频1) comes first and takes the remaining space; duration trails on\r
    the right as a small muted capsule. */\r
 .icn__gpv-preview-audio-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;\r
   white-space:nowrap; font-size:var(--text-2xs, 10px); color:var(--ic-text, #ffffff); font-weight:var(--font-weight-semibold, 600); }\r
@@ -1680,7 +1680,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv-atitem.is-on .icn__gpv-atname { color:var(--muted-foreground, rgba(255,255,255,.62)); }\r
 /* Prompt EDITOR: contenteditable, so a reference can be an atomic chip.\r
    Same box as the other prompt areas (input surface) and the SAME type as the\r
-   rest of the node: inherited sans, 12px, 1.55 \u2014 no monospace. 104px \u2248 5 lines\r
+   rest of the node: inherited sans, 12px, 1.55 — no monospace. 104px ≈ 5 lines\r
    at that leading, so a multi-clause prompt is readable without scrolling. */\r
 .icn__gpv-rich { box-sizing:border-box; width:100%; height:104px; padding:8px; overflow:auto;\r
   border-radius:var(--icnw-r, 6px); outline:none;\r
@@ -1702,7 +1702,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpa-area:disabled:hover { background:var(--icnw-bg, #313235); }\r
 .icn__gpa-area.is-wired::placeholder, .icn__gpv-rich.is-wired[data-placeholder]::before {\r
   color:var(--ic-brand, #0b8ce9); opacity:.9; }\r
-/* Reference chip: thumbnail + highlighted "@\u56FE\u72471" as ONE unit \u2014 the caret\r
+/* Reference chip: thumbnail + highlighted "@图片1" as ONE unit — the caret\r
    cannot enter it (contenteditable=false) and one backspace removes it.\r
    display:inline (NOT inline-flex) on purpose: Chrome treats a flex container\r
    as a block when serialising the selection, which would inject line breaks\r
@@ -1715,7 +1715,7 @@ var infcanvas_vueflow_default = `\r
   user-select:none; pointer-events:none; }\r
 .icn__gpv-ref-t { color:var(--icnw-ref, #c8f169); font-weight:var(--font-weight-medium, 500); }\r
 /* Hover card for a chip. It reuses .icn__gpv-preview wholesale (surface,\r
-   radius, media sizing, name strip); only the anchoring is overridden \u2014 a chip\r
+   radius, media sizing, name strip); only the anchoring is overridden — a chip\r
    sits in a scrolling text run, so the card is fixed, horizontally centred on\r
    the chip and lifted 8px above it (clamped into the viewport by the caller). */\r
 .icn__gpv-refprev { position:fixed; left:0; top:0; right:auto; bottom:auto; z-index:3000;\r
@@ -1736,27 +1736,295 @@ var infcanvas_vueflow_default = `\r
   border-radius:8px; background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
 .icn__gpv-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
-.icn__gpv-send:disabled { opacity:.5; cursor:default; }\r\n\r\n/* ---- Studio image composer (Image and Video Studio desktop source) ----\r\n   Native composer card: 16px radius, card surface, popover shadow, 8px gaps.\r\n   Controls follow the design-system button (32px / 8px radius / 6% surface,\r\n   10% on hover), model face (22px logo tile), stepper, seed mark, LoRA editor\r\n   and the inverted white Generate button. */\r\n/* Studio node: the node itself stays a normal media card; the native Studio\r\n   composer is its bottom parameter panel (appears below the card while\r\n   selected): 16px radius, surface gradient, popover shadow, dark palette. */\r\n.icn__genpanel.icn__gpv--studio { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r\n  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r\n  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r\n  width:800px; padding:10px; gap:8px; border:0; border-radius:16px;\r\n  background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface);\r\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r\n  color:var(--ic-text); }\r\n.icn__gpv--studio .icn__st-main { display:grid; grid-template-columns:minmax(0, 1fr) auto;\r\n  grid-template-areas:\"prompt prompt\" \"row dock\"; gap:8px; align-items:end; min-width:0; }\r\n.icn__gpv--studio .icn__st-box { grid-area:prompt; display:flex; flex-direction:column; gap:8px; min-width:0; }\r\n.icn__gpv--studio .icn__st-pics { display:flex; flex-wrap:wrap; align-items:center; gap:6px;\r\n  position:relative; z-index:5; overflow:visible; }\r\n/* Native .pic-strip / .pic-thumb / .pic-role / .pic-use / .pic-del / .pic-all-del,\r\n   copied from Image and Video Studio desktop source (ivstudio-inline.css +\r\n   drawPicks + pickThumb). */\r\n.icn__gpv--studio .pic-strip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }\r\n.icn__gpv--studio .pic-strip[hidden] { display:none; }\r\n.icn__gpv--studio .pic-thumb { position:relative; width:52px; height:52px; border-radius:8px; background:var(--secondary, #313235); }\r\n.icn__gpv--studio .pic-thumb > :is(img, video) { display:block; width:100%; height:100%; border-radius:inherit; object-fit:cover; }\r\n.icn__gpv--studio .pic-thumb::after { content:''; position:absolute; inset:0; border-radius:inherit; background:var(--media-overlay, rgba(0,0,0,.35)); backdrop-filter:blur(4px); opacity:0; transition:opacity 0.15s; pointer-events:none; }\r\n.icn__gpv--studio .pic-role { position:absolute; left:0; right:0; bottom:0; padding:1px 0; border-radius:0 0 8px 8px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); color:var(--foreground, #fff); font-size:10px; font-weight:600; line-height:14px; text-align:center; pointer-events:none; }\r\n.icn__gpv--studio .pic-role svg { vertical-align:-1px; margin-right:2px; }\r\n.icn__gpv--studio .pic-thumb > .pic-del { position:absolute; top:-6px; right:-6px; z-index:2; width:20px; height:20px; min-width:0; padding:0; border:0; border-radius:999px; background:var(--card-hover, #3c3d42); color:var(--foreground, #fff); box-shadow:0 0 0 1px var(--border-strong, rgba(255,255,255,.16)); cursor:pointer; display:grid; place-items:center; }\r\n.icn__gpv--studio .pic-thumb > .pic-del svg { width:12px; height:12px; }\r\n.icn__gpv--studio .pic-use { position:absolute; inset:0; z-index:1; display:grid; place-items:center; }\r\n.icn__gpv--studio .pic-use > :is(svg, i) { filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); }\r\n.icn__gpv--studio .pic-all-del { position:static; flex:none; width:28px; height:28px; display:grid; place-items:center; padding:0; border:0; border-radius:6px; background:transparent; color:var(--foreground, #fff); cursor:pointer; }\r\n.icn__gpv--studio .pic-all-del:hover { background:var(--secondary, #313235); }\r\n@media (hover:hover) {\r\n  .icn__gpv--studio .pic-thumb:not(:hover, :focus-within, :has(.ds-menu:popover-open)) .pic-del { opacity:0; }\r\n  .icn__gpv--studio .pic-thumb:is(:hover, :focus-within, :has(.ds-menu:popover-open))::after { opacity:1; }\r\n}\r\n.icn__gpv--studio .pic-sound { display:grid; place-items:center; width:100%; height:100%; border-radius:inherit; color:var(--muted-foreground, #8a8a8a); }\r\n.icn__gpv--studio .pic-thumb > .pic-sound { padding-bottom:14px; }\r\n.icn__gpv--studio .icn__st-ref-sound { display:none; }\r\n/* Native openClip(): clip header, video/audio player, trim bar + note + sound checkbox. */
-.icn__gpv--studio .clip-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
-.icn__gpv--studio .clip-head .pop-title { padding:0; }
-.icn__gpv--studio .ds-check-label { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; }
-.icn__gpv--studio .trim { position:relative; height:48px; margin-top:8px; padding:0 14px; border-radius:10px; background:var(--secondary, #313235); touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }
-.icn__gpv--studio .trim-rail { position:relative; height:100%; }
-.icn__gpv--studio .trim-film { position:absolute; top:4px; left:0; display:block; width:100%; height:calc(100% - 8px); border-radius:3px; color:var(--muted-foreground, #8a8a8a); }
-.icn__gpv--studio .trim-off { position:absolute; top:4px; bottom:4px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); pointer-events:none; }
-.icn__gpv--studio .trim-off.after { right:0; }
-.icn__gpv--studio .trim-keep { position:absolute; top:0; bottom:0; border-block:3px solid var(--foreground, #fff); cursor:grab; }
-.icn__gpv--studio .trim-keep:active { cursor:grabbing; }
-.icn__gpv--studio .trim-grip { position:absolute; top:0; bottom:0; width:14px; display:grid; place-items:center; background:var(--foreground, #fff); cursor:ew-resize; touch-action:none; }
-.icn__gpv--studio .trim-grip::after { content:''; width:2px; height:16px; border-radius:1px; background:var(--window, #1d1d1d); }
-.icn__gpv--studio .trim-grip.from { border-radius:8px 0 0 8px; transform:translateX(-100%); }
-.icn__gpv--studio .trim-grip.to { border-radius:0 8px 8px 0; }
-.icn__gpv--studio .trim-play { position:absolute; top:3px; bottom:3px; width:2px; margin-left:-1px; border-radius:1px; background:var(--foreground, #fff); pointer-events:none; }
-.icn__gpv--studio .trim-note { display:flex; justify-content:space-between; gap:8px; margin:8px 2px 0; color:var(--muted-foreground, #8a8a8a); font-size:12px; font-variant-numeric:tabular-nums; }
-/* Native openClip() dialog: player + from/to fields + sound toggle. */\r\n.icn__st-pop--trim { gap:8px; }\r\n.icn__st-pop--trim .icn__st-trim-player { display:block; box-sizing:border-box; width:100%; max-height:240px;\r\n  border-radius:8px; background:var(--secondary, #313235); }\r\n.icn__st-pop--trim .icn__st-trim-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }\r\n.icn__st-pop--trim .icn__st-trim-field { display:flex; flex-direction:column; gap:4px; font-size:12px;\r\n  color:var(--muted-foreground, #b1b1b1); }\r\n.icn__st-pop--trim .icn__st-trim-field .ds-input { width:100%; }\r\n.icn__st-pop--trim .icn__st-trim-note { margin:0; font-size:12px; font-variant-numeric:tabular-nums;\r\n  color:var(--muted-foreground, #b1b1b1); }\r\n.icn__st-pop--trim .icn__st-trim-sound { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }\r\n.icn__st-pop--trim .icn__st-trim-sound input { accent-color:var(--foreground, #f0f0f0); }\r\n.icn__gpv--studio .icn__st-textarea { display:block; box-sizing:border-box; width:100%; min-height:52px; max-height:332px;\r\n  padding:6px 8px; border:0; border-radius:8px; outline:none; background:transparent; color:inherit;\r\n  font:inherit; font-size:14px; line-height:1.5; resize:none; field-sizing:content; }\r\n.icn__gpv--studio .icn__st-textarea::placeholder { color:color-mix(in srgb, var(--ic-text, #f2f4f8) 76%, transparent); }\r\n.icn__gpv--studio .icn__st-textarea:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 4%, transparent); }\r\n.icn__gpv--studio .icn__st-textarea:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r\n.icn__gpv--studio .icn__st-textarea.is-resized { field-sizing:fixed; }\r\n.icn__gpv--studio .icn__st-prompt { position:relative; display:flex; min-width:0; }\r\n.icn__gpv--studio .icn__st-prompt > .icn__st-textarea { flex:1 1 auto; min-width:0; }\r\n.icn__gpv--studio .icn__st-grip { position:absolute; right:3px; bottom:3px; display:grid; place-items:center;\r\n  width:14px; height:14px; padding:0; border:0; border-radius:4px; background:transparent;\r\n  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); opacity:.55; cursor:ns-resize; touch-action:none; }\r\n.icn__gpv--studio .icn__st-grip:hover { opacity:1; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 8%, transparent); }\r\n.icn__gpv--studio .icn__st-grip > svg { display:block; }\r\n.icn__gpv--studio .icn__st-rowbox { grid-area:row; position:relative; min-width:0; }\r\n.icn__gpv--studio .icn__st-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0;\r\n  overflow:visible; }\r\n.icn__gpv--studio .icn__st-row > * { flex:none; }\r\n.icn__gpv--studio .icn__st-rowarrow { display:none !important; position:absolute; top:50%; z-index:2; transform:translateY(-50%);\r\n  display:grid; place-items:center; box-sizing:border-box; width:24px; height:24px; padding:0;\r\n  border:0; border-radius:6px; background:#262626; color:var(--ic-text, #f0f0f0);\r\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45); cursor:pointer; }\r\n.icn__gpv--studio .icn__st-rowarrow[hidden] { display:none !important; }\r\n.icn__gpv--studio .icn__st-rowarrow.is-left { left:0; }\r\n.icn__gpv--studio .icn__st-rowarrow.is-right { right:0; }\r\n.icn__gpv--studio .icn__st-rowarrow:hover { background:#2d2d2d; }\r\n.icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px;\r\n  box-sizing:border-box; height:32px; padding:0 6px; border:0; border-radius:8px;\r\n  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r\n  font:inherit; font-size:13px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer;\r\n  transition:background-color .15s ease; }\r\n.icn__gpv--studio .icn__st-btn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r\n.icn__gpv--studio .icn__st-btn:disabled { opacity:.5; pointer-events:none; cursor:not-allowed; }\r\n.icn__gpv--studio .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r\n.icn__gpv--studio .icn__st-btn[data-size="icon-sm"] { width:24px; height:24px; padding:0; border-radius:6px; }\r\n.icn__gpv--studio .icn__st-btn[data-variant="textonly"] { background:transparent; }\r\n.icn__gpv--studio .icn__st-btn[data-variant="textonly"]:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r\n.icn__gpv--studio .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a); }\r\n.icn__gpv--studio .icn__st-btn[data-variant="inverted"]:hover { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, #3c3d42)); }\r\n.icn__gpv--studio .icn__st-btn > svg,\r\n.icn__gpv--studio .icn__st-btn > i { flex:none; }\r\n.icn__gpv--studio .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r\n.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:4px; }\r\n.icn__gpv--studio .model-face > :first-child { margin-left:0; }\r\n.icn__gpv--studio .model-face > svg,\r\n.icn__gpv--studio .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__gpv--studio .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.icn__gpv--studio .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px;\r\n  border-radius:6px; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent);\r\n  color:var(--ic-text, #f2f4f8); font-size:11px; font-weight:600; line-height:1; }\r\n.icn__gpv--studio .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r\n  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__gpv--studio .ratio-shape > svg { display:block; }\r\n.icn__gpv--studio .stepper { display:flex; align-items:center; gap:2px; box-sizing:border-box; height:32px;\r\n  padding:0 2px; border-radius:8px; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); }\r\n.icn__gpv--studio .stepper span { min-width:26px; text-align:center; font-size:13px; font-weight:500;\r\n  font-variant-numeric:tabular-nums; }\r\n.icn__gpv--studio .seed-mark { flex:none; display:grid; place-items:center; min-width:16px; height:16px;\r\n  font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }\r\n.icn__gpv--studio .icn__st-seed .seed-mark { width:16px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__gpv--studio .icn__st-seed .model-name { font-variant-numeric:tabular-nums; }\r\n.icn__gpv--studio .icn__st-btn > .cs-spin { display:none; flex:none; box-sizing:border-box; width:14px; height:14px;\r\n  border:2px solid color-mix(in srgb, var(--ic-text, #f2f4f8) 20%, transparent); border-top-color:currentColor;\r\n  border-radius:50%; animation:icnStSpin .8s linear infinite; }\r\n.icn__gpv--studio .icn__st-btn[aria-busy="true"] > .cs-spin { display:block; }\r\n.icn__gpv--studio .icn__st-btn[aria-busy="true"] > svg,\r\n.icn__gpv--studio .icn__st-btn[aria-busy="true"] > i { display:none; }\r\n@keyframes icnStSpin { to { transform:rotate(360deg); } }\r\n.icn__gpv--studio .icn__st-run { grid-area:dock; display:flex; flex-direction:row; align-items:stretch;\r\n  justify-content:flex-end; gap:8px; min-width:0; }\r\n.icn__gpv--studio .go { position:relative; flex:none; min-width:100px; height:40px; padding:0 16px;\r\n  display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:8px;\r\n  background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a);\r\n  font:inherit; font-size:14px; font-weight:600; text-align:center; cursor:pointer;\r\n  transition:background-color .15s ease; }\r\n.icn__gpv--studio .go:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, #3c3d42)); }\r\n.icn__gpv--studio .go:disabled { opacity:.5; cursor:not-allowed; }\r\n.icn__gpv--studio .icn__st-cancel { flex:none; height:40px; padding:0 16px; border:0; border-radius:8px;\r\n  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r\n  font:inherit; font-size:14px; font-weight:500; cursor:pointer; }\r\n.icn__gpv--studio .icn__st-cancel:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r\n.icn__gpv--studio .status { margin:0; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:14px;\r\n  line-height:1.5; text-align:center; overflow-wrap:anywhere; }\r\n.icn__gpv--studio .status.is-bad { color:var(--destructive, #d9534f); }\r\n.icn__gpv--studio .icn__st-link { display:inline-flex; align-items:center; height:24px; margin-left:6px; padding:0 8px;\r\n  border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px;\r\n  font-weight:500; cursor:pointer; }\r\n.icn__gpv--studio .icn__st-link:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r\n\r\n/* ---- Studio popovers (teleported to #infcanvas-root): native .model-pop /\r\n   .chip-pop cards: 6px padding, 12px radius, card surface, popover shadow. */\r\n.icn__st-pop { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r\n  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r\n  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r\n  position:fixed; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r\n  margin:0; padding:6px; border:1px solid var(--border); border-radius:12px;\r\n  background:var(--card);\r\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r\n  color:var(--ic-text); font-family:inherit; font-size:14px;\r\n  overflow-y:auto; scrollbar-width:thin; }\r\n.icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r\n.icn__st-pop.icn__st-pop--seed { width:230px; }\r\n.icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r\n.icn__st-pop .ds-input { display:block; box-sizing:border-box; width:100%; min-width:0; height:32px;\r\n  padding:0 12px; border:0; border-radius:8px; outline:none;\r\n  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r\n  font:inherit; font-size:14px; }\r\n.icn__st-pop .ds-input::placeholder { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__st-pop .ds-input:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r\n.icn__st-pop--seed .ds-input { width:calc(100% - 20px); margin:2px 10px 8px; }\r\n.icn__st-pop--lora > .ds-input { margin:2px 0 4px; }\r\n.icn__st-pop .model-list { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; scrollbar-width:thin; }\r\n.icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:12px; }\r\n.icn__st-pop .model-item { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:6px 10px;\r\n  border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r\n.icn__st-pop .model-item:hover,\r\n.icn__st-pop .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); }\r\n.icn__st-pop.icn__st-pop--seed .model-item,\r\n.icn__st-pop.icn__st-pop--size .model-item,\r\n.icn__st-pop.icn__st-pop--ratio .model-item,\r\n.icn__st-pop .lora-list .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r\n.icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r\n  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent);\r\n  color:var(--ic-text, #f2f4f8); font-size:11px; font-weight:600; line-height:1; }\r\n.icn__st-pop .model-text { display:flex; flex-direction:column; min-width:0; }\r\n.icn__st-pop .model-line { display:flex; align-items:center; min-width:0; }\r\n.icn__st-pop .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.icn__st-pop .model-note { display:flex; align-items:center; gap:8px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r\n  font-size:12px; white-space:nowrap; overflow:hidden; }\r\n.icn__st-pop .model-fact { display:inline-flex; align-items:center; gap:3px; }\r\n.icn__st-pop .model-fact > svg,\r\n.icn__st-pop .model-fact > i { flex:none; }\r\n.icn__st-pop .model-tag { flex:none; margin-left:6px; padding:1px 5px; border-radius:4px;\r\n  background:var(--ic-text, #f2f4f8); color:var(--card, #262729);\r\n  font-size:9px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }\r\n.icn__st-pop .model-maker { margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r\n  font-size:12px; white-space:nowrap; }\r\n.icn__st-pop .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r\n.icn__st-pop .model-none { margin:12px 10px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__st-pop .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:12px; }\r\n.icn__st-pop .icn__st-menu-sep { flex:none; height:1px; margin:3px 10px 2px; background:var(--border); }\r\n.icn__st-pop--role .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r\n.icn__st-pop .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:2px; }\r\n.icn__st-pop .pop-grid .model-item { gap:8px; padding:0 8px; }\r\n.icn__st-pop .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r\n  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__st-pop .ratio-shape > svg { display:block; }\r\n.icn__st-pop .ratio-value { flex:none; min-width:40px; font-weight:600; }\r\n.icn__st-pop .pop-grid .ratio-value { min-width:0; }\r\n.icn__st-pop .pop-grid .model-item[aria-selected="true"] .ratio-shape { color:var(--ic-text, #f2f4f8); }\r\n.icn__st-pop .pop-grid .model-item:not([aria-selected="true"]) .ratio-value { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__st-pop .ratio-name { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.icn__st-pop .seed-mark { flex:none; display:grid; place-items:center; width:22px; height:16px;\r\n  font-size:12px; font-weight:600; font-variant-numeric:tabular-nums;\r\n  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r\n.icn__st-pop .model-item[aria-selected="true"] .seed-mark { color:var(--ic-text, #f2f4f8); }\r\n.icn__st-pop--seed .model-item[aria-selected="true"] .ratio-value { color:var(--ic-text, #f2f4f8); }\r\n.icn__st-pop .icn__st-ibtn { flex:none; display:inline-grid; place-items:center; width:20px; height:20px; padding:0;\r\n  border:0; border-radius:6px; background:transparent; color:inherit; cursor:pointer; }\r\n.icn__st-pop .icn__st-ibtn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r\n.icn__st-pop .icn__st-ibtn > svg,\r\n.icn__st-pop .icn__st-ibtn > i { flex:none; }\r\n.icn__st-pop .lora-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }\r\n.icn__st-pop .lora-top .pop-title { padding:2px 4px; }\r\n.icn__st-pop .lora-stack { display:grid; gap:4px; margin:4px 0 6px; padding:0; list-style:none; }\r\n.icn__st-pop .lora-stack:empty { display:none; }\r\n.icn__st-pop .lora-stack li { display:grid; grid-template-columns:minmax(0, 1fr) 108px 28px; align-items:center; gap:6px; padding-left:4px; }\r\n.icn__st-pop .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;\r\n  color:var(--ic-text, #f2f4f8); }\r\n.icn__st-pop .lora-stack .lora-name { padding-left:0; }\r\n.icn__st-pop .lora-strength { display:flex; align-items:center; gap:2px; min-width:0; }\r\n.icn__st-pop .lora-strength .ds-input { flex:1 1 0; width:0; min-width:0; height:28px; padding:0 6px;\r\n  text-align:center; font-variant-numeric:tabular-nums; }\r\n.icn__st-pop .lora-list { display:flex; flex-direction:column; gap:2px; max-height:176px; overflow-y:auto; scrollbar-width:thin; }\r\n.icn__st-pop .lora-list:empty { display:none; }\r\n.icn__st-pop .lora-list .model-item { gap:10px; }\r\n.icn__st-pop .lora-list .lora-name { flex:1; min-width:0; color:inherit; font-size:14px; }\r\n.icn__st-pop .lora-note { margin:6px 4px 2px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r\n  font-size:12px; overflow-wrap:anywhere; }\r\n.icn__st-pop .lora-note:empty { display:none; }\r\n.icn__st-pop .lora-all { display:flex; align-items:center; gap:8px; margin:8px 4px 2px; font-size:12px; cursor:pointer; }\r\n.icn__st-pop .lora-all input[type="checkbox"] { flex:none; box-sizing:border-box; width:16px; height:16px; margin:0;\r\n  border:1px solid var(--border-strong, rgba(255,255,255,.14)); border-radius:4px; background:transparent;\r\n  appearance:none; -webkit-appearance:none; cursor:pointer; }\r\n.icn__st-pop .lora-all input[type="checkbox"]:checked { border-color:var(--ic-text, #f2f4f8); background:var(--ic-text, #f2f4f8);\r\n  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat, linear-gradient(#000 0 0);\r\n  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat, linear-gradient(#000 0 0);\r\n  -webkit-mask-composite:xor; mask-composite:exclude; }\r\n.icn__st-pop .lora-wait { display:grid; gap:6px; margin:4px 0 2px; }\r\n.icn__st-pop .lora-wait-head { display:flex; align-items:center; gap:8px; padding:6px 4px; font-weight:500; }\r\n.icn__st-pop .lora-wait-head .cs-spin { flex:none; box-sizing:border-box; width:16px; height:16px;\r\n  border:2px solid color-mix(in srgb, var(--ic-text, #f2f4f8) 20%, transparent); border-top-color:currentColor;\r\n  border-radius:50%; animation:icnStSpin .8s linear infinite; }\r\n.icn__st-pop .lora-wait i { display:block; height:32px; border-radius:8px;\r\n  background:linear-gradient(110deg, color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent) 30%, color-mix(in srgb, var(--ic-text, #f2f4f8) 12%, transparent) 50%, color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent) 70%) 0 0 / 200% 100%;\r\n  animation:icnStShine 1.6s linear infinite; }\r\n.icn__st-pop .lora-wait i:nth-child(3) { opacity:.7; }\r\n.icn__st-pop .lora-wait i:nth-child(4) { opacity:.4; }\r\n@keyframes icnStShine { to { background-position:-200% 0; } }\r\n@media (prefers-reduced-motion: reduce) { .icn__st-pop .lora-wait i { animation:none; } }\r\n\r\n/* ---- AUDIO generator panel -------------------------------------------\r
+.icn__gpv-send:disabled { opacity:.5; cursor:default; }\r
+\r
+/* ---- Studio image composer (Image and Video Studio desktop source) ----\r
+   Native composer card: 16px radius, card surface, popover shadow, 8px gaps.\r
+   Controls follow the design-system button (32px / 8px radius / 6% surface,\r
+   10% on hover), model face (22px logo tile), stepper, seed mark, LoRA editor\r
+   and the inverted white Generate button. */\r
+/* Studio node: the node itself stays a normal media card; the native Studio\r
+   composer is its bottom parameter panel (appears below the card while\r
+   selected): 16px radius, surface gradient, popover shadow, dark palette. */\r
+.icn__genpanel.icn__gpv--studio { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
+  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
+  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
+  width:800px; padding:10px; gap:8px; border:0; border-radius:16px;\r
+  background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), var(--surface);\r
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r
+  color:var(--ic-text); }\r
+.icn__gpv--studio .icn__st-main { display:grid; grid-template-columns:minmax(0, 1fr) auto;\r
+  grid-template-areas:"prompt prompt" "row dock"; gap:8px; align-items:end; min-width:0; }\r
+.icn__gpv--studio .icn__st-box { grid-area:prompt; display:flex; flex-direction:column; gap:8px; min-width:0; }\r
+.icn__gpv--studio .icn__st-pics { display:flex; flex-wrap:wrap; align-items:center; gap:6px;\r
+  position:relative; z-index:5; overflow:visible; }\r
+/* Native .pic-strip / .pic-thumb / .pic-role / .pic-use / .pic-del / .pic-all-del,\r
+   copied from Image and Video Studio desktop source (ivstudio-inline.css +\r
+   drawPicks + pickThumb). */\r
+.icn__gpv--studio .pic-strip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }\r
+.icn__gpv--studio .pic-strip[hidden] { display:none; }\r
+.icn__gpv--studio .pic-thumb { position:relative; width:52px; height:52px; border-radius:8px; background:var(--secondary, #313235); }\r
+.icn__gpv--studio .pic-thumb > :is(img, video) { display:block; width:100%; height:100%; border-radius:inherit; object-fit:cover; }\r
+.icn__gpv--studio .pic-thumb::after { content:''; position:absolute; inset:0; border-radius:inherit; background:var(--media-overlay, rgba(0,0,0,.35)); backdrop-filter:blur(4px); opacity:0; transition:opacity 0.15s; pointer-events:none; }\r
+.icn__gpv--studio .pic-role { position:absolute; left:0; right:0; bottom:0; padding:1px 0; border-radius:0 0 8px 8px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); color:var(--foreground, #fff); font-size:10px; font-weight:600; line-height:14px; text-align:center; pointer-events:none; }\r
+.icn__gpv--studio .pic-role svg { vertical-align:-1px; margin-right:2px; }\r
+.icn__gpv--studio .pic-thumb > .pic-del { position:absolute; top:-6px; right:-6px; z-index:2; width:20px; height:20px; min-width:0; padding:0; border:0; border-radius:999px; background:var(--card-hover, oklch(0.265 0 0)); color:var(--foreground, #f3f3f3); box-shadow:0 0 0 1px var(--border-strong, oklch(1 0 0 / 0.14)); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }\r
+.icn__gpv--studio .pic-thumb > .pic-del svg { width:12px; height:12px; flex-shrink:0; }\r
+.icn__gpv--studio .pic-use { position:absolute; inset:0; z-index:1; display:grid; place-items:center; }\r
+.icn__gpv--studio .pic-use.ds-button { width:20px; height:20px; min-width:0; padding:0; border:0; border-radius:6px; background:#0000; color:var(--foreground, #f3f3f3); }\r
+.icn__gpv--studio .pic-use.ds-button:hover { background-color:var(--accent, oklch(1 0 0 / 0.1)); }\r
+.icn__gpv--studio .pic-use.ds-button svg { pointer-events:none; flex-shrink:0; }\r
+.icn__gpv--studio .pic-use > :is(svg, i) { filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); }\r
+.icn__gpv--studio .pic-all-del { position:static; flex:none; width:32px; height:32px; display:grid; place-items:center; padding:0; border:0; border-radius:8px; background:transparent; color:var(--foreground, #f3f3f3); cursor:pointer; }\r
+.icn__gpv--studio .pic-all-del:hover { background:var(--accent, oklch(1 0 0 / 0.1)); }\r
+@media (hover:hover) {\r
+  .icn__gpv--studio .pic-thumb:not(:hover, :focus-within, :has(.ds-menu:popover-open)) .pic-del { opacity:0; }\r
+  .icn__gpv--studio .pic-thumb:is(:hover, :focus-within, :has(.ds-menu:popover-open))::after { opacity:1; }\r
+}\r
+.icn__gpv--studio .pic-sound { display:grid; place-items:center; width:100%; height:100%; border-radius:inherit; color:var(--muted-foreground, #8a8a8a); }\r
+.icn__gpv--studio .pic-thumb > .pic-sound { padding-bottom:14px; }\r
+.icn__gpv--studio .icn__st-ref-sound { display:none; }\r
+/* Native openClip(): clip header, video/audio player, trim bar + note + sound checkbox. */\r
+.icn__gpv--studio .clip-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }\r
+.icn__gpv--studio .clip-head .pop-title { padding:0; }\r
+.icn__gpv--studio .ds-check-label { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; line-height:1.25; color:var(--foreground, #f3f3f3); cursor:pointer; }\r
+.icn__st-pop--trim .ds-check-label { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; line-height:1.25; color:var(--foreground, #f3f3f3); cursor:pointer; }\r
+.icn__st-pop--trim .ds-checkbox { width:16px; height:16px; margin:0; flex-shrink:0; appearance:none; border:1px solid var(--border-strong, oklch(1 0 0 / 0.14)); border-radius:4px; background-color:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; outline:none; }\r
+.icn__st-pop--trim .ds-checkbox:checked { border-color:var(--foreground, #f3f3f3); background-color:var(--foreground, #f3f3f3); -webkit-mask-image:var(--svg); mask-image:var(--svg); --svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); }\r
+.icn__st-pop--trim .ds-checkbox:focus-visible { box-shadow:0 0 0 1px var(--ring, oklch(1 0 0 / 0.45)); }\r
+.icn__gpv--studio .ds-checkbox { width:16px; height:16px; margin:0; flex-shrink:0; appearance:none; border:1px solid var(--border-strong, oklch(1 0 0 / 0.14)); border-radius:4px; background-color:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; outline:none; }\r
+.icn__gpv--studio .ds-checkbox:checked { border-color:var(--foreground, #f3f3f3); background-color:var(--foreground, #f3f3f3); -webkit-mask-image:var(--svg); mask-image:var(--svg); --svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E"); }\r
+.icn__gpv--studio .ds-checkbox:focus-visible { box-shadow:0 0 0 1px var(--ring, oklch(1 0 0 / 0.45)); }\r
+.icn__gpv--studio .trim { position:relative; height:48px; margin-top:8px; padding:0 14px; border-radius:10px; background:var(--secondary, #313235); touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }\r
+.icn__gpv--studio .trim-rail { position:relative; height:100%; }\r
+.icn__gpv--studio .trim-film { position:absolute; top:4px; left:0; display:block; width:100%; height:calc(100% - 8px); border-radius:3px; color:var(--muted-foreground, #8a8a8a); }\r
+.icn__gpv--studio .trim-off { position:absolute; top:4px; bottom:4px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); pointer-events:none; }\r
+.icn__gpv--studio .trim-off.after { right:0; }\r
+.icn__gpv--studio .trim-keep { position:absolute; top:0; bottom:0; border-block:3px solid var(--foreground, #fff); cursor:grab; }\r
+.icn__gpv--studio .trim-keep:active { cursor:grabbing; }\r
+.icn__gpv--studio .trim-grip { position:absolute; top:0; bottom:0; width:14px; display:grid; place-items:center; background:var(--foreground, #fff); cursor:ew-resize; touch-action:none; }\r
+.icn__gpv--studio .trim-grip::after { content:''; width:2px; height:16px; border-radius:1px; background:var(--window, #1d1d1d); }\r
+.icn__gpv--studio .trim-grip.from { border-radius:8px 0 0 8px; transform:translateX(-100%); }\r
+.icn__gpv--studio .trim-grip.to { border-radius:0 8px 8px 0; }\r
+.icn__gpv--studio .trim-play { position:absolute; top:3px; bottom:3px; width:2px; margin-left:-1px; border-radius:1px; background:var(--foreground, #fff); pointer-events:none; }\r
+.icn__gpv--studio .trim-note { display:flex; justify-content:space-between; gap:8px; margin:8px 2px 0; color:var(--muted-foreground, #8a8a8a); font-size:12px; font-variant-numeric:tabular-nums; }\r
+/* Native openClip() dialog: player + from/to fields + sound toggle. */\r
+.icn__st-pop--trim { gap:8px; }\r
+.icn__st-pop--trim .icn__st-trim-player { display:block; box-sizing:border-box; width:100%; max-height:240px;\r
+  border-radius:8px; background:var(--secondary, #313235); }\r
+.icn__st-pop--trim .icn__st-trim-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }\r
+.icn__st-pop--trim .icn__st-trim-field { display:flex; flex-direction:column; gap:4px; font-size:12px;\r
+  color:var(--muted-foreground, #b1b1b1); }\r
+.icn__st-pop--trim .icn__st-trim-field .ds-input { width:100%; }\r
+.icn__st-pop--trim .icn__st-trim-note { margin:0; font-size:12px; font-variant-numeric:tabular-nums;\r
+  color:var(--muted-foreground, #b1b1b1); }\r
+.icn__st-pop--trim .icn__st-trim-sound { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }\r
+.icn__st-pop--trim .icn__st-trim-sound input { accent-color:var(--foreground, #f0f0f0); }\r
+.icn__gpv--studio .icn__st-textarea { display:block; box-sizing:border-box; width:100%; min-height:52px; max-height:332px;\r
+  padding:6px 8px; border:0; border-radius:8px; outline:none; background:transparent; color:inherit;\r
+  font:inherit; font-size:14px; line-height:1.5; resize:none; field-sizing:content; }\r
+.icn__gpv--studio .icn__st-textarea::placeholder { color:color-mix(in srgb, var(--ic-text, #f2f4f8) 76%, transparent); }\r
+.icn__gpv--studio .icn__st-textarea:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 4%, transparent); }\r
+.icn__gpv--studio .icn__st-textarea:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r
+.icn__gpv--studio .icn__st-textarea.is-resized { field-sizing:fixed; }\r
+.icn__gpv--studio .icn__st-prompt { position:relative; display:flex; min-width:0; }\r
+.icn__gpv--studio .icn__st-prompt > .icn__st-textarea { flex:1 1 auto; min-width:0; }\r
+.icn__gpv--studio .icn__st-grip { position:absolute; right:3px; bottom:3px; display:grid; place-items:center;\r
+  width:14px; height:14px; padding:0; border:0; border-radius:4px; background:transparent;\r
+  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); opacity:.55; cursor:ns-resize; touch-action:none; }\r
+.icn__gpv--studio .icn__st-grip:hover { opacity:1; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 8%, transparent); }\r
+.icn__gpv--studio .icn__st-grip > svg { display:block; }\r
+.icn__gpv--studio .icn__st-rowbox { grid-area:row; position:relative; min-width:0; }\r
+.icn__gpv--studio .icn__st-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0;\r
+  overflow:visible; }\r
+.icn__gpv--studio .icn__st-row > * { flex:none; }\r
+.icn__gpv--studio .icn__st-rowarrow { display:none !important; position:absolute; top:50%; z-index:2; transform:translateY(-50%);\r
+  display:grid; place-items:center; box-sizing:border-box; width:24px; height:24px; padding:0;\r
+  border:0; border-radius:6px; background:#262626; color:var(--ic-text, #f0f0f0);\r
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45); cursor:pointer; }\r
+.icn__gpv--studio .icn__st-rowarrow[hidden] { display:none !important; }\r
+.icn__gpv--studio .icn__st-rowarrow.is-left { left:0; }\r
+.icn__gpv--studio .icn__st-rowarrow.is-right { right:0; }\r
+.icn__gpv--studio .icn__st-rowarrow:hover { background:#2d2d2d; }\r
+.icn__gpv--studio .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px;\r
+  box-sizing:border-box; height:32px; padding:0 6px; border:0; border-radius:8px;\r
+  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
+  font:inherit; font-size:13px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer;\r
+  transition:background-color .15s ease; }\r
+.icn__gpv--studio .icn__st-btn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
+.icn__gpv--studio .icn__st-btn:disabled { opacity:.5; pointer-events:none; cursor:not-allowed; }\r
+.icn__gpv--studio .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
+.icn__gpv--studio .icn__st-btn[data-size="icon-sm"] { width:24px; height:24px; padding:0; border-radius:6px; }\r
+.icn__gpv--studio .icn__st-btn[data-variant="textonly"] { background:transparent; }\r
+.icn__gpv--studio .icn__st-btn[data-variant="textonly"]:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
+.icn__gpv--studio .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a); }\r
+.icn__gpv--studio .icn__st-btn[data-variant="inverted"]:hover { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, #3c3d42)); }\r
+.icn__gpv--studio .icn__st-btn > svg,\r
+.icn__gpv--studio .icn__st-btn > i { flex:none; }\r
+.icn__gpv--studio .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
+.icn__gpv--studio .icn__st-row .model-face { flex:none; gap:4px; }\r
+.icn__gpv--studio .model-face > :first-child { margin-left:0; }\r
+.icn__gpv--studio .model-face > svg,\r
+.icn__gpv--studio .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__gpv--studio .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__gpv--studio .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px;\r
+  border-radius:6px; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent);\r
+  color:var(--ic-text, #f2f4f8); font-size:11px; font-weight:600; line-height:1; }\r
+.icn__gpv--studio .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
+  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__gpv--studio .ratio-shape > svg { display:block; }\r
+.icn__gpv--studio .stepper { display:flex; align-items:center; gap:2px; box-sizing:border-box; height:32px;\r
+  padding:0 2px; border-radius:8px; background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); }\r
+.icn__gpv--studio .stepper span { min-width:26px; text-align:center; font-size:13px; font-weight:500;\r
+  font-variant-numeric:tabular-nums; }\r
+.icn__gpv--studio .seed-mark { flex:none; display:grid; place-items:center; min-width:16px; height:16px;\r
+  font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }\r
+.icn__gpv--studio .icn__st-seed .seed-mark { width:16px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__gpv--studio .icn__st-seed .model-name { font-variant-numeric:tabular-nums; }\r
+.icn__gpv--studio .icn__st-btn > .cs-spin { display:none; flex:none; box-sizing:border-box; width:14px; height:14px;\r
+  border:2px solid color-mix(in srgb, var(--ic-text, #f2f4f8) 20%, transparent); border-top-color:currentColor;\r
+  border-radius:50%; animation:icnStSpin .8s linear infinite; }\r
+.icn__gpv--studio .icn__st-btn[aria-busy="true"] > .cs-spin { display:block; }\r
+.icn__gpv--studio .icn__st-btn[aria-busy="true"] > svg,\r
+.icn__gpv--studio .icn__st-btn[aria-busy="true"] > i { display:none; }\r
+@keyframes icnStSpin { to { transform:rotate(360deg); } }\r
+.icn__gpv--studio .icn__st-run { grid-area:dock; display:flex; flex-direction:row; align-items:stretch;\r
+  justify-content:flex-end; gap:8px; min-width:0; }\r
+.icn__gpv--studio .go { position:relative; flex:none; min-width:100px; height:40px; padding:0 16px;\r
+  display:flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:8px;\r
+  background:var(--foreground, var(--ic-text, #f2f4f8)); color:var(--on-primary, #1a1a1a);\r
+  font:inherit; font-size:14px; font-weight:600; text-align:center; cursor:pointer;\r
+  transition:background-color .15s ease; }\r
+.icn__gpv--studio .go:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, #3c3d42)); }\r
+.icn__gpv--studio .go:disabled { opacity:.5; cursor:not-allowed; }\r
+.icn__gpv--studio .icn__st-cancel { flex:none; height:40px; padding:0 16px; border:0; border-radius:8px;\r
+  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
+  font:inherit; font-size:14px; font-weight:500; cursor:pointer; }\r
+.icn__gpv--studio .icn__st-cancel:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
+.icn__gpv--studio .status { margin:0; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:14px;\r
+  line-height:1.5; text-align:center; overflow-wrap:anywhere; }\r
+.icn__gpv--studio .status.is-bad { color:var(--destructive, #d9534f); }\r
+.icn__gpv--studio .icn__st-link { display:inline-flex; align-items:center; height:24px; margin-left:6px; padding:0 8px;\r
+  border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px;\r
+  font-weight:500; cursor:pointer; }\r
+.icn__gpv--studio .icn__st-link:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
+\r
+/* ---- Studio popovers (teleported to #infcanvas-root): native .model-pop /\r
+   .chip-pop cards: 6px padding, 12px radius, card surface, popover shadow. */\r
+.icn__st-pop { --foreground:#f0f0f0; --muted-foreground:#b1b1b1; --card:#1d1d1d; --surface:#151515;\r
+  --border:rgba(255,255,255,.08); --on-primary:#151515; --destructive:oklch(0.62 0.19 25);\r
+  --ring:rgba(255,255,255,.45); --ic-text:#f0f0f0;\r
+  position:fixed; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
+  margin:0; padding:6px; border:1px solid var(--border); border-radius:12px;\r
+  background:var(--card);\r
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 12px 32px rgba(0,0,0,.45);\r
+  color:var(--ic-text); font-family:inherit; font-size:14px;\r
+  overflow-y:auto; scrollbar-width:thin; }\r
+.icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
+.icn__st-pop.icn__st-pop--seed { width:230px; }\r
+.icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r
+.icn__st-pop .ds-input { display:block; box-sizing:border-box; width:100%; min-width:0; height:32px;\r
+  padding:0 12px; border:0; border-radius:8px; outline:none;\r
+  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); color:inherit;\r
+  font:inherit; font-size:14px; }\r
+.icn__st-pop .ds-input::placeholder { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__st-pop .ds-input:focus-visible { box-shadow:0 0 0 1px var(--ring, rgba(255,255,255,.45)); }\r
+.icn__st-pop--seed .ds-input { width:calc(100% - 20px); margin:2px 10px 8px; }\r
+.icn__st-pop--lora > .ds-input { margin:2px 0 4px; }\r
+.icn__st-pop .model-list { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:12px; }\r
+.icn__st-pop .model-item { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:6px 10px;\r
+  border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
+.icn__st-pop .model-item:hover,\r
+.icn__st-pop .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent); }\r
+.icn__st-pop.icn__st-pop--seed .model-item,\r
+.icn__st-pop.icn__st-pop--size .model-item,\r
+.icn__st-pop.icn__st-pop--ratio .model-item,\r
+.icn__st-pop .lora-list .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
+.icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
+  background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent);\r
+  color:var(--ic-text, #f2f4f8); font-size:11px; font-weight:600; line-height:1; }\r
+.icn__st-pop .model-text { display:flex; flex-direction:column; min-width:0; }\r
+.icn__st-pop .model-line { display:flex; align-items:center; min-width:0; }\r
+.icn__st-pop .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__st-pop .model-note { display:flex; align-items:center; gap:8px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r
+  font-size:12px; white-space:nowrap; overflow:hidden; }\r
+.icn__st-pop .model-fact { display:inline-flex; align-items:center; gap:3px; }\r
+.icn__st-pop .model-fact > svg,\r
+.icn__st-pop .model-fact > i { flex:none; }\r
+.icn__st-pop .model-tag { flex:none; margin-left:6px; padding:1px 5px; border-radius:4px;\r
+  background:var(--ic-text, #f2f4f8); color:var(--card, #262729);\r
+  font-size:9px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }\r
+.icn__st-pop .model-maker { margin-left:auto; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r
+  font-size:12px; white-space:nowrap; }\r
+.icn__st-pop .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
+.icn__st-pop .model-none { margin:12px 10px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__st-pop .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); font-size:12px; }\r
+.icn__st-pop .icn__st-menu-sep { flex:none; height:1px; margin:3px 10px 2px; background:var(--border); }\r
+.icn__st-pop--role .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
+.icn__st-pop .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:2px; }\r
+.icn__st-pop .pop-grid .model-item { gap:8px; padding:0 8px; }\r
+.icn__st-pop .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
+  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__st-pop .ratio-shape > svg { display:block; }\r
+.icn__st-pop .ratio-value { flex:none; min-width:40px; font-weight:600; }\r
+.icn__st-pop .pop-grid .ratio-value { min-width:0; }\r
+.icn__st-pop .pop-grid .model-item[aria-selected="true"] .ratio-shape { color:var(--ic-text, #f2f4f8); }\r
+.icn__st-pop .pop-grid .model-item:not([aria-selected="true"]) .ratio-value { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__st-pop .ratio-name { color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__st-pop .seed-mark { flex:none; display:grid; place-items:center; width:22px; height:16px;\r
+  font-size:12px; font-weight:600; font-variant-numeric:tabular-nums;\r
+  color:var(--muted-foreground, var(--ic-soft, #b8b8b8)); }\r
+.icn__st-pop .model-item[aria-selected="true"] .seed-mark { color:var(--ic-text, #f2f4f8); }\r
+.icn__st-pop--seed .model-item[aria-selected="true"] .ratio-value { color:var(--ic-text, #f2f4f8); }\r
+.icn__st-pop .icn__st-ibtn { flex:none; display:inline-grid; place-items:center; width:20px; height:20px; padding:0;\r
+  border:0; border-radius:6px; background:transparent; color:inherit; cursor:pointer; }\r
+.icn__st-pop .icn__st-ibtn:hover { background:color-mix(in srgb, var(--ic-text, #f2f4f8) 10%, transparent); }\r
+.icn__st-pop .icn__st-ibtn > svg,\r
+.icn__st-pop .icn__st-ibtn > i { flex:none; }\r
+.icn__st-pop .lora-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }\r
+.icn__st-pop .lora-top .pop-title { padding:2px 4px; }\r
+.icn__st-pop .lora-stack { display:grid; gap:4px; margin:4px 0 6px; padding:0; list-style:none; }\r
+.icn__st-pop .lora-stack:empty { display:none; }\r
+.icn__st-pop .lora-stack li { display:grid; grid-template-columns:minmax(0, 1fr) 108px 28px; align-items:center; gap:6px; padding-left:4px; }\r
+.icn__st-pop .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;\r
+  color:var(--ic-text, #f2f4f8); }\r
+.icn__st-pop .lora-stack .lora-name { padding-left:0; }\r
+.icn__st-pop .lora-strength { display:flex; align-items:center; gap:2px; min-width:0; }\r
+.icn__st-pop .lora-strength .ds-input { flex:1 1 0; width:0; min-width:0; height:28px; padding:0 6px;\r
+  text-align:center; font-variant-numeric:tabular-nums; }\r
+.icn__st-pop .lora-list { display:flex; flex-direction:column; gap:2px; max-height:176px; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__st-pop .lora-list:empty { display:none; }\r
+.icn__st-pop .lora-list .model-item { gap:10px; }\r
+.icn__st-pop .lora-list .lora-name { flex:1; min-width:0; color:inherit; font-size:14px; }\r
+.icn__st-pop .lora-note { margin:6px 4px 2px; color:var(--muted-foreground, var(--ic-soft, #b8b8b8));\r
+  font-size:12px; overflow-wrap:anywhere; }\r
+.icn__st-pop .lora-note:empty { display:none; }\r
+.icn__st-pop .lora-all { display:flex; align-items:center; gap:8px; margin:8px 4px 2px; font-size:12px; cursor:pointer; }\r
+.icn__st-pop .lora-all input[type="checkbox"] { flex:none; box-sizing:border-box; width:16px; height:16px; margin:0;\r
+  border:1px solid var(--border-strong, rgba(255,255,255,.14)); border-radius:4px; background:transparent;\r
+  appearance:none; -webkit-appearance:none; cursor:pointer; }\r
+.icn__st-pop .lora-all input[type="checkbox"]:checked { border-color:var(--ic-text, #f2f4f8); background:var(--ic-text, #f2f4f8);\r
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat, linear-gradient(#000 0 0);\r
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat, linear-gradient(#000 0 0);\r
+  -webkit-mask-composite:xor; mask-composite:exclude; }\r
+.icn__st-pop .lora-wait { display:grid; gap:6px; margin:4px 0 2px; }\r
+.icn__st-pop .lora-wait-head { display:flex; align-items:center; gap:8px; padding:6px 4px; font-weight:500; }\r
+.icn__st-pop .lora-wait-head .cs-spin { flex:none; box-sizing:border-box; width:16px; height:16px;\r
+  border:2px solid color-mix(in srgb, var(--ic-text, #f2f4f8) 20%, transparent); border-top-color:currentColor;\r
+  border-radius:50%; animation:icnStSpin .8s linear infinite; }\r
+.icn__st-pop .lora-wait i { display:block; height:32px; border-radius:8px;\r
+  background:linear-gradient(110deg, color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent) 30%, color-mix(in srgb, var(--ic-text, #f2f4f8) 12%, transparent) 50%, color-mix(in srgb, var(--ic-text, #f2f4f8) 6%, transparent) 70%) 0 0 / 200% 100%;\r
+  animation:icnStShine 1.6s linear infinite; }\r
+.icn__st-pop .lora-wait i:nth-child(3) { opacity:.7; }\r
+.icn__st-pop .lora-wait i:nth-child(4) { opacity:.4; }\r
+@keyframes icnStShine { to { background-position:-200% 0; } }\r
+@media (prefers-reduced-motion: reduce) { .icn__st-pop .lora-wait i { animation:none; } }\r
+\r
+/* ---- AUDIO generator panel -------------------------------------------\r
    Same Nodes 2.0 surfaces as the video panel (mode row / input surface /\r
    30px bottom bar). The two prompt areas are labelled boxes so the meaning of\r
-   each one is explicit (\u63D0\u793A\u8BCD/\u6B4C\u8BCD vs \u8BED\u6C14/\u6717\u8BFB\u6587\u672C); the workflow's exposed\r
+   each one is explicit (提示词/歌词 vs 语气/朗读文本); the workflow's exposed\r
    API parameters live behind the gear button on the left of the API picker. */\r
 .icn__genpanel.icn__gpa { width:840px; padding:10px; }\r
 .icn__gpa-inputs { display:flex; flex-direction:column; gap:8px; margin-bottom:9px; }\r
@@ -1771,12 +2039,12 @@ var infcanvas_vueflow_default = `\r
 .icn__gpa-area:hover { background:var(--icnw-hover, #3c3d42); }\r
 .icn__gpa-area:focus { box-shadow:0 0 0 1px var(--icnw-ring, #8a8a8a); }\r
 .icn__gpa-area::placeholder { color:var(--ic-soft, #8a8a8a); }\r
-/* 2026-11-24 \u7528\u6237\u5B9A\u7A3F\uFF1A\u9762\u677F\u5185\u6240\u6709\u63D0\u793A\u8BCD\u8F93\u5165\u6846\u7EDF\u4E00 104px\uFF08\u539F\u6765 a \u6846\u662F 76px\uFF09\u3002 */\r
+/* 2026-11-24 用户定稿：面板内所有提示词输入框统一 104px（原来 a 框是 76px）。 */\r
 .icn__gpa-area--a { height:104px; }\r
 .icn__gpa-area--b { height:104px; }\r
 .icn__gpa-bar { display:flex; align-items:center; gap:6px; min-width:0; }\r
 /* Both pickers keep their intrinsic width; only the run button eats the slack,\r
-   so a long workflow name can never be squeezed to "\u97F3\u9891\u9762\u2026". */\r
+   so a long workflow name can never be squeezed to "音频面…". */\r
 .icn__gpa-bar > .icn__selwrap, .icn__gpa-setwrap { flex:0 0 auto; }\r
 .icn__gpa-send { margin-left:auto; }\r
 /* The video/image bars share the audio settings gear + API picker. Keep both\r
@@ -1784,8 +2052,8 @@ var infcanvas_vueflow_default = `\r
    rather than squeezing the run button off the row. */\r
 .icn__gpv-bar > .icn__selwrap, .icn__gp-bar > .icn__selwrap { flex:0 0 auto; }\r
 .icn__gpv-bar > .icn__selwrap > .icn__sel, .icn__gp-bar > .icn__selwrap > .icn__sel { max-width:220px; }\r
-/* The API picker may carry a full workflow filename (\u6587\u751F\u97F3\u4E50\uFF1AMiniMax Music 3),\r
-   so it gets a wider cap than the shared 172px \u2014 still truncated. */\r
+/* The API picker may carry a full workflow filename (文生音乐：MiniMax Music 3),\r
+   so it gets a wider cap than the shared 172px — still truncated. */\r
 .icn__gpa-bar > .icn__selwrap > .icn__sel { max-width:220px; }\r
 \r
 /* ---- API params popover ----------------------------------------------\r
@@ -1825,7 +2093,7 @@ var infcanvas_vueflow_default = `\r
    read as a different surface. Now every colour comes from a host token. */\r
 .icn__gpa-pop { position:absolute; left:0; bottom:calc(100% + 8px); z-index:62;\r
   box-sizing:border-box; width:348px; padding:0;\r
-  /* Every exposed parameter is shown at once \u2014 no height cap, no scroll bar.\r
+  /* Every exposed parameter is shown at once — no height cap, no scroll bar.\r
      The card grows upward from its anchor so all rows stay visible. */\r
   text-align:left;\r
   border-radius:12px; background:var(--card, #262729);\r
@@ -1863,7 +2131,7 @@ var infcanvas_vueflow_default = `\r
   width:348px; overflow:hidden; text-align:left; border-radius:10px; background:var(--card, #262729);\r
   border:1px solid var(--border, #494a50); box-shadow:0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent); }\r
 \r
-/* Four corner resize grips \u2014 verbatim port of ComfyUI's vueNodes renderer\r
+/* Four corner resize grips — verbatim port of ComfyUI's vueNodes renderer\r
    (LGraphNode.vue + resize/resizeHandleConfig.ts). The glyph is the upstream\r
    SVG path "M11 1L1 11M11 6L6 11" in a 12x12 viewBox: one long + one short\r
    parallel diagonal. Container is h-5 w-5 (20px), SVG is size-2/5 (8px),\r
@@ -1888,14 +2156,34 @@ var infcanvas_vueflow_default = `\r
 .icn__rz--nw { left:-4px; top:-4px; cursor:nw-resize; }\r
 .icn__rz--nw svg { bottom:4px; right:4px; transform:scale(-1,-1); }\r
 \r
-/* Native MiniMap.vue: a 250x200 canvas inside a 253x200 frame; the viewport\r
-   is a transformed DOM box (20% foreground fill + 2px foreground edges). Node\r
-   rectangles scale with node extents only, never with the main viewport. */\r
-.ic-minimap-wrap { position:absolute; right:8px; bottom:calc(54px + var(--ic-console-h, 0px)); z-index:1000; display:flex; flex-direction:row; isolation:isolate; }\r
-.ic-minimap { overflow:hidden; }\r
-.ic-minimap__canvas { display:block; width:100%; height:100%; pointer-events:none; }\r
-.ic-minimap__viewport { position:absolute; top:0; left:0; pointer-events:none; }\r
-.ic-minimap__interaction { position:absolute; inset:0; touch-action:none; }\r
+/* The console panel publishes its live height as --ic-console-h on the shared\r
+   shell (infcanvas-console.js), so the minimap rides up above it when open. */\r
+.ic-minimap-wrap { position:absolute; right:8px; bottom:calc(54px + var(--ic-console-h, 0px)); z-index:1000; display:flex; flex-direction:row; }\r
+.ic-minimap { position:relative; width:253px; height:200px; border:1px solid var(--border,#333);\r
+  border-radius:8px; background:var(--background,#1a1a1a); box-shadow:0 4px 12px color-mix(in srgb, var(--color-black) 35%, transparent); overflow:hidden; }\r
+/* Vue Flow's Panel adds margin:15px + a -30px inset, which shifts the SVG\r
+   up/left inside our fixed container: the viewport box then reaches the left\r
+   and top edges but can never reach right/bottom. Cancel that offset so the\r
+   minimap fills the frame and the box tracks all four sides symmetrically. */\r
+.ic-minimap .vue-flow__minimap { background:transparent!important; margin:0!important; inset:0!important;\r
+  top:0!important; left:0!important; right:0!important; bottom:0!important; width:100%; height:100%; }\r
+.ic-minimap .vue-flow__minimap svg { display:block; width:100%; height:100%; }\r
+/* Native MiniMap.vue viewport: a foreground outline with no dimming mask\r
+   (the native one never darkens the outside; it draws the viewport rect).\r
+   Vue Flow paints the OUTSIDE via this path, so keep it transparent and only\r
+   keep the 2px foreground outline. CSS overrides the SVG presentation attrs. */\r
+.ic-minimap .vue-flow__minimap-mask { fill:transparent!important; stroke:var(--foreground, #fff)!important; stroke-width:1.5!important; vector-effect:non-scaling-stroke!important; }\r
+/* Native MiniMap paints the viewport rect with a 20% foreground fill over the\r
+   nodes; Vue Flow's evenodd mask fills the OUTSIDE, so a separate inner path\r
+   (kept in sync in flow-root.js) supplies the tint. */\r
+.ic-minimap .vue-flow__minimap .ic-minimap__viewport-fill { fill:color-mix(in srgb, var(--foreground, #fff) 20%, transparent); stroke:none; pointer-events:none; }\r
+/* Close button pinned to the top-right corner (class string on the element in\r
+   flow-root.js). The border rule sits below the 32px button row so it never\r
+   crosses the control. */\r
+.ic-minimap__btn { position:absolute; top:0; z-index:10; }\r
+.ic-minimap__close { right:0; }\r
+.ic-minimap__rule { position:absolute; top:32px; left:0; z-index:5; height:1px; width:100%;\r
+  margin:0; border:0; background:var(--border, #494a50); }\r
 \r
 /* ---- Two-row generator bottom bar -----------------------------------\r
    Row 1 = settings: the gear (opens the full API-param editor) followed by a\r
@@ -1911,11 +2199,11 @@ var infcanvas_vueflow_default = `\r
 .icn__bar2-params { flex:1 1 auto; min-width:0; display:flex; align-items:center; flex-wrap:wrap;\r
   column-gap:7px; row-gap:2px; cursor:pointer; font-size:var(--text-xs, 12px); line-height:var(--text-base--line-height, 1.5);\r
   color:var(--ic-soft, #8a8a8a); }\r
-/* \u53C2\u6570\u6458\u8981\u884C\u7684\u6587\u5B57\u6837\u5F0F\u7EDF\u4E00\u8D70\u5BBF\u4E3B ComfyUI class\uFF1A\u6A21\u677F\u91CC\u6807\u7B7E\u7528\r
-   text-xs/font-medium/leading-tight/text-muted-foreground\uFF0C\u503C\u7528\r
-   text-xs/leading-snug/text-foreground\uFF0C\u4E0E API \u53C2\u6570\u5F39\u51FA\u6846 (.icn__gpa-body)\r
-   \u7684\u53C2\u6570\u6807\u7B7E/\u503C\u540C\u4E00\u5957\u505A\u6CD5\u3002\u6837\u5F0F\u53EA\u5728\u5BBF\u4E3B CSS + token \u4E00\u5904\u5B9A\u4E49\u3001\u4E24\u5904\u590D\u7528\uFF0C\r
-   \u4E0D\u518D\u5404\u5199\u4E00\u4EFD\u88F8 px\u3002 */\r
+/* 参数摘要行的文字样式统一走宿主 ComfyUI class：模板里标签用\r
+   text-xs/font-medium/leading-tight/text-muted-foreground，值用\r
+   text-xs/leading-snug/text-foreground，与 API 参数弹出框 (.icn__gpa-body)\r
+   的参数标签/值同一套做法。样式只在宿主 CSS + token 一处定义、两处复用，\r
+   不再各写一份裸 px。 */\r
 .icn__bar2-params:hover .icn__bar2-param b { color:var(--foreground, #fff); }\r
 /* Random-field mode badge in the read-only summary: same capsule + colour as\r
    the gear popover's ValueControlButton (bg-primary/30 + rounded-full for the\r
@@ -1925,9 +2213,28 @@ var infcanvas_vueflow_default = `\r
 .icn__bar2-mode { pointer-events:none; }\r
 .icn__bar2-dot { flex:0 0 auto; color:var(--border, #494a50); }\r
 .icn__bar2-empty { opacity:.6; }\r
+\r
+/* Native openClip() dialog: scope all trim rules to the teleported popover. */\r
+.icn__st-pop--trim .clip-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }\r
+.icn__st-pop--trim .clip-head .pop-title { padding:0; color:var(--muted-foreground, #b1b1b1); font-size:12px; }\r
+.icn__st-pop--trim .icn__st-trim-player { display:block; box-sizing:border-box; width:100%; max-height:240px; border-radius:8px; background:var(--secondary, #313235); }\r
+.icn__st-pop--trim audio.icn__st-trim-player { width:100%; }\r
+.icn__st-pop--trim .trim { position:relative; height:48px; margin-top:8px; padding:0 14px; border-radius:10px; background:var(--secondary, #313235); touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }\r
+.icn__st-pop--trim .trim-rail { position:relative; height:100%; }\r
+.icn__st-pop--trim .trim-film { position:absolute; top:4px; left:0; display:block; width:100%; height:calc(100% - 8px); border-radius:3px; color:var(--muted-foreground, #8a8a8a); }\r
+.icn__st-pop--trim .trim-off { position:absolute; top:4px; bottom:4px; background:var(--media-overlay-strong, rgba(0,0,0,.68)); pointer-events:none; }\r
+.icn__st-pop--trim .trim-off.after { right:0; }\r
+.icn__st-pop--trim .trim-keep { position:absolute; top:0; bottom:0; border-block:3px solid var(--foreground, #fff); cursor:grab; }\r
+.icn__st-pop--trim .trim-keep:active { cursor:grabbing; }\r
+.icn__st-pop--trim .trim-grip { position:absolute; top:0; bottom:0; width:14px; display:grid; place-items:center; background:var(--foreground, #fff); cursor:ew-resize; touch-action:none; }\r
+.icn__st-pop--trim .trim-grip::after { content:''; width:2px; height:16px; border-radius:1px; background:var(--window, #1d1d1d); }\r
+.icn__st-pop--trim .trim-grip.from { border-radius:8px 0 0 8px; transform:translateX(-100%); }\r
+.icn__st-pop--trim .trim-grip.to { border-radius:0 8px 8px 0; }\r
+.icn__st-pop--trim .trim-play { position:absolute; top:3px; bottom:3px; width:2px; margin-left:-1px; border-radius:1px; background:var(--foreground, #fff); pointer-events:none; }\r
+.icn__st-pop--trim .trim-note { display:flex; justify-content:space-between; gap:8px; margin:8px 2px 0; color:var(--muted-foreground, #8a8a8a); font-size:12px; font-variant-numeric:tabular-nums; }\r
+.icn__st-pop--trim .ds-check-label { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; line-height:1.25; color:var(--foreground, #f3f3f3); cursor:pointer; }\r
 `;
 
-// ../../web/canvas/css/infcanvas-gallery.css
 var infcanvas_gallery_default = `\r\n/* The assets panel now mounts ComfyUI's native component structures and class\r\n   strings (TabList, SearchInput, MediaAssetFilterBar, MediaAssetCard,\r\n   AssetsListItem, VirtualGrid, MediaAssetSelectionBar, MediaLightbox). Every\r\n   visual below is therefore owned by the host UnoCSS build. This sheet carries\r\n   only the tokens and the layout hooks UnoCSS cannot express for the canvas\r\n   drawer (header/footer slots, the flex scroll chain, portal layers). */\r\n\r\n/* Context menu, lightbox, marquee and the selection bar (inside the sidebar\r\n   footer) live outside .xog, so the tokens are declared on every layer. */\r\n.xog,\r\n.xog-ctx,\r\n.xog-selbar,\r\n.xog-lb,\r\n.xog-marquee {\r\n    --xog-fg: var(--text-primary, var(--fg-color, #e8e8e8));\r\n    --xog-muted: var(--text-secondary, color-mix(in srgb, var(--fg-color, #e8e8e8) 62%, transparent));\r\n    --xog-line: var(--interface-stroke, color-mix(in srgb, var(--fg-color, #e8e8e8) 18%, transparent));\r\n    --xog-surface: var(--secondary-background, var(--comfy-input-bg, rgba(127, 127, 127, 0.14)));\r\n    --xog-surface-hover: var(--secondary-background-hover, rgba(127, 127, 127, 0.22));\r\n    --xog-accent: var(--border-default, var(--p-primary-color, #4a9eff));\r\n}\r\n\r\n/* [hidden] must beat the host display utilities (flex / inline-flex / grid)\r\n   mounted on the same element by the native class strings. */\r\n.xog [hidden],\r\n.xog-ctx[hidden],\r\n.xog-lb[hidden],\r\n.xog-marquee[hidden],\r\n.xog-selbar[hidden],\r\n.xog-lb-nav[hidden],\r\n.xog-lb-delete[hidden] {\r\n    display: none !important;\r\n}\r\n\r\n/* ---- sidebar host + slots ---------------------------------------------\r\n   #infcanvas-panel-body is the .xog host; the header slot (#header) sits in\r\n   the header wrapper above it, the footer slot (#footer) after it. */\r\n.xog {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 0;\r\n    padding: 0;\r\n    box-sizing: border-box;\r\n    color: var(--xog-fg);\r\n    font-family: inherit;\r\n}\r\n.xog-header { flex: none; }\r\n.xog-footer {\r\n    position: relative;\r\n    flex: none;\r\n    height: 0;\r\n    z-index: 30;\r\n}\r\n.xog-view {\r\n    display: flex;\r\n    flex-direction: column;\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n}\r\n.xog-view > .xog-skeleton,\r\n.xog-view > .xog-empty-wrap {\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n    overflow-y: auto;\r\n}\r\n.xog-skeleton { align-content: start; }\r\n.xog-view > .xog-stage {\r\n    display: flex;\r\n    flex-direction: column;\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n    height: auto;\r\n}\r\n.xog-stage > .xog-scroller {\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n    height: auto;\r\n}\r\n.xog-scroller > .xog-scroll {\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n    height: auto;\r\n}\r\n.xog-sentinel { height: 1px; }\r\n\r\n/* ---- header slot: tab strip + filter bar ------------------------------- */\r\n.xog-srctabs { min-width: 0; }\r\n/* mode:media replaces the two source tabs with one folder chip. A block-level\r\n   label is required for text-overflow: ellipsis to clip a long Windows path. */\r\n.xog-media-path {\r\n    max-width: 100%;\r\n    min-width: 0;\r\n    overflow: hidden;\r\n}\r\n.xog-media-label {\r\n    display: block;\r\n    min-width: 0;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n    white-space: nowrap;\r\n}\r\n.xog-searchbox { box-sizing: border-box; }\r\n.xog-search-clear { box-sizing: border-box; }\r\n.xog-viewwrap { flex: none; }\r\n/* Popover.vue: sideOffset 5 + arrow height 5 -> bubble 10px below trigger. */\r\n.xog-menu {\r\n    position: absolute;\r\n    top: calc(100% + 10px);\r\n    inset-inline-end: 0;\r\n    z-index: 20;\r\n    display: flex;\r\n    flex-direction: column;\r\n    box-sizing: border-box;\r\n}\r\n.xog-menu-arrow {\r\n    position: absolute;\r\n    top: -5px;\r\n    right: 11px;\r\n    transform: rotate(180deg);\r\n    pointer-events: none;\r\n}\r\n\r\n/* ---- card / list hooks ------------------------------------------------- */\r\n.xog-card {\r\n    min-width: 0;\r\n    box-sizing: border-box;\r\n    text-align: start;\r\n}\r\n/* MediaAssetCard meta line: keep it on one line so the right-aligned time\r\n   never pushes "FORMAT size" into a two-line wrap on narrow grid tiles. */\r\n.xog-sub {\r\n    min-width: 0;\r\n    white-space: nowrap;\r\n    overflow: hidden;\r\n}\r\n.xog-sub > span {\r\n    min-width: 0;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n    white-space: nowrap;\r\n}\r\n/* AssetsListItem's hover-only actions slot: keep it in flow (so the timestamp\r\n   never jumps) and reveal it on row hover / focus. */\r\n.xog-row:hover .xog-row-actions,\r\n.xog-row:focus-within .xog-row-actions {\r\n    opacity: 1;\r\n    pointer-events: auto;\r\n}\r\n\r\n/* ---- empty state ------------------------------------------------------- */\r\n/* NoResultsPlaceholder's <h3> carries only color: it keeps the UA heading\r\n   metrics (1.17em bold) exactly like the native panel. */\r\n\r\n/* ---- selection bar (in #footer) --------------------------------------- */\r\n/* MediaAssetSelectionBar.vue: relative mx-2 wrapper, the bar floats bottom-6\r\n   centred with max-w-78. Its native classes carry the rest. The standalone\r\n   fallback mount appends the wrapper to <body>, where it pins to the viewport\r\n   bottom-right corner just like the canvas shell's footer slot. */\r\n.xog-selbar-fixed {\r\n    position: fixed;\r\n    right: 0;\r\n    bottom: 0;\r\n    left: 0;\r\n    z-index: 1000;\r\n}\r\n\r\n/* ---- context menu ------------------------------------------------------ */\r\n.xog-ctx {\r\n    position: fixed;\r\n    z-index: 10050;\r\n    display: flex;\r\n    flex-direction: column;\r\n    max-width: 320px;\r\n    box-sizing: border-box;\r\n}\r\n.xog-ctx-sep { flex: none; }\r\n\r\n/* ---- marquee (teleported to <body>) ----------------------------------- */\r\n.xog-marquee {\r\n    position: fixed;\r\n    z-index: 9999;\r\n    pointer-events: none;\r\n    border: 1px solid var(--primary-background, var(--xog-accent));\r\n    background: color-mix(in srgb, var(--primary-background, var(--xog-accent)) 20%, transparent);\r\n}\r\n\r\n/* ---- lightbox ---------------------------------------------------------- */\r\n/* Root classes are MediaLightbox.vue's own: fixed inset-0 flex items-center\r\n   justify-center bg-black/90 outline-none. The canvas keeps its generation\r\n   info column as a right-hand aside beside the native stage. */\r\n.xog-lb {\r\n    z-index: 10000;\r\n    color: var(--xog-fg);\r\n    font-family: inherit;\r\n}\r\n.xog-lb-main {\r\n    display: flex;\r\n    width: 100vw;\r\n    height: 100vh;\r\n    min-width: 0;\r\n    min-height: 0;\r\n}\r\n.xog-lb-stage {\r\n    position: relative;\r\n    display: flex;\r\n    flex: 1 1 0;\r\n    align-items: center;\r\n    justify-content: center;\r\n    min-width: 0;\r\n    min-height: 0;\r\n}\r\n.xog-lb-body {\r\n    max-width: 100%;\r\n    max-height: 100%;\r\n    min-width: 0;\r\n    min-height: 0;\r\n}\r\n/* Media sits inside the stage (viewport minus the 360px info column). The\r\n   native 90vw cap can be wider than that stage, so cap against both the\r\n   viewport and the remaining stage width, and keep it inside 86vh. */\r\n.xog-lb-body img,\r\n.xog-lb-body video {\r\n    display: block;\r\n    width: auto;\r\n    height: auto;\r\n    max-width: min(90vw, max(120px, calc(100vw - 440px)));\r\n    max-height: 86vh;\r\n    object-fit: contain;\r\n}\r\n.xog-lb-body audio { width: 100%; }\r\n.xog-lb-face {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    gap: 8px;\r\n    padding: 48px;\r\n    color: var(--xog-fg);\r\n    font-size: var(--text-sm, 14px);\r\n}\r\n.xog-lb-info {\r\n    display: flex;\r\n    flex-direction: column;\r\n    flex: 0 0 360px;\r\n    width: 360px;\r\n    min-height: 0;\r\n    border-left: 1px solid var(--xog-line);\r\n    background: var(--comfy-menu-bg, var(--dialog-surface, #171718));\r\n    color: var(--xog-fg);\r\n    overflow: hidden;\r\n}\r\n.xog-lb-info-head {\r\n    display: flex;\r\n    align-items: flex-start;\r\n    justify-content: space-between;\r\n    gap: 8px;\r\n    padding: 16px;\r\n    border-bottom: 1px solid var(--xog-line);\r\n}\r\n.xog-lb-info-titles {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 4px;\r\n    min-width: 0;\r\n}\r\n.xog-lb-name { min-width: 0; }\r\n.xog-lb-actions {\r\n    display: flex;\r\n    flex: none;\r\n    gap: 8px;\r\n}\r\n.xog-lb-info-body {\r\n    display: flex;\r\n    flex-direction: column;\r\n    flex: 1 1 auto;\r\n    min-height: 0;\r\n    padding: 16px;\r\n    overflow-y: auto;\r\n    scrollbar-width: thin;\r\n    scrollbar-color: var(--muted, var(--xog-muted)) transparent;\r\n}\r\n.xog-lb-prompts {\r\n    display: flex;\r\n    flex: 0 0 auto;\r\n    flex-direction: column;\r\n    gap: 6px;\r\n    min-width: 0;\r\n}\r\n.xog-lb-prompts + .xog-lb-badges { margin-top: 10px; }\r\n.xog-lb-prompts-head {\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 8px;\r\n    margin-bottom: 4px;\r\n}\r\n.xog-lb-prompts-title { color: var(--xog-muted); }\r\n.xog-lb-prompt {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 6px;\r\n    padding: 7px 8px;\r\n    border: 1px solid var(--xog-line);\r\n    border-radius: 6px;\r\n    background: var(--xog-surface-hover, transparent);\r\n    color: var(--xog-fg);\r\n}\r\n.xog-lb-prompt-text {\r\n    white-space: pre-wrap;\r\n    overflow-wrap: anywhere;\r\n}\r\n.xog-lb-badges {\r\n    display: flex;\r\n    flex-direction: column;\r\n    flex-wrap: nowrap;\r\n    flex: none;\r\n    gap: 6px;\r\n    width: 100%;\r\n}\r\n.xog-lb-badge {\r\n    display: flex;\r\n    align-items: baseline;\r\n    gap: 4px;\r\n    width: 100%;\r\n    min-width: 0;\r\n    padding: 5px 8px;\r\n    border: 1px solid var(--xog-line);\r\n    border-radius: 6px;\r\n    background: var(--xog-surface-hover, rgba(127, 127, 127, 0.1));\r\n    box-sizing: border-box;\r\n}\r\n.xog-lb-badge-tag {\r\n    flex: 0 0 auto;\r\n    min-width: 46px;\r\n    color: var(--xog-muted);\r\n    white-space: nowrap;\r\n}\r\n.xog-lb-badge-val {\r\n    flex: 1 1 auto;\r\n    min-width: 0;\r\n    color: var(--xog-fg);\r\n    white-space: nowrap;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n}\r\n.xog-lb-badge-val.xog-lb-badge-lora {\r\n    display: flex;\r\n    align-items: baseline;\r\n    gap: 6px;\r\n    text-overflow: clip;\r\n}\r\n.xog-lb-badge-name {\r\n    flex: 1 1 auto;\r\n    min-width: 0;\r\n    white-space: nowrap;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n}\r\n.xog-lb-badge-weight {\r\n    flex: 0 0 auto;\r\n    margin-left: auto;\r\n    color: var(--xog-muted);\r\n    white-space: nowrap;\r\n}\r\n/* LoRA sidecar chips: trigger words + tags wrap as small rounded pills. */\r\n.xog-lora-triggers {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    gap: 5px;\r\n    min-width: 0;\r\n}\r\n.xog-lora-trigger,\r\n.xog-lora-tag {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    max-width: 100%;\r\n    padding: 2px 8px;\r\n    border: 1px solid var(--xog-line);\r\n    border-radius: 9999px;\r\n    background: var(--xog-surface-hover, rgba(127, 127, 127, 0.1));\r\n    color: var(--xog-fg);\r\n    font-size: var(--text-xs, 12px);\r\n    line-height: 18px;\r\n    overflow-wrap: anywhere;\r\n    white-space: normal;\r\n}\r\n.xog-lora-trigger { color: var(--xog-accent, var(--comfy-accent, var(--xog-fg))); }\r\n.xog-lb-info-empty { color: var(--xog-muted); }\r\n/* Lightbox info column scrollbar: same thin recipe as the native\r\n   .scrollbar-custom utility used by the sidebar body. */\r\n.xog-lb ::-webkit-scrollbar { background-color: transparent; width: 10px; height: 10px; }\r\n.xog-lb ::-webkit-scrollbar-track { background: transparent; }\r\n.xog-lb ::-webkit-scrollbar-thumb {\r\n    background: var(--muted, var(--xog-muted));\r\n    border: 2px solid transparent;\r\n    border-radius: 9999px;\r\n}\r\n.xog-lb ::-webkit-scrollbar-corner { background: transparent; }\r\n\r\n`;
 
 // ../../web/canvas/css/infcanvas-tools.css

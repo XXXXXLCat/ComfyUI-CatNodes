@@ -465,22 +465,26 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ Math.round(studioClipLen(r)) }}s</template>
                   <template v-else>{{ r.kind === 'image' && (r.role || 'ref') === 'ref' ? r.no : studioRoleLabel(r.role || 'ref') }}</template>
                 </span>
-                <button v-if="(r.kind || 'image') === 'image'" class="pic-use" type="button"
-                        :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
+                <button v-if="(r.kind || 'image') === 'image'" class="ds-button pic-use" type="button"
+                        data-variant="textonly" data-size="icon-sm"
+                        aria-haspopup="menu" :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
                         @click.stop="openStudioRole(r, $event)">
-                  <IcIcon name="more" :size="16" />
+                  <IcIcon name="more" :size="14" />
                 </button>
-                <button v-else class="pic-use" type="button"
-                        :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
+                <button v-else class="ds-button pic-use" type="button"
+                        data-variant="textonly" data-size="icon-sm"
+                        aria-haspopup="dialog" :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
                         :data-trims="r.id" @click.stop="openStudioTrim(r, $event)">
-                  <IcIcon name="scissors" :size="16" />
+                  <IcIcon name="scissors" :size="14" />
                 </button>
-                <button class="pic-del" type="button" :aria-label="$t('studio.loraRemove') + ': ' + (r.title || r.name)"
+                <button class="draw-button pic-del" type="button" data-variant="textonly" data-size="icon-sm"
+                        :aria-label="$t('studio.loraRemove') + ': ' + (r.title || r.name)"
                         :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
                   <IcIcon name="close" :size="12" />
                 </button>
               </div>
-              <button v-if="studioRefs.length > 1" class="pic-all-del" type="button"
+              <button v-if="studioRefs.length > 1" class="ds-button pic-all-del" type="button"
+                      data-variant="textonly" data-size="icon"
                       :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')"
                       @click.stop="removeAllStudioRefs()">
                 <IcIcon name="trash-2" :size="16" />
@@ -723,7 +727,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span class="pop-title">{{ studioTrimRef && studioTrimRef.kind === 'audio' ? studioTrimClock(studioClipStats.duration) : (studioTrimRef && studioTrimRef.w && studioTrimRef.h ? studioTrimRef.w + ' × ' + studioTrimRef.h : '') }}</span>
             </div>
             <audio v-if="studioTrimRef && studioTrimRef.kind === 'audio'" class="icn__st-trim-player" :src="studioTrimRef.url" loop controls :aria-label="studioTrimRef.title || studioTrimRef.name"></audio>
-            <video v-else-if="studioTrimRef" class="icn__st-trim-player" :src="studioTrimRef.url" loop playsinline autoplay controls muted :aria-label="studioTrimRef.title || studioTrimRef.name"></video>
+            <video v-else-if="studioTrimRef" class="icn__st-trim-player" :src="studioTrimRef.url" loop playsinline autoplay controls muted :style="{ height: Math.round(Math.min(240, (360 * (studioTrimRef.h || 9)) / Math.max(1, studioTrimRef.w || 16))) + 'px' }" :aria-label="studioTrimRef.title || studioTrimRef.name"></video>
             <div class="trim" @pointerdown.stop="onStudioTrimDown" @pointermove.stop="onStudioTrimMove" @pointerup.stop="onStudioTrimUp" @pointercancel.stop="onStudioTrimUp">
               <div class="trim-rail">
                 <canvas class="trim-film" aria-hidden="true"></canvas>
@@ -736,8 +740,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
             </div>
             <p class="trim-note"><span><b>{{ studioTrimNote.length }} s</b> {{ $t('studio.trimSelected') }}</span><span>{{ studioTrimNote.range }}</span></p>
-            <label v-if="studioTrimRef && studioTrimRef.kind === 'video'" class="ds-check-label">
-              <input type="checkbox" data-track="reference-sound" :checked="studioTrimRef.sound !== false" @change="setStudioTrim('sound', $event.target.checked)" />
+            <label v-if="studioTrimRef && studioTrimRef.kind === 'video'" class="ds-check-label icn__st-trim-sound-label">
+              <input type="checkbox" class="ds-checkbox" data-track="reference-sound" :checked="studioTrimRef.sound !== false" @change="setStudioTrim('sound', $event.target.checked)" />
               {{ $t('studio.useSound') }}
             </label>
           </template>
