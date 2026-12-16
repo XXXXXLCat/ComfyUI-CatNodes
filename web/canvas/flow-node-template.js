@@ -465,18 +465,20 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ Math.round(studioClipLen(r)) }}s</template>
                   <template v-else>{{ r.kind === 'image' && (r.role || 'ref') === 'ref' ? r.no : studioRoleLabel(r.role || 'ref') }}</template>
                 </span>
-                <button v-if="(r.kind || 'image') === 'image'" class="ds-button pic-use" type="button"
-                        data-variant="textonly" data-size="icon-sm"
-                        aria-haspopup="menu" :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
-                        @click.stop="openStudioRole(r, $event)">
-                  <IcIcon name="more" :size="14" />
-                </button>
-                <button v-else class="ds-button pic-use" type="button"
-                        data-variant="textonly" data-size="icon-sm"
-                        aria-haspopup="dialog" :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
-                        :data-trims="r.id" @click.stop="openStudioTrim(r, $event)">
-                  <IcIcon name="scissors" :size="14" />
-                </button>
+                <span class="pic-use">
+                  <button v-if="(r.kind || 'image') === 'image'" class="ds-button" type="button"
+                          data-variant="textonly" data-size="icon-sm"
+                          aria-haspopup="menu" :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
+                          @click.stop="openStudioRole(r, $event)">
+                    <IcIcon name="more" :size="14" />
+                  </button>
+                  <button v-else class="ds-button" type="button"
+                          data-variant="textonly" data-size="icon-sm"
+                          aria-haspopup="dialog" :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
+                          :data-trims="r.id" @click.stop="openStudioTrim(r, $event)">
+                    <IcIcon name="scissors" :size="14" />
+                  </button>
+                </span>
                 <button class="draw-button pic-del" type="button" data-variant="textonly" data-size="icon-sm"
                         :aria-label="$t('studio.loraRemove') + ': ' + (r.title || r.name)"
                         :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
