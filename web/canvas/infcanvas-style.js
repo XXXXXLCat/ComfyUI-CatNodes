@@ -2597,7 +2597,7 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
    New node UI must consume these variables (never hardcode colours/sizes).\r
    Scoping on #infcanvas-vueflow keeps them off ComfyUI's own UI.\r
 --------------------------------------------------------------------------- */\r
-#infcanvas-root, #infcanvas-vueflow {\r
+#infcanvas-vueflow, .icn__st-pop {\r
   /* ComfyUI dark-theme palette (main CSS :root) */\r
   --color-charcoal-100: #55565e;\r
   --color-charcoal-200: #494a50;\r
