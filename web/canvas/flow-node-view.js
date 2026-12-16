@@ -527,8 +527,53 @@ const IcNode = {
     const stSearchEl = ref(null);
     const stRefInput = ref(null);
     const stRefPreviewId = ref(null);
-    const onStudioRefEnter = (item) => { stRefPreviewId.value = item?.id || null; };
-    const onStudioRefLeave = () => { stRefPreviewId.value = null; };
+    /* Native drawPicks(): audio cards call playSound(p) on pointerenter and
+       stopSound() on pointerleave; the hidden element is that player. */
+    const refSoundEl = ref(null);
+    const onStudioRefEnter = (item) => {
+      stRefPreviewId.value = item?.id || null;
+      const a = refSoundEl.value;
+      if (item?.kind === 'audio' && item.url && a) {
+        try {
+          if (a.getAttribute('src') !== item.url) a.src = item.url;
+          a.currentTime = Math.max(0, Number(item.start) || 0);
+          a.play().catch(() => {});
+        } catch (error) { /* autoplay may be blocked; preview stays visual */ }
+      } else if (a && !a.paused) {
+        a.pause();
+      }
+    };
+    const onStudioRefLeave = () => {
+      stRefPreviewId.value = null;
+      try { refSoundEl.value?.pause?.(); } catch (error) { /* ignore */ }
+    };
+    /* Native useMenu() / openClip(): the current card for the role menu and
+       trim dialog, and the roles the active workflow exposes. */
+    const stRoleId = ref(null);
+    const stTrimId = ref(null);
+    const studioRoles = computed(() => {
+      if (!studioVideo.value) return ['ref'];
+      const spec = studioSpec.value;
+      /* The canvas LTX spec marks frame support as end:'with-start' and has no
+         .start flag; planOf() picks refs[0]/refs[1] by family. Mirror that. */
+      if (spec.family === 'ltx') {
+        const roles = [];
+        if (spec.end !== 'no') { roles.push('start'); roles.push('end'); }
+        return roles;
+      }
+      return spec.refs ? ['ref'] : [];
+    });
+    const studioRoleRef = computed(() => studioRefs.value.find((r) => r.id === stRoleId.value) || null);
+    const studioTrimRef = computed(() => studioRefs.value.find((r) => r.id === stTrimId.value) || null);
+    const studioRoleLabel = (role) => ({
+      ref: t('studio.roleRef'), start: t('studio.roleStart'), end: t('studio.roleEnd'),
+    }[role] || role);
+    const studioTrimClock = (n) => {
+      const v = Math.max(0, Number(n) || 0);
+      const m = Math.floor(v / 60);
+      const s = (v - m * 60).toFixed(1).padStart(4, '0');
+      return `${m}:${s}`;
+    };
     const stRowEl = ref(null);
     const stRowLeftHidden = ref(true);
     const stRowRightHidden = ref(true);
@@ -577,6 +622,8 @@ const IcNode = {
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
       if (id === "seed") return 230;
       if (id === "ratio") return 16 + 2 * 92;
+      if (id === "role") return 220;
+      if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
     };
     const closeStPop = () => {
@@ -815,6 +862,57 @@ const IcNode = {
         if (edge) { NS.flow?.removeEdges?.([edge.id]); return; }
       }
       patch({ studioRefs: studioRefs.value.filter((r) => r.id !== id) });
+    };
+    const patchStudioRefs = (refs) => patch({ studioRefs: refs });
+    /* Native useAs(): assign a role; another card already holding it swaps back
+       to ref. Start/end are carried into the graph as refs[0]/refs[1]. */
+    const pickStudioRole = (role) => {
+      const id = stRoleId.value;
+      if (!id || !studioRoles.value.includes(role)) return;
+      const list = studioRefs.value.map((r) => ({ ...r }));
+      const idx = list.findIndex((r) => r.id === id);
+      if (idx < 0) return;
+      const prev = list[idx].role || 'ref';
+      if (prev === role) { closeStPop(); return; }
+      if (role !== 'ref' || prev !== 'ref') {
+        const other = list.find((r, k) => k !== idx && (r.role || 'ref') === role);
+        if (other) other.role = prev;
+      }
+      list[idx].role = role;
+      const rank = (r) => (r.role === 'start' ? 0 : r.role === 'end' ? 1 : 2);
+      list.sort((a, b) => rank(a) - rank(b));
+      patchStudioRefs(list);
+      closeStPop();
+    };
+    /* Native openClip()/trimBar(): write start / length / sound back so the
+       graph's start_time, duration and sound toggle follow the trim dialog. */
+    const setStudioTrim = (field, value) => {
+      const id = stTrimId.value;
+      if (!id) return;
+      const num = (field === 'sound') ? !!value : Math.max(0, Number(value) || 0);
+      patchStudioRefs(studioRefs.value.map((r) => (r.id === id ? { ...r, [field]: num } : r)));
+    };
+    const openStudioRole = (item, event) => {
+      const at = event?.currentTarget?.getBoundingClientRect?.();
+      if (!at) return;
+      stTrimId.value = null;
+      stRoleId.value = item?.id || null;
+      openStPop('role', event);
+    };
+    const openStudioTrim = (item, event) => {
+      const at = event?.currentTarget?.getBoundingClientRect?.();
+      if (!at) return;
+      stRoleId.value = null;
+      stTrimId.value = item?.id || null;
+      openStPop('trim', event);
+    };
+    /* Native remove-all button (shown only when list.length > 1). */
+    const removeAllStudioRefs = () => {
+      const edges = NS.flow?.edgesOf?.() || [];
+      const gone = edges.filter((e) => e.target === props.id && String(e.sourceHandle || 'out') !== 'out');
+      if (gone.length) NS.flow?.removeEdges?.(gone.map((e) => e.id));
+      patchStudioRefs([]);
+      closeStPop();
     };
 
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
@@ -2402,7 +2500,9 @@ const IcNode = {
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl, stRefInput,
-      stRefPreviewId, onStudioRefEnter, onStudioRefLeave,
+      stRefPreviewId, onStudioRefEnter, onStudioRefLeave, refSoundEl,
+      studioRoles, studioRoleRef, studioTrimRef, studioRoleLabel, studioTrimClock,
+      pickStudioRole, setStudioTrim, openStudioRole, openStudioTrim, removeAllStudioRefs,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,

@@ -466,6 +466,16 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <template v-else-if="r.kind === 'audio'">{{ r.no }} · {{ Math.round(r.length || 0) }}s</template>
                   <template v-else>{{ r.no }}</template>
                 </span>
+                <button v-if="(r.kind || 'image') === 'image'" class="icn__st-thumb-use pic-use" type="button"
+                        :aria-label="$t('studio.useAs')" :title="$t('studio.useAs')" data-st-pop="role"
+                        @click.stop="openStudioRole(r, $event)">
+                  <IcIcon name="more" :size="16" />
+                </button>
+                <button v-else class="icn__st-thumb-use pic-use" type="button"
+                        :aria-label="$t('studio.trim')" :title="$t('studio.trim')" data-st-pop="trim"
+                        @click.stop="openStudioTrim(r, $event)">
+                  <IcIcon name="scissors" :size="16" />
+                </button>
                 <button class="icn__st-thumb-del" type="button" :aria-label="$t('studio.loraRemove')" :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
                   <IcIcon name="close" :size="12" />
                 </button>
@@ -477,7 +487,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   <div class="icn__gpv-preview-name">{{ r.no }}</div>
                 </div>
               </div>
+              <button v-if="studioRefs.length > 1" class="icn__st-thumb-del icn__st-remove-all" type="button"
+                      :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')"
+                      @click.stop="removeAllStudioRefs()">
+                <IcIcon name="trash-2" :size="16" />
+              </button>
             </div>
+            <audio ref="refSoundEl" class="icn__st-ref-sound" preload="none"></audio>
             <input ref="stRefInput" class="icn__st-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onStudioRefFiles" />
             <div class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
@@ -692,6 +708,42 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-check" style="margin-left:auto"><IcIcon v-if="m.value === studioSeedMode" name="check" :size="16" /></span>
               </button>
             </div>
+          </template>
+          <template v-else-if="stPop === 'role'">
+            <div class="pop-title">{{ studioRoleRef ? (studioRoleRef.title || studioRoleRef.name) : '' }}</div>
+            <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="option"
+                    :aria-selected="(studioRoleRef && (studioRoleRef.role || 'ref') === role) ? 'true' : 'false'"
+                    @click.stop="pickStudioRole(role)">
+              <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
+              <span class="model-check" style="margin-left:auto"><IcIcon v-if="studioRoleRef && (studioRoleRef.role || 'ref') === role" name="check" :size="16" /></span>
+            </button>
+          </template>
+          <template v-else-if="stPop === 'trim'">
+            <div class="pop-title">{{ studioTrimRef ? (studioTrimRef.title || studioTrimRef.name) : '' }}</div>
+            <video v-if="studioTrimRef && studioTrimRef.kind === 'video'" class="icn__st-trim-player"
+                   :src="studioTrimRef.url" loop playsinline autoplay controls muted></video>
+            <audio v-else-if="studioTrimRef" class="icn__st-trim-player"
+                   :src="studioTrimRef.url" loop controls></audio>
+            <div class="icn__st-trim-row">
+              <label class="icn__st-trim-field">
+                <span>{{ $t('studio.trimStart') }}</span>
+                <input class="ds-input" type="number" min="0" step="0.1"
+                       :value="studioTrimRef ? (studioTrimRef.start || 0) : 0"
+                       @change="setStudioTrim('start', $event.target.value)" />
+              </label>
+              <label class="icn__st-trim-field">
+                <span>{{ $t('studio.trimLength') }}</span>
+                <input class="ds-input" type="number" min="0.1" step="0.1"
+                       :value="studioTrimRef ? (studioTrimRef.length || 0) : 0"
+                       @change="setStudioTrim('length', $event.target.value)" />
+              </label>
+            </div>
+            <p class="icn__st-trim-note">{{ studioTrimClock(studioTrimRef ? studioTrimRef.start || 0 : 0) }} – {{ studioTrimClock(studioTrimRef ? (studioTrimRef.start || 0) + (studioTrimRef.length || 0) : 0) }}</p>
+            <label v-if="studioTrimRef && studioTrimRef.kind === 'video'" class="icn__st-trim-sound">
+              <input type="checkbox" :checked="studioTrimRef.sound !== false"
+                     @change="setStudioTrim('sound', $event.target.checked)" />
+              <span>{{ $t('studio.useSound') }}</span>
+            </label>
           </template>
         </div>
       </Teleport>
