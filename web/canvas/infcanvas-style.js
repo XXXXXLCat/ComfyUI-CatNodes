@@ -2790,6 +2790,7 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 :where(#infcanvas-vueflow) .icn--media .icn__body,\r
 :where(#infcanvas-vueflow) .icn--text .icn__body,\r
 :where(#infcanvas-vueflow) .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r
+:where(#infcanvas-vueflow) .icn--badge-title .icn__body { border-radius: var(--node-radius); }\r
 :where(#infcanvas-vueflow) .icn__name {\r
   display: inline-block; max-width: 100%; box-sizing: border-box;\r
   padding: 0; border-radius: 0; background: transparent;\r
