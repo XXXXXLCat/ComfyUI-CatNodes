@@ -27,7 +27,7 @@ import {
   modeReasonFor,
   wiredTextSources,
 } from "./flow-rules.js";
-import { TagMenu, MediaSlots } from "./flow-components.js";
+import { TagMenu, MediaSlots, videoThumbs } from "./flow-components.js";
 import { useMediaPlayer, useAudioWave } from "./flow-media.js";
 import { icNodeTemplate } from "./flow-node-template.js";
 import { usePromptMention } from "./flow-mention-editor.js";
@@ -60,6 +60,7 @@ import {
   modelOf as studioVideoModelOf,
   specOf as studioVideoSpecOf,
   refLimitOf as studioVideoRefLimit,
+  refCapsOf as studioVideoRefCaps,
   clampSeconds as studioVideoClampSeconds,
   secondsRange as studioVideoSecondsRange,
   sizeNowOf as studioVideoSizeNow,
@@ -455,6 +456,10 @@ const IcNode = {
     const studioHasRefs = computed(() => studioRefs.value.length > 0);
     const studioRefMax = computed(() => (studioVideo.value
       ? studioVideoRefLimit(studioModel.value) : studioRefLimit({ studioModel: studioModel.value })));
+    /* The active workflow decides how many assets of each kind may be wired in. */
+    const studioRefCaps = computed(() => (studioVideo.value
+      ? studioVideoRefCaps(studioModel.value)
+      : { image: studioRefMax.value, video: 0, audio: 0, total: studioRefMax.value }));
     const studioSizes = computed(() => (studioVideo.value
       ? studioSpec.value.sizes : studioSizesFor(studioInfo.value, studioHasRefs.value)));
     const studioSize = computed(() => (studioVideo.value
@@ -960,6 +965,7 @@ const IcNode = {
           title: src.data?.title || asset?.title || "",
           w: Number(asset?.w ?? asset?.width ?? src.data?.w ?? 0) || 0,
           h: Number(asset?.h ?? asset?.height ?? src.data?.h ?? 0) || 0,
+          length: Number(asset?.length ?? asset?.duration ?? src.data?.length ?? src.data?.duration ?? 0) || 0,
           subfolder: asset?.subfolder || "",
           type: asset?.type || "input",
           /* The @ reference label is stored in the prompt as plain text, so it
@@ -976,23 +982,33 @@ const IcNode = {
        slot, in wire order, with the same fields the old upload path produced. */
     const studioWiredRefs = computed(() => {
       if (!studioMode.value) return [];
-      const limit = studioRefMax.value;
-      if (limit <= 0) return [];
-      return incomingAssets.value
-        .filter((a) => a.kind === "image" && (a.url || a.filename))
-        .slice(0, limit)
-        .map((a, i) => ({
+      const caps = studioRefCaps.value;
+      if (!caps.total) return [];
+      const counts = { image: 0, video: 0, audio: 0 };
+      const refs = [];
+      for (const a of incomingAssets.value) {
+        const kind = counts[a.kind] === undefined ? "image" : a.kind;
+        if (!(caps[kind] > counts[kind]) || refs.length >= caps.total) continue;
+        if (!(a.url || a.filename)) continue;
+        counts[kind] += 1;
+        refs.push({
           id: "wire_" + a.id,
+          kind,
           name: a.filename || a.name,
           filename: a.filename || a.name,
           url: a.url,
           w: a.w || 0,
           h: a.h || 0,
+          length: a.length || 0,
+          start: 0,
+          sound: kind === "video",
           title: a.title || a.name,
           subfolder: a.subfolder || "",
           type: a.type || "input",
-          no: i + 1,
-        }));
+          no: counts[kind],
+        });
+      }
+      return refs;
     });
     let lastStudioWiredRefs = "";
     watch(studioWiredRefs, (refs) => {
@@ -2379,7 +2395,8 @@ const IcNode = {
       media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec,
-      studioRefs, studioHasRefs, studioRefMax, studioSizes, studioSize, studioSizeWord, studioRatio,
+      studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
+      videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable,
       studioDims,

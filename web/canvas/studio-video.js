@@ -1259,6 +1259,19 @@ export const refLimitOf = (id) => {
   const spec = specOf(id);
   return spec.refs?.image ?? (spec.family === "ltx" ? 2 : 0);
 };
+/* Per-workflow reference capacity. H3 accepts pictures, clips and audio with
+   its own per-kind maxima; LTX only has a first/last picture pair. */
+export const refCapsOf = (id) => {
+  const spec = specOf(id);
+  if (spec.refs) return {
+    image: spec.refs.image || 0,
+    video: spec.refs.video || 0,
+    audio: spec.refs.audio || 0,
+    total: spec.refs.files || spec.refs.image || 0,
+  };
+  if (spec.family === "ltx") return { image: 2, video: 0, audio: 0, total: 2 };
+  return { image: 0, video: 0, audio: 0, total: 0 };
+};
 export const secondsRange = (id) => specOf(id).seconds;
 export const clampSeconds = (id, value) => {
   const [min, max] = secondsRange(id);
@@ -1288,7 +1301,16 @@ export function planOf(data, promptText) {
   const turbo = data.studioTurbo == null ? !!spec.fast : !!data.studioTurbo;
   const start = spec.family === "ltx" ? refs[0]?.name || null : null;
   const end = spec.family === "ltx" && refs.length > 1 ? refs[1].name : null;
-  const given = spec.refs ? refs.map((r) => ({ kind: "image", name: r.name })) : [];
+  const given = spec.refs ? refs.map((r) => {
+    const kind = ["image", "video", "audio"].includes(r.kind) ? r.kind : "image";
+    return {
+      kind,
+      name: r.name,
+      start: Math.max(0, Number(r.start) || 0),
+      length: Math.max(0.1, Number(r.length) || seconds),
+      sound: kind === "video" ? r.sound !== false : undefined,
+    };
+  }) : [];
   return {
     model: id,
     engine: id,

@@ -449,17 +449,29 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           <div class="icn__st-main">
           <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <div v-if="studioRefs.length" class="icn__st-pics">
-              <div v-for="(r, i) in studioRefs" :key="r.id" class="icn__st-thumb"
+              <div v-for="(r, i) in studioRefs" :key="r.id" class="icn__st-thumb pic-thumb"
+                   :class="'is-' + (r.kind || 'image')"
                    @mouseenter="onStudioRefEnter(r)" @mouseleave="onStudioRefLeave">
-                <img :src="r.url" alt="" draggable="false" />
-                <span class="icn__st-thumb-no">{{ i + 1 }}</span>
+                <img v-if="(r.kind || 'image') === 'image'" :src="r.url" alt="" draggable="false" />
+                <video v-else-if="r.kind === 'video'" :src="r.url" preload="metadata" playsinline muted tabindex="-1"></video>
+                <span v-else-if="r.kind === 'audio'" class="pic-sound" role="img" :aria-label="r.title || r.name">
+                  <IcIcon name="audio-lines" :size="20" />
+                </span>
+                <IcIcon v-else class="icn__st-thumb-icon" name="play" :size="18" />
+                <span class="icn__st-thumb-no pic-role">
+                  <template v-if="r.kind === 'video'"><IcIcon name="play" :size="8" />{{ r.no }}·{{ Math.round(r.length || 0) }}s</template>
+                  <template v-else-if="r.kind === 'audio'">{{ r.no }}·{{ Math.round(r.length || 0) }}s</template>
+                  <template v-else>{{ r.no }}</template>
+                </span>
                 <button class="icn__st-thumb-del" type="button" :aria-label="$t('studio.loraRemove')" :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
                   <IcIcon name="close" :size="12" />
                 </button>
                 <div v-if="r.url && stRefPreviewId === r.id" class="icn__gpv-preview nodrag nopan"
                      @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
-                  <img class="icn__gpv-preview-media" :src="r.url" alt="" draggable="false" />
-                  <div class="icn__gpv-preview-name">{{ i + 1 }}</div>
+                  <img v-if="(r.kind || 'image') === 'image'" class="icn__gpv-preview-media" :src="r.url" alt="" draggable="false" />
+                  <video v-else-if="r.kind === 'video'" class="icn__gpv-preview-media" :src="r.url" autoplay loop playsinline></video>
+                  <audio v-else class="icn__gpv-preview-audio" :src="r.url" autoplay controls></audio>
+                  <div class="icn__gpv-preview-name">{{ r.no }}</div>
                 </div>
               </div>
             </div>
