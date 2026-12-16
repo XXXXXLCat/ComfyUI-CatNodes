@@ -581,10 +581,11 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <button v-if="studioTurboAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioTurbo ? 'true' : 'false'"
                     :data-variant="studioTurbo ? 'inverted' : null"
+                    data-size="icon"
+                    :aria-label="$t('studio.turbo')"
                     v-tip="$t('studio.turboTip')"
                     @click.stop="toggleStudioTurbo()">
               <IcIcon :local="true" name="bolt" :size="14" />
-              <span>{{ $t('studio.turbo') }}</span>
             </button>
             <button class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioCleanup ? 'true' : 'false'"
