@@ -991,7 +991,7 @@ var infcanvas_vueflow_default = `\r
    These two cards drop the full-width title band: the node title is the first\r
    badge and the existing tag control is the second one. */\r
 .icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 2px);\r
-  height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:2px;\r
+  height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:8px;\r
   background:transparent; border-radius:0; overflow:visible; pointer-events:none; }\r
 .icn--badge-title .icn__name { display:inline-flex; align-items:center; box-sizing:border-box; height:20px;\r
   padding:0 6px; border-radius:5px; background:var(--accent, #313235); color:var(--ic-soft, #8a8a8a);\r
