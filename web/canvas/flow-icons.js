@@ -204,6 +204,12 @@ import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
     /* Native ICONS.scissors (trim button) + lucide ellipsis (useMenu). */
     scissors: '<circle cx="6" cy="6" r="3" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M8.12 8.12 12 12" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round"/><path d="M20 4 8.12 15.88" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M14.8 14.8 20 20" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round"/>',
     more: '<circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/>',
+    /* Native drawPicks(): icon('play', 8) is a local 8px SVG polygon. The host
+       lucide play mask is fixed at 16px by main.css, so it must not be used
+       for the small badge inside .pic-role. */
+    "pick-play": '<polygon points="6 3 20 12 6 21 6 3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>',
+    /* Native Studio icon('wave', 20): pickThumb() audio card. */
+    wave: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   };
 
   /* Official ComfyUI lucide glyphs that ship in the host prebuilt sheet
