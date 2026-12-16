@@ -479,13 +479,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     <IcIcon name="scissors" :size="14" />
                   </button>
                 </span>
-                <button class="draw-button pic-del" type="button" data-variant="textonly" data-size="icon-sm"
+                <button class="ds-button" type="button" data-variant="textonly" data-size="icon-sm"
                         :aria-label="$t('studio.loraRemove') + ': ' + (r.title || r.name)"
                         :title="$t('studio.loraRemove')" @click.stop="removeStudioRef(r.id)">
                   <IcIcon name="close" :size="12" />
                 </button>
               </div>
-              <button v-if="studioRefs.length > 1" class="ds-button pic-all-del" type="button"
+              <button v-if="studioRefs.length > 1" class="ds-button" type="button"
                       data-variant="textonly" data-size="icon"
                       :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')"
                       @click.stop="removeAllStudioRefs()">
