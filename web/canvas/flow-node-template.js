@@ -506,20 +506,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
-            <div v-if="!studioVideo" class="stepper" role="group" :aria-label="$t('studio.images')">
-              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
-                      :disabled="studioCount <= 1" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
-                      @click.stop="setStudioCount(studioCount - 1)">
-                <IcIcon :local="true" name="minus" :size="14" />
-              </button>
-              <span>{{ studioCount }}/{{ studioMaxCount }}</span>
-              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
-                      :disabled="studioCount >= studioMaxCount" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
-                      @click.stop="setStudioCount(studioCount + 1)">
-                <IcIcon :local="true" name="plus" :size="14" />
-              </button>
-            </div>
-            <button v-else class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
+            <button v-if="studioVideo" class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
                     data-size="md" aria-haspopup="dialog" :aria-expanded="stPop === 'duration' ? 'true' : 'false'"
                     v-tip="$t('studio.seconds')" :aria-label="$t('studio.seconds')"
                     @click.stop="openStPop('duration', $event)">

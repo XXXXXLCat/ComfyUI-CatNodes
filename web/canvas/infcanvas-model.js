@@ -316,7 +316,7 @@ function normalizeNodeData(data) {
         studioRatio: typeof data.studioRatio === "string" && data.studioRatio
           ? data.studioRatio : (data.studioKind === "video" ? "16:9" : "1:1"),
         studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
-        studioCount: Math.max(1, Math.min(4, Number(data.studioCount) || 1)),
+        studioCount: 1,
         studioSeconds: Math.max(1, Math.min(20, Number(data.studioSeconds) || 5)),
         studioSeed: data.studioSeed == null ? "" : String(data.studioSeed),
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)

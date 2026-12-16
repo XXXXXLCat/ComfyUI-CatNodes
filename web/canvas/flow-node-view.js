@@ -483,7 +483,7 @@ const IcNode = {
     };
     const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
     const studioRatioOptions = computed(() => studioRatios.value.map((value) => ({ value, rect: studioRatioRectOf(value) })));
-    const studioCount = computed(() => Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(data.studioCount)) || 1)));
+    const studioCount = computed(() => 1);
     const studioMaxCount = STUDIO_MAX_COUNT;
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
