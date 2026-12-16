@@ -19,6 +19,22 @@ export const AUDIO_ORDER = [
   "stable_audio_3_small_sfx",
 ];
 
+/* Save format for the output audio: all four workflows end in
+   SaveAudioAdvanced, whose `format` input accepts flac / mp3 / opus. `mp3`
+   keeps an explicit quality preset (V0) and `opus` its 128k default; `flac`
+   has no quality sub-input and must not carry `format.quality`. */
+export const AUDIO_FORMATS = ["flac", "mp3", "opus"];
+export const DEFAULT_FORMAT = "mp3";
+export const formatOf = (value) =>
+  (AUDIO_FORMATS.includes(value) ? value : DEFAULT_FORMAT);
+const FORMAT_QUALITY = { mp3: "V0", opus: "128k" };
+const SAVE_NODE = {
+  ace_music_flash: "13",
+  yue2: "10",
+  minimax_music_3: "35",
+  stable_audio_3_small_sfx: "57",
+};
+
 /* Engine specs: workflow stem, duration limits, prompt boxes and reference
    capacities. `audios` is only set on YuE2 (one audio reference turns the run
    into a music cover). */
@@ -195,6 +211,7 @@ export function planOf(data, promptText, lyricsText) {
     seedMode: ["random", "fixed", "up", "down"].includes(data?.studioSeedMode)
       ? data.studioSeedMode
       : "random",
+    format: formatOf(data?.studioFormat),
   };
 }
 
@@ -239,6 +256,11 @@ export function writeParams(template, plan) {
     need("52:36").value = plan.seconds;
     need("52:3").seed = plan.seedNum;
   }
+  const save = need(SAVE_NODE[plan.model]);
+  const format = formatOf(plan.format);
+  save.format = format;
+  if (format === "flac") delete save["format.quality"];
+  else save["format.quality"] = FORMAT_QUALITY[format];
   return graph;
 }
 

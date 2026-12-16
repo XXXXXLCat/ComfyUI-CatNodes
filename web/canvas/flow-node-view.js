@@ -79,6 +79,8 @@ import {
   pickRulesOf as studioAudioPickRules,
   clampSeconds as studioAudioClampSeconds,
   secondsRange as studioAudioSecondsRange,
+  AUDIO_FORMATS as STUDIO_AUDIO_FORMATS,
+  formatOf as studioAudioFormatOf,
 } from "./studio-audio.js";
 import {
   tenth,
@@ -571,6 +573,12 @@ const IcNode = {
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
       ? data.studioSeedMode : "random"));
+    const studioFormat = computed(() => studioAudioFormatOf(data.studioFormat));
+    const pickStudioFormat = (value) => {
+      if (!STUDIO_AUDIO_FORMATS.includes(value)) return;
+      patch({ studioFormat: value });
+      closeStPop();
+    };
     const studioTurboAvailable = computed(() => (studioVideo.value
       ? !!studioSpec.value.fast : (studioAudio.value ? false : !!studioSpec.value.turbo)));
     const studioTurbo = computed(() => {
@@ -679,6 +687,7 @@ const IcNode = {
       if (id === "seed") return 230;
       if (id === "ratio") return 16 + 2 * 92;
       if (id === "role") return 196;
+      if (id === "format") return 132;
       if (id === "duration") return 260;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
@@ -3160,6 +3169,7 @@ const IcNode = {
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
+      studioFormat, studioAudioFormats: STUDIO_AUDIO_FORMATS, pickStudioFormat,
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,

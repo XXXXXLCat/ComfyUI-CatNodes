@@ -6,7 +6,9 @@ import { DEFAULT_MODEL as STUDIO_DEFAULT_MODEL } from "./studio-image.js";
 import { DEFAULT_MODEL as STUDIO_VIDEO_DEFAULT_MODEL } from "./studio-video.js";
 import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
+  DEFAULT_FORMAT as STUDIO_AUDIO_DEFAULT_FORMAT,
   clampSeconds as studioAudioClampSeconds,
+  formatOf as studioAudioFormatOf,
   specOf as studioAudioSpecOf,
 } from "./studio-audio.js";
 
@@ -165,6 +167,7 @@ function nodeFromSpec(spec, position, asset = null) {
         ? 5
         : (spec.studioKind === "audio" ? studioAudioSpecOf(STUDIO_AUDIO_DEFAULT_MODEL).defaultSeconds : 1),
       studioLyrics: "",
+      studioFormat: spec.studioKind === "audio" ? STUDIO_AUDIO_DEFAULT_FORMAT : "",
       studioSeed: "",
       studioSeedMode: "random",
       studioTurbo: null,
@@ -321,6 +324,7 @@ function normalizeNodeData(data) {
           ? studioAudioClampSeconds(studioModel, data.studioSeconds)
           : Math.max(1, Math.min(20, Number(data.studioSeconds) || 5)),
         studioLyrics: typeof data.studioLyrics === "string" ? data.studioLyrics : "",
+        studioFormat: studioKind === "audio" ? studioAudioFormatOf(data.studioFormat) : undefined,
         studioSeed: data.studioSeed == null ? "" : String(data.studioSeed),
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
           ? data.studioSeedMode : "random",

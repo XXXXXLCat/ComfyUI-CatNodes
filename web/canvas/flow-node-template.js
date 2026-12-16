@@ -551,6 +551,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioSeconds }}s</span>
               </span>
             </button>
+            <button v-if="studioAudio" class="icn__st-btn" type="button" data-st-pop="format" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'format' ? 'true' : 'false'"
+                    v-tip="$t('studio.format')" :aria-label="$t('studio.format')"
+                    @click.stop="openStPop('format', $event)">
+              <span class="model-face">
+                <IcIcon :local="true" name="download" :size="14" />
+                <span class="model-name">{{ studioFormat.toUpperCase() }}</span>
+              </span>
+            </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
                     v-tip="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
@@ -686,6 +695,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
               <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="st-check" :size="16" /></span>
             </button>
+          </template>
+          <template v-else-if="stPop === 'format'">
+            <div class="pop-title">{{ $t('studio.format') }}</div>
+            <div role="listbox">
+              <button v-for="fmt in studioAudioFormats" :key="fmt" class="model-item" type="button" role="option"
+                      :aria-selected="fmt === studioFormat ? 'true' : 'false'"
+                      @click.stop="pickStudioFormat(fmt)">
+                <span class="ratio-value">{{ fmt.toUpperCase() }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="fmt === studioFormat" name="st-check" :size="16" /></span>
+              </button>
+            </div>
           </template>
           <template v-else-if="stPop === 'seed'">
             <div class="pop-title">{{ $t('field.seed') }}</div>
