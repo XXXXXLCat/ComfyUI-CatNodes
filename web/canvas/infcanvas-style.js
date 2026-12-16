@@ -944,9 +944,9 @@ var infcanvas_vueflow_default = `\r
 .icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 4px);\r
   height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:8px;\r
   background:transparent; border-radius:0; overflow:visible; pointer-events:none; }\r
-.icn--badge-title .icn__name { display:inline-flex; align-items:center; box-sizing:border-box; height:20px;\r
+.icn--badge-title .icn__name { display:inline-block; box-sizing:border-box; max-width:100%; height:20px;\r
   padding:0 6px; border-radius:5px; background:var(--accent, #313235); color:var(--ic-soft, #8a8a8a);\r
-  font-size:var(--text-xs, 12px); line-height:1; pointer-events:auto; }\r
+  font-size:var(--text-xs, 12px); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto; }\r
 .icn--badge-title .icn__name--edit { min-width:60px; max-width:260px; }\r
 .icn--badge-title .icn__tag { margin-left:0; height:20px; }\r
 .icn--badge-title .icn__tag-add { width:20px; height:20px; border-radius:5px;\r
@@ -1834,9 +1834,9 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
   color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
-.icn__st-pop .model-text { display:flex; flex-direction:column; min-width:0; }\r
+.icn__st-pop .model-text { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; }\r
 .icn__st-pop .model-line { display:flex; align-items:center; min-width:0; }\r
-.icn__st-pop .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__st-pop .model-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__st-pop .model-note { display:flex; align-items:center; gap:8px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground)));\r
   font-size:12px; white-space:nowrap; overflow:hidden; }\r
 .icn__st-pop .model-fact { display:inline-flex; align-items:center; gap:3px; }\r
