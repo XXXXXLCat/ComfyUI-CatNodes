@@ -2816,6 +2816,49 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
   border-color: color-mix(in srgb, var(--studio-foreground) 85%, transparent);\r
   outline: 3px solid var(--studio-foreground); outline-offset: 0;\r
 }\r
+\r
+/* ---- Node top toolbar menu (floating action bar above selected node) -------- */\r
+:where(#infcanvas-vueflow) .icn__tools {\r
+  display: flex; align-items: center; gap: 2px;\r
+  height: var(--studio-control-height); padding: 2px; box-sizing: border-box;\r
+  border: 1px solid var(--studio-border);\r
+  border-radius: var(--studio-radius-control);\r
+  background: var(--studio-surface);\r
+  box-shadow: var(--studio-shadow-popover);\r
+}\r
+:where(#infcanvas-vueflow) .icn__tool {\r
+  display: inline-flex; align-items: center; gap: 5px;\r
+  height: calc(var(--studio-control-height) - 6px);\r
+  padding: 0 8px; border: 0;\r
+  border-radius: var(--node-widget-radius);\r
+  background: transparent; color: var(--studio-foreground);\r
+  font-size: var(--studio-text-ui); line-height: 1; white-space: nowrap; cursor: pointer;\r
+}\r
+:where(#infcanvas-vueflow) .icn__tool:hover {\r
+  background: var(--studio-accent); color: var(--studio-foreground);\r
+}\r
+:where(#infcanvas-vueflow) .icn__tool--danger:hover {\r
+  background: var(--destructive, oklch(0.62 0.19 25)); color: var(--studio-foreground);\r
+}\r
+:where(#infcanvas-vueflow) .icn__tool-icon { flex: 0 0 auto; display: block; opacity: .9; }\r
+:where(#infcanvas-vueflow) .icn__tool:hover .icn__tool-icon { opacity: 1; }\r
+\r
+/* ---- Node tag menu (palette popover under the header tag button) ----------- */\r
+:where(#infcanvas-vueflow) .icn__tagmenu {\r
+  box-sizing: border-box; min-width: 132px; padding: 4px;\r
+  border-radius: var(--node-widget-radius);\r
+  background: var(--studio-card);\r
+  border: 1px solid var(--studio-border-strong);\r
+  box-shadow: var(--studio-shadow-popover);\r
+}\r
+:where(#infcanvas-vueflow) .icn__tagmenu-item {\r
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 28px;\r
+  padding: 0 8px; box-sizing: border-box; border: 0;\r
+  border-radius: calc(var(--node-widget-radius) - 1px);\r
+  background: transparent; color: var(--studio-foreground);\r
+  font-size: var(--text-xs, 12px); text-align: left; cursor: pointer;\r
+}\r
+:where(#infcanvas-vueflow) .icn__tagmenu-item:hover { background: var(--studio-accent); }\r
 `;
 
 // style-entry.js
