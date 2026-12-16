@@ -562,19 +562,15 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon name="plus" :size="14" />
               </button>
             </div>
-            <div v-else class="stepper" role="group" :aria-label="$t('studio.seconds')">
-              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
-                      :disabled="studioSeconds <= studioMinSeconds" v-tip="$t('studio.fewer')" :aria-label="$t('studio.fewer')"
-                      @click.stop="setStudioSeconds(studioSeconds - 1)">
-                <IcIcon name="minus" :size="14" />
-              </button>
-              <span>{{ studioSeconds }}s</span>
-              <button class="icn__st-btn" type="button" data-variant="textonly" data-size="icon-sm"
-                      :disabled="studioSeconds >= studioMaxSeconds" v-tip="$t('studio.more')" :aria-label="$t('studio.more')"
-                      @click.stop="setStudioSeconds(studioSeconds + 1)">
-                <IcIcon name="plus" :size="14" />
-              </button>
-            </div>
+            <button v-else class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
+                    data-size="md" aria-haspopup="dialog" :aria-expanded="stPop === 'duration' ? 'true' : 'false'"
+                    v-tip="$t('studio.seconds')" :aria-label="$t('studio.seconds')"
+                    @click.stop="openStPop('duration', $event)">
+              <span class="model-face">
+                <IcIcon name="clock" :size="14" />
+                <span class="model-name">{{ studioSeconds }}s</span>
+              </span>
+            </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'seed' ? 'true' : 'false'"
                     v-tip="$t('field.seed') + ' · ' + studioSeedModeLabel(studioSeedMode)"
@@ -675,6 +671,20 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 </span>
                 <span class="ratio-value">{{ studioRatioWord(opt.value) }}</span>
               </button>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'duration'">
+            <div class="scrub-head">
+              <span class="pop-title">{{ $t('studio.seconds') }}</span>
+              <b class="scrub-now">{{ studioSeconds }}s</b>
+            </div>
+            <input class="ds-slider" type="range" :min="studioMinSeconds" :max="studioMaxSeconds" step="1"
+                   :value="studioSeconds" :aria-label="$t('studio.seconds')"
+                   @input.stop="setStudioSeconds($event.target.value)"
+                   @change.stop="setStudioSeconds($event.target.value)" />
+            <div class="scrub-ends">
+              <span>{{ studioMinSeconds }}s</span>
+              <span>{{ studioMaxSeconds }}s</span>
             </div>
           </template>
           <template v-else-if="stPop === 'size'">

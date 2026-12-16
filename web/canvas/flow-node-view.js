@@ -726,6 +726,7 @@ const IcNode = {
       if (id === "seed") return 230;
       if (id === "ratio") return 16 + 2 * 92;
       if (id === "role") return 196;
+      if (id === "duration") return 260;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
     };
