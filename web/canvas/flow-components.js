@@ -21,7 +21,7 @@ const { ref, reactive } = VueNS;
     emits: ["pick"],
     template: `
       <div class="icn__tagmenu nodrag nopan" data-node-tag
-           @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+           @pointerdown.stop @mousedown.stop @dblclick.stop>
         <button v-for="tg in tags" :key="tg.name" type="button" class="icn__tagmenu-item"
                 @click.stop="$emit('pick', tg.name)">
           <span class="icn__tagmenu-dot" :style="{ background: tg.color }"></span>
@@ -65,7 +65,7 @@ const { ref, reactive } = VueNS;
               <span v-if="slot.asset" class="icn__gpv-asset-label">{{ slot.asset.label }}</span>
             </div>
             <div v-if="slot.asset && slot.asset.url && previewKey === slot.key"
-                 class="icn__gpv-preview nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+                 class="icn__gpv-preview nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
               <img v-if="slot.kind === 'image'" class="icn__gpv-preview-media" :src="slot.asset.url" alt="" draggable="false" />
               <video v-else-if="slot.kind === 'video'" class="icn__gpv-preview-media" :src="slot.asset.url"
                      autoplay loop playsinline></video>

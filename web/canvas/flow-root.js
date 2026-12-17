@@ -1133,6 +1133,7 @@ const Root = {
        earlier than d3-drag's bubble-phase handlers. */
     let clickBaseline = null;
     const capturePointerDown = (event) => {
+      if (state.mode.value === "drag") { clickBaseline = null; return; }
       const nodeEl = event.target?.closest?.(".vue-flow__node");
       if (!nodeEl || !event.target.closest?.("#infcanvas-vueflow")) {
         clickBaseline = null;
@@ -1770,6 +1771,7 @@ const Root = {
        group rectangle itself. Children stay unselected by default —
        LiteGraph.Group.SelectChildrenOnClick defaults to false. */
     const selectGroup = (id, additive = false) => {
+      if (state.mode.value === "drag") return;
       if (state.groupEditing.value) commitGroupRename();
       const current = state.selectedGroupIds.value.slice();
       /* Shift/Ctrl/Cmd + click toggles a group in the shared selection,
@@ -2043,6 +2045,7 @@ const Root = {
     };
     const onMarqueePointerDown = (event) => {
       marqueeStart = null;
+      if (state.mode.value === "drag") return;
       if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return;
       const target = event.target;
       if (!(target instanceof Element) || !target.closest("#infcanvas-stage")) return;
@@ -2122,6 +2125,7 @@ const Root = {
     const canonicalGroupTitle = (title) =>
       (title === "Group" || title === "core.groupGeneric") ? "core.groupGeneric" : title;
     const startGroupRename = (group) => {
+      if (state.mode.value === "drag") return;
       state.groupEditing.value = { id: group.id, value: groupDisplayTitle(group.title) };
       nextTick(() => {
         const input = document.querySelector(".ic-group-title-input");
@@ -2664,7 +2668,7 @@ const Root = {
          buttons/graphics stay pixel-identical at any zoom. Positions come
          from toolStyle()/groupToolStyle() measured in host-relative pixels. -->
     <div v-if="selectionRect && multiSelect" class="ic-selection-tools" :style="toolStyle()"
-         @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop @contextmenu.stop>
+         @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @contextmenu.stop>
       <button type="button" class="icn__tool" v-tip="$t('core.group')" :aria-label="$t('core.group')" @click="createGroup">
         <IcIcon class="icn__tool-icon" name="grid-3x3" :size="14" /><span>{{ $t('core.group') }}</span>
       </button>
@@ -2679,7 +2683,7 @@ const Root = {
       </button>
     </div>
     <div v-if="groupToolRect && activeGroup" class="ic-group-tools" :style="groupToolStyle()"
-         @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop @contextmenu.stop>
+         @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @contextmenu.stop>
       <button type="button" class="icn__tool" v-tip="$t('core.arrange')" :aria-label="$t('core.arrange')" @click="openGroupArrangeMenu($event, activeGroup)">
         <IcIcon class="icn__tool-icon" name="layout-dashboard" :size="14" /><span>{{ $t('core.arrange') }}</span>
       </button>

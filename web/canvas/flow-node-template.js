@@ -70,7 +70,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              words and the Add LoRA button sit below. Height is content-driven
              from flow-lora-stack.js, so the card grows/shrinks with its rows. -->
         <div v-if="isLora" class="icn__lora nopan" @dblclick.stop
-             :class="{ 'is-drop': loraDragOver }" @wheel.stop
+             :class="{ 'is-drop': loraDragOver }"
              @dragover.prevent="onLoraDragOver($event)" @dragleave="onLoraDragLeave($event)"
              @drop.stop.prevent="onLoraDrop($event)">
           <div :ref="setLoraMainEl" class="icn__lp-main">
@@ -137,7 +137,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           style="pointer-events:auto"
           @loadedmetadata="onVideoMeta"
           @pointerdown="onVideoControlDown" @mousedown="onVideoControlDown"
-          @click.stop @dblclick.stop @wheel.stop
+          @click="onVideoControlDown" @dblclick.stop
         ></video>
         <template v-else-if="hasMedia && displayKind === 'audio'">
           <div class="icn__wave-host icn__wave-host--static" :ref="wave.host">
@@ -146,7 +146,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           <audio
             class="icn__media-audio" :src="url" preload="metadata" controls
             style="position:absolute;left:0;right:0;bottom:0;width:100%;pointer-events:auto"
-            @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
+            @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop
           ></audio>
         </template>
         <template v-else-if="showTextBody">
@@ -194,7 +194,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
            send button. It lives outside .icn__body so overflow:hidden can't
            clip it. -->
 
-      <div v-if="isGen" class="icn__genpanel nodrag nopan" :class="{ 'icn__gpv--studio': studioMode }" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+      <div v-if="isGen" class="icn__genpanel nodrag nopan" :class="{ 'icn__gpv--studio': studioMode }" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <!-- Wired assets: the SAME row the video generator uses, so a node in
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->
@@ -262,7 +262,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         </div>
         <template v-if="studioMode">
           <div class="icn__st-main">
-          <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+          <div class="icn__st-box" @pointerdown.stop @mousedown.stop @dblclick.stop>
             <div class="icn__st-pics pic-strip" :hidden="!studioRefs.length">
               <div v-for="r in studioPickViews" :key="r.id" class="pic-thumb"
                    :class="{ 'is-menu-open': stPop === 'role' && studioRolePick && studioRolePick.id === r.id }"
@@ -320,7 +320,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </button>
             </div>
           </div>
-          <div class="icn__st-rowbox" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+          <div class="icn__st-rowbox" @pointerdown.stop @mousedown.stop @dblclick.stop>
             <button class="icn__st-rowarrow is-left" type="button" :hidden="stRowLeftHidden"
                     v-tip="$t('studio.rowEarlier')" :aria-label="$t('studio.rowEarlier')"
                     @click.stop="scrollStRow(-240)">
@@ -442,7 +442,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon :local="true" name="chevron-right" :size="14" />
             </button>
           </div>
-          <div class="icn__st-run" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+          <div class="icn__st-run" @pointerdown.stop @mousedown.stop @dblclick.stop>
             <button v-if="studioRunning" class="icn__st-cancel" type="button" v-tip="$t('core.cancelJob')" @click.stop="studioCancel()">{{ $t('api.cancel') }}</button>
             <button class="go" type="button" :disabled="studioRunning || !!studioRunIssue" @click.stop="studioRun()">{{ $t('studio.generate') }}</button>
           </div>
@@ -468,7 +468,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span v-if="apiBarFields.length && !setOpen" class="icn__gpa-setdot"></span>
             </button>
             <div v-if="setOpen" class="icn__gpa-pop" :style="popStyle"
-                 @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
+                 @pointerdown.stop @mousedown.stop @dblclick.stop>
               <div class="icn__gpa-pophead">
                 <span class="icn__gpa-popt">{{$t('core.apiParams')}}</span>
                 <span v-if="apiBarFields.length" class="icn__gpa-popcnt">{{ visibleBarFields.length }}</span>

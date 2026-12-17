@@ -493,6 +493,14 @@ var infcanvas_vueflow_default = `\r
 .ic-flow.mode-drag .ic-group-title,\r
 .ic-flow.mode-drag .ic-group__rz,\r
 .ic-flow.mode-drag .icn__tagmenu.ic-group-tagmenu { pointer-events:none; }\r
+/* Hand (read-only) mode: nodes, handles and wires are inert, so every press\r
+   and wheel lands on the pane beneath and only pans/zooms the canvas. No\r
+   node selection, dragging, editing or node-local control can start. */\r
+.ic-flow.mode-drag .vue-flow__node,\r
+.ic-flow.mode-drag .vue-flow__node *,\r
+.ic-flow.mode-drag .vue-flow__handle,\r
+.ic-flow.mode-drag .vue-flow__edge,\r
+.ic-flow.mode-drag .vue-flow__edges * { pointer-events:none !important; }\r
 .vue-flow__node { font-family:var(--ic-font-sans, var(--font-inter, Inter, Arial, sans-serif)); }\r
 /* Input/output slot (handle) \u2014 two-tone dot per user spec (NOT plain fill):\r
    idle    : centre #AAAAAA 6px (r3), ring #B2B2B2 1px\r
@@ -1571,7 +1579,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__gpv--studio .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px;\r
   border-radius:6px; background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
-  color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }
+  color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
 .icn__gpv--studio .model-logo img { display:block; width:14px; height:14px; object-fit:contain; filter:brightness(0) invert(1); }\r
 .icn__gpv--studio .model-logo img[src$=".png"], .icn__gpv--studio .model-logo img[src$=".jpg"] { width:100%; height:100%; object-fit:cover; border-radius:6px; filter:none; }\r
 .icn__gpv--studio .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
@@ -1674,7 +1682,7 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .lora-list .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
-  color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }
+  color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
 .icn__st-pop .model-logo img { display:block; width:14px; height:14px; object-fit:contain; filter:brightness(0) invert(1); }\r
 .icn__st-pop .model-logo img[src$=".png"], .icn__st-pop .model-logo img[src$=".jpg"] { width:100%; height:100%; object-fit:cover; border-radius:6px; filter:none; }\r
 .icn__st-pop .model-text { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; }\r

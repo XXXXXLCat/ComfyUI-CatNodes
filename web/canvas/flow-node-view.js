@@ -335,6 +335,7 @@ const IcNode = {
        resizing from any corner behaves like ComfyUI's corner grips. */
     const resizing = ref("");
     const onResizeDown = (event, corner = "se") => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
       event.preventDefault();
       event.stopPropagation();
       /* The node's CSS width/height live in canvas/logical pixels, but the
@@ -423,6 +424,7 @@ const IcNode = {
       key === "prompt" ? { prompt: value, promptEdited: true } : { [key]: value }
     );
     const run = () => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
       /* A mode whose category has no workflow must not be runnable even if
          the click is triggered from elsewhere than the disabled button. */
       if (noWorkflow.value) return;
@@ -2921,6 +2923,7 @@ const IcNode = {
        the inline textarea, caret goes to the end (not select-all); Esc /
        clicking outside / losing focus exits editing and keeps the text. */
     const startEdit = () => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
       /* Generate nodes keep the asset-node body; their parameters live in the
          panel that appears on selection, so double-click needs no extra edit. */
       if (isGen.value) return;
@@ -3019,6 +3022,7 @@ const IcNode = {
     const nameBox = ref(null);
     const setNameBox = (element) => { nameBox.value = element; };
     const startRename = () => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
       if (renaming.value) return;
       renaming.value = true;
       nextTick(() => {
@@ -3063,7 +3067,10 @@ const IcNode = {
        name. Clicking the capsule reopens the palette to change/clear it. */
     const tagOpen = ref(false);
     const tagInfo = computed(() => TAG_BY_NAME[data.tag] || null);
-    const toggleTag = () => { tagOpen.value = !tagOpen.value; };
+    const toggleTag = () => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
+      tagOpen.value = !tagOpen.value;
+    };
     const pickTag = (name) => {
       tagOpen.value = false;
       const next = name || null;
@@ -3073,6 +3080,7 @@ const IcNode = {
        that is already in a multi-selection keeps that selection; otherwise
        the menu acts on the node under the pointer alone. */
     const openNodeMenu = (event) => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
       if (event.target?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable='']")) return;
       event.preventDefault();
       event.stopPropagation();

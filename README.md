@@ -55,6 +55,8 @@ The canvas follows the language selected in ComfyUI; there is no separate langua
 
 The canvas sidebar offers Job History, Assets, Node, LoRA, Canvas, Prompt and Favorites panels; settings are at the bottom of the rail.
 
+The **Canvas Mode** button at the bottom-right switches between Select and Pan. In Select mode nodes can be selected, moved and edited; in Pan mode nodes, wires and node buttons ignore clicks, so dragging only pans the canvas, while the mouse wheel still zooms. Switching to Pan mode clears the current selection.
+
 ### Media Assets
 
 Media Assets is available **inside the infinite canvas** — there is no separate tab in ComfyUI's main interface. Enter the canvas, then open **Assets** from the canvas rail (the panel is titled Media Assets); it opens in the canvas drawer. It reads the files actually on disk in your account's `output/` and `input/` folders, not just files from the current session. In a single-user setup it reads the global `input/` and `output/` folders.
