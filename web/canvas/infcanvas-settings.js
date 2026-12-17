@@ -639,9 +639,18 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     document.body.appendChild(node);
     const place = () => {
       const r = trigger.getBoundingClientRect();
-      node.style.left = Math.round(r.left) + "px";
-      node.style.top = Math.round(r.bottom + 8) + "px";
       node.style.minWidth = Math.round(r.width) + "px";
+      /* 下拉与触发器的右边缘对齐：内容比触发器宽时向左展开，避免越过设置
+         面板右边界被裁掉。同时夹在视口内，窄屏也不会跑出屏幕。 */
+      const margin = 8;
+      const width = node.offsetWidth || r.width;
+      let left = r.right - width;
+      if (left < margin) left = margin;
+      if (left + width > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - margin - width);
+      }
+      node.style.left = Math.round(left) + "px";
+      node.style.top = Math.round(r.bottom + 8) + "px";
     };
     place();
     trigger.setAttribute("data-state", "open");
