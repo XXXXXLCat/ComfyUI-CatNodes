@@ -1522,6 +1522,23 @@ var infcanvas_vueflow_default = `\r
 \r
 /* ---- VIDEO generator panel (reference layout) ---- */\r
 .icn__genpanel.icn__gpv, .icn__genpanel:not(.icn__gpv):not(.icn__gpa):not(.icn__gpv--studio) { width:840px; padding:10px; }\r
+/* 一级分类 tab（图像/图像工具 · 视频/视频工具 · 音乐/音频）：复用与二级\r
+   WidgetToggleSwitch 相同的原生观感（bg-input / rounded-md / p-1 / gap-1），\r
+   但只占内容宽度且不 flex:1，避免两项被拉满整行；选中态同 secondary。 */\r
+.icn__gpv-tops { display:flex; align-items:center; justify-content:center; gap:4px;\r
+  margin-bottom:8px; padding:4px; border-radius:6px; background:var(--icnw-bg, #313235); }\r
+.icn__gpv-top { display:inline-flex; align-items:center; justify-content:center;\r
+  flex:0 1 auto; min-width:64px; height:24px; padding:0 16px; border:0;\r
+  border-radius:var(--icnw-r-sm, 4px); background:transparent;\r
+  color:var(--ic-soft, #8a8a8a); font:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-normal, 400); line-height:1;\r
+  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;\r
+  transition:background-color .15s ease, color .15s ease; }\r
+.icn__gpv-top:hover { background:color-mix(in srgb, var(--color-charcoal-600) 50%, transparent); }\r
+.icn__gpv-top.is-on { background:var(--icnw-panel, #262729); color:var(--ic-text, #ffffff); }\r
+/* 整组没有一个二级模式可用时（如视频+图片接入后的 视频工具），一级 tab\r
+   置灰但保留 hover tooltip 说明缺什么，和二级 is-disabled 同一观感。 */\r
+.icn__gpv-top.is-disabled { opacity:.5; cursor:not-allowed; }\r
+.icn__gpv-top.is-disabled:hover { background:transparent; color:var(--ic-soft, #8a8a8a); }\r
 /* Wired-assets row: incoming thumbnails */\r
 .icn__gpv-assets { display:flex; align-items:center; gap:6px; margin-bottom:9px; min-height:40px; }\r
 /* Wrapper is the positioning + hover context for the floating preview. It has\r
@@ -1772,6 +1789,10 @@ var infcanvas_vueflow_default = `\r
    popovers to .icn__gpa-pop / .icn__selwrap / .icn__gpa-fsel), so re-skin only\r
    the visible chrome with Studio tokens: translucent controls, 8px radius,\r
    and the inverted white Generate button. */\r
+.icn__gpv--studio .icn__gpv-tops { background:color-mix(in srgb, var(--studio-foreground) 6%, transparent); }\r
+.icn__gpv--studio .icn__gpv-top { color:var(--studio-muted-foreground); }\r
+.icn__gpv--studio .icn__gpv-top.is-on { background:color-mix(in srgb, var(--studio-foreground) 12%, transparent); color:var(--studio-foreground); }\r
+.icn__gpv--studio .icn__gpv-top:hover { background:color-mix(in srgb, var(--studio-foreground) 10%, transparent); }\r
 .icn__gpv--studio .icn__gpv-label { color:var(--studio-muted-foreground); }\r
 .icn__gpv--studio .icn__gpv-rich { background:color-mix(in srgb, var(--studio-foreground) 5%, transparent); color:var(--studio-foreground); border-radius:var(--studio-radius-control); }\r
 .icn__gpv--studio .icn__gpv-rich:hover { background:color-mix(in srgb, var(--studio-foreground) 9%, transparent); }\r
@@ -2489,6 +2510,14 @@ var infcanvas_api_config_default = `\r
    to inline-flex on the save button and to .flex on the field mask), so the\r
    attribute is restored here for the whole dialog. */\r
 .ac-host [hidden], .ac-config [hidden] { display:none !important; }\r
+/* Category dropdown. The panel's sections clip their children, so the menu is\r
+   position:fixed and placed from the trigger rect (same trick as the widget\r
+   dropdown in infcanvas-flow.js). Skin now follows ComfyUI settings'\r
+   selectContentClass (see SELECT_CONTENT), with the height cap on an inner\r
+   viewport like the native SelectViewport. */\r
+.ac-catmenu { position:fixed; z-index:10005; }\r
+.ac-catviewport { max-height:min(60vh, 460px); overflow-y:auto; }\r
+\r
 /* ---------------- graph preview ---------------- */\r
 .ac-preview { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; }\r
 .ac-viewport { position:absolute; inset:0; overflow:hidden; cursor:grab;\r

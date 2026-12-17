@@ -2669,11 +2669,39 @@ const IcNode = {
       }
       selOpen.value = null;
     };
-    /* Workflows are listed flat — no category grouping. Studio generators
-       assemble their API prompt in code and never read a workflow template;
-       the universal node simply lists all user-added workflows. */
+    /* Workflows are tagged with a category in the API dialog. Each generator
+       shows only the workflows matching its active mode: image -> 文生图/
+       图像编辑/图像放大/背景移除, video -> the 4 video modes, audio -> the 4
+       audio modes. */
+    /* Universal node: user workflows are now grouped by the 7 TOP categories
+       (their `category` field), shown as a single tab row. Legacy workflows
+       whose category is still a fine cat.* value are folded into their top
+       group so they remain reachable. */
+    const omniCategories = computed(() => {
+      const out = [];
+      for (const w of wfList.value) {
+        const c = w && w.category;
+        if (!c) continue;
+        const top = c.startsWith("group.") ? c : (TOP_OF_MODE[c] || "");
+        if (top && Object.prototype.hasOwnProperty.call(MODE_TOP_GROUPS, top) && !out.includes(top)) out.push(top);
+      }
+      return out;
+    });
+    const omniCategory = ref("");
+    watch(omniCategories, (list) => {
+      if (list.length && list.indexOf(omniCategory.value) < 0) omniCategory.value = list[0];
+    }, { immediate: true });
+    const setOmniCategory = (cat) => {
+      if (omniCategories.value.indexOf(cat) < 0 || cat === omniCategory.value) return;
+      omniCategory.value = cat;
+      const pool = wfList.value.filter((w) => w.category === cat);
+      if (pool.length && (!data.workflow || !pool.some((w) => w.id === data.workflow))) {
+        const def = pool.find((w) => w.is_default) || pool[0];
+        if (def) patch({ workflow: def.id }, { silent: true });
+      }
+    };
     const activeCategory = computed(() => {
-      if (isGenOmni.value) return "";
+      if (isGenOmni.value) return omniCategory.value;
       if (isGenImage.value) return imageMode.value;
       if (isGenVideo.value) return videoMode.value;
       if (isGenAudio.value) return audioMode.value;
@@ -2683,9 +2711,9 @@ const IcNode = {
     const filteredWfList = computed(() => {
       const cat = activeCategory.value;
       if (!cat) return wfList.value;
-      /* Only non-omni generators filter by fine subCategory; omni's cat is
-         empty above, so it keeps the full list. */
-      return wfList.value.filter((w) => w.subCategory === cat);
+      /* Generators filter by fine subCategory; omni (cat="") is handled below. */
+      const field = isGenOmni.value ? "category" : "subCategory";
+      return wfList.value.filter((w) => w[field] === cat);
     });
     /* A node that already produced something keeps pointing at its template
        even after that template is deleted: the API list is live and no longer
@@ -2750,7 +2778,8 @@ const IcNode = {
        the pin changes; adopting happens once, never as a live follow. */
     const wfPool = computed(() => {
       const cat = activeCategory.value;
-      const pool = cat ? wfList.value.filter((w) => w.subCategory === cat) : wfList.value;
+      const field = isGenOmni.value ? "category" : "subCategory";
+      const pool = cat ? wfList.value.filter((w) => w[field] === cat) : wfList.value;
       return pool.length ? pool : wfList.value;
     });
     const defaultWfId = computed(() => {
@@ -3285,6 +3314,7 @@ const IcNode = {
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,
       isGenText, textModes, textMode, setTextMode, textModeReason, textModeAvailable,
       visibleTopGroups, topTab, topModes, setTopTab, topGroupReason, topGroupAvailable,
+      omniCategories, omniCategory, setOmniCategory,
       audioModeReason, audioModeAvailable, wiredAudio, wiredTextNodes, wiredText,
       textWires, boxCount, noTextWorkflow, boxWiredAt, boxDisabledAt, wiredTextAt,
       apiFields, promptTextFields, hasPromptArea, textAreaValue, setTextArea, textAreaLabel,
