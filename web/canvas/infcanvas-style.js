@@ -1001,6 +1001,11 @@ var infcanvas_vueflow_default = `\r
 .icn.is-selected .icn__tools {\r
   opacity:1; visibility:visible; transform:translate(-50%, 0) scale(var(--ic-iz, 1));\r
   transition:opacity .12s ease, transform .12s ease, visibility 0s; }\r
+/* Empty material nodes: the upload/delete row stays visible without a click,\r
+   replacing the removed central text hint. */\r
+.icn--empty-material .icn__tools {\r
+  opacity:1; visibility:visible; transform:translate(-50%, 0) scale(var(--ic-iz, 1));\r
+  transition:opacity .12s ease, transform .12s ease, visibility 0s; }\r
 .icn__tool { pointer-events:auto; display:inline-flex; align-items:center; gap:5px;\r
   height:26px; padding:0 8px; border:0; border-radius:6px; background:transparent;\r
   color:var(--ic-text, #ffffff); font:inherit; font-size:var(--text-xs, 12px); line-height:1;\r

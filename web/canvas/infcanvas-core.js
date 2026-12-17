@@ -399,6 +399,12 @@ import { createKeys } from "./infcanvas-keys.js";
     if (!data || data.role !== "media") return tr("core.nodeNotAcceptAsset");
     if (data.asset) return tr("core.alreadyAssetNode");
     if (data.result) return tr("core.hasResultCannotConvert");
+    /* A generator never absorbs dropped files/assets: media reaches it only
+       over a wire. Empty material nodes still accept files. */
+    if (!data.assetOnly) {
+      const studio = isStudioVideo(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data);
+      return tr(studio ? "studio.wireOnly" : "core.nodeNotAcceptAsset");
+    }
     const wired = (flow()?.edgesOf?.() || []).filter((edge) => edge.target === node.id);
     if (wired.length) return tr("core.hasUpstreamDisconnect");
     return "";

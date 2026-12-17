@@ -3,7 +3,7 @@
    genBarHtml(), imported here directly; there is no closure state. */
 import { genBarHtml } from "./flow-gen-bar.js";
 
-export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle, 'icn--studio': studioNode || materialNode }]" :style="rootStyle"
+export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle, 'icn--studio': studioNode || materialNode, 'icn--empty-material': emptyMaterial }]" :style="rootStyle"
          @dblclick.stop="startEdit" @contextmenu="openNodeMenu">
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
         <div v-if="isProgressing && data.status === 'running'" class="icn__head-progress"
@@ -175,19 +175,14 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <IcIcon :name="emptyIcon" :size="emptyIconSize" />
           </div>
         </template>
-        <!-- Generate nodes never upload from the body: until they have a
-             result they show only the glyph of their medium. Feeding one from
-             the disk is the hover-row upload action (visible only while the
-             input is free). -->
-        <div v-else-if="isGen" v-show="data.status !== 'running'" class="icn__gen-empty"
+        <!-- Empty nodes (generator or material) show only the glyph of their
+             medium. Upload is a toolbar action (upload -> pickFile); the body
+             carries no text hint and no big upload button. -->
+        <div v-else v-show="data.status !== 'running'" class="icn__gen-empty"
              :style="studioNode || materialNode ? { '--ic-empty-size': emptyIconSize + 'px' } : null">
           <IcIcon :name="emptyIcon" :size="emptyIconSize" />
         </div>
-        <button v-else class="icn__empty" type="button" v-tip="emptyHint" @click="pickFile">
-          <IcIcon name="upload" :size="22" />
-          <span class="icn__empty-line">{{ emptyHint }}{{$t('core.dropFile')}}</span>
-        </button>
-        <input v-if="!isLora && (!isGen || canUpload)" :ref="setFileInput" class="icn__file" type="file"
+        <input v-if="!isLora && canUpload" :ref="setFileInput" class="icn__file" type="file"
                :accept="acceptAttr" @change="onPicked" />
 
       </div>

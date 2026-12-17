@@ -2886,11 +2886,15 @@ const IcNode = {
        .txt/.md/.json/.csv the same way, as long as it is still empty: whatever
        is already there (typed text, an uploaded file, a generated result) is
        the node's content, and its upload slot is spent. */
+    /* Only an EMPTY material node takes a local file. Generators never upload:
+       their references arrive over wires, so the toolbar has no upload action
+       and no hidden file input either. */
     const canUpload = computed(() => {
-      if (hasIncoming.value || data.result) return false;
-      if (isText) return !data.asset && !hasText.value;
-      return isGen.value;
+      if (!materialNode.value || hasIncoming.value || data.result || data.asset) return false;
+      if (isText) return !hasText.value;
+      return true;
     });
+    const emptyMaterial = computed(() => materialNode.value && !assetOf.value && !hasText.value);
     /* Big centred glyph for a generator that has produced nothing yet. */
     const EMPTY_ICONS = { image: "image", video: "film", audio: "audio-lines", text: "message-square-text", omni: "sparkles" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
@@ -3342,7 +3346,7 @@ const IcNode = {
       promptEl, mention, mentionItems, closeMention, onPromptInput, hoverMention, pickMention, onPromptKeydown,
       refPreview, refMetaDuration, onRefMeta, onComposeStart, onComposeEnd, onPromptPaste, onRefOver, onRefOut,
       setFileInput, pickFile, onPicked, acceptAttr, emptyHint, onImageLoad, onVideoMeta, onGenPreviewLoad, isVideoMime,
-      emptyIcon, emptyIconSize, canUpload, hasIncoming,
+      emptyIcon, emptyIconSize, canUpload, emptyMaterial, hasIncoming,
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
