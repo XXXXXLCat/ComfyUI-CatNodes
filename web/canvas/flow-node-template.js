@@ -137,7 +137,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           class="icn__media" :src="url" preload="metadata" playsinline controls
           style="pointer-events:auto"
           @loadedmetadata="onVideoMeta"
-          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
+          @pointerdown="onVideoControlDown" @mousedown="onVideoControlDown"
+          @click.stop @dblclick.stop @wheel.stop
         ></video>
         <template v-else-if="hasMedia && displayKind === 'audio'">
           <div class="icn__wave-host icn__wave-host--static" :ref="wave.host">

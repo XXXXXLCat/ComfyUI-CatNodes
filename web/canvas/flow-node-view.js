@@ -3235,6 +3235,23 @@ const IcNode = {
       const video = event?.target;
       fitToAsset(video?.videoWidth, video?.videoHeight);
     };
+    /* Native <video controls> is a shadow-DOM UI: every mousedown lands on the
+       <video> element itself, so the previous blanket @mousedown.stop made the
+       whole node body un-draggable (only the title still worked). Let the
+       picture area bubble to Vue Flow's d3-drag again, but keep the bottom
+       control strip isolated so play / seek / volume stay with the player.
+       44 CSS px is the native control-strip height at the node width; the
+       screen-space threshold is scaled with the live zoom. */
+    const NATIVE_VIDEO_CTRL_H = 44;
+    const onVideoControlDown = (event) => {
+      const el = event?.currentTarget;
+      const rect = el?.getBoundingClientRect?.();
+      if (!rect || !(rect.height > 0)) return;
+      const scale = rect.height / (el.clientHeight || rect.height);
+      if (rect.bottom - event.clientY <= NATIVE_VIDEO_CTRL_H * scale) {
+        event.stopPropagation();
+      }
+    };
     /* Live sample preview: size the running body to the streamed image's own
        aspect ratio (width pinned to the node's stored width). Never touches
        data.size so the final result keeps the frame the user configured. */
@@ -3257,7 +3274,7 @@ const IcNode = {
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
       enabledTriggers, setLoraMainEl, loraFitBody,
       loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
-      onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
+      onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioAudio, studioText, studioHasSecondBox,
