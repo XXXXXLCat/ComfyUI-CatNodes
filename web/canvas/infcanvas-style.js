@@ -1421,16 +1421,6 @@ var infcanvas_vueflow_default = `\r
 /* Workflow switch — same Nodes 2.0 segmented control as .icn__gpv-modes.\r
    px is 10px instead of the source's px-5: workflow names are arbitrary length\r
    and this row holds 3-6 tabs, so the extra padding would truncate every label. */\r
-.icn__gp-tabs { display:flex; align-items:center; justify-content:center; gap:4px;\r
-  margin-bottom:8px; padding:4px; border-radius:6px; background:var(--icnw-bg, #313235); }\r
-.icn__gp-tab { display:inline-flex; align-items:center; justify-content:center;\r
-  flex:1 1 0; min-width:0; height:24px; padding:0 10px; border:0;\r
-  border-radius:var(--icnw-r-sm, 4px); background:transparent;\r
-  color:var(--ic-soft, #8a8a8a); font:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-normal, 400); line-height:1;\r
-  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;\r
-  transition:background-color .15s ease, color .15s ease; }\r
-.icn__gp-tab:hover { background:color-mix(in srgb, var(--color-charcoal-600) 50%, transparent); }\r
-.icn__gp-tab.is-on { background:var(--icnw-panel, #262729); color:var(--ic-text, #ffffff); }\r
 /* Prompt input area: every generator now paints the SAME rich box\r
    (.icn__gpv-rich) so the @ picker and its chips work on all of them. */\r
 /* Bottom parameter bar */\r
@@ -1493,13 +1483,6 @@ var infcanvas_vueflow_default = `\r
   display:flex; flex-direction:column; gap:1px; }\r
 .icn__lora-options::-webkit-scrollbar { width:6px; }\r
 .icn__lora-options::-webkit-scrollbar-thumb { background:var(--icnw-hover, #3c3d42); border-radius:3px; }\r
-.icn__gp-num { display:inline-flex; align-items:center; gap:4px; height:var(--ic-ctrl-h, 30px); padding:0 8px;\r
-  border-radius:var(--icnw-r, 6px); border:0;\r
-  background:var(--icnw-bg, #313235); color:var(--ic-soft, #8a8a8a); font-size:var(--text-2xs, 10px); white-space:nowrap; }\r
-.icn__gp-num:hover { background:var(--icnw-hover, #3c3d42); }\r
-.icn__gp-num input { width:42px; border:0; outline:none; background:transparent; color:var(--ic-text, #ffffff);\r
-  font:inherit; font-size:var(--ic-ctrl-fs, 12px); text-align:right; -moz-appearance:textfield; cursor:text; }\r
-.icn__gp-num input::-webkit-inner-spin-button, .icn__gp-num input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }\r
 .icn__gp-send { flex:0 0 auto; height:var(--ic-ctrl-h, 30px); padding:0 12px; margin-left:auto;\r
   display:inline-flex; align-items:center; justify-content:center; border:0;\r
   border-radius:var(--studio-radius-control); background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
@@ -1508,7 +1491,7 @@ var infcanvas_vueflow_default = `\r
 .icn__gp-send:disabled { opacity:.5; cursor:default; }\r
 /* Run row: 取消 (secondary) + run/sending button, kept together on the right. */\r
 .icn__gp-run { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto; }\r
-.icn__gp-run > .icn__gpv-send, .icn__gp-run > .icn__gp-send { margin-left:0; }\r
+.icn__gp-run > .icn__gp-send { margin-left:0; }\r
 .icn__gp-cancel { height:var(--ic-ctrl-h, 30px); padding:0 12px; border:0; border-radius:var(--studio-radius-control);\r
   background:var(--icnw-bg, #313235); color:var(--ic-text, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
@@ -1686,13 +1669,6 @@ var infcanvas_vueflow_default = `\r
   height:64px; border-radius:calc(var(--ic-radius, 12px) - 1px) calc(var(--ic-radius, 12px) - 1px) 0 0;\r
   background:var(--color-black); color:var(--ic-soft, #8a8a8a); font-size:var(--text-xs, 12px); }\r
 /* Bottom bar: workflow select + param select + round send button */\r
-.icn__gpv-bar { display:flex; align-items:center; gap:6px; min-width:0; }\r
-.icn__gpv-send { margin-left:auto; flex:0 0 auto; height:var(--ic-ctrl-h, 30px); padding:0 12px;\r
-  display:inline-flex; align-items:center; justify-content:center; border:0;\r
-  border-radius:var(--studio-radius-control); background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
-  font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
-.icn__gpv-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
-.icn__gpv-send:disabled { opacity:.5; cursor:default; }\r
 \r
 /* ---- Studio image composer (Image and Video Studio desktop source) ----\r
    Native composer card: 16px radius, card surface, popover shadow, 8px gaps.\r
@@ -1805,6 +1781,28 @@ var infcanvas_vueflow_default = `\r
   border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px;\r
   font-weight:500; cursor:pointer; }\r
 .icn__gpv--studio .icn__st-link:hover { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
+/* ---- Universal generator under the Studio card skin -----------------\r
+   The omni panel adopts .icn__gpv--studio (badge title + Studio surface).\r
+   Its workflow/API bar keeps its functional class names (view.js anchors\r
+   popovers to .icn__gpa-pop / .icn__selwrap / .icn__gpa-fsel), so re-skin only\r
+   the visible chrome with Studio tokens: translucent controls, 8px radius,\r
+   and the inverted white Generate button. */\r
+.icn__gpv--studio .icn__gpv-tops { background:color-mix(in srgb, var(--studio-foreground) 6%, transparent); }\r
+.icn__gpv--studio .icn__gpv-top { color:var(--studio-muted-foreground); }\r
+.icn__gpv--studio .icn__gpv-top.is-on { background:color-mix(in srgb, var(--studio-foreground) 12%, transparent); color:var(--studio-foreground); }\r
+.icn__gpv--studio .icn__gpv-top:hover { background:color-mix(in srgb, var(--studio-foreground) 10%, transparent); }\r
+.icn__gpv--studio .icn__gpv-label { color:var(--studio-muted-foreground); }\r
+.icn__gpv--studio .icn__gpv-rich { background:color-mix(in srgb, var(--studio-foreground) 5%, transparent); color:var(--studio-foreground); border-radius:var(--studio-radius-control); }\r
+.icn__gpv--studio .icn__gpv-rich:hover { background:color-mix(in srgb, var(--studio-foreground) 9%, transparent); }\r
+.icn__gpv--studio .icn__gpv-rich:empty::before { color:var(--studio-muted-foreground); }\r
+.icn__gpv--studio .icn__gpa-set,\r
+.icn__gpv--studio .icn__sel { height:32px; border-radius:var(--studio-radius-control); background:color-mix(in srgb, var(--studio-foreground) 6%, transparent); color:var(--studio-foreground); }\r
+.icn__gpv--studio .icn__gpa-set:hover,\r
+.icn__gpv--studio .icn__sel:hover,\r
+.icn__gpv--studio .icn__sel.is-open { background:color-mix(in srgb, var(--studio-foreground) 12%, transparent); }\r
+.icn__gpv--studio .icn__gp-cancel { height:32px; border-radius:var(--studio-radius-control); color:var(--studio-foreground); }\r
+.icn__gpv--studio .icn__gp-send { height:32px; border-radius:var(--studio-radius-control); background:var(--studio-foreground); color:var(--studio-window); }\r
+.icn__gpv--studio .icn__gp-send:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground) 88%, var(--studio-card-hover)); }\r
 \r
 /* ---- Studio popovers (teleported to #infcanvas-root): native .model-pop /\r
    .chip-pop cards: 6px padding, 12px radius, card surface, popover shadow. */\r
@@ -1948,21 +1946,17 @@ var infcanvas_vueflow_default = `\r
 .icn__gpa-area:focus { box-shadow:0 0 0 1px var(--icnw-ring, #8a8a8a); }\r
 .icn__gpa-area::placeholder { color:var(--ic-soft, #8a8a8a); }\r
 /* 2026-11-24 用户定稿：面板内所有提示词输入框统一 104px（原来 a 框是 76px）。 */\r
-.icn__gpa-area--a { height:104px; }\r
 .icn__gpa-area--b { height:104px; }\r
-.icn__gpa-bar { display:flex; align-items:center; gap:6px; min-width:0; }\r
 /* Both pickers keep their intrinsic width; only the run button eats the slack,\r
    so a long workflow name can never be squeezed to "音频面…". */\r
-.icn__gpa-bar > .icn__selwrap, .icn__gpa-setwrap { flex:0 0 auto; }\r
-.icn__gpa-send { margin-left:auto; }\r
+.icn__gpa-setwrap { flex:0 0 auto; }\r
 /* The video/image bars share the audio settings gear + API picker. Keep both\r
    at intrinsic width and cap the picker so a long workflow name truncates\r
    rather than squeezing the run button off the row. */\r
-.icn__gpv-bar > .icn__selwrap, .icn__gp-bar > .icn__selwrap { flex:0 0 auto; }\r
-.icn__gpv-bar > .icn__selwrap > .icn__sel, .icn__gp-bar > .icn__selwrap > .icn__sel { max-width:220px; }\r
+.icn__gp-bar > .icn__selwrap { flex:0 0 auto; }\r
+.icn__gp-bar > .icn__selwrap > .icn__sel { max-width:220px; }\r
 /* The API picker may carry a full workflow filename (文生音乐：MiniMax Music 3),\r
    so it gets a wider cap than the shared 172px — still truncated. */\r
-.icn__gpa-bar > .icn__selwrap > .icn__sel { max-width:220px; }\r
 \r
 /* ---- API params popover ----------------------------------------------\r
    Every row used to be hand-drawn in pixels, which is what made the card look\r
@@ -2098,7 +2092,7 @@ var infcanvas_vueflow_default = `\r
    read-only, dot-separated summary of the plain params. Row 2 = the workflow\r
    picker on the left, cancel/run on the right. The popover still anchors to\r
    .icn__gpa-setwrap, so placePop() needs no change. */\r
-.icn__gp-bar, .icn__gpv-bar, .icn__gpa-bar { display:flex; flex-direction:column; align-items:stretch; gap:8px; min-width:0; }\r
+.icn__gp-bar { display:flex; flex-direction:column; align-items:stretch; gap:8px; min-width:0; }\r
 .icn__bar2-row { display:flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__bar2-setrow > .icn__gpa-setwrap { flex:0 0 auto; }\r
 .icn__bar2-runrow > .icn__selwrap { flex:0 0 auto; min-width:0; }\r
