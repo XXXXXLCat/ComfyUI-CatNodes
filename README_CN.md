@@ -2,7 +2,7 @@
 
 <p align="center"><strong>中文</strong> ·<a href="README.md">English</a></p>
 
-ComfyUI-CatNodes 是一个 ComfyUI 扩展，提供七个工作流节点和四项界面功能：菜单栏实时系统状态、ComfyUI 内嵌的无限画布、用于浏览磁盘文件的媒体资产面板，以及可选的多用户文件隔离。
+ComfyUI-CatNodes 是一个 ComfyUI 扩展，提供八个工作流节点和四项界面功能：菜单栏实时系统状态、ComfyUI 内嵌的无限画布、用于浏览磁盘文件的媒体资产面板，以及可选的多用户文件隔离。
 
 界面文案跟随 ComfyUI 的语言设置（中文 / 英文）。无需额外安装 Python 依赖，画布所需内容已全部包含。
 
@@ -132,6 +132,47 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 ### 无限画布素材载入
 
 在 `infinite_canvas` 分类下显示为「Infinite Canvas Asset」。用于把画布素材带入工作流。
+
+### Hunyuan MT3 翻译 🐈‍⬛
+
+本地文本翻译，位于 `🐈‍⬛CatNodes/Text` 分类。节点调用后端同一套内置翻译引擎（transformers 进程内运行、单槽懒加载、确定性解码），与画布文本节点的翻译按钮共用模型与缓存。支持 102 种目标语言，可在下拉中直接搜索。
+
+| 输入 | 默认 | 说明 |
+| --- | --- | --- |
+| `text` | 空 | 待翻译的文本 |
+| `model` | auto (first found) | `models/Translate` 下的模型快照；auto 取扫描到的第一个 |
+| `target_language` | English | 目标语言，102 种可选并支持搜索 |
+| `device` | auto | auto 优先 CUDA、不可用时回退 CPU；FP8 快照强制使用 CUDA |
+| `unload_after` | 关 | 本次执行后释放模型权重与显存缓存，适合偶尔翻译 |
+
+输出 `translated_text` 为译文。画布设置里的「翻译」→「翻译模型」下拉读取同一目录，可选的模型与节点一致。
+
+#### 模型目录与下载
+
+模型为 Hugging Face 快照，解压后放到 `ComfyUI/models/Translate/<目录名>/`，目录内必须有 `config.json`。内置引擎只支持其中的 BF16 与 FP8 快照（共 6 个），GGUF 不可用。下表列出全部 9 个官方仓库：
+
+| 模型仓库 | 格式 | 磁盘 / 约需显存 | 32 GB 显卡 | 支持 |
+| --- | --- | --- | --- | --- |
+| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 很宽裕 | ✅（当前已安装） |
+| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | 可用，CPU 也可跑 | ✅ |
+| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 很宽裕 | ✅ |
+| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 可用 | ✅ |
+| [tencent/Hy-MT3-30B-A3B-FP8](https://huggingface.co/tencent/Hy-MT3-30B-A3B-FP8) | FP8 | 30.59 GB | 非常紧张，易 OOM | ⚠️ |
+| [tencent/Hy-MT3-30B-A3B](https://huggingface.co/tencent/Hy-MT3-30B-A3B) | BF16 | 60.14 GB | 装不下 | ❌ |
+| [tencent/Hy-MT3-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) | GGUF | — | — | ❌ 不支持 |
+| [tencent/Hy-MT3-7B-GGUF](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) | GGUF | — | — | ❌ 不支持 |
+| [tencent/Hy-MT3-30B-A3B-GGUF](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF) | GGUF | — | — | ❌ 不支持 |
+
+- **格式**：只支持 safetensors 快照（BF16 与 FP8）。GGUF 两个引擎都不支持 `hy_v3` 架构，无法作为翻译模型使用。
+- **依赖**：FP8 快照需要 `compressed_tensors`（`pip install compressed-tensors`），且必须跑在 CUDA 上；BF16 快照无额外依赖。
+- **下载**：只需权重文件与配置（`config.json`、tokenizer 等），无需 `README`、示例图片。可用 `hf download tencent/Hy-MT3-7B-FP8 --local-dir <目录>` 下载，例如：
+
+  ```bash
+  hf download tencent/Hy-MT3-7B-FP8 --local-dir ComfyUI/models/Translate/Hy-MT3-7B-FP8
+  ```
+
+- **生效**：新增目录后刷新前端页面，画布设置里的「翻译模型」下拉立即出现新选项（后端实时扫描目录）；节点上的 `model` 下拉需要重启 ComfyUI 才会刷新。
+- **显存**：30B-A3B-FP8 权重已接近 32 GB 上限，需要配合 `unload_after` 并先清掉其他模型；7B-FP8 是最推荐的折中。
 
 ## 开源协议
 

@@ -2,7 +2,7 @@
 
 <p align="center"><a href="README_CN.md">中文</a> · <strong>English</strong></p>
 
-ComfyUI-CatNodes is a ComfyUI extension that adds seven workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
+ComfyUI-CatNodes is a ComfyUI extension that adds eight workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
 
 The interface follows ComfyUI's language (Chinese or English). No extra Python packages are needed, and everything the canvas needs is included.
 
@@ -132,6 +132,47 @@ A live resolution preview appears below the inputs. Outputs are the fitted image
 ### Infinite Canvas Asset
 
 Found as **Infinite Canvas Asset** in the `infinite_canvas` category. Brings a canvas asset into a workflow.
+
+### Hunyuan MT3 Translator 🐈‍⬛
+
+Local text translation, in the `🐈‍⬛CatNodes/Text` category. The node calls the same in-process built-in translation engine as the canvas (transformers, single-slot lazy loading, deterministic decoding) and shares its model and cache with the canvas text-node translate button. It supports 102 target languages, searchable straight from the dropdown.
+
+| Input | Default | Notes |
+| --- | --- | --- |
+| `text` | empty | Text to translate |
+| `model` | auto (first found) | Model snapshot under `models/Translate`; auto picks the first snapshot found |
+| `target_language` | English | Target language, 102 choices with search |
+| `device` | auto | auto prefers CUDA and falls back to CPU; FP8 snapshots always force CUDA |
+| `unload_after` | off | Release the model weights and CUDA cache after this run, for occasional translations |
+
+The output `translated_text` holds the translation. The **Translation → Translation model** dropdown in canvas settings reads the same folder, so both list the same models.
+
+#### Model folder and downloads
+
+Models are Hugging Face snapshots: put a snapshot into `ComfyUI/models/Translate/<folder>/`, and make sure `config.json` sits directly inside that folder. The built-in engine supports only the BF16 and FP8 snapshots (six in total); GGUF does not work. All nine official repositories are listed below:
+
+| Repository | Format | Disk / approx. VRAM | 32 GB GPU | Supported |
+| --- | --- | --- | --- | --- |
+| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | very comfortable | ✅ (currently installed) |
+| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | fits; also runs on CPU | ✅ |
+| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | very comfortable | ✅ |
+| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | fits | ✅ |
+| [tencent/Hy-MT3-30B-A3B-FP8](https://huggingface.co/tencent/Hy-MT3-30B-A3B-FP8) | FP8 | 30.59 GB | very tight, prone to OOM | ⚠️ |
+| [tencent/Hy-MT3-30B-A3B](https://huggingface.co/tencent/Hy-MT3-30B-A3B) | BF16 | 60.14 GB | does not fit | ❌ |
+| [tencent/Hy-MT3-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) | GGUF | — | — | ❌ unsupported |
+| [tencent/Hy-MT3-7B-GGUF](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) | GGUF | — | — | ❌ unsupported |
+| [tencent/Hy-MT3-30B-A3B-GGUF](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF) | GGUF | — | — | ❌ unsupported |
+
+- **Formats**: only safetensors snapshots (BF16 and FP8) work. Neither engine supports the `hy_v3` architecture in GGUF, so GGUF files cannot be used as translation models.
+- **Dependencies**: FP8 snapshots need `compressed_tensors` (`pip install compressed-tensors`) and must run on CUDA; BF16 snapshots need no extra packages.
+- **Downloading**: only the weights and config files (`config.json`, tokenizer, etc.) are needed — skip `README`, sample images and so on. Use `hf download tencent/Hy-MT3-7B-FP8 --local-dir <folder>`, for example:
+
+  ```bash
+  hf download tencent/Hy-MT3-7B-FP8 --local-dir ComfyUI/models/Translate/Hy-MT3-7B-FP8
+  ```
+
+- **Taking effect**: after adding a folder, refresh the front end and the **Translation model** dropdown in canvas settings lists it right away (the backend scans the folder on every request). The node's `model` dropdown needs a ComfyUI restart to refresh.
+- **VRAM**: Hy-MT3-30B-A3B-FP8 weights alone nearly fill a 32 GB card; pair it with `unload_after` and free other models first. The 7B FP8 is the recommended middle ground.
 
 ## License
 
