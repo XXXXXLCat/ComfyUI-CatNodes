@@ -155,7 +155,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     class="icn__text-edit nodrag nopan" spellcheck="false"
                     @dblclick.stop @blur="commitEdit" @keydown="onEditKey"
                     @pointerdown.stop @mousedown.stop @wheel.stop></textarea>
-          <div v-else class="icn__text" @dblclick.stop="startEdit" v-html="textHtml"></div>
+          <div v-else class="icn__text comfy-markdown-content" @dblclick.stop="startEdit" v-html="textHtml"></div>
           <button v-if="!editing && hasDisplayText" type="button"
                   class="icn__text-copy nodrag nopan" v-tip="$t('media.copyPlainText')"
                   :aria-label="$t('media.copyPlainText')"

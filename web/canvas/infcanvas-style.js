@@ -1028,8 +1028,12 @@ var infcanvas_vueflow_default = `\r
 /* The name capsule floats at top-left (top:8, height:22) and the copy button\r
    at top-right (top:6, height:22). Reserve the whole first line (30px) so the\r
    text starts on line two and is never covered by either corner affordance. */\r
-.icn__text { position:absolute; inset:0; padding:30px 10px 8px; font-size:var(--text-xs, 12px); line-height:var(--text-base--line-height, 1.5);\r
-  color:var(--ic-text, #ffffff); overflow:auto; white-space:pre-wrap; word-break:break-word; }\r
+/* Layout only: typography and Markdown spacing come from the host's\r
+   .comfy-markdown-content (design-system _markdown.css), added in the template.\r
+   pre-wrap used to turn the newlines between marked's tags into extra blank\r
+   lines; local p/h/ul/ol margins duplicated (and fought) the host rules. */\r
+.icn__text { position:absolute; inset:0; padding:30px 10px 8px;\r
+  color:var(--ic-text, #ffffff); overflow:auto; word-break:break-word; }\r
 /* Corner copy button on text results: mirrors the header tag-add affordance\r
    (native soft colour, hover to foreground). Anchored top-LEFT so it sits in the\r
    reserved first line and never collides with the right-side scrollbar thumb. */\r
@@ -1045,8 +1049,6 @@ var infcanvas_vueflow_default = `\r
 .icn__text-translate { left:32px; }\r
 .icn__text-translate.is-active { opacity:1; color:var(--ic-brand, #0b8ce9); }\r
 .icn__text-translate.is-busy { opacity:.4; }\r
-.icn__text p { margin:0 0 6px; } .icn__text h1, .icn__text h2, .icn__text h3 { margin:4px 0 6px; font-size:var(--text-sm, 14px); }\r
-.icn__text ul, .icn__text ol { margin:4px 0; padding-left:18px; }\r
 .icn__text code { padding:0 3px; border-radius:3px; background:var(--ic-hover, #313235); }\r
 .icn__text a { color:var(--ic-brand, #0b8ce9); }\r
 .icn__text-edit { position:absolute; inset:0; z-index:5; box-sizing:border-box; padding:8px 10px;\r
