@@ -1594,12 +1594,12 @@ async def lora_preview(request) -> web.Response:
 # ---- Built-in translation engine (transformers, in-process) -----------------
 # The canvas text-node translate feature defaults to a ComfyUI graph
 # (CLIPLoader -> TextGenerateV2). It can also call the routes below, which run
-# a local LLM snapshot in THIS process: models/LLM/<name> is a plain HF repo
-# folder (config.json + *.safetensors + tokenizer). No third-party servers,
+# a local LLM snapshot in THIS process: models/Translate/<name> is a plain HF
+# repo folder (config.json + *.safetensors + tokenizer). No third-party servers,
 # no separate runtimes - transformers/torch come from the ComfyUI environment.
 # The default device is CPU so a small translator never competes with ComfyUI's
 # VRAM manager; pass device=cuda in the request to pin it to the GPU.
-TRANSLATE_LLM_DIR = "LLM"
+TRANSLATE_LLM_DIR = "Translate"
 
 _translate_lock = threading.Lock()
 _loaded_llm: dict = {"key": None, "tokenizer": None, "model": None}
@@ -1615,7 +1615,7 @@ def _llm_root() -> str:
 
 
 def _scan_llm_models() -> list[dict]:
-    """Model folders under models/LLM: any directory holding config.json."""
+    """Model folders under models/Translate: any directory holding config.json."""
     root = _llm_root()
     found: list[dict] = []
     try:

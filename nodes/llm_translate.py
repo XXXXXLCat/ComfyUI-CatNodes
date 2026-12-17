@@ -2,7 +2,7 @@
 """LLM Translator 🐈‍⬛ — expose the built-in translation engine as a node.
 
 A thin wrapper over the canvas backend's in-process engine
-(:mod:`catnodes.canvas.server_routes`): same ``models/LLM`` snapshot scan,
+(:mod:`catnodes.canvas.server_routes`): same ``models/Translate`` snapshot scan,
 same single-slot lazy cache, same FP8-requires-CUDA guard and deterministic
 greedy decoding. ``unload_after`` drops the cached weights (and empties the
 CUDA cache) once the node finishes, so an FP8 translator (~2 GB VRAM) never
@@ -57,7 +57,7 @@ def _model_options() -> list[str]:
 class CatLLMTranslate(io.ComfyNode):
     """Translate text with a local HF snapshot (BF16 or FP8) in-process.
 
-    The combo lists snapshots found under ``ComfyUI/models/LLM``; ``auto``
+    The combo lists snapshots found under ``ComfyUI/models/Translate``; ``auto``
     picks the first one found. Translation is deterministic (sampling off),
     matching the canvas text-node translate path.
     """
@@ -69,7 +69,7 @@ class CatLLMTranslate(io.ComfyNode):
             display_name="LLM Translator 🐈‍⬛",
             category="🐈‍⬛CatNodes/Text",
             description=(
-                "Runs a local LLM snapshot from ComfyUI's models/LLM folder "
+                "Runs a local LLM snapshot from ComfyUI's models/Translate folder "
                 "in-process (transformers) to translate text. FP8 snapshots "
                 "automatically run on CUDA. Deterministic decoding; the model "
                 "loads lazily on first use and stays cached unless the unload "
@@ -88,7 +88,7 @@ class CatLLMTranslate(io.ComfyNode):
                     options=_model_options(),
                     default=_AUTO_MODEL,
                     tooltip=(
-                        "Model snapshot under ComfyUI/models/LLM. 'auto (first "
+                        "Model snapshot under ComfyUI/models/Translate. 'auto (first "
                         "found)' uses the first snapshot; FP8 snapshots require "
                         "a CUDA GPU."
                     ),
@@ -133,8 +133,8 @@ class CatLLMTranslate(io.ComfyNode):
         if path is None:
             raise FileNotFoundError(
                 "未找到内置翻译模型：请把 HF 快照（含 config.json）放到 "
-                "ComfyUI/models/LLM/ 下后重启。| No built-in translation model: "
-                "put an HF snapshot (with config.json) under ComfyUI/models/LLM "
+                "ComfyUI/models/Translate/ 下后重启。| No built-in translation model: "
+                "put an HF snapshot (with config.json) under ComfyUI/models/Translate "
                 "and restart."
             )
         result = _routes._translate_with_llm(

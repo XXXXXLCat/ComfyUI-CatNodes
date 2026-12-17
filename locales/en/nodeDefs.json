@@ -173,7 +173,7 @@
  },
  "🐈‍⬛CatLLMTranslate": {
   "display_name": "LLM Translator 🐈‍⬛",
-  "description": "Runs a local LLM snapshot from ComfyUI's models/LLM folder in-process (transformers) to translate text. FP8 snapshots automatically run on CUDA. Deterministic decoding; the model loads lazily on first use and stays cached unless the unload switch is on. Restart ComfyUI after adding model folders to refresh the list.",
+  "description": "Runs a local LLM snapshot from ComfyUI's models/Translate folder in-process (transformers) to translate text. FP8 snapshots automatically run on CUDA. Deterministic decoding; the model loads lazily on first use and stays cached unless the unload switch is on. Restart ComfyUI after adding model folders to refresh the list.",
   "inputs": {
    "text": {
     "name": "Text",
@@ -181,7 +181,7 @@
    },
    "model": {
     "name": "Model",
-    "tooltip": "Model snapshot under models/LLM; 'auto (first found)' picks the first one. FP8 snapshots require a CUDA GPU."
+    "tooltip": "Model snapshot under models/Translate; 'auto (first found)' picks the first one. FP8 snapshots require a CUDA GPU."
    },
    "target_language": {
     "name": "Target Language",

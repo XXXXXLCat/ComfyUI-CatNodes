@@ -169,7 +169,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     }
   }
 
-  /* ---- 内置翻译引擎（后端进程内 transformers，models/LLM 快照）---- */
+  /* ---- 内置翻译引擎（后端进程内 transformers，models/Translate 快照）---- */
   const TRANSLATE_ENGINE_ID = "InfCanvas.TranslateEngine";
   const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
   let builtinModelsReady = false;

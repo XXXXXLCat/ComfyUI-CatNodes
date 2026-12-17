@@ -1009,7 +1009,7 @@ const TRANSLATE_MODEL_KEY = "InfCanvas.TranslateModel";
 const TRANSLATE_MODEL_DEFAULT = "qwen3.5_2b_bf16.safetensors";
 /* Engine switch (settings): "comfyui" queues the TextGenerateV2 graph below;
    "builtin" calls the CatNodes backend, which runs an HF snapshot from
-   models/LLM in-process (no ComfyUI queue, no third-party runtime). */
+   models/Translate in-process (no ComfyUI queue, no third-party runtime). */
 const TRANSLATE_ENGINE_KEY = "InfCanvas.TranslateEngine";
 const TRANSLATE_BUILTIN_MODEL_KEY = "InfCanvas.TranslateBuiltinModel";
 
@@ -1080,7 +1080,7 @@ async function translateText(text, targetLang) {
   const source = String(text ?? "").trim();
   if (!source) return "";
   const langName = translateLangName(targetLang);
-  /* Built-in engine: the backend runs the models/LLM snapshot in-process. */
+  /* Built-in engine: the backend runs the models/Translate snapshot in-process. */
   const engine = NS.prefs?.get?.(TRANSLATE_ENGINE_KEY, "comfyui") || "comfyui";
   if (engine === "builtin") return translateViaBuiltin(source, langName);
   const instruction =
