@@ -92,8 +92,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      拖动按 10px 一格改值，单击不拖则全选文本。这里把普通 number 输入
      就地包装成同样的结构，模板不必重复写三件套。 */
   const STEP_ICONS = {
-    minus: '<i class="icon-[lucide--minus] size-4" aria-hidden="true"></i>',
-    plus: '<i class="icon-[lucide--plus] size-4" aria-hidden="true"></i>',
+    minus: '<i class="icon-[lucide--minus]" aria-hidden="true"></i>',
+    plus: '<i class="icon-[lucide--plus]" aria-hidden="true"></i>',
   };
   function decorateNumberFields(root) {
     root?.querySelectorAll?.('input[type="number"]').forEach((input) => {
@@ -120,7 +120,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
       const wrap = document.createElement("span");
       wrap.className = "ict-num";
-      wrap.style.width = (width > 0 ? width : 112) + "px";
+      if (width > 0) wrap.style.setProperty("--ict-num-w", width + "px");
 
       const makeButton = (dir, label, icon) => {
         const btn = document.createElement("button");
@@ -329,7 +329,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   }
 
   /* options:
-       title/sub/width, warn (HTML), progress (spinner dialog),
+       title/sub/size (sm|md|lg|xl|2xl), warn (HTML), progress (spinner dialog),
        applyLabel (null = no apply button), cancelLabel, extraFoot[],
        build(body, ui), onApply(ui), run(ui) (start immediately), onClose().
      ui: setStatus / setBusy / setApplyEnabled / setWarn / apply / close / signal.
@@ -341,14 +341,13 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const mask = document.createElement("div");
     mask.className = "ict-mask";
     const panel = document.createElement("div");
-    panel.className = "ict-panel";
-    panel.style.width = (options.width || 760) + "px";
+    panel.className = "ict-panel" + (options.size ? " ict-panel--" + options.size : " ict-panel--lg");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", options.title || t("image.tools"));
 
     const head = document.createElement("div");
     head.className = "ict-head";
-    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x] size-4" aria-hidden="true"></i></button>`;
+    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x]" aria-hidden="true"></i></button>`;
     bindTip(head.querySelector(".ict-x"), () => t("settings.close"));
     head.querySelector("h3").textContent = options.title || t("image.tools");
     head.querySelector(".ict-sub").textContent = options.sub || "";
@@ -1022,7 +1021,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     }
 
     openModal({
-      title: t("image.crop"), width: 860,
+      title: t("image.crop"), size: "xl",
       applyLabel: t("image.cropCreateNode"), applyDisabled: true,
       extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
         const r = ratioValue();
@@ -1207,7 +1206,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     let uiRef = null;
     openModal({
-      title: t("image.gridCrop"), width: 860,
+      title: t("image.gridCrop"), size: "xl",
       applyLabel: t("image.splitIntoImageNodes"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
@@ -1342,7 +1341,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const img = await loadImage(ctx.url);
     let current = MIRRORS[0];
     openModal({
-      title: t("image.mirrorRotate"), width: 860,
+      title: t("image.mirrorRotate"), size: "xl",
       applyLabel: null, cancelLabel: t("settings.close"),
       build(body, ui) {
         body.innerHTML = `
@@ -1467,7 +1466,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), sub: t("image.parametersCustomLutFilter"), width: 860,
+      title: t("image.colorAdjust"), sub: t("image.parametersCustomLutFilter"), size: "xl",
       applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
         Object.assign(params, defaultParams());
