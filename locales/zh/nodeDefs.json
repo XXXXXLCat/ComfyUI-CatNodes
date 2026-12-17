@@ -253,7 +253,7 @@
    },
    "task_terminology": {
     "name": "术语表",
-    "tooltip": "任务选 terminology 时显示；每行一条：原文=译文。"
+    "tooltip": "任务选 terminology 时显示；每行一条：原文=译文，例如：API=接口。"
    },
    "task_style": {
     "name": "翻译风格",
@@ -261,7 +261,7 @@
    },
    "task_preferences": {
     "name": "个性化要求",
-    "tooltip": "任务选 personalization 时显示；每行一条要求。"
+    "tooltip": "任务选 personalization 时显示；每行一条要求，例如：不要翻译人名。"
    },
    "task_format_type": {
     "name": "数据格式",
@@ -269,7 +269,7 @@
    },
    "task_background": {
     "name": "背景信息",
-    "tooltip": "任务选 background 时显示；翻译时参考的背景资料。"
+    "tooltip": "任务选 background 时显示；翻译时参考的背景资料，例如：这是一款仙侠游戏的台词，面向年轻玩家。"
    }
   },
   "outputs": {

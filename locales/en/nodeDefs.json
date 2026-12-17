@@ -253,7 +253,7 @@
    },
    "task_terminology": {
     "name": "Terminology",
-    "tooltip": "Shown when task is terminology: one 'source=target' pair per line."
+    "tooltip": "Shown when task is terminology: one 'source=target' pair per line, e.g. API=interface."
    },
    "task_style": {
     "name": "Translation Style",
@@ -261,7 +261,7 @@
    },
    "task_preferences": {
     "name": "Requirements",
-    "tooltip": "Shown when task is personalization: one requirement per line."
+    "tooltip": "Shown when task is personalization: one requirement per line, e.g. do not translate names."
    },
    "task_format_type": {
     "name": "Data Format",
@@ -269,7 +269,7 @@
    },
    "task_background": {
     "name": "Background",
-    "tooltip": "Shown when task is background: background information to consider."
+    "tooltip": "Shown when task is background: background information to consider, e.g. lines from a fantasy game aimed at young players."
    }
   },
   "outputs": {

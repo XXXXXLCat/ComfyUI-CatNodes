@@ -124,15 +124,15 @@ class CatHunyuanTranslate(io.ComfyNode):
                     options=[
                         io.DynamicCombo.Option("default", []),
                         io.DynamicCombo.Option("terminology", [
+                            # No tooltip in the schema on purpose: the frontend
+                            # assigns dynamic sub-input tooltips verbatim and
+                            # never localizes them. The text lives in
+                            # locales/*/nodeDefs.json (task_terminology) instead.
                             io.String.Input(
                                 "terminology",
                                 default="",
                                 multiline=True,
                                 placeholder="每行一条，例如：\nAPI=接口\nLoRA=低秩适配",
-                                tooltip=(
-                                    "Terminology list for the terminology task: "
-                                    "one 'source=target' pair per line."
-                                ),
                             ),
                         ]),
                         io.DynamicCombo.Option("style", [
@@ -140,10 +140,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 "style",
                                 default="",
                                 placeholder="例如：正式 / 口语 / 古风",
-                                tooltip=(
-                                    "Target style for the style task, e.g. formal, "
-                                    "casual, poetic."
-                                ),
                             ),
                         ]),
                         io.DynamicCombo.Option("personalization", [
@@ -152,10 +148,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 default="",
                                 multiline=True,
                                 placeholder="每行一条，例如：\n不要翻译人名\n使用敬语",
-                                tooltip=(
-                                    "For the personalization task: one requirement "
-                                    "per line."
-                                ),
                             ),
                         ]),
                         io.DynamicCombo.Option("delimiters", []),
@@ -164,10 +156,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 "format_type",
                                 default="JSON",
                                 placeholder="例如：JSON、XML、YAML、HTML",
-                                tooltip=(
-                                    "Data format of the source for the structured "
-                                    "task, e.g. JSON, XML, YAML, HTML."
-                                ),
                             ),
                         ]),
                         io.DynamicCombo.Option("background", [
@@ -176,10 +164,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 default="",
                                 multiline=True,
                                 placeholder="例如：这是一款仙侠游戏的台词，面向年轻玩家",
-                                tooltip=(
-                                    "Background information for the background task. "
-                                    "Only shown when task is 'background'."
-                                ),
                             ),
                         ]),
                     ],
