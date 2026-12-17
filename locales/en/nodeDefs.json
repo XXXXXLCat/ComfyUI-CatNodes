@@ -219,7 +219,7 @@
    }
   }
  },
- "🐈‍⬛CatLLMTranslate": {
+ "🐈‍⬛CatHunyuanTranslate": {
   "display_name": "Hunyuan MT3 Translator 🐈‍⬛",
   "description": "Translates text into a target language using a Hunyuan MT3 model from ComfyUI's models/Translate folder. Supports 102 languages; FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a model folder.",
   "inputs": {

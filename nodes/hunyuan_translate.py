@@ -48,13 +48,13 @@ LANGUAGES: list[str] = [
 
 def _model_options() -> list[str]:
     try:
-        names = [item["name"] for item in _routes._scan_llm_models()]
+        names = [item["name"] for item in _routes._scan_translate_models()]
     except Exception:  # noqa: BLE001 - startup outside ComfyUI (schema preview)
         names = []
     return [_AUTO_MODEL] + names
 
 
-class CatLLMTranslate(io.ComfyNode):
+class CatHunyuanTranslate(io.ComfyNode):
     """Translate text with a local HF snapshot (BF16 or FP8) in-process.
 
     The combo lists snapshots found under ``ComfyUI/models/Translate``; ``auto``
@@ -65,7 +65,7 @@ class CatLLMTranslate(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
-            node_id="🐈‍⬛CatLLMTranslate",
+            node_id="🐈‍⬛CatHunyuanTranslate",
             display_name="Hunyuan MT3 Translator 🐈‍⬛",
             category="🐈‍⬛CatNodes/Text",
             description=(
@@ -124,16 +124,16 @@ class CatLLMTranslate(io.ComfyNode):
 
     @classmethod
     def execute(cls, text, model, target_language, device="auto", unload_after=False):
-        path = _routes._pick_llm_path(str(model or ""))
+        path = _routes._pick_translate_path(str(model or ""))
         if path is None:
             raise FileNotFoundError(
-                "未找到内置翻译模型：请把 HF 快照（含 config.json）放到 "
+                "未找到内置翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 "
                 "ComfyUI/models/Translate/ 下后重启。| No built-in translation model: "
                 "put an HF snapshot (with config.json) under ComfyUI/models/Translate "
                 "and restart."
             )
-        result = _routes._translate_with_llm(
+        result = _routes._translate_with_model(
             path, str(text or ""), str(target_language or "English"), str(device))
         if unload_after:
-            _routes._unload_llm()
+            _routes._unload_translate_model()
         return io.NodeOutput(result)

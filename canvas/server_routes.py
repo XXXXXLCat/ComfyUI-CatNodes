@@ -1591,22 +1591,22 @@ async def lora_preview(request) -> web.Response:
     return web.FileResponse(path)
 
 
-# ---- Built-in translation engine (transformers, in-process) -----------------
-# The canvas text-node translate feature defaults to a ComfyUI graph
-# (CLIPLoader -> TextGenerateV2). It can also call the routes below, which run
-# a local LLM snapshot in THIS process: models/Translate/<name> is a plain HF
-# repo folder (config.json + *.safetensors + tokenizer). No third-party servers,
-# no separate runtimes - transformers/torch come from the ComfyUI environment.
-# The default device is CPU so a small translator never competes with ComfyUI's
-# VRAM manager; pass device=cuda in the request to pin it to the GPU.
-TRANSLATE_LLM_DIR = "Translate"
+# ---- Built-in Hunyuan MT3 translation engine --------------------------------
+# Canvas text-node translation and the Hunyuan MT3 Translator node both call
+# the routes below, which run a Hunyuan MT3 model in THIS process:
+# models/Translate/<name> is a model folder (config.json + *.safetensors +
+# tokenizer). No third-party servers, no separate runtimes - transformers/torch
+# come from the ComfyUI environment. The default device is CPU so a small
+# translator never competes with ComfyUI's VRAM manager; pass device=cuda in
+# the request to pin it to the GPU.
+TRANSLATE_MODELS_DIR = "Translate"
 
 _translate_lock = threading.Lock()
-_loaded_llm: dict = {"key": None, "tokenizer": None, "model": None}
+_loaded_translate: dict = {"key": None, "tokenizer": None, "model": None}
 
 
-def _llm_root() -> str:
-    path = os.path.join(folder_paths.models_dir, TRANSLATE_LLM_DIR)
+def _translate_root() -> str:
+    path = os.path.join(folder_paths.models_dir, TRANSLATE_MODELS_DIR)
     try:
         os.makedirs(path, exist_ok=True)
     except OSError:
@@ -1614,9 +1614,9 @@ def _llm_root() -> str:
     return path
 
 
-def _scan_llm_models() -> list[dict]:
+def _scan_translate_models() -> list[dict]:
     """Model folders under models/Translate: any directory holding config.json."""
-    root = _llm_root()
+    root = _translate_root()
     found: list[dict] = []
     try:
         for name in sorted(os.listdir(root)):
@@ -1631,8 +1631,8 @@ def _scan_llm_models() -> list[dict]:
     return found
 
 
-def _pick_llm_path(requested: str) -> str | None:
-    models = _scan_llm_models()
+def _pick_translate_path(requested: str) -> str | None:
+    models = _scan_translate_models()
     if not models:
         return None
     for item in models:
@@ -1641,7 +1641,7 @@ def _pick_llm_path(requested: str) -> str | None:
     return models[0]["path"]  # fall back to the first snapshot
 
 
-def _llm_prefers_cuda(path: str) -> bool:
+def _translate_prefers_cuda(path: str) -> bool:
     """FP8 (compressed-tensors) checkpoints keep weights in float8; CPU has no
     float8 matmul, so these snapshots must run on the GPU."""
     try:
@@ -1654,11 +1654,11 @@ def _llm_prefers_cuda(path: str) -> bool:
         "fp8" in json.dumps(quant).lower())
 
 
-def _load_llm(path: str, device_pref: str = "cpu") -> dict:
+def _load_translate_model(path: str, device_pref: str = "cpu") -> dict:
     """Lazy single-slot cache: loading another model frees the previous one."""
     key = os.path.realpath(path) + "@" + device_pref
-    if _loaded_llm["key"] == key:
-        return _loaded_llm
+    if _loaded_translate["key"] == key:
+        return _loaded_translate
     import torch  # noqa: PLC0415 - heavy import, only paid when engine is used
     from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
@@ -1666,13 +1666,13 @@ def _load_llm(path: str, device_pref: str = "cpu") -> dict:
     if device_pref == "auto":
         device_pref = "cuda" if torch.cuda.is_available() else "cpu"
     device = "cuda" if device_pref == "cuda" else "cpu"
-    if device == "cpu" and _llm_prefers_cuda(path):
+    if device == "cpu" and _translate_prefers_cuda(path):
         if not torch.cuda.is_available():
             raise RuntimeError(_err(
                 "该模型是 FP8 量化版，只能跑在 CUDA 显卡上",
                 "This model is FP8-quantized and requires a CUDA GPU"))
         device = "cuda"
-    old = _loaded_llm
+    old = _loaded_translate
     if old["model"] is not None:
         try:
             old["model"].to("meta")  # drop the previous snapshot's weights
@@ -1683,16 +1683,16 @@ def _load_llm(path: str, device_pref: str = "cpu") -> dict:
         key.split("@")[0], dtype="auto", trust_remote_code=True,
     ).to(device)
     model.eval()
-    _loaded_llm.update(key=key, tokenizer=tokenizer, model=model)
-    return _loaded_llm
+    _loaded_translate.update(key=key, tokenizer=tokenizer, model=model)
+    return _loaded_translate
 
 
-def _unload_llm() -> None:
+def _unload_translate_model() -> None:
     """Drop the cached model slot and release CUDA memory (node unload switch)."""
     import gc  # noqa: PLC0415
 
-    model = _loaded_llm["model"]
-    _loaded_llm.update(key=None, tokenizer=None, model=None)
+    model = _loaded_translate["model"]
+    _loaded_translate.update(key=None, tokenizer=None, model=None)
     if model is not None:
         try:
             model.to("meta")  # drop the weights like the slot-swap path does
@@ -1709,9 +1709,9 @@ def _unload_llm() -> None:
         pass
 
 
-def _translate_with_llm(path: str, text: str, lang: str, device_pref: str) -> str:
+def _translate_with_model(path: str, text: str, lang: str, device_pref: str) -> str:
     with _translate_lock:
-        state = _load_llm(path, device_pref)
+        state = _load_translate_model(path, device_pref)
         tokenizer, model = state["tokenizer"], state["model"]
         import torch  # noqa: PLC0415
 
@@ -1733,11 +1733,11 @@ def _translate_with_llm(path: str, text: str, lang: str, device_pref: str) -> st
         return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
 
 
-async def llm_models(request: web.Request) -> web.Response:
-    return web.json_response({"models": _scan_llm_models(), "llmDir": _llm_root()})
+async def translate_models(request: web.Request) -> web.Response:
+    return web.json_response({"models": _scan_translate_models(), "translateDir": _translate_root()})
 
 
-async def translate_llm(request: web.Request) -> web.Response:
+async def translate_text(request: web.Request) -> web.Response:
     try:
         payload = await _read_payload(request)
     except Exception:  # noqa: BLE001 - invalid body
@@ -1748,16 +1748,16 @@ async def translate_llm(request: web.Request) -> web.Response:
     if not text.strip():
         return web.json_response(
             {"error": _err("翻译文本为空", "Nothing to translate")}, status=400)
-    path = _pick_llm_path(str(payload.get("model") or ""))
+    path = _pick_translate_path(str(payload.get("model") or ""))
     if path is None:
         return web.json_response({"error": _err(
-            "未找到内置翻译模型：请把 HF 快照（含 config.json）放到 " + _llm_root(),
-            "No built-in translation model: put an HF snapshot (with config.json) under " + _llm_root(),
+            "未找到内置翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 " + _translate_root(),
+            "No built-in translation model: put a Hunyuan MT3 model (with config.json) under " + _translate_root(),
         )}, status=404)
     try:
         loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(
-            None, _translate_with_llm, path, text, lang, device_pref)
+            None, _translate_with_model, path, text, lang, device_pref)
     except Exception as exc:  # noqa: BLE001 - surface the load/generate error
         return web.json_response({"error": _err(
             "内置翻译失败: " + str(exc), "Built-in translation failed: " + str(exc),
@@ -1794,8 +1794,8 @@ def register_routes() -> None:
         ("GET", "/api/infcanvas/loras", list_loras),
         ("GET", "/api/infcanvas/lora/preview", lora_preview),
         ("GET", "/api/infcanvas/lora/meta", lora_meta),
-        ("GET", "/api/infcanvas/llm/models", llm_models),
-        ("POST", "/api/infcanvas/translate", translate_llm),
+        ("GET", "/api/infcanvas/translate/models", translate_models),
+        ("POST", "/api/infcanvas/translate", translate_text),
         # Workflow template reads (studio audio fetches its graph templates here).
     )
     try:

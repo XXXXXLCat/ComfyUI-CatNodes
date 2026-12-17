@@ -24,7 +24,7 @@ from .nodes import (  # noqa: E402
     CatNodeControl,
     CatFitImageToSize,
     InfCanvasAssetLoader,
-    CatLLMTranslate,
+    CatHunyuanTranslate,
 )
 
 from comfy_api.latest import ComfyExtension  # noqa: E402
@@ -41,7 +41,7 @@ _NODES = [
     CatNodeControl,
     CatFitImageToSize,
     InfCanvasAssetLoader,
-    CatLLMTranslate,
+    CatHunyuanTranslate,
 ]
 
 

@@ -121,7 +121,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
   const readVal = (id, def) => (NS.prefs ? NS.prefs.get(id, def) : def);
   const writeVal = (id, value) => NS.prefs?.set(id, value);
 
-  /* ---- 画布翻译模型（Hunyuan MT3，models/Translate 快照，后端 transformers）---- */
+  /* ---- 画布翻译模型（Hunyuan MT3，models/Translate）---- */
   const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
   let builtinModelsReady = false;
   let builtinModelsPromise = null;
@@ -133,7 +133,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     try {
       const api = window.comfyAPI?.api?.api;
       if (api?.fetchApi) {
-        const response = await api.fetchApi("/api/infcanvas/llm/models");
+        const response = await api.fetchApi("/api/infcanvas/translate/models");
         if (response.ok) {
           const data = await response.json();
           names = (Array.isArray(data?.models) ? data.models : [])

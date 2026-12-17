@@ -219,7 +219,7 @@
    }
   }
  },
- "🐈‍⬛CatLLMTranslate": {
+ "🐈‍⬛CatHunyuanTranslate": {
   "display_name": "Hunyuan MT3 翻译 🐈‍⬛",
   "description": "把文本翻译成指定的目标语言，使用 ComfyUI/models/Translate 下的 Hunyuan MT3 模型。支持 102 种语言；FP8 模型需要 NVIDIA 显卡。新增模型文件夹后需重启 ComfyUI。",
   "inputs": {
