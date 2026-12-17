@@ -1064,7 +1064,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     }
 
     openModal({
-      title: t("image.crop"), size: "xl",
+      title: t("image.crop"), size: "split",
       applyLabel: t("image.cropCreateNode"), applyDisabled: true,
       extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
         const r = ratioValue();
@@ -1254,7 +1254,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     let uiRef = null;
     openModal({
-      title: t("image.gridCrop"), size: "xl",
+      title: t("image.gridCrop"), size: "split",
       applyLabel: t("image.splitIntoImageNodes"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
@@ -1392,7 +1392,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const img = await loadImage(ctx.url);
     let current = MIRRORS[0];
     openModal({
-      title: t("image.mirrorRotate"), size: "xl",
+      title: t("image.mirrorRotate"), size: "split",
       applyLabel: null, cancelLabel: t("settings.close"),
       build(body, ui) {
         body.innerHTML = `
@@ -1526,7 +1526,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), size: "xl",
+      title: t("image.colorAdjust"), size: "split",
       applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
         Object.assign(params, defaultParams());
