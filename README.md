@@ -4,7 +4,7 @@
 
 ComfyUI-CatNodes is a ComfyUI extension that adds eight workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
 
-The interface follows ComfyUI's language (Chinese or English). Apart from the optional FP8 translation models, no extra Python packages are needed, and everything the canvas needs is included.
+The interface follows ComfyUI's language (Chinese or English). The plugin itself needs no extra Python packages; only translation with FP8 models requires installing `compressed-tensors`. Everything the canvas needs is included.
 
 ## Getting started
 
@@ -19,7 +19,7 @@ The status bar and canvas become available as soon as ComfyUI starts. You do not
 
 - A ComfyUI version that includes `comfy_api` (the nodes use the V3 node interface).
 - The CPU and RAM readings and the file-cache / working-set parts of RAM reclamation need Windows; on other systems those two readings are unavailable and RAM reclamation only runs the Linux heap trim. GPU, VRAM and temperature readings come from `nvidia-smi` and show `N/A` without an NVIDIA card.
-- Apart from `compressed-tensors` for the optional FP8 translation models (see **Hunyuan MT3 Translator**), no extra Python dependencies are needed.
+- The plugin itself needs no extra Python dependencies. Translation with FP8 models also requires `compressed-tensors>=0.15.0` (`pip install "compressed-tensors>=0.15.0"`); BF16 models need nothing extra.
 
 ### Uninstall
 
@@ -160,7 +160,7 @@ Download any model below from Hugging Face and put it in a folder under `ComfyUI
 | [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | Better translations, weights about 8 GB, recommended |
 | [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | Better translations, also runs on CPU (slower) |
 
-- FP8 models need an NVIDIA GPU and `compressed-tensors` (`pip install compressed-tensors`); BF16 models need no extra packages.
+- FP8 models need an NVIDIA GPU and `compressed-tensors>=0.15.0` (`pip install "compressed-tensors>=0.15.0"`); BF16 models need no extra packages.
 - You can also download straight into the model folder from the command line:
 
   ```bash

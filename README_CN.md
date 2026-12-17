@@ -4,7 +4,7 @@
 
 ComfyUI-CatNodes 是一个 ComfyUI 扩展，提供八个工作流节点和四项界面功能：菜单栏实时系统状态、ComfyUI 内嵌的无限画布、用于浏览磁盘文件的媒体资产面板，以及可选的多用户文件隔离。
 
-界面文案跟随 ComfyUI 的语言设置（中文 / 英文）。除可选的 FP8 翻译模型外，无需额外安装 Python 依赖，画布所需内容已全部包含。
+界面文案跟随 ComfyUI 的语言设置（中文 / 英文）。插件本体无需安装额外的 Python 包；只有翻译使用 FP8 模型时才需要安装 `compressed-tensors`。画布所需内容已全部包含。
 
 ## 快速开始
 
@@ -19,7 +19,7 @@ ComfyUI 启动后即可使用状态栏和画布，无需在流程中添加任何
 
 - 使用带 `comfy_api` 的 ComfyUI 版本（节点基于 V3 节点接口）。
 - 状态栏的 CPU、RAM 读数以及内存回收中的文件缓存/工作集整理依赖 Windows；其他系统上 CPU、RAM 读数不可用，内存回收只执行 Linux 的堆修剪。GPU、显存、温度读数来自 `nvidia-smi`，没有 NVIDIA 显卡时显示 `N/A`。
-- 除可选的 FP8 翻译模型需要 `compressed-tensors`（见「Hunyuan MT3 翻译」）外，无额外 Python 依赖。
+- 插件本体无额外 Python 依赖。翻译使用 FP8 模型时另需安装 `compressed-tensors>=0.15.0`（`pip install "compressed-tensors>=0.15.0"`）；使用 BF16 模型无需安装。
 
 ### 卸载
 
@@ -160,7 +160,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 | [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 译文质量更好，权重约 8 GB，推荐 |
 | [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 译文质量更好，CPU 也可运行（较慢） |
 
-- FP8 模型需要 NVIDIA 显卡，并安装 `compressed-tensors`（`pip install compressed-tensors`）；BF16 模型无需额外安装。
+- FP8 模型需要 NVIDIA 显卡，并安装 `compressed-tensors>=0.15.0`（`pip install "compressed-tensors>=0.15.0"`）；BF16 模型无需额外安装。
 - 也可以用命令行直接下载到模型目录：
 
   ```bash
