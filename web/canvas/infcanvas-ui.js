@@ -309,7 +309,7 @@
   /* Native ComfyUI icon classes. The host bundle inlines the Iconify SVG at
      build time (UnoCSS preset-icons), so `icon-[lucide--*]` is the only way to
      get the exact host glyph/stroke weight — no hand-inlined SVG paths here.
-     image / film / volume-2 / message-square-text mirror the host's own
+     image / film / audio-lines / message-square-text mirror the host's own
      add-node menu glyphs; all four are verified inlined in the bundled CSS.
      layers-3 is NOT in the shipped lucide subset, so lora falls back to the
      closest shipped glyph layers. */
@@ -317,7 +317,7 @@
     text: "icon-[lucide--message-square-text]",
     image: "icon-[lucide--image]",
     video: "icon-[lucide--film]",
-    audio: "icon-[lucide--volume-2]",
+    audio: "icon-[lucide--audio-lines]",
     omni: "icon-[lucide--sparkles]",
     lora: "icon-[lucide--layers]",
     upload: "icon-[lucide--upload]",

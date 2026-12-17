@@ -2892,7 +2892,7 @@ const IcNode = {
       return isGen.value;
     });
     /* Big centred glyph for a generator that has produced nothing yet. */
-    const EMPTY_ICONS = { image: "image", video: "video", audio: "audio-lines", text: "text-pen", omni: "sparkles" };
+    const EMPTY_ICONS = { image: "image", video: "film", audio: "audio-lines", text: "message-square-text", omni: "sparkles" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
     /* Scales with the frame (a resized node keeps its proportions) but never
        smaller than a legible glyph nor larger than a tasteful watermark. */

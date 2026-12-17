@@ -242,7 +242,7 @@ import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
     play: 1, pause: 1, upload: 1, sparkles: 1, settings: 1,
     "chevron-down": 1, "chevron-up": 1, "settings-2": 1, check: 1, tag: 1,
     minus: 1, plus: 1, "refresh-cw": 1, eye: 1, "eye-off": 1, "trash-2": 1,
-    search: 1, image: 1, video: 1, "volume-2": 1, "volume-x": 1,
+    search: 1, image: 1, video: 1, film: 1, "message-square-text": 1, "volume-2": 1, "volume-x": 1,
     "audio-lines": 1, shuffle: 1, "pencil-off": 1, crop: 1, "grid-3x3": 1,
     "layout-grid": 1, "rotate-cw": 1, "rotate-3d": 1, camera: 1, gauge: 1,
     download: 1,
