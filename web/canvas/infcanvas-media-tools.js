@@ -389,9 +389,11 @@
       const length = q(".ict-length");
       if (length) length.textContent = t("core.duration") + (valid() ? (S.end - S.start).toFixed(2) : "—") + t("core.s");
       const hint = q(".ict-trim-hint");
-      if (hint) hint.textContent = valid()
-        ? t("media.timelineHint")
-        : t("media.pleaseSelectValidStartEnd");
+      if (hint) {
+        const ok = valid();
+        hint.hidden = ok;
+        hint.textContent = ok ? "" : t("media.pleaseSelectValidStartEnd");
+      }
       if (!skipInputs) {
         if (startInput && document.activeElement !== startInput) startInput.value = S.start.toFixed(2);
         if (endInput && document.activeElement !== endInput) endInput.value = S.end.toFixed(2);
@@ -470,7 +472,7 @@
     }
 
     T().openModal({
-      title: t("media.trim"), sub: t("media.readingVideoProgress"), size: "lg",
+      title: t("media.trim"), size: "lg",
       applyLabel: t("media.trim"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
@@ -498,7 +500,7 @@
               <label>${t('core.endTime')} <input class="ict-input ict-end" data-plain type="number" step="0.01" min="0" value="0.00" /><span>${t('media.s')}</span></label>
               <span class="ict-length ict-length">${t('media.duration')} — ${t('media.s')}</span>
             </div>
-            <p class="ict-hint ict-trim-hint">${t('media.timelineHint')}</p>
+            <p class="ict-hint ict-trim-hint" hidden></p>
           </div>`;
         video = q("video");
         track = q(".ict-track");
@@ -726,7 +728,7 @@
     };
 
     T().openModal({
-      title: t("media.sceneSplit"), sub: t("media.sceneSplitSub"), size: "2xl",
+      title: t("media.sceneSplit"), size: "2xl",
       applyLabel: applyText(), applyDisabled: true, cancelLabel: t("api.cancel"),
       extraFoot: [
         { label: t("media.sceneSelectAll"), onClick: () => {
@@ -744,7 +746,6 @@
               '<input class="ict-slider-range ict-scene-threshold" type="range" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
               '<input class="ict-input ict-scene-number" type="number" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
             '</div>' +
-            '<p class="ict-hint ict-scene-hint">' + t("media.sceneSensitivityHint") + '</p>' +
             '<div class="ict-scene-bar">' +
               '<p class="ict-scene-status">' + t("media.sceneDetecting") + '</p>' +
               '<span class="ict-scene-count"></span>' +
@@ -1091,7 +1092,7 @@
     S.audio.addEventListener("ended", () => render());
 
     T().openModal({
-      title: t("media.trimJoin"), sub: t("media.readingAudio"), size: "lg",
+      title: t("media.trimJoin"), size: "lg",
       applyLabel: t("media.exportAudio"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
@@ -1113,12 +1114,10 @@
               <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="split">${t('core.split')}</button>
               <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="merge">${t('core.join')}</button>
               <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="remove">${t('core.deleteSegment')}</button>
-              <span class="ict-hint">${t('core.ctrlZUndoCtrlY')}</span>
             </div>
             <div class="ict-player">
               <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-play" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i></button>
               <time><b class="ict-cur">0:00.00</b> / <span class="ict-total">0:00.00</span></time>
-              <span class="ict-hint">${t('core.clickClipTimelineMovePlayhead')}</span>
             </div>
           </div>`;
         const stage = q(".ict-clip-stage");
@@ -1270,7 +1269,7 @@
       a.play().then(() => render()).catch(() => ui?.setStatus(t("media.previewPlaybackFailed"), true));
     };
     T().openModal({
-      title: t("media.audioSpeed"), sub: t("media.014FfmpegAtempo"), size: "md",
+      title: t("media.audioSpeed"), size: "md",
       applyLabel: t("media.generateSpeedChangedAudio"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
@@ -1292,9 +1291,7 @@
             </div>
             <div class="ict-speed-preview">
               <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-audition" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i> ${t('core.audition')}</button>
-              <span class="ict-hint">${t('core.auditionRealTimeCurrentSpeed')}</span>
             </div>
-            <p class="ict-hint">${t('core.speedChangeUsesFfmpegAtempo')}</p>
           </div>`;
         const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
         const audBtn = q(".ict-audition");
@@ -1361,7 +1358,7 @@
       });
     };
     T().openModal({
-      title: t("media.videoSpeed"), sub: t("media.014VideoSetpts"), size: "md",
+      title: t("media.videoSpeed"), size: "md",
       applyLabel: t("media.generateSpeedChangedVideo"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
@@ -1381,7 +1378,6 @@
               ${[0.5, 0.75, 1, 1.5, 2, 3].map((v) =>
                 `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
             </div>
-            <p class="ict-hint">${t("media.videoDurationChangesViaSetpts")}</p>
           </div>`;
         const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
         number.addEventListener("focus", function () { this.select(); });
@@ -1556,7 +1552,7 @@
       paint();
     }
     T().openModal({
-      title: t("image.crop"), sub: t("media.selectRegionFirstFrameCreate"), size: "lg",
+      title: t("image.crop"), size: "lg",
       applyLabel: t("media.generateCroppedVideo"), applyDisabled: false, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {

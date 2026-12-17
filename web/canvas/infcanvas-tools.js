@@ -340,7 +340,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   }
 
   /* options:
-       title/sub/size (sm|md|lg|xl|2xl), warn (HTML), progress (spinner dialog),
+       title/size (sm|md|lg|xl|2xl), warn (HTML), progress (spinner dialog),
        applyLabel (null = no apply button), cancelLabel, extraFoot[],
        build(body, ui), onApply(ui), run(ui) (start immediately), onClose().
      ui: setStatus / setBusy / setApplyEnabled / setWarn / apply / close / signal.
@@ -358,10 +358,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
     const head = document.createElement("div");
     head.className = "ict-head";
-    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x]" aria-hidden="true"></i></button>`;
+    head.innerHTML = `<h3></h3><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x]" aria-hidden="true"></i></button>`;
     bindTip(head.querySelector(".ict-x"), () => t("settings.close"));
     head.querySelector("h3").textContent = options.title || t("image.tools");
-    head.querySelector(".ict-sub").textContent = options.sub || "";
 
     let warnEl = null;
     if (options.warn) {
@@ -1495,7 +1494,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), sub: t("image.parametersCustomLutFilter"), size: "xl",
+      title: t("image.colorAdjust"), size: "xl",
       applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
         Object.assign(params, defaultParams());
