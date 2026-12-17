@@ -712,10 +712,20 @@ const IcNode = {
       stStatusBad.value = !!bad;
       if (text) { stUndo.value = null; stPendingEnhanced.value = ""; }
     };
-    /* Model popover rows: search + facts (top size, refs count). */
+    /* Model popover rows: search + facts (top size, refs count). Rows are
+       filtered by the settings Model Manager hidden set (prefs key
+       InfCanvas.Models.Hidden, pushed via infcanvas:models-changed). */
+    const modelsHidden = ref(NS.prefs?.get("InfCanvas.Models.Hidden", {}) || {});
+    const onModelsHidden = () => {
+      modelsHidden.value = NS.prefs?.get("InfCanvas.Models.Hidden", {}) || {};
+    };
+    onMounted(() => window.addEventListener("infcanvas:models-changed", onModelsHidden));
+    onBeforeUnmount(() => window.removeEventListener("infcanvas:models-changed", onModelsHidden));
     const studioFilteredModels = computed(() => {
       const q = stModelQuery.value.trim().toLowerCase();
-      return studioModels.value.filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
+      return studioModels.value
+        .filter((m) => !modelsHidden.value?.[`${m.kind}:${m.id}`])
+        .filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
     });
     const studioModelFacts = (m) => {
       const facts = [];
