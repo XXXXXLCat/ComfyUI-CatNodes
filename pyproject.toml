@@ -5,3 +5,6 @@ version = "1.0.0"
 license = "GPL-3.0-only"
 dependencies = []
 requires-python = ">=3.10"
+
+[project.optional-dependencies]
+fp8 = ["compressed-tensors>=0.15.0"]

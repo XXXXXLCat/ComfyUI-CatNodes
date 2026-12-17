@@ -19,7 +19,7 @@ ComfyUI 启动后即可使用状态栏和画布，无需在流程中添加任何
 
 - 使用带 `comfy_api` 的 ComfyUI 版本（节点基于 V3 节点接口）。
 - 状态栏的 CPU、RAM 读数以及内存回收中的文件缓存/工作集整理依赖 Windows；其他系统上 CPU、RAM 读数不可用，内存回收只执行 Linux 的堆修剪。GPU、显存、温度读数来自 `nvidia-smi`，没有 NVIDIA 显卡时显示 `N/A`。
-- 插件本体无额外 Python 依赖。翻译使用 FP8 模型时另需安装 `compressed-tensors>=0.15.0`（`pip install "compressed-tensors>=0.15.0"`）；使用 BF16 模型无需安装。
+- 插件本体无额外 Python 依赖。翻译使用 FP8 模型时另需安装 `compressed-tensors>=0.15.0`：`pip install -r custom_nodes/ComfyUI-CatNodes/requirements-fp8.txt`；使用 BF16 模型无需安装。
 
 ### 卸载
 
@@ -160,7 +160,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 | [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 译文质量更好，权重约 8 GB，推荐 |
 | [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 译文质量更好，CPU 也可运行（较慢） |
 
-- FP8 模型需要 NVIDIA 显卡，并安装 `compressed-tensors>=0.15.0`（`pip install "compressed-tensors>=0.15.0"`）；BF16 模型无需额外安装。
+- FP8 模型需要 NVIDIA 显卡，并安装 `compressed-tensors>=0.15.0`：`pip install -r custom_nodes/ComfyUI-CatNodes/requirements-fp8.txt`；BF16 模型无需额外安装。
 - 也可以用命令行直接下载到模型目录：
 
   ```bash
