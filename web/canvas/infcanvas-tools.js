@@ -57,8 +57,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     NATIVE_BTN_BASE + " bg-primary text-foreground hover:bg-primary/90 h-10 rounded-lg px-4 py-2 text-sm";
   const NATIVE_BTN_LG_MUTED =
     NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent h-10 rounded-lg px-4 py-2 text-sm";
-  const NATIVE_BTN_ICON_MUTED =
-    NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg";
 
 
   function injectStyles() {
@@ -356,12 +354,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", options.title || t("image.tools"));
 
-    const head = document.createElement("div");
-    head.className = "ict-head";
-    head.innerHTML = `<h3></h3><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x]" aria-hidden="true"></i></button>`;
-    bindTip(head.querySelector(".ict-x"), () => t("settings.close"));
-    head.querySelector("h3").textContent = options.title || t("image.tools");
-
     let warnEl = null;
     if (options.warn) {
       warnEl = document.createElement("div");
@@ -409,7 +401,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       actions.appendChild(apply);
     }
     foot.append(status, actions);
-    panel.append(head, ...(warnEl ? [warnEl] : []), body, foot);
+    panel.append(...(warnEl ? [warnEl] : []), body);
     mask.appendChild(panel);
     host.appendChild(mask);
 
@@ -457,10 +449,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     modal = { mask, onClose: options.onClose };
 
-    head.querySelector(".ict-x").addEventListener("click", () => {
-      if (busy) controller.abort();
-      closeModal();
-    });
     cancel.addEventListener("click", () => {
       if (busy) controller.abort();
       closeModal();
@@ -496,6 +484,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       if (event.key === "Escape") { event.preventDefault(); closeModal(); }
     });
     try { options.build?.(body, ui); } catch (error) { console.error("[InfCanvas tools] build", error); }
+    /* Footer actions are part of the card body (no separate bar). */
+    body.appendChild(foot);
     /* ComfyUI's Slider paints its fill with a range element, we have no
        SliderRange node, so the value is mirrored into --ict-p for the track
        gradient. Sliders are created by build(), hence the paint here. */
