@@ -197,10 +197,9 @@ import { createFlowController } from "./flow-controller.js";
 
 
   /* Shared workflow list for the bottom-left selector of every generate node.
-     The API 配置 dialog (js/infcanvas-api-config.js) dispatches
-     "infcanvas:workflows-changed" after upload / reorder / delete — this is
-     the same wiring as the reference project's
-     "infinite-canvas:workflows-changed" -> useGraph.loadWorkflowNames(true).
+     A workflow upload (e.g. the status-bar import, now retired) used to
+     dispatch "infcanvas:workflows-changed" — the same wiring as the reference
+     project's "infinite-canvas:workflows-changed" -> useGraph.loadWorkflowNames(true).
      One module-level listener keeps all node selectors in sync. */
   const SHARED_WF_LIST = ref([]);
   const loadWorkflows = (force = false) => {

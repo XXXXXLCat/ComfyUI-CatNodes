@@ -2,11 +2,9 @@
   "catnodes": {
     "monitor": {
       "cleanup": "Cleanup",
-      "importCanvas": "Import",
       "canvas": "Canvas",
       "canvasEntry": "Infinite Canvas",
       "tip": {
-        "importCanvas": "Save the current workflow to the canvas workflow library",
         "cleanup": {
           "vram": "Clear VRAM: unload models, run garbage collection, soft-empty the cache and flag the queue to free memory.",
           "ram": "Reclaim RAM: full cleanup of file cache and process working sets, three passes.",

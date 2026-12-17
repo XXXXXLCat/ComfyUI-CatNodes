@@ -40,13 +40,6 @@ const BRUSH_CLEANING_PATHS = [
     "M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z",
     "m8 22 1-4",
 ];
-// Lucide square-arrow-down-left-enter (official 24x24 paths) for the
-// import-to-canvas button. Same inline approach and rationale as above.
-const IMPORT_ICON_PATHS = [
-    "M11 7v6h6",
-    "m20 4-9 9",
-    "M21 8.67V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.33",
-];
 
 // Same surface / type scale as ComfyUI's native h-8 action-bar buttons.
 const SURFACE = "var(--secondary-background, #262729)";
@@ -95,7 +88,6 @@ function cleanupPrompt(kind) {
 let root = null;
 let segs = {};
 let cleanupParts = null;
-let importParts = null;
 let maxVRAM = 0;
 let lastLang = null;
 
@@ -295,10 +287,6 @@ function cleanupTip(kind) {
                 : "Clear VRAM then reclaim RAM in one queue");
 }
 
-/* Save the active ComfyUI workflow into the embedded canvas' workflow library.
-   The implementation lives in web/canvas/infcanvas.js, which exposes it as
-   InfCanvas.importActiveWorkflow. Extensions load in parallel, so poll briefly
-   instead of assuming the canvas module is already evaluated. */
 /* Toggle the embedded canvas from the status-bar logo. ComfyUI evaluates
    extensions in parallel, so poll briefly if the canvas API is not ready yet. */
 function toggleInfCanvas(tries) {
@@ -324,16 +312,6 @@ function mkCanvasButton() {
     parts.button.id = "catnodes-infinite-canvas-entry";
     parts.button.addEventListener("click", () => toggleInfCanvas());
     return parts.button;
-}
-
-function importWorkflowWithWait(tries) {
-    const fn = window.InfCanvas && window.InfCanvas.importActiveWorkflow;
-    if (typeof fn === "function") {
-        fn();
-        return;
-    }
-    const left = tries == null ? 30 : tries;
-    if (left > 0) window.setTimeout(() => importWorkflowWithWait(left - 1), 100);
 }
 
 function mkBarButton(top, bottom, tipGetter, palette) {
@@ -447,24 +425,10 @@ function build() {
         "display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:center;" +
         "user-select:none;cursor:default;";
 
-    // Canvas entry (logo) and its import button sit together on the left,
-    // matching the reference layout. Spacing alone separates the three icons
-    // and the metrics, as in the native menu bar (no custom dividers).
+    // Canvas entry (logo) on the left, matching the reference layout. Spacing
+    // alone separates the icons and the metrics, as in the native menu bar
+    // (no custom dividers).
     root.append(mkCanvasButton());
-
-    /* Import-to-canvas: inline square-arrow-down-left-enter icon at native
-       size-4 on a square size-8 button, replacing the old "Import / Canvas"
-       text. Calls the canvas module's shared upload implementation; the
-       function-form tooltip carries the localized description. */
-    importParts = mkBarButton(
-        "", "",
-        () => t("catnodes.monitor.tip.importCanvas", null,
-            "Save the current workflow to the canvas workflow library"),
-        { icon: IMPORT_ICON_PATHS }
-    );
-    importParts.button.id = "catnodes-import-canvas-entry";
-    importParts.button.addEventListener("click", () => importWorkflowWithWait());
-    root.append(importParts.button);
 
     // Single combined cleanup button: an inline brush-cleaning icon at native
     // size-4 on a square size-8 button, replacing the old "ALL / Cleanup" text.
@@ -535,12 +499,6 @@ app.registerExtension({
             label: "CatNodes: Reclaim RAM",
             icon: "pi pi-bolt",
             function: () => queueCleanup("ram"),
-        },
-        {
-            id: "catnodes.import-canvas",
-            label: "CatNodes: Import to Canvas",
-            icon: "pi pi-upload",
-            function: () => importWorkflowWithWait(),
         },
     ],
     async setup() {

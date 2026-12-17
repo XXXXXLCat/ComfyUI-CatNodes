@@ -4,8 +4,5 @@
   },
   "catnodes.cleanup.ram": {
     "label": "回收内存"
-  },
-  "catnodes.import-canvas": {
-    "label": "导入到画布"
   }
 }

@@ -702,7 +702,7 @@ const Root = {
       /* Drag started on an INPUT handle: offer the types that can feed it.
          Text and the universal generator accept every kind, so their menu
          lists all. */
-      if (from.data?.role === "text" || from.data?.kind === "omni") return specs.slice();
+      if (from.data?.role === "text") return specs.slice();
       if (from.data?.role !== "media") return [];
       const accepts = GEN_ACCEPTS[from.data.kind] || [];
       return specs.filter((spec) => accepts.indexOf(spec.kind) >= 0);

@@ -663,21 +663,9 @@
 
     /* Bottom toolbar group: SideToolbar.vue's bottomToolbarRef — the second `sidebar-item-group`
        with `mt-auto` in an h-full flex column, absorbing all remaining height. Order:
-       config / console / shortcuts / settings. */
+       console / shortcuts / settings. */
     const bottomGroup = node("div", "mt-auto " + SIDEBAR_GROUP_BASE + " border border-transparent");
     sidebarInner.appendChild(bottomGroup);
-
-    /* Config: top of the bottom group (above console). Click opens it. */
-    const apiItem = { key: "api", icon: "icon-[lucide--sliders-horizontal]", label: "sidebar.config", tip: () => t("sidebar.apiConfig") };
-    const apiButton = makeSideButton(apiItem);
-    apiButton.addEventListener("click", (event) => {
-      event.stopPropagation();
-      NS.apiConfig?.open?.();
-    });
-    bottomGroup.appendChild(apiButton);
-    /* makeSideButton already did sideRefs.set('api', ...), and language switches repaint;
-       but the main group's buttons map no longer has api — add it back for key lookups. */
-    buttons.set("api", apiButton);
 
     /* Console: follows ComfyUI's sidebar-bottom terminal button. Click toggles
        the native-style log panel inside the canvas (infcanvas-console.js). */
@@ -3348,8 +3336,6 @@
     }
     await load();
   }
-
-  /* API config: the sidebar "API Config" button opens a standalone dialog (js/infcanvas-api-config.js). */
 
   function refreshPanels() {
     const state = st();

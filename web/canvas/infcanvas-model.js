@@ -41,17 +41,10 @@ const SPECS = [
   { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [480, 270] },
   { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [480, 270] },
   { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [480, 270] },
-  /* Universal generator: accepts a wire from ANY node and can run ANY
-     workflow. Unlike the medium-specific generators it has no fixed input
-     vocabulary and no mode tabs, so the workflow picker is deliberately left
-     unfiltered (activeCategory === ""). role "media" keeps it a generator
-     (input handle + run panel); kind "omni" keeps it out of the per-kind
-     gates. Self-links are rejected by the global guard. */
-  { type: "infcanvas/universal_gen", role: "media", kind: "omni", title: "core.universal", desc: "core.acceptsAnyNodeRunsAny", icon: "pi pi-sparkles", workflow: "", size: [480, 270] },
   /* LoRA stack: a pure configuration node. It is wired INTO a generator as a
      MODEL modifier — never carries media, never produces an output file. Its
-     loras ride along in data.loras and are injected into the workflow by
-     buildPrompt() at run time (LoraLoaderModelOnly chain on the MODEL input). */
+     loras ride along in data.loras and are injected into the graph at run
+     time (LoraLoaderModelOnly chain on the MODEL input). */
   { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
 ];
 const TYPE_BY_KIND = {
@@ -59,7 +52,6 @@ const TYPE_BY_KIND = {
   video: "infcanvas/material_video",
   audio: "infcanvas/material_audio",
   text: "infcanvas/material_text",
-  omni: "infcanvas/universal_gen",
   lora: "infcanvas/lora_stack",
 };
 const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
@@ -664,13 +656,11 @@ async function closeDoc(id) {
 /* ---- ComfyUI-style keyboard commands (canvas-local) ------------------ */
 
 /* R — refresh node definitions, exactly like ComfyUI's RefreshNodeDefinitions
-   command. Two layers hold stale data: our api-config object_info promise and
-   the workflow-name list cached in flow.js. Clear both and ask the host to
-   re-register its node defs. */
+   command. Clears the workflow-name list cached in flow.js and asks the host
+   to re-register its node defs. */
 async function refreshNodeDefinitions() {
   try { await API()?.execute?.("Comfy.RefreshNodeDefinitions"); }
   catch (error) { /* host command may be unavailable — local caches still clear */ }
-  try { NS.apiConfig?.refreshDefs?.(); } catch (error) { /* optional module */ }
   try { window.dispatchEvent(new CustomEvent("infcanvas:workflows-changed")); }
   catch (error) { /* no listeners yet */ }
   toast("success", tr("core.nodeDefinitionsRefreshed"));
