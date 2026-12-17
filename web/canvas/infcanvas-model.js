@@ -255,6 +255,13 @@ function normalizeNodeData(data) {
         studioCleanup: !!data.studioCleanup,
         studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
       });
+      /* One-time upgrade: all three text models now ship 4096. Nodes that
+         still hold an old shipped default follow the new one; hand-set values
+         are left alone once the marker is written. */
+      if (studioKind === "text" && !data.textMax4096V1) {
+        if ([2048, 512, 256].indexOf(data.studioMaxLength) >= 0) data.studioMaxLength = 4096;
+        data.textMax4096V1 = true;
+      }
     }
     if (spec) {
       /* Titles are user-editable, so a saved name must survive a reload. Only
