@@ -229,7 +229,7 @@
    },
    "model": {
     "name": "模型",
-    "tooltip": "models/Translate 下的翻译模型；auto 自动使用扫描到的第一个。FP8 模型需要 NVIDIA 显卡。"
+    "tooltip": "翻译使用的模型：1.8B 或 7B，各有 BF16 与 FP8 两种格式。使用的模型需已放到 models/Translate 下，或在下方开启「缺失时自动下载」。FP8 模型需要 NVIDIA 显卡。"
    },
    "target_language": {
     "name": "目标语言",
@@ -249,7 +249,7 @@
    },
    "download_if_missing": {
     "name": "缺失时自动下载",
-    "tooltip": "开启后，模型不存在时会在翻译前自动从 Hugging Face 下载到 models/Translate/。模型选 auto 时下载默认的 Hy-MT3-1.8B-FP8（约 2 GB）；选了具体模型则下载同名仓库。需要联网。"
+    "tooltip": "开启后，所选模型不在 models/Translate 时，会在翻译前自动从 Hugging Face 下载到该目录。需要联网。"
    },
    "task_terminology": {
     "name": "术语表",

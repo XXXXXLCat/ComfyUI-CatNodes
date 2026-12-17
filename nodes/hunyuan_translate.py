@@ -17,7 +17,14 @@ try:
 except ImportError:  # pragma: no cover - direct import without the package
     from canvas import server_routes as _routes
 
-_AUTO_MODEL = "auto (first found)"
+# Fixed model choices, small to large (folder names under models/Translate).
+MODEL_OPTIONS = (
+    "Hy-MT3-1.8B",
+    "Hy-MT3-1.8B-FP8",
+    "Hy-MT3-7B",
+    "Hy-MT3-7B-FP8",
+)
+DEFAULT_MODEL = "Hy-MT3-1.8B-FP8"
 
 # The 102 languages Hy-MT3 officially supports, using the exact full English
 # names from the model card's "Supported languages" chapter (its translation
@@ -47,21 +54,15 @@ LANGUAGES: list[str] = [
 ]
 
 
-def _model_options() -> list[str]:
-    try:
-        names = [item["name"] for item in _routes._scan_translate_models()]
-    except Exception:  # noqa: BLE001 - startup outside ComfyUI (schema preview)
-        names = []
-    return [_AUTO_MODEL] + names
-
-
 class CatHunyuanTranslate(io.ComfyNode):
     """Translate text with a local HF snapshot (BF16 or FP8) in-process.
 
-    The combo lists snapshots found under ``ComfyUI/models/Translate``; ``auto``
-    picks the first one found. Prompts follow the official Hy-MT3 instruction
-    templates and generation uses the model card's recommended sampling values
-    (1.8B/7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05).
+    The combo lists the four Hy-MT3 releases (1.8B/7B, BF16/FP8); the chosen
+    folder must exist under ``ComfyUI/models/Translate`` unless
+    ``download_if_missing`` is on. Prompts follow the official Hy-MT3
+    instruction templates and generation uses the model card's recommended
+    sampling values (1.8B/7B: temperature 0.7, top_p 0.6, top_k 20,
+    repetition_penalty 1.05).
     """
 
     @classmethod
@@ -86,11 +87,12 @@ class CatHunyuanTranslate(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     "model",
-                    options=_model_options(),
-                    default=_AUTO_MODEL,
+                    options=list(MODEL_OPTIONS),
+                    default=DEFAULT_MODEL,
                     tooltip=(
-                        "Translation model under models/Translate; auto uses the "
-                        "first model found. FP8 models need an NVIDIA GPU."
+                        "Translation model: 1.8B or 7B, BF16 or FP8. The chosen "
+                        "model must be in models/Translate (or turn on Download "
+                        "if Missing). FP8 models need an NVIDIA GPU."
                     ),
                 ),
                 io.Combo.Input(
@@ -109,14 +111,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                     tooltip=(
                         "Where to run: auto uses the GPU when available and falls "
                         "back to CPU; FP8 models always use the GPU."
-                    ),
-                ),
-                io.Boolean.Input(
-                    "unload_after",
-                    default=False,
-                    tooltip=(
-                        "Release model VRAM after each translation; turn off for "
-                        "faster repeated runs."
                     ),
                 ),
                 io.DynamicCombo.Input(
@@ -177,12 +171,20 @@ class CatHunyuanTranslate(io.ComfyNode):
                     ),
                 ),
                 io.Boolean.Input(
+                    "unload_after",
+                    default=False,
+                    tooltip=(
+                        "Release model VRAM after each translation; turn off for "
+                        "faster repeated runs."
+                    ),
+                ),
+                io.Boolean.Input(
                     "download_if_missing",
                     default=False,
                     tooltip=(
-                        "When the chosen model is not installed, download it from "
-                        "Hugging Face into models/Translate before translating. With "
-                        "model on auto the default is Hy-MT3-1.8B-FP8 (~2 GB)."
+                        "When on, a missing selected model is downloaded from "
+                        "Hugging Face into models/Translate before translating. "
+                        "Needs internet access."
                     ),
                 ),
             ],
@@ -193,8 +195,8 @@ class CatHunyuanTranslate(io.ComfyNode):
 
     @classmethod
     def execute(
-        cls, text, model, target_language, device="auto", unload_after=False,
-        task=None, download_if_missing=False,
+        cls, text, model, target_language, device="auto", task=None,
+        unload_after=False, download_if_missing=False,
     ):
         # DynamicCombo arrives as {"task": <selected>, <sub-input>: <value>, ...}.
         # Accept a plain string too, for direct callers and older prompts.
@@ -210,24 +212,17 @@ class CatHunyuanTranslate(io.ComfyNode):
             options = {"terminology": "", "style": "", "preferences": "",
                        "format_type": "JSON", "background": ""}
 
-        requested = str(model or "").strip()
-        is_auto = not requested or requested == _AUTO_MODEL
-        path = None if is_auto else _routes._find_translate_path(requested)
+        requested = str(model or "").strip() or DEFAULT_MODEL
+        path = _routes._find_translate_path(requested)
         if path is None and download_if_missing:
-            if is_auto:
-                if not _routes._scan_translate_models():
-                    path = _routes._download_translate_model()
-            else:
-                path = _routes._download_translate_model("tencent/" + requested)
-        if path is None:
-            path = _routes._pick_translate_path(requested)
+            path = _routes._download_translate_model("tencent/" + requested)
         if path is None:
             raise FileNotFoundError(
-                "未找到翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 "
-                "ComfyUI/models/Translate/ 下，或在节点上开启「缺失时自动下载」。| "
-                "No translation model found: put a Hunyuan MT3 model (with "
-                "config.json) under ComfyUI/models/Translate, or turn on "
-                "'download_if_missing' on the node."
+                "未找到翻译模型 " + requested + "：请把该模型（含 config.json）放到 "
+                "ComfyUI/models/Translate/" + requested + "/，或在节点上开启「缺失时自动下载」。| "
+                "Translation model " + requested + " not found: put it (with "
+                "config.json) under ComfyUI/models/Translate/" + requested +
+                ", or turn on 'download_if_missing' on the node."
             )
         result = _routes._translate_with_model(
             path, str(text or ""), str(target_language or "English"), str(device),

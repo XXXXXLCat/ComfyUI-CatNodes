@@ -229,7 +229,7 @@
    },
    "model": {
     "name": "Model",
-    "tooltip": "Translation model under models/Translate; auto uses the first model found. FP8 models need an NVIDIA GPU."
+    "tooltip": "Translation model: 1.8B or 7B, each in BF16 or FP8. Put the chosen model under models/Translate, or turn on Download if Missing below. FP8 models need an NVIDIA GPU."
    },
    "target_language": {
     "name": "Target Language",
@@ -249,7 +249,7 @@
    },
    "download_if_missing": {
     "name": "Download if Missing",
-    "tooltip": "When on, a missing model is downloaded from Hugging Face into models/Translate before translating. With model on auto, the default is Hy-MT3-1.8B-FP8 (~2 GB); a specific model name downloads the repository of the same name. Needs internet access."
+    "tooltip": "When on, if the selected model is not in models/Translate it is downloaded from Hugging Face into that folder before translating. Needs internet access."
    },
    "task_terminology": {
     "name": "Terminology",
