@@ -963,7 +963,7 @@ var infcanvas_vueflow_default = `\r
   transition:background-color .15s ease, color .15s ease, border-color .15s ease; }\r
 .icn--badge-title .icn__tag-add { width:20px; padding:0; border-color:transparent;\r
   background:var(--accent, #313235); border-radius:5px;\r
-  color:var(--studio-foreground, var(--foreground, #fff)); }\r
+  color:var(--ic-soft, #8a8a8a); }\r
 .icn--badge-title .icn__tag-add:hover { background:var(--studio-accent, var(--icnw-hover, #3c3d42));\r
   color:var(--studio-foreground, var(--foreground, #fff)); }\r
 .icn--badge-title .icn__tag-chip { max-width:130px; gap:5px; border-color:transparent;\r
