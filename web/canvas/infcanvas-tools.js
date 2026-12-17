@@ -97,7 +97,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   };
   function decorateNumberFields(root) {
     root?.querySelectorAll?.('input[type="number"]').forEach((input) => {
-      if (input.closest(".ict-num")) return;
+      if (input.closest(".ict-num") || input.hasAttribute("data-plain")) return;
       const width = Math.round(input.getBoundingClientRect().width);
       const step = () => Number(input.step) || 1;
       const precision = () => String(input.step || "1").split(".")[1]?.length || 0;

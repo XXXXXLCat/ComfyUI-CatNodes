@@ -57,6 +57,14 @@
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const fmt = (v) => T()?.fmtPrecise?.(v) ?? "0:00.00";
+  /* Reference-video card clock: m:ss.d (one decimal, truncated like the card). */
+  const fmtClock = (v) => {
+    const d = Math.max(0, Number.isFinite(v) ? v : 0);
+    const tenths = Math.floor(d * 10 + 1e-6);
+    const m = Math.floor(tenths / 600);
+    const rem = (tenths % 600) / 10;
+    return m + ":" + (rem < 10 ? "0" : "") + rem.toFixed(1);
+  };
   const toast = (kind, summary, detail = "") => {
     if (NS.api?.toast) NS.api.toast(kind, summary, detail);
     else console.log("[InfCanvas media tools]", kind, summary, detail);
@@ -364,6 +372,11 @@
       }
       const sub = q(".ict-tl-dur");
       if (sub) sub.textContent = t("core.originalVideo") + fmt(S.duration);
+      const picked = q(".ict-tl-picked");
+      if (picked) picked.textContent = (valid() ? (S.end - S.start).toFixed(1) : "0.0") +
+        " " + t("media.s") + " " + t("media.selectedSuffix");
+      const range = q(".ict-tl-range");
+      if (range) range.textContent = fmtClock(S.start) + " - " + fmtClock(S.end);
       const length = q(".ict-length");
       if (length) length.textContent = t("core.duration") + (valid() ? (S.end - S.start).toFixed(2) : "—") + t("core.s");
       const hint = q(".ict-trim-hint");
@@ -454,26 +467,30 @@
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML = `
-          <div class="ict-video-preview"><video controls playsinline preload="auto"></video></div>
-          <div class="ict-tl">
-            <div class="ict-tl-head"><span>${t('core.dragLeftRightHandlesSelect')}</span><span class="ict-tl-dur">${t('media.originalVideo')} 00:00.00</span></div>
-            <div class="ict-track">
-              <div class="ict-strip"></div>
-              <div class="ict-tl-mask ict-ml"></div><div class="ict-tl-mask ict-mr"></div>
-              <div class="ict-tl-sel"></div><div class="ict-tl-playhead"></div>
-              <button type="button" class="ict-tl-handle ict-hs" role="slider"
-                      aria-label="${t('core.clipStartBoundary')}" aria-orientation="horizontal"><span></span></button>
-              <button type="button" class="ict-tl-handle ict-he" role="slider"
-                      aria-label="${t('core.clipEndBoundary')}" aria-orientation="horizontal"><span></span></button>
+          <div class="ict-trim-card">
+            <div class="ict-video-preview"><video controls playsinline preload="auto"></video></div>
+            <div class="ict-tl">
+              <div class="ict-track">
+                <div class="ict-strip"></div>
+                <div class="ict-tl-mask ict-ml"></div><div class="ict-tl-mask ict-mr"></div>
+                <div class="ict-tl-sel"></div><div class="ict-tl-playhead"></div>
+                <button type="button" class="ict-tl-handle ict-hs" role="slider"
+                        aria-label="${t('core.clipStartBoundary')}" aria-orientation="horizontal"><span></span></button>
+                <button type="button" class="ict-tl-handle ict-he" role="slider"
+                        aria-label="${t('core.clipEndBoundary')}" aria-orientation="horizontal"><span></span></button>
+              </div>
+              <div class="ict-tl-meta">
+                <span class="ict-tl-picked"></span>
+                <span class="ict-tl-range"></span>
+              </div>
             </div>
-            <div class="ict-tl-ruler"></div>
-          </div>
-          <div class="ict-times">
-            <label>${t('core.startTime')} <input class="ict-input ict-start" type="number" step="0.01" min="0" value="0.00" /><span>${t('media.s')}</span></label>
-            <label>${t('core.endTime')} <input class="ict-input ict-end" type="number" step="0.01" min="0" value="0.00" /><span>${t('media.s')}</span></label>
-            <span class="ict-length ict-length">${t('media.duration')} — ${t('media.s')}</span>
-          </div>
-          <p class="ict-hint ict-trim-hint">${t('media.timelineHint')}</p>`;
+            <div class="ict-times">
+              <label>${t('core.startTime')} <input class="ict-input ict-start" data-plain type="number" step="0.01" min="0" value="0.00" /><span>${t('media.s')}</span></label>
+              <label>${t('core.endTime')} <input class="ict-input ict-end" data-plain type="number" step="0.01" min="0" value="0.00" /><span>${t('media.s')}</span></label>
+              <span class="ict-length ict-length">${t('media.duration')} — ${t('media.s')}</span>
+            </div>
+            <p class="ict-hint ict-trim-hint">${t('media.timelineHint')}</p>
+          </div>`;
         video = q("video");
         track = q(".ict-track");
         strip = q(".ict-strip");
@@ -508,9 +525,6 @@
           S.minLen = Math.min(0.01, S.limit);
           S.start = 0; S.end = S.limit; S.current = 0;
           startInput.max = S.limit; endInput.max = S.limit;
-          const ruler = q(".ict-tl-ruler");
-          if (ruler) ruler.innerHTML = [0, 1, 2, 3, 4]
-            .map((i) => `<span>${fmt(S.duration * i / 4)}</span>`).join("");
           ui.setStatus("");
           paint();
           buildThumbs(mediaUrl, d, (list) => {
