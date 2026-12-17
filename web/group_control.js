@@ -2,12 +2,12 @@
 
    The backend node is a pass-through shell; this script is where the node
    actually earns its place. It lists every canvas group, lets the user open or
-   close each one with a single switch, and keeps the whole setup (filters,
-   ordering, mode, close flavour) inside node properties so it travels with the
-   workflow.
+   close each one with a single switch, and keeps the on/off state in node
+   properties so it travels with the workflow. The panel settings (keyword /
+   colours / sort / mode / close flavour) live in the node's advanced inputs.
 
-   Only the "what is a group" half lives here — panel mechanics, sizing and the
-   settings dialog come from ./control_panel.js, shared with Node Control 🐈‍⬛.
+   Only the "what is a group" half lives here — panel mechanics and sizing
+   come from ./control_panel.js, shared with Node Control 🐈‍⬛.
    Nothing here is executed by the sampler: the panel writes `node.mode`
    directly, which is exactly what muting or bypassing by hand does.
 */
@@ -27,7 +27,6 @@ import {
   nodeActive,
 } from "./control_panel.js";
 import { t } from "./i18n.js";
-
 /* ---------------------------------------------------------------- constants */
 
 // Built from escapes so the mark survives any re-encoding of this file.
@@ -79,26 +78,13 @@ function stateOf(nodes) {
 registerControl({
   nodeId: NODE_ID,
   name: "CatNodes.GroupControl",
-  settingsLabel: () => t("catnodes.group.settingsLabel", null, `${BRAND} Group Control Settings`),
   build(node) {
     return createControlPanel(node, {
       store: STORE,
       prefix: P,
-      settingsTitle: () => t("catnodes.group.settingsTitle", null, "Group Control Settings"),
       emptyIdle: () => t("catnodes.group.emptyIdle", null, "No groups on the canvas"),
       emptyFiltered: () => t("catnodes.group.emptyFiltered", null, "No matching groups"),
       emptyNoKeyword: () => t("catnodes.group.emptyNoKeyword", null, "Type a name keyword to list groups"),
-      unitHint: (shown, total) => t("catnodes.group.unitHint",
-        { shown, total }, `Showing ${shown} / ${total} groups`),
-      keywordLabel: () => t("catnodes.group.keywordLabel", null,
-        "Name keywords (semicolon-separated, any match)"),
-      keywordPlaceholder: () => t("catnodes.group.keywordPlaceholder", null,
-        "Separate names with ; e.g. character; background; LORA"),
-      colorLabel: () => t("catnodes.group.colorLabel", null, "Color filter (multi-select)"),
-      paletteEmpty: () => t("catnodes.group.paletteEmpty", null,
-        "No groups on the canvas have a color set"),
-
-      palette: () => readGroups().map((g) => g.color).filter(Boolean),
 
       readAll() {
         const groups = readGroups();

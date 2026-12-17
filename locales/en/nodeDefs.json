@@ -89,11 +89,35 @@
  },
  "🐈‍⬛CatGroupControl": {
   "display_name": "Group Control 🐈‍⬛",
-  "description": "Open or close canvas groups from a single panel. Each group on the canvas (including subgraphs) becomes a row with its name and one toggle; the list can be filtered by group colour and name keyword and ordered by name or canvas position. A mode decides how toggles interact: free control, always exactly one open, or at most one open. Closing a group either bypasses or mutes every node inside it, which is chosen in the panel settings. The signal input is a pass-through so the node can live inside an execution chain without changing the data that flows through it; all group switching happens in the front end.",
+  "description": "Open or close canvas groups from one panel. Each group becomes a row with a toggle; filter by colour and name, order by name or position, and choose free / always-one / at-most-one / at-least-one interaction. Closing a group bypasses or mutes its members. All settings live in the advanced inputs (the node bottom-right ⋮ show-advanced toggle). The signal input is a pass-through; all switching happens in the front end.",
   "inputs": {
    "signal": {
     "name": "signal",
     "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in group switching."
+   },
+   "keyword": {
+    "name": "Name keywords",
+    "tooltip": "Name keywords, semicolon separated; any match shows the row. Empty hides every row."
+   },
+   "colors": {
+    "name": "Colour filter",
+    "tooltip": "Filter by colour: pick one or more colours. Empty shows every colour. Uncoloured nodes inherit their group colour."
+   },
+   "sort": {
+    "name": "Sort",
+    "tooltip": "Row order: by name, canvas position, open state, or colour."
+   },
+   "sort_reverse": {
+    "name": "Reverse",
+    "tooltip": "Reverse the chosen order."
+   },
+   "mode": {
+    "name": "Mode",
+    "tooltip": "Toggle interaction: free, always exactly one on, at most one on, or at least one on."
+   },
+   "close": {
+    "name": "Close method",
+    "tooltip": "What closing a row does to its members: bypass or mute."
    }
   },
   "outputs": {
@@ -105,11 +129,35 @@
  },
  "🐈‍⬛CatNodeControl": {
   "display_name": "Node Control 🐈‍⬛",
-  "description": "Open or close individual canvas nodes from a single panel. Each node on the canvas becomes a row with its title and one toggle; the list can be filtered by node colour (an uncoloured node inherits its group's colour) and by name / type keyword, and ordered by name or canvas position. A mode decides how toggles interact: free control, always exactly one open, or at most one open. Closing a node either bypasses or mutes it, which is chosen in the panel settings. Notes, reroutes, primitives and the control node itself are never listed. The signal input is a pass-through so the node can live inside an execution chain without changing the data that flows through it; all switching happens in the front end.",
+  "description": "Open or close individual canvas nodes from one panel. Filter by colour (uncoloured nodes inherit their group colour) and by name/type keywords; order by name or position; choose how toggles interact. Closing a node bypasses or mutes it. All settings live in the advanced inputs (the node bottom-right ⋮ show-advanced toggle). The signal input is a pass-through; all switching happens in the front end.",
   "inputs": {
    "signal": {
     "name": "signal",
     "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in node switching."
+   },
+   "keyword": {
+    "name": "Name keywords",
+    "tooltip": "Name keywords, semicolon separated; any match shows the row. Empty hides every row."
+   },
+   "colors": {
+    "name": "Colour filter",
+    "tooltip": "Filter by colour: pick one or more colours. Empty shows every colour. Uncoloured nodes inherit their group colour."
+   },
+   "sort": {
+    "name": "Sort",
+    "tooltip": "Row order: by name, canvas position, open state, or colour."
+   },
+   "sort_reverse": {
+    "name": "Reverse",
+    "tooltip": "Reverse the chosen order."
+   },
+   "mode": {
+    "name": "Mode",
+    "tooltip": "Toggle interaction: free, always exactly one on, at most one on, or at least one on."
+   },
+   "close": {
+    "name": "Close method",
+    "tooltip": "What closing a row does to its members: bypass or mute."
    }
   },
   "outputs": {
