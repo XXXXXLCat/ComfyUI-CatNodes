@@ -193,28 +193,15 @@ const IcNode = {
   setup(props) {
     const data = props.data;
     /* Workflow scope by node type. The four medium-specific generators
-       (image / video / audio / text) may only use shipped/built-in workflows;
-       the universal (omni) node is where users pick the workflows they added
-       themselves. Both read the same backend list, split on `builtin`.
+       (image / video / audio / text) may only use shipped/built-in workflows.
        Declared before the category tabs so tab visibility reacts to the live
        list, including bundled defaults. SHARED_WF_LIST itself stays untouched
-       (other nodes and the API dialog read the raw list). */
+       (other nodes read the raw list). */
     const kind = computed(() => data.kind || "image");
-    const wfList = computed(() => {
-      const all = SHARED_WF_LIST.value || [];
-      return kind.value === "omni"
-        ? all.filter((w) => !w.builtin)
-        : all.filter((w) => w.builtin === true);
-    });
-    /* A universal generator runs ANY workflow, so its result's real medium
-       is only known after it runs. The node still identifies as kind "omni"
-       for all panel/mode logic, but for result DISPLAY (thumbnail, video,
-       audio wave) it must follow what the workflow actually produced. Before
-       a result exists there is nothing to show, so this mirrors `kind`. */
-    const displayKind = computed(() => {
-      if (kind.value === "omni" && data.result?.kind) return data.result.kind;
-      return kind.value;
-    });
+    const wfList = computed(() => (SHARED_WF_LIST.value || []).filter((w) => w.builtin === true));
+    /* Result display follows the node's own kind; a generator's produced
+       medium is always the one it was created for. */
+    const displayKind = computed(() => kind.value);
     /* ONE node type per medium. `isGen` means "this media node is still a
        generator": no material of its own yet, so it owns the input handle and
        the parameter panel. Dropping a file on it sets data.asset and it turns
@@ -238,7 +225,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioAudio(data) || isStudioText(data) || (kind.value === "omni" && isGen.value));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioAudio(data) || isStudioText(data));
     /* Material nodes share the Studio card skin (badge title + dark surface),
        but stay output-only: no composer panel and no target handle. */
     const materialNode = computed(() => !!data.assetOnly);
@@ -367,7 +354,7 @@ const IcNode = {
       const snap10 = (v) => Math.round(v / 10) * 10;
       /* Asset media, generated media and text nodes all use the frameless
          320px-minimum card; only the legacy unknown kinds keep 160. */
-      const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text" || kind.value === "omni";
+      const isMediaLike = kind.value === "image" || kind.value === "video" || kind.value === "audio" || kind.value === "text";
       /* LoRA stacks share the 320px media floor like every frameless card. */
       const MINW = (isMediaLike || isLora) ? ASSET_MIN_W : 160;
       const MINH = badgeTitle.value ? (isLora ? loraFitBody.value : 80)
@@ -447,18 +434,10 @@ const IcNode = {
     /* Image generator has two categories mirroring the API workflow
        categories; its API selector is filtered to the active one below. */
     const imageModes = IMAGE_MODES;
-    /* Universal generator (kind "omni"): a media generator that takes ANY
-       incoming kind and any workflow. It rides the generic `isGen` panel with
-       its mode tabs hidden (see the panel template), so no medium-specific
-       branch is involved. */
-    const isGenOmni = computed(() => isGen.value && kind.value === "omni");
-    /* Text result echo for the universal generator: it keeps kind="omni" for
-       all panel/mode logic, so the plain `kind === "text"` body test never
-       matches its text outputs. Follow displayKind (the result's real medium)
-       for the BODY only, leaving isGen / panel branches untouched. */
+    /* Text result body: a text material or a studio-text node that already
+       produced output. */
     const showTextBody = computed(() =>
       (kind.value === "text" && !isGen.value) ||
-      (isGenOmni.value && displayKind.value === "text" && !!assetOf.value) ||
       (isStudioText(data) && !!assetOf.value));
     const hasDisplayText = computed(() =>
       hasText.value || !!(data.result?.text && String(data.result.text).trim()));
@@ -1928,11 +1907,6 @@ const IcNode = {
        Each slot: { key, kind, asset|null }. */
     const assetSlots = computed(() => {
       if (!isGen.value && !isGenText.value) return [];
-      /* Universal generator: show every wired MEDIA asset as a slot, in wire
-         order — it has no mode table, so follow the wires like 参考生视频. */
-      if (isGenOmni.value) {
-        return incomingAssets.value.map((a) => ({ key: a.id, kind: a.kind, asset: a }));
-      }
       const mode = isGenImage.value ? imageMode.value
         : isGenAudio.value ? audioMode.value
           : isGenVideo.value ? videoMode.value
@@ -2055,7 +2029,7 @@ const IcNode = {
        current assets. Clicking a top group sets mode to that group's first
        workflow-backed mode, avoiding "show group A, run workflow B". */
     /* 2026-11-24: mode tabs are keyed by the FINE subCategory (cat.*), while
-       `category` is now the 7-group top level used by the API dialog / omni. */
+       `category` is the 7-group top level. */
     const workflowCategories = computed(() => new Set(
       wfList.value.map((item) => item && item.subCategory).filter(Boolean)
     ));
@@ -2673,35 +2647,7 @@ const IcNode = {
        shows only the workflows matching its active mode: image -> 文生图/
        图像编辑/图像放大/背景移除, video -> the 4 video modes, audio -> the 4
        audio modes. */
-    /* Universal node: user workflows are now grouped by the 7 TOP categories
-       (their `category` field), shown as a single tab row. Legacy workflows
-       whose category is still a fine cat.* value are folded into their top
-       group so they remain reachable. */
-    const omniCategories = computed(() => {
-      const out = [];
-      for (const w of wfList.value) {
-        const c = w && w.category;
-        if (!c) continue;
-        const top = c.startsWith("group.") ? c : (TOP_OF_MODE[c] || "");
-        if (top && Object.prototype.hasOwnProperty.call(MODE_TOP_GROUPS, top) && !out.includes(top)) out.push(top);
-      }
-      return out;
-    });
-    const omniCategory = ref("");
-    watch(omniCategories, (list) => {
-      if (list.length && list.indexOf(omniCategory.value) < 0) omniCategory.value = list[0];
-    }, { immediate: true });
-    const setOmniCategory = (cat) => {
-      if (omniCategories.value.indexOf(cat) < 0 || cat === omniCategory.value) return;
-      omniCategory.value = cat;
-      const pool = wfList.value.filter((w) => w.category === cat);
-      if (pool.length && (!data.workflow || !pool.some((w) => w.id === data.workflow))) {
-        const def = pool.find((w) => w.is_default) || pool[0];
-        if (def) patch({ workflow: def.id }, { silent: true });
-      }
-    };
     const activeCategory = computed(() => {
-      if (isGenOmni.value) return omniCategory.value;
       if (isGenImage.value) return imageMode.value;
       if (isGenVideo.value) return videoMode.value;
       if (isGenAudio.value) return audioMode.value;
@@ -2711,8 +2657,7 @@ const IcNode = {
     const filteredWfList = computed(() => {
       const cat = activeCategory.value;
       if (!cat) return wfList.value;
-      /* Generators filter by fine subCategory; omni (cat="") is handled below. */
-      const field = isGenOmni.value ? "category" : "subCategory";
+      const field = "subCategory";
       return wfList.value.filter((w) => w[field] === cat);
     });
     /* A node that already produced something keeps pointing at its template
@@ -2778,8 +2723,7 @@ const IcNode = {
        the pin changes; adopting happens once, never as a live follow. */
     const wfPool = computed(() => {
       const cat = activeCategory.value;
-      const field = isGenOmni.value ? "category" : "subCategory";
-      const pool = cat ? wfList.value.filter((w) => w[field] === cat) : wfList.value;
+      const pool = cat ? wfList.value.filter((w) => w.subCategory === cat) : wfList.value;
       return pool.length ? pool : wfList.value;
     });
     const defaultWfId = computed(() => {
@@ -2883,7 +2827,7 @@ const IcNode = {
       return true;
     });
     /* Big centred glyph for a generator that has produced nothing yet. */
-    const EMPTY_ICONS = { image: "image", video: "film", audio: "audio-lines", text: "message-square-text", omni: "sparkles" };
+    const EMPTY_ICONS = { image: "image", video: "film", audio: "audio-lines", text: "message-square-text" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
     /* Scales with the frame (a resized node keeps its proportions) but never
        smaller than a legible glyph nor larger than a tasteful watermark. */
@@ -3030,7 +2974,7 @@ const IcNode = {
        inline-block and must grow with the text instead of being pinned to a
        guessed width. */
     const DEFAULT_TITLE = {
-      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack",
+      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", lora: "core.loraStack",
       studio_image: "core.studioImage", studio_video: "core.studioVideo",
       studio_audio: "core.studioAudio", studio_text: "core.studioText",
       asset_image: "core.imageAsset", asset_video: "core.videoAsset",
@@ -3043,7 +2987,6 @@ const IcNode = {
        "custom" one. */
     const TITLE_KEYS = {
       "core.image": "image", "Image": "image", "field.video": "video", "Video": "video",
-      "core.universal": "omni", "Universal": "omni", "万能生成": "omni",
       "field.audio": "audio", "Audio": "audio", "field.text": "text", "Text": "text",
       "core.loraStack": "lora", "LoRA 栈": "lora", "LoRA Stack": "lora",
       "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
@@ -3161,9 +3104,8 @@ const IcNode = {
       video: "video/*",
       audio: "audio/*",
       text: ".txt,.md,.json,.csv",
-      omni: "image/*,video/*,audio/*,.txt,.md,.json,.csv",
     };
-    const KIND_LABELS = { image: "wire.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "wire.asset" };
+    const KIND_LABELS = { image: "wire.image", video: "field.video", audio: "field.audio", text: "field.text" };
     const acceptAttr = computed(() => ACCEPT_BY_KIND[kind.value] || "image/*");
     /* Already translated here: the template binds :title directly, and the
        mismatch toast below reports the same wording the button shows. */
@@ -3314,7 +3256,6 @@ const IcNode = {
       isGenAudio, audioModes, audioMode, setAudioMode, audioSlots, audioFamily,
       isGenText, textModes, textMode, setTextMode, textModeReason, textModeAvailable,
       visibleTopGroups, topTab, topModes, setTopTab, topGroupReason, topGroupAvailable,
-      omniCategories, omniCategory, setOmniCategory,
       audioModeReason, audioModeAvailable, wiredAudio, wiredTextNodes, wiredText,
       textWires, boxCount, noTextWorkflow, boxWiredAt, boxDisabledAt, wiredTextAt,
       apiFields, promptTextFields, hasPromptArea, textAreaValue, setTextArea, textAreaLabel,
@@ -3337,7 +3278,7 @@ const IcNode = {
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
-      hasText, hasDisplayText, showTextBody, isGenOmni,
+      hasText, hasDisplayText, showTextBody,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
     };
   },

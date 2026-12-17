@@ -194,13 +194,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
            send button. It lives outside .icn__body so overflow:hidden can't
            clip it. -->
 
-      <div v-if="isGen" class="icn__genpanel nodrag nopan" :class="{ 'icn__gpv--studio': studioMode || isGenOmni }" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
-        <!-- Universal node groups user workflows by the 7 top categories. -->
-        <div v-if="isGenOmni && omniCategories.length > 1" class="icn__gpv-tops">
-          <button v-for="g in omniCategories" :key="g" class="icn__gpv-top"
-                  :class="{ 'is-on': omniCategory === g }"
-                  type="button" @click.stop="setOmniCategory(g)">{{ $t(g) }}</button>
-        </div>
+      <div v-if="isGen" class="icn__genpanel nodrag nopan" :class="{ 'icn__gpv--studio': studioMode }" @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <!-- Wired assets: the SAME row the video generator uses, so a node in
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->

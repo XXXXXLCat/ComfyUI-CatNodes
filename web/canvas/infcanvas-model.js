@@ -198,9 +198,7 @@ function normalizeNodeData(data) {
       ? (data.studioKind === "text" ? "infcanvas/studio_text"
           : (data.studioKind === "video" ? "infcanvas/studio_video"
               : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))
-      : (data.assetOnly
-          ? (TYPE_BY_KIND[knownKind] || "infcanvas/material_image")
-          : (knownKind ? TYPE_BY_KIND[knownKind] : "infcanvas/universal_gen"));
+      : (TYPE_BY_KIND[knownKind] || "infcanvas/material_image");
     const spec = SPEC_BY_TYPE[inferred];
     if (spec) {
       if (!data.role) data.role = spec.role;
@@ -289,11 +287,37 @@ function normalizeNodeData(data) {
   }
 }
 
+/* Legacy node retirement: the workflow-driven generators (omni universal_gen
+   and the earlier image/video/audio/text_gen) were removed from SPECS. Old
+   canvases may still carry them — drop on load, together with edges and
+   group memberships that referenced a dropped node. */
+function isLegacyNodeData(node) {
+  const d = node && node.data;
+  if (!d) return false;
+  if (d.kind === "omni") return true;
+  /* Generator shape: a media node that is neither a Studio composer nor a
+     material card (assetOnly / dropped asset). Covers omni and every earlier
+     generator kind regardless of its type string. */
+  if (d.role === "media" && !d.studio && !d.assetOnly && !d.asset) return true;
+  /* Legacy text generator: role "text" without the material-card flag
+     (current text nodes are always assetOnly materials). */
+  if (d.role === "text" && !d.assetOnly) return true;
+  return false;
+}
+
 function hydrate(doc, data) {
   if (!data || !Array.isArray(data.nodes)) return;
-  doc.nodes = data.nodes;
-  doc.edges = Array.isArray(data.edges) ? data.edges : [];
+  const nodes = data.nodes.filter((node) => !isLegacyNodeData(node));
+  const ids = new Set(nodes.map((node) => node && node.id));
+  doc.nodes = nodes;
+  doc.edges = (Array.isArray(data.edges) ? data.edges : [])
+    .filter((edge) => edge && ids.has(edge.source) && ids.has(edge.target));
   doc.groups = Array.isArray(data.groups) ? data.groups : [];
+  for (const group of doc.groups) {
+    if (group && Array.isArray(group.nodes)) {
+      group.nodes = group.nodes.filter((id) => ids.has(id));
+    }
+  }
   for (const node of doc.nodes) normalizeNodeData(node?.data);
   doc.viewport = normalizeViewport(data.viewport);
 }

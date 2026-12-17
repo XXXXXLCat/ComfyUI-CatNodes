@@ -318,7 +318,6 @@
     image: "icon-[lucide--image]",
     video: "icon-[lucide--film]",
     audio: "icon-[lucide--audio-lines]",
-    omni: "icon-[lucide--sparkles]",
     lora: "icon-[lucide--layers]",
     upload: "icon-[lucide--upload]",
   };
@@ -1335,7 +1334,7 @@
        is 添加节点 (or the caller's own title on the wire-release menu), then
        文本 / 图像 / 视频 / 音频 in that fixed order, with the matching
        lucide glyphs. */
-    const ORDER = ["text", "image", "video", "audio", "omni", "lora"];
+    const ORDER = ["text", "image", "video", "audio", "lora"];
     const specs = (NS.SPECS || [])
       .filter((entry) => !allowed || allowed.has(entry.type))
       .slice()
@@ -2866,7 +2865,7 @@
   function renderNodeLibrary(container) {
     if (!isCurrent(container, "nodes")) return;
     const GROUPS = [
-      { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && ["text", "image", "video", "audio", "omni"].includes(spec.kind) },
+      { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && ["text", "image", "video", "audio"].includes(spec.kind) },
       { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
       { id: "lora", title: "panel.nodeGroupLora", match: (spec) => spec.kind === "lora" },
     ];

@@ -208,11 +208,9 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
     audio: ["audio", "text", "lora"],
     text:  ["image", "video", "audio", "text", "lora"],
   };
-  /* A universal node's output carries whatever workflow it ran, so every
-     generator accepts it as a source; and "omni" as a target accepts any kind
-     (its own genWireReason returns ""). Keeping this bidirectional makes the
-     universal node a true pass-through junction in either wire direction. */
-  export const acceptsKind = (genKind, srcKind) => genKind === "omni" || srcKind === "omni" || (GEN_ACCEPTS[genKind] || []).indexOf(srcKind) >= 0;
+  /* Wire acceptance by medium: a generator accepts the kinds its mode tables
+     consume (see GEN_ACCEPTS), a LoRA stack rides along as a MODEL modifier. */
+  export const acceptsKind = (genKind, srcKind) => (GEN_ACCEPTS[genKind] || []).indexOf(srcKind) >= 0;
   /* A LoRA stack is a MODEL modifier, not a media asset: it never occupies a
      wired-assets slot, never counts toward a mode's min/max, and is accepted by
      every generator (it rides into the workflow via buildPrompt's MODEL chain).
@@ -281,11 +279,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
     for (const edge of edges) {
       if (edge.target !== targetId || edge.id === exceptEdgeId) continue;
       const kind = assetKindOf(nodes.find((n) => n.id === edge.source));
-      /* An unrun universal generator has no fixed medium: treat its wire like
-         a pass-through (lora/text) so it never trips a mode gate. Once
-         it has a result, assetKindOf reports that result's real kind and it is
-         counted normally. */
-      if (!kind || kind === "text" || kind === "lora" || kind === "omni") continue;
+      if (!kind || kind === "text" || kind === "lora") continue;
       counts[kind] = (counts[kind] || 0) + 1;
     }
     return counts;
