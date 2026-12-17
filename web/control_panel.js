@@ -6,8 +6,8 @@
    it) is passed in by the caller; everything else — persistence, node sizing,
    the graph watch — lives here so the two panels can never drift out of sync.
 
-   Settings live in the node's advanced inputs (keyword / colours / sort /
-   reverse / mode / close flavour — the widgets behind the ⋮ show-advanced
+   Settings live in the node's advanced inputs (a keyword box / colour dropdown /
+   sort / reverse / mode / close flavour — the widgets behind the ⋮ show-advanced
    toggle), so they are edited in place and travel with the workflow. This
    engine only reads those widget values; the on/off state stays in properties.
 
@@ -55,7 +55,7 @@ export const CANVAS_COLORS = {
 
 const DEFAULTS = {
   keyword: "",
-  colors: [],
+  colors: "any",
   sort: "name",
   sortReverse: false,
   mode: "free",
@@ -257,16 +257,25 @@ export function createControlPanel(node, opts) {
     const kw = wv("keyword") ?? legacy("keyword");
     if (typeof kw === "string") next.keyword = kw;
 
-    /* colors 是 MultiCombo，值为画布颜色菜单预设的名字列表。 */
-    const rawColors = wv("colors");
-    if (Array.isArray(rawColors)) {
-      next.colors = rawColors.filter((c) => typeof c === "string" && CANVAS_COLORS[c]);
-    } else if (Array.isArray(legacy("colors"))) {
-      /* 旧版弹窗存的是 hex；反查回预设名，迁到新语义。 */
-      const hexes = legacy("colors").map(normColor).filter(Boolean);
-      next.colors = Object.keys(CANVAS_COLORS).filter((name) =>
-        hexes.some((h) => CANVAS_COLORS[name].includes(h))
-      );
+    /* colors 是普通 Combo，值为预设名或 "any"（不过滤）。旧工作流里可能是
+       预设名数组或 hex 数组，取第一个能认出的预设迁到新语义。 */
+    const colorW = (target.widgets || []).find((w) => w.name === "colors");
+    const rawColors = wv("colors") ?? legacy("colors");
+    if (typeof rawColors === "string" && (rawColors === "any" || CANVAS_COLORS[rawColors])) {
+      next.colors = rawColors;
+    } else if (Array.isArray(rawColors)) {
+      const fromNames = rawColors.find((c) => typeof c === "string" && CANVAS_COLORS[c]);
+      if (fromNames) {
+        next.colors = fromNames;
+      } else {
+        const hexes = rawColors.map(normColor).filter(Boolean);
+        next.colors =
+          Object.keys(CANVAS_COLORS).find((name) =>
+            hexes.some((h) => CANVAS_COLORS[name].includes(h))
+          ) || "any";
+      }
+      /* 把迁移后的单值写回 widget，避免下拉框里还显示着旧数组。 */
+      if (colorW) colorW.value = next.colors;
     }
 
     const sort = wv("sort") ?? legacy("sort");
@@ -310,8 +319,8 @@ export function createControlPanel(node, opts) {
         return kws.some((k) => hay.includes(k));
       });
     }
-    if (cfg.colors.length) {
-      const allowed = new Set(cfg.colors.flatMap((name) => CANVAS_COLORS[name] || []));
+    if (cfg.colors !== "any" && CANVAS_COLORS[cfg.colors]) {
+      const allowed = new Set(CANVAS_COLORS[cfg.colors]);
       list = list.filter((it) => it.tint && allowed.has(it.tint.toLowerCase()));
     }
     const byName = (a, b) =>

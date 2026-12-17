@@ -101,7 +101,7 @@
    },
    "colors": {
     "name": "颜色筛选",
-    "tooltip": "按颜色筛选：从画布颜色菜单的九个预设（red / brown / green / blue / pale_blue / cyan / purple / yellow / black）里多选。留空则不过滤。"
+    "tooltip": "按颜色筛选：从画布颜色菜单的九个预设（red / brown / green / blue / pale_blue / cyan / purple / yellow / black）里选一个，any 不过滤。"
    },
    "sort": {
     "name": "排序",
@@ -141,7 +141,7 @@
    },
    "colors": {
     "name": "颜色筛选",
-    "tooltip": "按颜色筛选：从画布颜色菜单的九个预设（red / brown / green / blue / pale_blue / cyan / purple / yellow / black）里多选。留空则不过滤。"
+    "tooltip": "按颜色筛选：从画布颜色菜单的九个预设（red / brown / green / blue / pale_blue / cyan / purple / yellow / black）里选一个，any 不过滤。"
    },
    "sort": {
     "name": "排序",
