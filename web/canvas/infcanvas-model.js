@@ -23,24 +23,24 @@ const SPECS = [
      graph (see studio-image.js), mirroring the native Image and Video Studio
      app instead of importing a workflow JSON. `studio: true` survives
      save/load on data. */
-  { type: "infcanvas/studio_image", role: "media", kind: "image", studio: true, studioKind: "image", title: "core.studioImage", desc: "core.studioImageHint", icon: "pi pi-sparkles", workflow: "", size: [560, 300] },
+  { type: "infcanvas/studio_image", role: "media", kind: "image", studio: true, studioKind: "image", title: "core.studioImage", desc: "core.studioImageHint", icon: "pi pi-sparkles", workflow: "", size: [480, 270] },
   /* Studio video node: the same native composer and code-built graph,
      driven by studio-video.js (open-video model list and sampling graphs). */
-  { type: "infcanvas/studio_video", role: "media", kind: "video", studio: true, studioKind: "video", title: "core.studioVideo", desc: "core.studioVideoHint", icon: "pi pi-video", workflow: "", size: [560, 300] },
+  { type: "infcanvas/studio_video", role: "media", kind: "video", studio: true, studioKind: "video", title: "core.studioVideo", desc: "core.studioVideoHint", icon: "pi pi-video", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
-  { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [560, 300] },
+  { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [480, 270] },
   /* Studio text node: open-weight LLM composer driven by studio-text.js
      (prompt, max length, thinking, seed and wired image / video / audio
      references; code-built TextGenerateV2 graph, no workflow JSON). */
-  { type: "infcanvas/studio_text", role: "media", kind: "text", studio: true, studioKind: "text", title: "core.studioText", desc: "core.studioTextHint", icon: "pi pi-align-left", workflow: "", size: [560, 300] },
+  { type: "infcanvas/studio_text", role: "media", kind: "text", studio: true, studioKind: "text", title: "core.studioText", desc: "core.studioTextHint", icon: "pi pi-align-left", workflow: "", size: [480, 270] },
   /* Material nodes (asset-only): hold a single file / text and expose ONLY
      an output port — no composer panel, no input handle. Dropped, imported
      and pasted files/text land here; wire them into a Studio generator. */
-  { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [560, 300] },
-  { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [560, 300] },
-  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [560, 180] },
-  { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [560, 300] },
+  { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [480, 270] },
+  { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [480, 270] },
+  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [480, 270] },
+  { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [480, 270] },
   /* Universal generator: accepts a wire from ANY node and can run ANY
      workflow. Unlike the medium-specific generators it has no fixed input
      vocabulary and no mode tabs, so the workflow picker is deliberately left
@@ -327,15 +327,16 @@ function normalizeNodeData(data) {
        opens as a material node (output-only, no composer panel). The universal
        generator (kind omni) keeps its input handle and workflow panel. */
     if (!data.studio && data.kind !== "omni") data.assetOnly = true;
-    /* One-time upgrade from the old 480x270 asset card to the Studio-sized
-       material card. Later manual resizes are preserved by the marker. */
+    /* One-time upgrade from legacy-sized material cards to the unified
+       480x270 default. Later manual resizes are preserved by the marker. */
     if (data.assetOnly && !data.materialSkinV2) {
-      data.size = [560, 300];
+      data.size = [480, 270];
       data.materialSkinV2 = true;
     }
-    /* Material audio shows a static waveform above native controls. */
+    /* Material audio uses the unified 480x270 default; the static
+       waveform still sits above the native controls. */
     if (data.assetOnly && data.kind === "audio" && !data.audioWaveV1) {
-      data.size = [560, 180];
+      data.size = [480, 270];
       data.audioWaveV1 = true;
     }
     /* Studio nodes keep their own spec: legacyType resolves image vs video
