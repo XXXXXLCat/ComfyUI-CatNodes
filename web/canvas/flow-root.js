@@ -2579,7 +2579,7 @@ const Root = {
                @dblclick.stop.prevent="startGroupRename(group)"
                @contextmenu.prevent.stop="openGroupMenu($event, group)"><button
                v-if="groupTagInfo(group)" class="icn__tag-chip ic-group-tag-chip nodrag nopan" type="button"
-               :style="{ background: groupTagInfo(group).color }" v-tip="$t('core.changeTag')"
+               :style="{ '--icn-tag-color': groupTagInfo(group).color }" v-tip="$t('core.changeTag')"
                @pointerdown.stop @click.stop="toggleGroupTag(group)"><span
                class="icn__tag-chip-dot"></span><span class="icn__tag-chip-name">{{ $t(groupTagInfo(group).name) }}</span></button
                ><button v-else class="icn__tag-add ic-group-tag-add nodrag nopan" type="button"

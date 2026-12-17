@@ -25,7 +25,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <IcIcon name="tag" :size="13" />
           </button>
           <button v-else class="icn__tag-chip nodrag nopan" type="button"
-                  :style="{ background: tagInfo.color }" v-tip="$t('core.changeTag')"
+                  :style="{ '--icn-tag-color': tagInfo.color }" v-tip="$t('core.changeTag')"
                   @click.stop="toggleTag"><span class="icn__tag-chip-dot"></span><span class="icn__tag-chip-name">{{ $t(tagInfo.name) }}</span></button>
         </span>
       </div>
