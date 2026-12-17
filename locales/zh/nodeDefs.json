@@ -185,7 +185,7 @@
    },
    "target_language": {
     "name": "目标语言",
-    "tooltip": "目标语言全称，如 English、Japanese、Chinese。"
+    "tooltip": "Hy-MT3 官方支持的 102 种语言（全称），下拉框可搜索。含简体/繁体中文、粤语、西里尔与阿拉伯字母哈萨克语等变体。"
    },
    "device": {
     "name": "设备",

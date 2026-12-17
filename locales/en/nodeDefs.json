@@ -185,7 +185,7 @@
    },
    "target_language": {
     "name": "Target Language",
-    "tooltip": "Target language full name, e.g. English, Japanese, Chinese."
+    "tooltip": "All 102 languages Hy-MT3 officially supports (full names), searchable dropdown. Includes Traditional Chinese, Cantonese, Arabic/Cyrillic Kazakh and Mongolian variants."
    },
    "device": {
     "name": "Device",

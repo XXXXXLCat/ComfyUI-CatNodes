@@ -18,6 +18,33 @@ except ImportError:  # pragma: no cover - direct import without the package
 
 _AUTO_MODEL = "auto (first found)"
 
+# The 102 languages Hy-MT3 officially supports, using the exact full English
+# names from the model card's "Supported languages" chapter (its translation
+# instruction expects full names, e.g. "Translate the following text into
+# Traditional Chinese"). Sources: 33 Hy-MT2 languages + 5 minority languages/
+# dialects + 64 new in Hy-MT3 (incl. zh-TR / kk-Cyrl / mn-Cyrl variants).
+LANGUAGES: list[str] = [
+    "Afrikaans", "Albanian", "Amharic", "Arabic", "Arabic Kazakh",
+    "Armenian", "Assamese", "Azerbaijani", "Basque", "Bashkir", "Belarusian",
+    "Bengali", "Bulgarian", "Burmese", "Cantonese", "Catalan", "Cebuano",
+    "Central Kurdish", "Chinese", "Croatian", "Czech", "Danish", "Dutch",
+    "English", "Esperanto", "Estonian", "Filipino", "Finnish", "French",
+    "Galician", "Georgian", "German", "Greek", "Gujarati",
+    "Haitian Creole", "Hebrew", "Hindi", "Hungarian", "Icelandic",
+    "Indonesian", "Irish", "Italian", "Javanese", "Japanese", "Kannada", "Khmer", "Korean",
+    "Cyrillic Kazakh", "Kurdish", "Kyrgyz", "Lao", "Latvian", "Lithuanian",
+    "Luxembourgish", "Macedonian", "Malagasy", "Malay", "Malayalam", "Maltese",
+    "Marathi", "Cyrillic Mongolian", "Nepali", "Norwegian",
+    "Norwegian Nynorsk", "Odia", "Pashto", "Persian", "Polish",
+    "Portuguese", "Punjabi", "Romanian", "Russian", "Sanskrit",
+    "Scottish Gaelic", "Serbian", "Sindhi", "Sinhala", "Slovak",
+    "Slovenian", "Somali", "Spanish", "Sundanese", "Swahili", "Swedish",
+    "Tajik", "Tamil", "Tatar", "Telugu", "Thai", "Tibetan",
+    "Traditional Chinese", "Traditional Mongolian", "Turkish", "Turkmen",
+    "Ukrainian", "Urdu", "Uyghur", "Uzbek", "Vietnamese", "Waray",
+    "Welsh", "Yiddish",
+]
+
 
 def _model_options() -> list[str]:
     try:
@@ -66,10 +93,15 @@ class CatLLMTranslate(io.ComfyNode):
                         "a CUDA GPU."
                     ),
                 ),
-                io.String.Input(
+                io.Combo.Input(
                     "target_language",
+                    options=LANGUAGES,
                     default="English",
-                    tooltip="Target language full name, e.g. English, Japanese, Chinese.",
+                    tooltip=(
+                        "Target language - all 102 languages Hy-MT3 supports, "
+                        "searchable. Use full names (the model card requires "
+                        "them in the translation instruction)."
+                    ),
                 ),
                 io.Combo.Input(
                     "device",
