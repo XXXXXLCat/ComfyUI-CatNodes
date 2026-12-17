@@ -221,7 +221,7 @@
  },
  "🐈‍⬛CatHunyuanTranslate": {
   "display_name": "Hunyuan MT3 翻译 🐈‍⬛",
-  "description": "把文本翻译成指定的目标语言，使用 ComfyUI/models/Translate 下的 Hunyuan MT3 模型。支持 102 种语言；FP8 模型需要 NVIDIA 显卡。新增模型文件夹后需重启 ComfyUI。",
+  "description": "把文本翻译成指定的目标语言，使用 ComfyUI/models/Translate 下的 Hunyuan MT3 模型，翻译指令遵循官方任务模板。支持 102 种语言；FP8 模型需要 NVIDIA 显卡。新增模型文件夹后需重启 ComfyUI。",
   "inputs": {
    "text": {
     "name": "文本",
@@ -242,6 +242,34 @@
    "unload_after": {
     "name": "完成后卸载",
     "tooltip": "开启后每次翻译完成即释放模型显存；需要连续翻译时关闭更快。"
+   },
+   "task": {
+    "name": "翻译任务",
+    "tooltip": "对应官方 Hy-MT3 的翻译指令示例：default 默认翻译；terminology 术语参考（高级输入填「术语表」）；style 指定风格（高级输入填「翻译风格」）；personalization 个性化翻译（高级输入填「个性化要求」）；delimiters 保留分隔符；structured 结构化数据（高级输入填「数据格式」）；background 结合背景信息（高级输入填「背景信息」）。"
+   },
+   "download_if_missing": {
+    "name": "缺失时自动下载",
+    "tooltip": "开启后，模型不存在时会在翻译前自动从 Hugging Face 下载到 models/Translate/。模型选 auto 时下载默认的 Hy-MT3-1.8B-FP8（约 2 GB）；选了具体模型则下载同名仓库。需要联网。"
+   },
+   "terminology": {
+    "name": "术语表",
+    "tooltip": "任务为 terminology 时使用，每行一条：原文=译文。"
+   },
+   "style": {
+    "name": "翻译风格",
+    "tooltip": "任务为 style 时使用，例如：正式、口语、古风。"
+   },
+   "preferences": {
+    "name": "个性化要求",
+    "tooltip": "任务为 personalization 时使用，每行一条要求。"
+   },
+   "format_type": {
+    "name": "数据格式",
+    "tooltip": "任务为 structured 时使用，例如 JSON、XML、YAML。"
+   },
+   "background": {
+    "name": "背景信息",
+    "tooltip": "任务为 background 时使用，翻译时参考的背景资料。"
    }
   },
   "outputs": {

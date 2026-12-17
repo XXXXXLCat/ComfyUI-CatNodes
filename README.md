@@ -147,8 +147,10 @@ Translates text into a target language, in the `🐈‍⬛CatNodes/Text` categor
 | Target Language | English | Language to translate into, 102 choices, searchable |
 | Device | auto | auto uses the GPU when available and falls back to CPU; FP8 models always need a GPU |
 | Unload After | off | Frees VRAM after each translation; turn it off for faster repeated translations |
+| Translation Task | default | One of the seven official Hy-MT3 instruction templates: default, terminology, style, personalization, delimiters, structured, background. The last templates take their settings from the node's advanced inputs (Terminology, Translation Style, Requirements, Data Format, Background) |
+| Download if Missing | off | When on, a missing model is downloaded from Hugging Face into `ComfyUI/models/Translate/` before translating. With Model on auto it downloads `Hy-MT3-1.8B-FP8` (~2 GB); a selected model downloads the repository of the same name. Needs internet access |
 
-The **Translated Text** output holds the translation.
+The **Translated Text** output holds the translation. Prompts follow the English column of the official Hy-MT3 translation task instruction examples (full English language names); generation uses the model card's recommended values (1.8B / 7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, up to 4096 tokens).
 
 #### Downloading translation models
 
@@ -169,6 +171,7 @@ Download any model below from Hugging Face and put it in a folder under `ComfyUI
   ```
 
 - Restart ComfyUI after adding the folder, then pick the model in the node or in canvas settings.
+- Or skip manual downloads: turn on **Download if Missing** on the node and the model is downloaded into that folder automatically when the node runs.
 
 ## License
 

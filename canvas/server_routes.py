@@ -1600,6 +1600,16 @@ async def lora_preview(request) -> web.Response:
 # translator never competes with ComfyUI's VRAM manager; pass device=cuda in
 # the request to pin it to the GPU.
 TRANSLATE_MODELS_DIR = "Translate"
+# Official model card (tencent/Hunyuan/Hy-MT3) lists seven instruction templates;
+# these are the English-prompt variants, matching the full English language
+# names in the node's target_language list.
+TRANSLATE_TASKS = (
+    "default", "terminology", "style", "personalization",
+    "delimiters", "structured", "background",
+)
+TRANSLATE_DEFAULT_REPO = "tencent/Hy-MT3-1.8B-FP8"
+# Weights + tokenizer/config only: skip README, sample images and repo metadata.
+_TRANSLATE_SNAPSHOT_PATTERNS = ("*.json", "*.safetensors", "*.txt", "*.model", "*.jinja")
 
 _translate_lock = threading.Lock()
 _loaded_translate: dict = {"key": None, "tokenizer": None, "model": None}
@@ -1631,6 +1641,14 @@ def _scan_translate_models() -> list[dict]:
     return found
 
 
+def _find_translate_path(name: str) -> str | None:
+    """Exact lookup only; returns None when that model folder is absent."""
+    for item in _scan_translate_models():
+        if item["name"] == name:
+            return item["path"]
+    return None
+
+
 def _pick_translate_path(requested: str) -> str | None:
     models = _scan_translate_models()
     if not models:
@@ -1639,6 +1657,43 @@ def _pick_translate_path(requested: str) -> str | None:
         if item["name"] == requested:
             return item["path"]
     return models[0]["path"]  # fall back to the first snapshot
+
+
+def _download_translate_model(repo_id: str = TRANSLATE_DEFAULT_REPO) -> str:
+    """Download a Hy-MT3 snapshot from Hugging Face into models/Translate/<name>.
+
+    Used by the node's ``download_if_missing`` switch. ``HF_ENDPOINT`` (mirror)
+    is honoured by huggingface_hub. Returns the local model folder path.
+    """
+    repo_id = str(repo_id or TRANSLATE_DEFAULT_REPO).strip().strip("/")
+    if "/" not in repo_id:
+        repo_id = "tencent/" + repo_id
+    try:
+        from huggingface_hub import snapshot_download  # noqa: PLC0415 - only when downloading
+    except Exception as exc:  # noqa: BLE001 - optional runtime dependency
+        raise RuntimeError(_err(
+            "自动下载需要 huggingface_hub，请确认 ComfyUI 环境里已安装该包",
+            "Automatic download needs huggingface_hub; make sure it is installed in the ComfyUI environment",
+        )) from exc
+    dest = os.path.join(_translate_root(), repo_id.rsplit("/", 1)[-1])
+    os.makedirs(dest, exist_ok=True)
+    logging.info("[CatNodes] Downloading translation model %s -> %s", repo_id, dest)
+    try:
+        snapshot_download(
+            repo_id=repo_id, local_dir=dest,
+            allow_patterns=list(_TRANSLATE_SNAPSHOT_PATTERNS),
+        )
+    except Exception as exc:  # noqa: BLE001 - network/auth/disk errors surface to the node
+        raise RuntimeError(_err(
+            "自动下载翻译模型失败（" + repo_id + "）：" + str(exc),
+            "Could not download translation model " + repo_id + ": " + str(exc),
+        )) from exc
+    if not os.path.isfile(os.path.join(dest, "config.json")):
+        raise RuntimeError(_err(
+            "自动下载的模型目录里没有 config.json：" + dest,
+            "The downloaded model folder has no config.json: " + dest,
+        ))
+    return dest
 
 
 def _translate_prefers_cuda(path: str) -> bool:
@@ -1709,28 +1764,153 @@ def _unload_translate_model() -> None:
         pass
 
 
-def _translate_with_model(path: str, text: str, lang: str, device_pref: str) -> str:
+def _build_translate_instruction(
+    text: str, lang: str, task: str = "default", *,
+    terminology: str = "", style: str = "", preferences: str = "",
+    format_type: str = "JSON", background: str = "",
+) -> str:
+    """Build the user prompt following the official Hy-MT3 instruction table.
+
+    Templates (English column of the model card's "Translation task instruction
+    examples"): default, terminology, style, personalization, delimiters,
+    structured data and background-aware. ``lang`` must be the language's full
+    name (the card requires full names for source_lang / target_lang).
+    """
+    task = str(task or "default").strip().lower()
+    lang = str(lang or "English").strip()
+    text = str(text or "")
+
+    def _required(value: str, what: str) -> str:
+        value = str(value or "").strip()
+        if not value:
+            raise ValueError(_err(
+                "翻译任务 " + task + " 需要在高级输入中填写" + what,
+                "Task '" + task + "' needs " + what + " in the advanced inputs",
+            ))
+        return value
+
+    if task == "terminology":
+        pairs: list[str] = []
+        for line in str(terminology or "").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            sep = "->" if "->" in line and "=" not in line else "="
+            if sep not in line:
+                continue
+            src, tgt = (part.strip() for part in line.split(sep, 1))
+            if src and tgt:
+                pairs.append("`" + src + "` translates to `" + tgt + "`")
+        if not pairs:
+            raise ValueError(_err(
+                "术语参考任务需要在高级输入的「术语表」里填写术语，每行一条：原文=译文",
+                "Task 'terminology' needs the terminology list: one 'source=target' pair per line",
+            ))
+        return (
+            "*Reference the following translations:*\n" + "\n".join(pairs) +
+            "\n\nTranslate the following text into `" + lang + "`. Note that you must "
+            "**ONLY output the translated result without any additional explanation**:\n\n`"
+            + text + "`"
+        )
+    if task == "style":
+        target_style = _required(style, "翻译风格 / translation style")
+        return (
+            "Please translate the following text into `" + lang + "`. Note that the "
+            "translation style must strictly conform to [**`" + target_style + "`**]:\n\n`"
+            + text + "`"
+        )
+    if task == "personalization":
+        prefs = [line.strip() for line in str(preferences or "").splitlines() if line.strip()]
+        if not prefs:
+            raise ValueError(_err(
+                "个性化翻译任务需要在高级输入的「个性化要求」里填写要求，每行一条",
+                "Task 'personalization' needs at least one preference, one per line",
+            ))
+        numbered = "\n".join(f"{idx}. **`{pref}`**" for idx, pref in enumerate(prefs, 1))
+        return (
+            "*[Source Text]*\n`" + text + "`\n\n*[Translation Tasks]*\n" + numbered +
+            "\n" + str(len(prefs) + 1) + ". Translate the [Source Text] into `" + lang + "`."
+        )
+    if task == "delimiters":
+        return (
+            "Please accurately translate the following text into `" + lang + "`. You must "
+            "**retain the exact same number of delimiters in the translation. Strictly do "
+            "not omit, escape, or translate these symbols, and pay close attention to their "
+            "placement**.\n\n`" + text + "`"
+        )
+    if task == "structured":
+        fmt = str(format_type or "JSON").strip() or "JSON"
+        return (
+            "*### Task*\nTranslate the user-facing text within the following `" + fmt +
+            "` data into `" + lang + "`.\n\n*### Strict Rules*\n"
+            "1. **Structure Preservation:** You MUST preserve the original `" + fmt +
+            "` data structure, nesting, hierarchy, and indentation exactly as they are.\n"
+            "2. **Selective Translation:** Translate ONLY the visible, user-facing text "
+            "content/values.\n"
+            "3. **Strict Non-Translation:** NEVER translate or alter code tags, keys, "
+            "properties, object names, or variable placeholders. Leave them exactly in "
+            "their original English/code form.\n\n*### Source Data*\n`" + text + "`"
+        )
+    if task == "background":
+        clue = _required(background, "背景信息 / background information")
+        return (
+            "*[Background Information]*\n`" + clue + "`\n\nPlease translate the following "
+            "text into `" + lang + "`, taking the provided background information into "
+            "consideration.\n\n*[Source Text]*\n`" + text + "`"
+        )
+    # Default translation (also the canvas text-node translate button path).
+    return (
+        "Translate the following text into `" + lang + "`. Note that you should **only "
+        "output the translated result without any additional explanation**:\n\n`" + text + "`"
+    )
+
+
+def _translate_generation_params(path: str) -> dict:
+    """Sampling parameters recommended by the official Hy-MT3 model card.
+
+    1.8B / 7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05.
+    30B-A3B:   temperature 0.7, top_p 1.0, top_k -1 (disabled), penalty 1.0.
+    max_tokens is 4096 for both tiers. The tier is read from the folder name;
+    top_k -1 is passed to transformers as 0 (warper off).
+    """
+    name = os.path.basename(os.path.normpath(path)).lower()
+    if "30b" in name:
+        return {"temperature": 0.7, "top_p": 1.0, "top_k": 0,
+                "repetition_penalty": 1.0, "max_new_tokens": 4096}
+    return {"temperature": 0.7, "top_p": 0.6, "top_k": 20,
+            "repetition_penalty": 1.05, "max_new_tokens": 4096}
+
+
+def _translate_with_model(
+    path: str, text: str, lang: str, device_pref: str,
+    task: str = "default", options: dict | None = None,
+) -> str:
+    instruction = _build_translate_instruction(text, lang, task, **(options or {}))
+    params = _translate_generation_params(path)
     with _translate_lock:
         state = _load_translate_model(path, device_pref)
         tokenizer, model = state["tokenizer"], state["model"]
         import torch  # noqa: PLC0415
 
-        instruction = (
-            "Translate the following text into " + lang + ". "
-            "Output ONLY the translation - no explanation, no quotes, no notes.\n\n"
-            + text
-        )
         messages = [{"role": "user", "content": instruction}]
         prompt = tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True)
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
-        # Sampling off: translation must be reproducible (same as the graph path).
-        max_new_tokens = max(256, min(4096, len(text) * 3 + 64))
         with torch.inference_mode():
             output = model.generate(
-                **inputs, do_sample=False, max_new_tokens=max_new_tokens)
+                **inputs, do_sample=True,
+                temperature=params["temperature"], top_p=params["top_p"],
+                top_k=params["top_k"],
+                repetition_penalty=params["repetition_penalty"],
+                max_new_tokens=params["max_new_tokens"],
+            )
         new_tokens = output[0][inputs["input_ids"].shape[1]:]
-        return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        translated = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        # The official template wraps the source in backticks; the model often
+        # mirrors that wrapper around the translation. Drop it.
+        if len(translated) >= 2 and translated.startswith("`") and translated.endswith("`"):
+            translated = translated[1:-1].strip()
+        return translated
 
 
 async def translate_models(request: web.Request) -> web.Response:

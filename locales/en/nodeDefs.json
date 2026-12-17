@@ -221,7 +221,7 @@
  },
  "🐈‍⬛CatHunyuanTranslate": {
   "display_name": "Hunyuan MT3 Translator 🐈‍⬛",
-  "description": "Translates text into a target language using a Hunyuan MT3 model from ComfyUI's models/Translate folder. Supports 102 languages; FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a model folder.",
+  "description": "Translates text into a target language using a Hunyuan MT3 model from ComfyUI's models/Translate folder, following the official Hy-MT3 task instruction templates. Supports 102 languages; FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a model folder.",
   "inputs": {
    "text": {
     "name": "Text",
@@ -242,6 +242,34 @@
    "unload_after": {
     "name": "Unload After",
     "tooltip": "Release model VRAM after each translation; turn off for faster repeated runs."
+   },
+   "task": {
+    "name": "Translation Task",
+    "tooltip": "One of the official Hy-MT3 instruction examples: default; terminology (fill 'Terminology'); style (fill 'Translation Style'); personalization (fill 'Requirements'); delimiters (keep delimiters intact); structured (fill 'Data Format'); background (fill 'Background')."
+   },
+   "download_if_missing": {
+    "name": "Download if Missing",
+    "tooltip": "When on, a missing model is downloaded from Hugging Face into models/Translate before translating. With model on auto, the default is Hy-MT3-1.8B-FP8 (~2 GB); a specific model name downloads the repository of the same name. Needs internet access."
+   },
+   "terminology": {
+    "name": "Terminology",
+    "tooltip": "Used when task is terminology: one 'source=target' pair per line."
+   },
+   "style": {
+    "name": "Translation Style",
+    "tooltip": "Used when task is style, e.g. formal, casual, poetic."
+   },
+   "preferences": {
+    "name": "Requirements",
+    "tooltip": "Used when task is personalization: one requirement per line."
+   },
+   "format_type": {
+    "name": "Data Format",
+    "tooltip": "Used when task is structured, e.g. JSON, XML, YAML."
+   },
+   "background": {
+    "name": "Background",
+    "tooltip": "Used when task is background: background information to consider."
    }
   },
   "outputs": {

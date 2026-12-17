@@ -3,8 +3,9 @@
 
 A thin wrapper over the canvas backend's in-process engine
 (:mod:`catnodes.canvas.server_routes`): same ``models/Translate`` snapshot scan,
-same single-slot lazy cache, same FP8-requires-CUDA guard and deterministic
-greedy decoding. ``unload_after`` drops the cached weights (and empties the
+same single-slot lazy cache, same FP8-requires-CUDA guard and the official
+Hy-MT3 instruction templates plus the card's recommended sampling parameters.
+``unload_after`` drops the cached weights (and empties the
 CUDA cache) once the node finishes, so an FP8 translator (~2 GB VRAM) never
 lingers in ComfyUI's memory between runs.
 """
@@ -58,8 +59,9 @@ class CatHunyuanTranslate(io.ComfyNode):
     """Translate text with a local HF snapshot (BF16 or FP8) in-process.
 
     The combo lists snapshots found under ``ComfyUI/models/Translate``; ``auto``
-    picks the first one found. Translation is deterministic (sampling off),
-    matching the canvas text-node translate path.
+    picks the first one found. Prompts follow the official Hy-MT3 instruction
+    templates and generation uses the model card's recommended sampling values
+    (1.8B/7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05).
     """
 
     @classmethod
@@ -116,6 +118,71 @@ class CatHunyuanTranslate(io.ComfyNode):
                         "faster repeated runs."
                     ),
                 ),
+                io.Combo.Input(
+                    "task",
+                    options=list(_routes.TRANSLATE_TASKS),
+                    default="default",
+                    tooltip=(
+                        "Translation task from the official Hy-MT3 instruction "
+                        "examples: default; terminology (fill the terminology list); "
+                        "style (fill translation style); personalization (fill the "
+                        "requirements); delimiters (keep delimiters intact); "
+                        "structured (fill data format); background (fill background)."
+                    ),
+                ),
+                io.Boolean.Input(
+                    "download_if_missing",
+                    default=False,
+                    tooltip=(
+                        "When the chosen model is not installed, download it from "
+                        "Hugging Face into models/Translate before translating. With "
+                        "model on auto the default is Hy-MT3-1.8B-FP8 (~2 GB)."
+                    ),
+                ),
+                io.String.Input(
+                    "terminology",
+                    default="",
+                    multiline=True,
+                    advanced=True,
+                    tooltip=(
+                        "For task=terminology: one 'source=target' pair per line."
+                    ),
+                ),
+                io.String.Input(
+                    "style",
+                    default="",
+                    advanced=True,
+                    tooltip=(
+                        "For task=style: the target style, e.g. formal, casual, poetic."
+                    ),
+                ),
+                io.String.Input(
+                    "preferences",
+                    default="",
+                    multiline=True,
+                    advanced=True,
+                    tooltip=(
+                        "For task=personalization: one requirement per line."
+                    ),
+                ),
+                io.String.Input(
+                    "format_type",
+                    default="JSON",
+                    advanced=True,
+                    tooltip=(
+                        "For task=structured: data format of the source, e.g. JSON, "
+                        "XML, YAML, HTML."
+                    ),
+                ),
+                io.String.Input(
+                    "background",
+                    default="",
+                    multiline=True,
+                    advanced=True,
+                    tooltip=(
+                        "For task=background: background information to consider."
+                    ),
+                ),
             ],
             outputs=[
                 io.String.Output(display_name="Translated Text"),
@@ -123,17 +190,36 @@ class CatHunyuanTranslate(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, text, model, target_language, device="auto", unload_after=False):
-        path = _routes._pick_translate_path(str(model or ""))
+    def execute(
+        cls, text, model, target_language, device="auto", unload_after=False,
+        task="default", download_if_missing=False, terminology="", style="",
+        preferences="", format_type="JSON", background="",
+    ):
+        requested = str(model or "").strip()
+        is_auto = not requested or requested == _AUTO_MODEL
+        path = None if is_auto else _routes._find_translate_path(requested)
+        if path is None and download_if_missing:
+            if is_auto:
+                if not _routes._scan_translate_models():
+                    path = _routes._download_translate_model()
+            else:
+                path = _routes._download_translate_model("tencent/" + requested)
+        if path is None:
+            path = _routes._pick_translate_path(requested)
         if path is None:
             raise FileNotFoundError(
-                "未找到内置翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 "
-                "ComfyUI/models/Translate/ 下后重启。| No built-in translation model: "
-                "put an HF snapshot (with config.json) under ComfyUI/models/Translate "
-                "and restart."
+                "未找到翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 "
+                "ComfyUI/models/Translate/ 下，或在节点上开启「缺失时自动下载」。| "
+                "No translation model found: put a Hunyuan MT3 model (with "
+                "config.json) under ComfyUI/models/Translate, or turn on "
+                "'download_if_missing' on the node."
             )
         result = _routes._translate_with_model(
-            path, str(text or ""), str(target_language or "English"), str(device))
+            path, str(text or ""), str(target_language or "English"), str(device),
+            str(task or "default"),
+            {"terminology": terminology, "style": style, "preferences": preferences,
+             "format_type": format_type, "background": background},
+        )
         if unload_after:
             _routes._unload_translate_model()
         return io.NodeOutput(result)
