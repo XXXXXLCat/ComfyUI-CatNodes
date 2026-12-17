@@ -75,6 +75,17 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   };
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const clamp01 = (v) => clamp(v, 0, 1);
+  /* Content box of an element excluding its border/padding: preview cards
+     carry their own padding, so the crop / grid stage must fit inside it. */
+  const contentSize = (el) => {
+    if (!el) return { w: 0, h: 0 };
+    const cs = getComputedStyle(el);
+    const px = (v) => parseFloat(v) || 0;
+    return {
+      w: Math.max(0, el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)),
+      h: Math.max(0, el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)),
+    };
+  };
   /* Nodes 2.0 sliders draw a filled track; a bare range input cannot, so the
      current value is written into --ict-p and the track gradient uses it. */
   const paintRange = (input) => {
@@ -914,8 +925,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
     function layout() {
       if (!S.ready || !stage || !preview) return;
-      const availW = Math.max(40, preview.clientWidth);
-      const availH = Math.max(40, preview.clientHeight);
+      const box = contentSize(preview);
+      const availW = Math.max(40, box.w);
+      const availH = Math.max(40, box.h);
       const scale = Math.min(availW / W, availH / H);
       if (!Number.isFinite(scale) || scale <= 0) return;
       S.scale = scale;
@@ -1043,12 +1055,17 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               </div>
             </div>
             <aside class="ict-side">
-              <div><p class="ict-label">${t('core.ratio')}</p><div class="ict-chips ict-ratios"></div></div>
-              <div class="ict-4">
-                <label>${t('core.width')} <input class="ict-input" type="number" data-f="w" /></label>
-                <label>${t('core.height')} <input class="ict-input" type="number" data-f="h" /></label>
-              </div>
-              <p class="ict-summary ict-crop-size">${t('image.readingImage')}</p>
+              <section class="ict-card">
+                <p class="ict-label">${t('core.ratio')}</p>
+                <div class="ict-chips ict-ratios"></div>
+              </section>
+              <section class="ict-card">
+                <div class="ict-4">
+                  <label>${t('core.width')} <input class="ict-input" type="number" data-f="w" /></label>
+                  <label>${t('core.height')} <input class="ict-input" type="number" data-f="h" /></label>
+                </div>
+                <p class="ict-summary ict-crop-size">${t('image.readingImage')}</p>
+              </section>
             </aside>
           </div>`;
         preview = body.querySelector(".ict-preview");
@@ -1216,17 +1233,20 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               <img alt="${t('image.original')}" /><div class="ict-grid-overlay"></div>
             </div></div>
             <aside class="ict-side">
-              <div><p class="ict-label">${t('core.preset')}</p><div class="ict-grid-presets"></div></div>
-              <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
-              <div class="ict-grid-custom" hidden>
-                <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
-                  <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
-                  <output data-o="rows">3</output></label>
-                <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
-                  <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
-                  <output data-o="cols">3</output></label>
-              </div>
-              <p class="ict-summary"></p>
+              <section class="ict-card">
+                <p class="ict-label">${t('core.preset')}</p>
+                <div class="ict-grid-presets"></div>
+                <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
+                <div class="ict-grid-custom" hidden>
+                  <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
+                    <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
+                    <output data-o="rows">3</output></label>
+                  <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
+                    <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
+                    <output data-o="cols">3</output></label>
+                </div>
+                <p class="ict-summary"></p>
+              </section>
             </aside>
           </div>`;
         body.querySelector("img").src = ctx.url;
@@ -1235,8 +1255,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         const gridPreview = body.querySelector(".ict-preview");
         const layoutGrid = () => {
           if (!gridImg.naturalWidth || !gridPreview) return;
-          const s = Math.min(gridPreview.clientWidth / gridImg.naturalWidth,
-                             gridPreview.clientHeight / gridImg.naturalHeight);
+          const box = contentSize(gridPreview);
+          const s = Math.min(box.w / gridImg.naturalWidth, box.h / gridImg.naturalHeight);
           gridStage.style.width = Math.round(gridImg.naturalWidth * s) + "px";
           gridStage.style.height = Math.round(gridImg.naturalHeight * s) + "px";
           gridImg.style.width = "100%"; gridImg.style.height = "100%";
@@ -1348,21 +1368,30 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           <div class="ict-split">
             <div class="ict-preview ict-mirror-preview"><img alt="${t('core.mirrorPreview')}" /></div>
             <aside class="ict-side">
-              <p class="ict-label">${t('core.transform')}</p>
-              <div class="ict-mirror-grid"></div>
+              <section class="ict-card">
+                <p class="ict-label">${t('core.transform')}</p>
+                <div class="ict-mirror-grid"></div>
+              </section>
             </aside>
           </div>`;
         const preview = body.querySelector("img");
         preview.src = ctx.url;
         const grid = body.querySelector(".ict-mirror-grid");
+        /* A 90° turn swaps the image's visible bounds; cap its layout width to
+           the preview's content height so the rotated picture stays inside the
+           card shelf instead of being clipped by its overflow:hidden. */
+        const shelfH = contentSize(body.querySelector(".ict-preview")).h;
         for (const item of MIRRORS) {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "ict-mirror-btn";
           button.innerHTML = `<span class="ict-mirror-icon">${mirrorIcon(item.key)}</span>` +
             `<span class="ict-mirror-label">${item.label}</span>`;
-          const show = () => { preview.style.transform = item.css; };
-          const hide = () => { preview.style.transform = ""; };
+          const show = () => {
+            preview.style.transform = item.css;
+            if (item.swap) preview.style.maxWidth = shelfH + "px";
+          };
+          const hide = () => { preview.style.transform = ""; preview.style.maxWidth = ""; };
           button.addEventListener("mouseenter", show);
           button.addEventListener("mouseleave", hide);
           button.addEventListener("focus", show);
@@ -1489,8 +1518,10 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           <div class="ict-adjust">
             <div class="ict-preview"><canvas></canvas></div>
             <aside class="ict-side">
-              <div class="ict-sliders"></div>
-              <div class="ict-lut-block">
+              <section class="ict-card">
+                <div class="ict-sliders"></div>
+              </section>
+              <section class="ict-card ict-lut-block">
                 <p class="ict-label">${t('core.filterLut')}</p>
                 <div class="ict-lut-file">
                   <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
@@ -1503,7 +1534,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
                     <output>100%</output></label>
                   <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-remove">${t('core.removeFilter')}</button>
                 </div>
-              </div>
+              </section>
             </aside>
           </div>`;
         previewCanvas = body.querySelector("canvas");
@@ -1697,7 +1728,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   NS.tools = {
     actionsFor, run, renderText, spawn, spawnRefs, refOf, resultPosition,
-    openModal, closeModal, openMenu, closeMenu, paintRanges,
+    openModal, closeModal, openMenu, closeMenu, paintRanges, contentSize,
     MIRROR_PATHS, mirrorIcon,
     createProbe, request, API_AUDIO, API_VIDEO, API_HEALTH, NOT_READY, WARN_HTML, warnHtml, fmtPrecise,
     isOpen: () => !!modal?.mask?.isConnected || !!menu,

@@ -197,23 +197,32 @@
           <div class="ict-split">
             <div class="ict-preview ict-mirror-preview"><img alt="${t("core.mirrorPreview")}" /></div>
             <aside class="ict-side">
-              <p class="ict-label">${t("core.transform")}</p>
-              <div class="ict-mirror-grid"></div>
+              <section class="ict-card">
+                <p class="ict-label">${t("core.transform")}</p>
+                <div class="ict-mirror-grid"></div>
+              </section>
             </aside>
           </div>`;
         const preview = body.querySelector("img");
         preview.src = frameUrl;
         const grid = body.querySelector(".ict-mirror-grid");
+        /* 90°/270° turns swap the visible bounds: cap the layout width to the
+           shelf content height so the rotated frame is not clipped. */
+        const shelfH = T().contentSize(body.querySelector(".ict-preview")).h;
         for (const item of items) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "ict-mirror-btn" + (item.key === "rotate180" ? " is-wide" : "");
+          button.className = "ict-mirror-btn";
           const icon = typeof mirrorIcon === "function"
             ? mirrorIcon(item.key) : "";
           button.innerHTML = `<span class="ict-mirror-icon">${icon}</span>` +
             `<span class="ict-mirror-label">${item.label}</span>`;
-          const show = () => { preview.style.transform = item.css; };
-          const hide = () => { preview.style.transform = ""; };
+          const turns = item.mode === "90" || item.mode === "270";
+          const show = () => {
+            preview.style.transform = item.css;
+            if (turns) preview.style.maxWidth = shelfH + "px";
+          };
+          const hide = () => { preview.style.transform = ""; preview.style.maxWidth = ""; };
           button.addEventListener("mouseenter", show);
           button.addEventListener("mouseleave", hide);
           button.addEventListener("focus", show);
@@ -673,6 +682,8 @@
       ui.setApplyEnabled(false);
       const status = ui.body.querySelector(".ict-scene-status");
       const grid = ui.body.querySelector(".ict-scene-grid");
+      const count = ui.body.querySelector(".ict-scene-count");
+      if (count) count.textContent = "";
       if (grid) { grid.hidden = true; grid.innerHTML = ""; }
       if (status) { status.hidden = false; status.textContent = t("media.sceneDetecting"); }
 
@@ -727,15 +738,19 @@
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML =
-          '<p class="ict-label">' + t("media.sceneSensitivity") + '</p>' +
-          '<div class="ict-slider-field ict-scene-sens">' +
-            '<input class="ict-slider-range ict-scene-threshold" type="range" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
-            '<input class="ict-input ict-scene-number" type="number" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
-          '</div>' +
-          '<p class="ict-hint ict-scene-hint">' + t("media.sceneSensitivityHint") + '</p>' +
-          '<button class="' + NATIVE_BTN_MD_SECONDARY + ' ict-btn ict-scene-redetect" type="button">' + t("media.sceneRedetect") + '</button>' +
-          '<p class="ict-scene-status">' + t("media.sceneDetecting") + '</p>' +
-          '<div class="ict-scene-count"></div>' +
+          '<section class="ict-card ict-scene-controls">' +
+            '<p class="ict-label">' + t("media.sceneSensitivity") + '</p>' +
+            '<div class="ict-slider-field ict-scene-sens">' +
+              '<input class="ict-slider-range ict-scene-threshold" type="range" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
+              '<input class="ict-input ict-scene-number" type="number" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
+            '</div>' +
+            '<p class="ict-hint ict-scene-hint">' + t("media.sceneSensitivityHint") + '</p>' +
+            '<div class="ict-scene-bar">' +
+              '<p class="ict-scene-status">' + t("media.sceneDetecting") + '</p>' +
+              '<span class="ict-scene-count"></span>' +
+              '<button class="' + NATIVE_BTN_MD_SECONDARY + ' ict-btn ict-scene-redetect" type="button">' + t("media.sceneRedetect") + '</button>' +
+            '</div>' +
+          '</section>' +
           '<div class="ict-scene-grid" hidden></div>';
         const slider = body.querySelector(".ict-scene-threshold");
         const number = body.querySelector(".ict-scene-number");
@@ -821,7 +836,7 @@
     ctx.moveTo(0, mid + 0.5);
     ctx.lineTo(canvas.width, mid + 0.5);
     ctx.stroke();
-    ctx.fillStyle = cssRead("--primary", "#0b8ce9");
+    ctx.fillStyle = cssRead("--icw-wave", cssRead("--primary", "#0b8ce9"));
     ctx.globalAlpha = 0.5;
     const count = Math.max(1, Math.floor(rect.width / 4));
     const maxH = canvas.height * 0.82;
@@ -1082,27 +1097,29 @@
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML = `
-          <div class="ict-clip-tl">
-            <div class="ict-clip-stage">
-              <canvas class="ict-clip-wave"></canvas>
-              <div class="ict-clip-track"></div>
-              <span class="ict-clip-head"></span>
+          <div class="ict-card ict-clip-card">
+            <div class="ict-clip-tl">
+              <div class="ict-clip-stage">
+                <canvas class="ict-clip-wave"></canvas>
+                <div class="ict-clip-track"></div>
+                <span class="ict-clip-head"></span>
+              </div>
+              <div class="ict-clip-ruler"></div>
             </div>
-            <div class="ict-clip-ruler"></div>
-          </div>
-          <div class="ict-toolrow">
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="undo">${t('shortcuts.undo')}</button>
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="redo">${t('shortcuts.redo')}</button>
-            <span class="ict-sep"></span>
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="split">${t('core.split')}</button>
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="merge">${t('core.join')}</button>
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="remove">${t('core.deleteSegment')}</button>
-            <span class="ict-hint">${t('core.ctrlZUndoCtrlY')}</span>
-          </div>
-          <div class="ict-player">
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-play" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i></button>
-            <time><b class="ict-cur">0:00.00</b> / <span class="ict-total">0:00.00</span></time>
-            <span class="ict-hint">${t('core.clickClipTimelineMovePlayhead')}</span>
+            <div class="ict-toolrow">
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="undo">${t('shortcuts.undo')}</button>
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="redo">${t('shortcuts.redo')}</button>
+              <span class="ict-sep"></span>
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="split">${t('core.split')}</button>
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="merge">${t('core.join')}</button>
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn" type="button" data-act="remove">${t('core.deleteSegment')}</button>
+              <span class="ict-hint">${t('core.ctrlZUndoCtrlY')}</span>
+            </div>
+            <div class="ict-player">
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-play" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i></button>
+              <time><b class="ict-cur">0:00.00</b> / <span class="ict-total">0:00.00</span></time>
+              <span class="ict-hint">${t('core.clickClipTimelineMovePlayhead')}</span>
+            </div>
           </div>`;
         const stage = q(".ict-clip-stage");
         const waveEl = q(".ict-clip-wave");
@@ -1223,6 +1240,8 @@
       if (info) info.textContent = duration
         ? t("media.original") + " " + fmt(duration) + "  →  " + t("media.estimated") + " " + fmt(duration / speed)
         : t("media.readingAudioDuration");
+      const valueOut = q(".ict-speed-value");
+      if (valueOut) valueOut.textContent = speed.toFixed(2) + "×";
       const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
       if (slider && String(speed) !== slider.value) slider.value = String(speed);
       if (number && document.activeElement !== number) number.value = speed.toFixed(2);
@@ -1257,21 +1276,26 @@
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML = `
-          <div class="ict-hint ict-speedinfo">${t('media.readingAudio')}</div>
-          <div class="ict-slider-field ict-section">
-            <input class="ict-slider-range" type="range" min="0.1" max="4" step="0.1" value="1"
-                   aria-label="${t('core.speedMultiplier')}" />
-            <input class="ict-input ict-speed-number" type="number" min="0.1" max="4" step="0.1" value="1.00" aria-label="${t('core.speedMultiplierValue')}" />
-          </div>
-          <div class="ict-chips ict-presets">
-            ${[0.5, 0.75, 1, 1.5, 2, 3].map((v) =>
-              `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
-          </div>
-          <div class="ict-speed-preview">
-            <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-audition" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i> ${t('core.audition')}</button>
-            <span class="ict-hint">${t('core.auditionRealTimeCurrentSpeed')}</span>
-          </div>
-          <p class="ict-hint">${t('core.speedChangeUsesFfmpegAtempo')}</p>`;
+          <div class="ict-card ict-speed-card">
+            <div class="ict-speed-head">
+              <output class="ict-speed-value">1.00×</output>
+              <span class="ict-hint ict-speedinfo">${t('media.readingAudio')}</span>
+            </div>
+            <div class="ict-slider-field ict-section">
+              <input class="ict-slider-range" type="range" min="0.1" max="4" step="0.1" value="1"
+                     aria-label="${t('core.speedMultiplier')}" />
+              <input class="ict-input ict-speed-number" type="number" min="0.1" max="4" step="0.1" value="1.00" aria-label="${t('core.speedMultiplierValue')}" />
+            </div>
+            <div class="ict-chips ict-presets">
+              ${[0.5, 0.75, 1, 1.5, 2, 3].map((v) =>
+                `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
+            </div>
+            <div class="ict-speed-preview">
+              <button class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-audition" type="button"><i class="icon-[lucide--play]" aria-hidden="true"></i> ${t('core.audition')}</button>
+              <span class="ict-hint">${t('core.auditionRealTimeCurrentSpeed')}</span>
+            </div>
+            <p class="ict-hint">${t('core.speedChangeUsesFfmpegAtempo')}</p>
+          </div>`;
         const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
         const audBtn = q(".ict-audition");
         audBtn?.addEventListener("click", toggleAudition);
@@ -1326,6 +1350,8 @@
       if (info) info.textContent = duration
         ? t("media.original") + " " + fmt(duration) + "  →  " + t("media.estimated") + " " + fmt(duration / speed)
         : t("media.readingVideoDuration");
+      const valueOut = q(".ict-speed-value");
+      if (valueOut) valueOut.textContent = speed.toFixed(2) + "×";
       const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
       if (slider && String(speed) !== slider.value) slider.value = String(speed);
       if (number && document.activeElement !== number) number.value = speed.toFixed(2);
@@ -1341,17 +1367,22 @@
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML = `
-          <div class="ict-hint ict-speedinfo">${t("media.readingVideoProgress")}</div>
-          <div class="ict-slider-field ict-section">
-            <input class="ict-slider-range" type="range" min="0.1" max="4" step="0.1" value="1"
-                   aria-label="${t("core.speedMultiplier")}" />
-            <input class="ict-input ict-speed-number" type="number" min="0.1" max="4" step="0.1" value="1.00" aria-label="${t("core.speedMultiplierValue")}" />
-          </div>
-          <div class="ict-chips ict-presets">
-            ${[0.5, 0.75, 1, 1.5, 2, 3].map((v) =>
-              `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
-          </div>
-          <p class="ict-hint">${t("media.videoDurationChangesViaSetpts")}</p>`;
+          <div class="ict-card ict-speed-card">
+            <div class="ict-speed-head">
+              <output class="ict-speed-value">1.00×</output>
+              <span class="ict-hint ict-speedinfo">${t("media.readingVideoProgress")}</span>
+            </div>
+            <div class="ict-slider-field ict-section">
+              <input class="ict-slider-range" type="range" min="0.1" max="4" step="0.1" value="1"
+                     aria-label="${t("core.speedMultiplier")}" />
+              <input class="ict-input ict-speed-number" type="number" min="0.1" max="4" step="0.1" value="1.00" aria-label="${t("core.speedMultiplierValue")}" />
+            </div>
+            <div class="ict-chips ict-presets">
+              ${[0.5, 0.75, 1, 1.5, 2, 3].map((v) =>
+                `<button class="ict-chip" type="button" data-speed="${v}">${v}×</button>`).join("")}
+            </div>
+            <p class="ict-hint">${t("media.videoDurationChangesViaSetpts")}</p>
+          </div>`;
         const slider = q(".ict-slider-range"), number = q(".ict-speed-number");
         number.addEventListener("focus", function () { this.select(); });
         body.addEventListener("click", (event) => {
@@ -1516,7 +1547,8 @@
       if (!stage) return;
       const box = q(".ict-preview");
       if (!box) return;
-      const scale = Math.min(Math.max(40, box.clientWidth) / W, Math.max(40, box.clientHeight) / H);
+      const inner = T().contentSize(box);
+      const scale = Math.min(Math.max(40, inner.w) / W, Math.max(40, inner.h) / H);
       if (!Number.isFinite(scale) || scale <= 0) return;
       S.scale = scale;
       stage.style.width = Math.round(W * scale) + "px";
@@ -1540,12 +1572,17 @@
               </div>
             </div>
             <aside class="ict-side">
-              <div><p class="ict-label">${t("core.ratio")}</p><div class="ict-chips ict-ratios"></div></div>
-              <div class="ict-4">
-                <label>${t("core.width")} <input class="ict-input" type="number" data-f="w" /></label>
-                <label>${t("core.height")} <input class="ict-input" type="number" data-f="h" /></label>
-              </div>
-              <p class="ict-summary ict-crop-size">${t("media.readingVideo")}</p>
+              <section class="ict-card">
+                <p class="ict-label">${t("core.ratio")}</p>
+                <div class="ict-chips ict-ratios"></div>
+              </section>
+              <section class="ict-card">
+                <div class="ict-4">
+                  <label>${t("core.width")} <input class="ict-input" type="number" data-f="w" /></label>
+                  <label>${t("core.height")} <input class="ict-input" type="number" data-f="h" /></label>
+                </div>
+                <p class="ict-summary ict-crop-size">${t("media.readingVideo")}</p>
+              </section>
             </aside>
           </div>`;
         stage = body.querySelector(".ict-crop-stage");
