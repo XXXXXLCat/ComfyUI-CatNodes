@@ -245,7 +245,7 @@
    },
    "task": {
     "name": "Translation Task",
-    "tooltip": "One of the official Hy-MT3 instruction examples: default; terminology (fill 'Terminology'); style (fill 'Translation Style'); personalization (fill 'Requirements'); delimiters (keep delimiters intact); structured (fill 'Data Format'); background (fill 'Background')."
+    "tooltip": "One of the official Hy-MT3 instruction examples. Only the input needed by the chosen task is shown: default; terminology (shows 'Terminology'); style (shows 'Translation Style'); personalization (shows 'Requirements'); delimiters; structured (shows 'Data Format'); background (shows 'Background')."
    },
    "download_if_missing": {
     "name": "Download if Missing",
@@ -253,23 +253,23 @@
    },
    "terminology": {
     "name": "Terminology",
-    "tooltip": "Used when task is terminology: one 'source=target' pair per line."
+    "tooltip": "Shown when task is terminology: one 'source=target' pair per line."
    },
    "style": {
     "name": "Translation Style",
-    "tooltip": "Used when task is style, e.g. formal, casual, poetic."
+    "tooltip": "Shown when task is style, e.g. formal, casual, poetic."
    },
    "preferences": {
     "name": "Requirements",
-    "tooltip": "Used when task is personalization: one requirement per line."
+    "tooltip": "Shown when task is personalization: one requirement per line."
    },
    "format_type": {
     "name": "Data Format",
-    "tooltip": "Used when task is structured, e.g. JSON, XML, YAML."
+    "tooltip": "Shown when task is structured, e.g. JSON, XML, YAML, HTML."
    },
    "background": {
     "name": "Background",
-    "tooltip": "Used when task is background: background information to consider."
+    "tooltip": "Shown when task is background: background information to consider."
    }
   },
   "outputs": {

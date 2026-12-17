@@ -147,7 +147,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 | 目标语言 | English | 翻译成哪种语言，共 102 种，可搜索 |
 | 设备 | auto | auto 优先使用显卡、没有显卡时用 CPU；FP8 模型必须使用显卡 |
 | 完成后卸载 | 关 | 开启后每次翻译完就释放显存；需要连续翻译时保持关闭更快 |
-| 翻译任务 | default | 官方 Hy-MT3 的 7 种翻译指令模板：default 默认翻译、terminology 术语参考、style 指定风格、personalization 个性化、delimiters 保留分隔符、structured 结构化数据、background 结合背景信息。后几种的参数在节点高级输入里填写（术语表、翻译风格、个性化要求、数据格式、背景信息） |
+| 翻译任务 | default | 官方 Hy-MT3 的 7 种翻译指令模板：default 默认翻译、terminology 术语参考、style 指定风格、personalization 个性化、delimiters 保留分隔符、structured 结构化数据、background 结合背景信息。选中需要参数的任务后，节点上会直接显示对应的输入框（术语表、翻译风格、个性化要求、数据格式、背景信息），其余任务不显示额外输入 |
 | 缺失时自动下载 | 关 | 开启后，模型不存在时在翻译前自动从 Hugging Face 下载到 `ComfyUI/models/Translate/`；模型为默认的 auto 时下载 `Hy-MT3-1.8B-FP8`（约 2 GB），选了具体模型则下载同名仓库。需要联网 |
 
 输出「译文」为翻译结果。翻译指令按官方「Hy-MT3 翻译任务指令示例」的英文模板构造（目标语言使用官方英文全称）；生成参数采用官方推荐值（1.8B / 7B：temperature 0.7、top_p 0.6、top_k 20、repetition_penalty 1.05、最多 4096 token）。

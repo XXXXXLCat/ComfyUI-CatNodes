@@ -245,7 +245,7 @@
    },
    "task": {
     "name": "翻译任务",
-    "tooltip": "对应官方 Hy-MT3 的翻译指令示例：default 默认翻译；terminology 术语参考（高级输入填「术语表」）；style 指定风格（高级输入填「翻译风格」）；personalization 个性化翻译（高级输入填「个性化要求」）；delimiters 保留分隔符；structured 结构化数据（高级输入填「数据格式」）；background 结合背景信息（高级输入填「背景信息」）。"
+    "tooltip": "对应官方 Hy-MT3 的翻译指令示例，选哪项就只显示该任务要填的内容：default 默认翻译；terminology 术语参考（显示「术语表」）；style 指定风格（显示「翻译风格」）；personalization 个性化翻译（显示「个性化要求」）；delimiters 保留分隔符；structured 结构化数据（显示「数据格式」）；background 结合背景信息（显示「背景信息」）。"
    },
    "download_if_missing": {
     "name": "缺失时自动下载",
@@ -253,23 +253,23 @@
    },
    "terminology": {
     "name": "术语表",
-    "tooltip": "任务为 terminology 时使用，每行一条：原文=译文。"
+    "tooltip": "任务选 terminology 时显示；每行一条：原文=译文。"
    },
    "style": {
     "name": "翻译风格",
-    "tooltip": "任务为 style 时使用，例如：正式、口语、古风。"
+    "tooltip": "任务选 style 时显示；例如：正式、口语、古风。"
    },
    "preferences": {
     "name": "个性化要求",
-    "tooltip": "任务为 personalization 时使用，每行一条要求。"
+    "tooltip": "任务选 personalization 时显示；每行一条要求。"
    },
    "format_type": {
     "name": "数据格式",
-    "tooltip": "任务为 structured 时使用，例如 JSON、XML、YAML。"
+    "tooltip": "任务选 structured 时显示；例如 JSON、XML、YAML、HTML。"
    },
    "background": {
     "name": "背景信息",
-    "tooltip": "任务为 background 时使用，翻译时参考的背景资料。"
+    "tooltip": "任务选 background 时显示；翻译时参考的背景资料。"
    }
   },
   "outputs": {

@@ -118,16 +118,72 @@ class CatHunyuanTranslate(io.ComfyNode):
                         "faster repeated runs."
                     ),
                 ),
-                io.Combo.Input(
+                io.DynamicCombo.Input(
                     "task",
-                    options=list(_routes.TRANSLATE_TASKS),
-                    default="default",
+                    options=[
+                        io.DynamicCombo.Option("default", []),
+                        io.DynamicCombo.Option("terminology", [
+                            io.String.Input(
+                                "terminology",
+                                default="",
+                                multiline=True,
+                                tooltip=(
+                                    "Terminology list for the terminology task: "
+                                    "one 'source=target' pair per line."
+                                ),
+                            ),
+                        ]),
+                        io.DynamicCombo.Option("style", [
+                            io.String.Input(
+                                "style",
+                                default="",
+                                tooltip=(
+                                    "Target style for the style task, e.g. formal, "
+                                    "casual, poetic."
+                                ),
+                            ),
+                        ]),
+                        io.DynamicCombo.Option("personalization", [
+                            io.String.Input(
+                                "preferences",
+                                default="",
+                                multiline=True,
+                                tooltip=(
+                                    "For the personalization task: one requirement "
+                                    "per line."
+                                ),
+                            ),
+                        ]),
+                        io.DynamicCombo.Option("delimiters", []),
+                        io.DynamicCombo.Option("structured", [
+                            io.String.Input(
+                                "format_type",
+                                default="JSON",
+                                tooltip=(
+                                    "Data format of the source for the structured "
+                                    "task, e.g. JSON, XML, YAML, HTML."
+                                ),
+                            ),
+                        ]),
+                        io.DynamicCombo.Option("background", [
+                            io.String.Input(
+                                "background",
+                                default="",
+                                multiline=True,
+                                tooltip=(
+                                    "Background information for the background task. "
+                                    "Only shown when task is 'background'."
+                                ),
+                            ),
+                        ]),
+                    ],
                     tooltip=(
                         "Translation task from the official Hy-MT3 instruction "
-                        "examples: default; terminology (fill the terminology list); "
-                        "style (fill translation style); personalization (fill the "
-                        "requirements); delimiters (keep delimiters intact); "
-                        "structured (fill data format); background (fill background)."
+                        "examples. Choosing a task shows only the input it needs: "
+                        "terminology (terminology list), style (target style), "
+                        "personalization (requirements), structured (data format), "
+                        "background (background information); default and delimiters "
+                        "need nothing extra."
                     ),
                 ),
                 io.Boolean.Input(
@@ -139,50 +195,6 @@ class CatHunyuanTranslate(io.ComfyNode):
                         "model on auto the default is Hy-MT3-1.8B-FP8 (~2 GB)."
                     ),
                 ),
-                io.String.Input(
-                    "terminology",
-                    default="",
-                    multiline=True,
-                    advanced=True,
-                    tooltip=(
-                        "For task=terminology: one 'source=target' pair per line."
-                    ),
-                ),
-                io.String.Input(
-                    "style",
-                    default="",
-                    advanced=True,
-                    tooltip=(
-                        "For task=style: the target style, e.g. formal, casual, poetic."
-                    ),
-                ),
-                io.String.Input(
-                    "preferences",
-                    default="",
-                    multiline=True,
-                    advanced=True,
-                    tooltip=(
-                        "For task=personalization: one requirement per line."
-                    ),
-                ),
-                io.String.Input(
-                    "format_type",
-                    default="JSON",
-                    advanced=True,
-                    tooltip=(
-                        "For task=structured: data format of the source, e.g. JSON, "
-                        "XML, YAML, HTML."
-                    ),
-                ),
-                io.String.Input(
-                    "background",
-                    default="",
-                    multiline=True,
-                    advanced=True,
-                    tooltip=(
-                        "For task=background: background information to consider."
-                    ),
-                ),
             ],
             outputs=[
                 io.String.Output(display_name="Translated Text"),
@@ -192,9 +204,22 @@ class CatHunyuanTranslate(io.ComfyNode):
     @classmethod
     def execute(
         cls, text, model, target_language, device="auto", unload_after=False,
-        task="default", download_if_missing=False, terminology="", style="",
-        preferences="", format_type="JSON", background="",
+        task=None, download_if_missing=False,
     ):
+        # DynamicCombo arrives as {"task": <selected>, <sub-input>: <value>, ...}.
+        # Accept a plain string too, for direct callers and older prompts.
+        if isinstance(task, dict):
+            selected_task = str(task.get("task") or "default")
+            options = {
+                key: task.get(key) or ""
+                for key in ("terminology", "style", "preferences", "background")
+            }
+            options["format_type"] = task.get("format_type") or "JSON"
+        else:
+            selected_task = str(task or "default")
+            options = {"terminology": "", "style": "", "preferences": "",
+                       "format_type": "JSON", "background": ""}
+
         requested = str(model or "").strip()
         is_auto = not requested or requested == _AUTO_MODEL
         path = None if is_auto else _routes._find_translate_path(requested)
@@ -216,9 +241,7 @@ class CatHunyuanTranslate(io.ComfyNode):
             )
         result = _routes._translate_with_model(
             path, str(text or ""), str(target_language or "English"), str(device),
-            str(task or "default"),
-            {"terminology": terminology, "style": style, "preferences": preferences,
-             "format_type": format_type, "background": background},
+            selected_task, options,
         )
         if unload_after:
             _routes._unload_translate_model()

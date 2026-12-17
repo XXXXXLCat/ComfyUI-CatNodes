@@ -1784,7 +1784,7 @@ def _build_translate_instruction(
         value = str(value or "").strip()
         if not value:
             raise ValueError(_err(
-                "翻译任务 " + task + " 需要在高级输入中填写" + what,
+                "翻译任务 " + task + " 需要填写 " + what,
                 "Task '" + task + "' needs " + what + " in the advanced inputs",
             ))
         return value
@@ -1803,7 +1803,7 @@ def _build_translate_instruction(
                 pairs.append("`" + src + "` translates to `" + tgt + "`")
         if not pairs:
             raise ValueError(_err(
-                "术语参考任务需要在高级输入的「术语表」里填写术语，每行一条：原文=译文",
+                "术语参考任务需要在「术语表」里填写术语，每行一条：原文=译文",
                 "Task 'terminology' needs the terminology list: one 'source=target' pair per line",
             ))
         return (
@@ -1823,7 +1823,7 @@ def _build_translate_instruction(
         prefs = [line.strip() for line in str(preferences or "").splitlines() if line.strip()]
         if not prefs:
             raise ValueError(_err(
-                "个性化翻译任务需要在高级输入的「个性化要求」里填写要求，每行一条",
+                "个性化翻译任务需要在「个性化要求」里填写要求，每行一条",
                 "Task 'personalization' needs at least one preference, one per line",
             ))
         numbered = "\n".join(f"{idx}. **`{pref}`**" for idx, pref in enumerate(prefs, 1))
