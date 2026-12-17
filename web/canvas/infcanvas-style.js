@@ -800,13 +800,13 @@ var infcanvas_vueflow_default = `\r
 .icn__tag-add, .icn__tag-chip { display:inline-flex; align-items:center; justify-content:center;\r
   box-sizing:border-box; border:0; padding:0; cursor:pointer; }\r
 .icn__tag-add { width:18px; height:18px; border-radius:4px; color:var(--ic-soft, #8a8a8a);\r
-  background:transparent; }\r
+  background:transparent; transition:background-color .15s ease, color .15s ease; }\r
 .icn__tag-add:hover { color:var(--foreground, #fff); background:color-mix(in srgb, var(--foreground, #fff) 12%, transparent); }\r
 .icn__tag-chip { height:20px; max-width:130px; padding:0 9px; border-radius:var(--studio-radius-control, 10px);\r
   gap:6px; box-sizing:border-box; border:1px solid color-mix(in srgb, var(--foreground, #fff) 12%, transparent);\r
   background:color-mix(in srgb, var(--foreground, #fff) 8%, transparent);\r
   color:var(--foreground, #fff); font-size:var(--text-xs, 12px); line-height:1; font-weight:var(--font-weight-normal, 400); letter-spacing:.02em;\r
-  overflow:hidden; transition:background-color .15s ease, border-color .15s ease; }\r
+  overflow:hidden; transition:background-color .15s ease, border-color .15s ease, filter .15s ease; }\r
 .icn__tag-chip-dot { flex:0 0 auto; width:6px; height:6px; border-radius:50%;\r
   background:var(--icn-tag-color, var(--foreground, #fff));\r
   box-shadow:0 0 0 2px color-mix(in srgb, var(--icn-tag-color, var(--foreground, #fff)) 20%, transparent); }\r
@@ -904,8 +904,9 @@ var infcanvas_vueflow_default = `\r
 .icn__tool { pointer-events:auto; display:inline-flex; align-items:center; gap:5px;\r
   height:26px; padding:0 8px; border:0; border-radius:6px; background:transparent;\r
   color:var(--ic-text, #ffffff); font:inherit; font-size:var(--text-xs, 12px); line-height:1;\r
-  white-space:nowrap; cursor:pointer; }\r
-.icn__tool-icon { flex:0 0 auto; display:block; opacity:.9; }\r
+  white-space:nowrap; cursor:pointer;\r
+  transition:background-color .12s ease, color .12s ease; }\r
+.icn__tool-icon { flex:0 0 auto; display:block; opacity:.9; transition:opacity .12s ease; }\r
 .icn__tool:hover .icn__tool-icon { opacity:1; }\r
 .icn__tool:hover { background:var(--accent, #3c3d42); color:var(--ic-text, #ffffff); }\r
 .icn__tool--danger:hover { background:var(--ic-danger, #b33a3a); color:var(--ic-text, #ffffff); }\r
@@ -957,7 +958,8 @@ var infcanvas_vueflow_default = `\r
 .icn__text-edit:focus { box-shadow:0 0 0 1px var(--icnw-ring, #8a8a8a); }\r
 .icn__empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;\r
   justify-content:center; gap:6px; padding:0; border:0; border-radius:12px;\r
-  color:var(--color-smoke-700, #a0a0a0); background:var(--ic-node-bg, #262729); font:inherit; cursor:pointer; }\r
+  color:var(--color-smoke-700, #a0a0a0); background:var(--ic-node-bg, #262729); font:inherit; cursor:pointer;\r
+  transition:color .12s ease; }\r
 .icn__file { display:none; }\r
 .icn__empty-line { font-size:var(--text-xs, 12px); white-space:nowrap; }\r
 .icn:hover .icn__empty { color:var(--ic-text, #ffffff); }\r
@@ -1384,7 +1386,7 @@ var infcanvas_vueflow_default = `\r
   display:inline-flex; align-items:center; justify-content:center; border:0;\r
   border-radius:var(--studio-radius-control); background:var(--ic-brand, #0b8ce9); color:var(--foreground, #fff);\r
   font-size:var(--ic-ctrl-fs, 12px); line-height:1; white-space:nowrap; cursor:pointer; }\r
-.icn__gp-send:hover { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
+.icn__gp-send:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-brand, #0b8ce9) 90%, transparent); }\r
 .icn__gp-send:disabled { opacity:.5; cursor:default; }\r
 /* Run row: \u53D6\u6D88 (secondary) + run/sending button, kept together on the right. */\r
 .icn__gp-run { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto; }\r
@@ -1554,7 +1556,7 @@ var infcanvas_vueflow_default = `\r
   padding:6px 8px; border:0; border-radius:var(--studio-radius-control); outline:none; background:transparent; color:inherit;\r
   font:inherit; font-size:var(--studio-text-body); line-height:1.42857; resize:none; field-sizing:content; }\r
 .icn__gpv--studio .icn__st-textarea::placeholder { color:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 76%, transparent); }\r
-.icn__gpv--studio .icn__st-textarea:hover { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 4%, transparent); }\r
+.icn__gpv--studio .icn__st-textarea:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 4%, transparent); }\r
 .icn__gpv--studio .icn__st-textarea:focus-visible { box-shadow:0 0 0 1px var(--studio-ring, var(--ring)); }\r
 .icn__gpv--studio .icn__st-textarea.is-resized { field-sizing:fixed; }\r
 .icn__gpv--studio .icn__st-prompt { position:relative; display:flex; min-width:0; }\r
@@ -1581,14 +1583,14 @@ var infcanvas_vueflow_default = `\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
   font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
   transition:background-color .15s ease; }\r
-.icn__gpv--studio .icn__st-btn:hover { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
-.icn__gpv--studio .icn__st-btn:disabled { opacity:.5; pointer-events:none; cursor:not-allowed; }\r
+.icn__gpv--studio .icn__st-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
+.icn__gpv--studio .icn__st-btn:disabled { opacity:.5; cursor:not-allowed; }\r
 .icn__gpv--studio .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
 .icn__gpv--studio .icn__st-btn[data-size="icon-sm"] { width:20px; height:20px; padding:0; border-radius:6px; }\r
 .icn__gpv--studio .icn__st-btn[data-variant="textonly"] { background:transparent; }\r
 .icn__gpv--studio .icn__st-btn[data-variant="textonly"]:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
 .icn__gpv--studio .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, var(--studio-foreground))); color:var(--on-primary, var(--studio-window)); }\r
-.icn__gpv--studio .icn__st-btn[data-variant="inverted"]:hover { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, var(--studio-card-hover))); }\r
+.icn__gpv--studio .icn__st-btn[data-variant="inverted"]:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, var(--studio-card-hover))); }\r
 .icn__gpv--studio .icn__st-btn > svg,\r
 .icn__gpv--studio .icn__st-btn > i { flex:none; }\r
 .icn__gpv--studio .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
@@ -2497,7 +2499,7 @@ var infcanvas_tools_default = `\r
   cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r
 .ict-btn:hover:not(:disabled) { background:var(--icn2-accent, #313235); }\r
 .ict-btn:focus-visible { outline:none; box-shadow:0 0 0 1px var(--icn2-ring, #8a8a8a); }\r
-.ict-btn:disabled { opacity:.5; cursor:not-allowed; pointer-events:none; }\r
+.ict-btn:disabled { opacity:.5; cursor:not-allowed; }\r
 .ict-btn--primary { background:var(--icn2-primary, #0b8ce9); }\r
 .ict-btn--primary:hover:not(:disabled) { background:color-mix(in srgb, var(--icn2-primary, #0b8ce9) 90%, transparent); }\r
 .ict-btn.is-active { background:var(--icn2-accent, #313235); color:var(--icn2-fg, #ffffff); }\r
@@ -2521,7 +2523,7 @@ var infcanvas_tools_default = `\r
   box-sizing:border-box; border:0; border-radius:var(--icn2-r-md, 6px); background:var(--icn2-input, #313235);\r
   color:var(--icn2-fg, #ffffff); font-family:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-normal, 400); line-height:1;\r
   cursor:pointer; transition:background-color .12s ease, color .12s ease, box-shadow .12s ease; }\r
-.ict-chip:hover { background:var(--icn2-mutedbg, #3c3d42); }\r
+.ict-chip:hover:not(:disabled) { background:var(--icn2-mutedbg, #3c3d42); }\r
 .ict-chip.is-active { background:var(--icn2-mutedbg, #3c3d42);\r
   box-shadow:inset 0 0 0 1px var(--icn2-ring, #8a8a8a); }\r
 /* Crop ratio chips: equal-width grid so \u539F\u56FE / 16:9 / 21:9 etc. all align. */\r
@@ -2547,7 +2549,7 @@ var infcanvas_tools_default = `\r
   background:transparent; color:var(--icn2-muted, #8a8a8a); cursor:pointer;\r
   transition:background-color .12s ease; }\r
 .ict-num > button:hover:not(:disabled) { background:var(--icn2-mutedbg, #3c3d42); }\r
-.ict-num > button:disabled { opacity:.3; cursor:default; pointer-events:none; }\r
+.ict-num > button:disabled { opacity:.3; cursor:not-allowed; }\r
 .ict-num > button svg, .ict-num > button i { display:block; width:16px; height:16px; }\r
 .ict-num > .ict-num-cell { position:relative; flex:1 1 auto; min-width:4ch;\r
   margin:1px 0; padding:6px 0; }\r
