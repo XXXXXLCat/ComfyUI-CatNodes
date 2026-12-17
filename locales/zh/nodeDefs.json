@@ -220,7 +220,7 @@
   }
  },
  "🐈‍⬛CatLLMTranslate": {
-  "display_name": "LLM 翻译 🐈‍⬛",
+  "display_name": "Hunyuan MT3 翻译 🐈‍⬛",
   "description": "使用内置翻译引擎在进程内运行 ComfyUI/models/Translate 下的本地模型快照（BF16 / FP8）翻译文本，FP8 快照自动使用 CUDA。确定性解码；模型懒加载并常驻缓存，除非打开卸载开关。新增模型目录后需重启 ComfyUI 刷新列表。",
   "inputs": {
    "text": {

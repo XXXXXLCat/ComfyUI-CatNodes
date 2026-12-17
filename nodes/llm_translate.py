@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LLM Translator 🐈‍⬛ — expose the built-in translation engine as a node.
+"""Hunyuan MT3 Translator 🐈‍⬛ — expose the built-in translation engine as a node.
 
 A thin wrapper over the canvas backend's in-process engine
 (:mod:`catnodes.canvas.server_routes`): same ``models/Translate`` snapshot scan,
@@ -66,10 +66,10 @@ class CatLLMTranslate(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="🐈‍⬛CatLLMTranslate",
-            display_name="LLM Translator 🐈‍⬛",
+            display_name="Hunyuan MT3 Translator 🐈‍⬛",
             category="🐈‍⬛CatNodes/Text",
             description=(
-                "Runs a local LLM snapshot from ComfyUI's models/Translate folder "
+                "Runs a local Hunyuan MT3 snapshot from ComfyUI's models/Translate folder "
                 "in-process (transformers) to translate text. FP8 snapshots "
                 "automatically run on CUDA. Deterministic decoding; the model "
                 "loads lazily on first use and stays cached unless the unload "
