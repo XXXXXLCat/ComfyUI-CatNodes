@@ -28,7 +28,6 @@ import {
   wiredTextSources,
 } from "./flow-rules.js";
 import { TagMenu, MediaSlots, videoThumbs } from "./flow-components.js";
-import { useMediaPlayer, useAudioWave } from "./flow-media.js";
 import { icNodeTemplate } from "./flow-node-template.js";
 import { usePromptMention } from "./flow-mention-editor.js";
 import { useLoraStack } from "./flow-lora-stack.js";
@@ -296,18 +295,12 @@ const IcNode = {
       }
       patch({ textMode: mode });
     };
-    /* Which nodes own a bottom generator panel: all media generators plus an
-       empty text node. Kept separate from isGen because the text node still
-       renders its body as editable text / upload slot, not as media. */
-    const media = useMediaPlayer(() => url.value);
-    const wave = useAudioWave(() => url.value, () => media.el.value, () => displayKind.value === "audio", () => state.viewport.value.zoom);
     /* Every generator popover now lives inside .icn__genpanel / .icn__gpa-pop
        and inherits the panel's whole-panel inverse scale, so none of them
        needs a zoom re-anchor hook. */
     /* A generate node's bottom strip is reserved for its parameter bar;
        playback of a generated video/audio lives in the node's own body, which
        shows the result it keeps in data.result. */
-    const bar = computed(() => (displayKind.value === "video" || displayKind.value === "audio") && !!assetOf.value);
     const hasMedia = computed(() => !!assetOf.value && (displayKind.value === "image" || displayKind.value === "video" || displayKind.value === "audio"));
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
@@ -3146,7 +3139,7 @@ const IcNode = {
        node instead of creating a second one. */
     const fileInput = ref(null);
     /* A top-level ref is auto-unwrapped in templates, so bind it through a
-       function ref (nested refs such as media.el can be passed directly). */
+       function ref. */
     const setFileInput = (element) => { fileInput.value = element; };
     const pickFile = () => fileInput.value?.click();
     /* Each asset node has a FIXED kind from the spec that created it. An
@@ -3194,9 +3187,6 @@ const IcNode = {
           title: file.name,
         });
         NS.api?.toast?.("success", t("panel.assetAdded"), file.name);
-        await nextTick();
-        media.install();
-        wave.attachMedia();
       } catch (error) {
         NS.api?.toast?.("error", t("panel.uploadFailed"), file.name + " · " + String(error));
       }
@@ -3234,7 +3224,6 @@ const IcNode = {
       fitToAsset(img?.naturalWidth, img?.naturalHeight);
     };
     const onVideoMeta = (event) => {
-      media.onLoaded();
       const video = event?.target;
       fitToAsset(video?.videoWidth, video?.videoHeight);
     };
@@ -3253,16 +3242,14 @@ const IcNode = {
     /* Live preview MIME can be video/mp4 (KJNodes) or image/* (native b_preview,
        animated WebP). The template picks <video> vs <img> off this field. */
     const isVideoMime = (mime) => typeof mime === "string" && mime.startsWith("video/");
-    onMounted(() => nextTick(() => media.install()));
-    watch(bar, (visible) => { if (visible) nextTick(() => media.install()); });
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, materialNode, badgeTitle, kind, displayKind, url, hasMedia, bar, size, bodyH, rootStyle, handleTop,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, materialNode, badgeTitle, kind, displayKind, url, hasMedia, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
       enabledTriggers, setLoraMainEl, loraFitBody,
       loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
-      media, wave, onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
+      onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove,
       imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioAudio, studioText, studioHasSecondBox,

@@ -134,18 +134,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
              @load="onImageLoad" />
         <video
           v-else-if="hasMedia && displayKind === 'video'"
-          :ref="media.el" class="icn__media" :src="url" preload="metadata" playsinline
+          class="icn__media" :src="url" preload="metadata" playsinline controls
+          style="pointer-events:auto"
           @loadedmetadata="onVideoMeta"
+          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
         ></video>
-        <template v-else-if="hasMedia && displayKind === 'audio'">
-          <audio :ref="media.el" class="icn__wave-audio" :src="url" preload="metadata"></audio>
-          <div class="icn__wave-host" :ref="wave.host"
-               @pointerdown="wave.onDown($event)" @mousedown="wave.onMouseDown($event)"
-               @pointermove="wave.onMove($event)" @pointerup="wave.onUp($event)"
-               @pointercancel="wave.onUp($event)" @pointerleave="wave.onLeave($event)">
-            <canvas :ref="wave.canvas" class="icn__wave"></canvas>
-          </div>
-        </template>
+        <audio
+          v-else-if="hasMedia && displayKind === 'audio'"
+          class="icn__media-audio" :src="url" preload="metadata" controls
+          style="position:absolute;left:0;right:0;bottom:0;width:100%;pointer-events:auto"
+          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
+        ></audio>
         <template v-else-if="showTextBody">
           <textarea v-if="editing" :ref="setEditor" v-model="draft"
                     class="icn__text-edit nodrag nopan" spellcheck="false"
@@ -186,33 +185,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <input v-if="!isLora && (!isGen || canUpload)" :ref="setFileInput" class="icn__file" type="file"
                :accept="acceptAttr" @change="onPicked" />
 
-        <div v-if="bar" class="icn__bar nodrag" :ref="media.bar">
-          <div class="icn__bar-left">
-            <button class="icn__btn icn__btn--play" type="button" @click="media.toggle()" v-tip="media.playing.value ? $t('core.pause') : $t('core.play')" :aria-label="media.playing.value ? $t('core.pause') : $t('core.play')">
-              <IcIcon :name="media.playing.value ? 'pause' : 'play'" :size="18" />
-            </button>
-            <span class="icn__time">
-              <b>{{ media.timeText.value }}</b><i>/</i><b>{{ media.durationText.value }}</b>
-            </span>
-          </div>
-          <div class="icn__slider icn__seek nodrag" tabindex="0" role="slider" :aria-label="$t('core.progress')"
-               aria-valuemin="0" aria-valuemax="100">
-            <span class="icn__slider-track"></span>
-            <span class="icn__slider-fill"></span>
-            <span class="icn__slider-thumb"></span>
-          </div>
-          <span class="icn__vol-group">
-            <button class="icn__btn icn__btn--vol" type="button" @click="media.toggleMute()" v-tip="media.muteIcon.value === 'volume-x' ? $t('core.unmute') : $t('core.mute')" :aria-label="media.muteIcon.value === 'volume-x' ? $t('core.unmute') : $t('core.mute')">
-              <IcIcon :name="media.muteIcon.value" :size="17" />
-            </button>
-            <div class="icn__slider icn__vol nodrag" tabindex="0" role="slider" :aria-label="$t('core.volume')"
-                 aria-valuemin="0" aria-valuemax="100">
-              <span class="icn__slider-track"></span>
-              <span class="icn__slider-fill"></span>
-              <span class="icn__slider-thumb"></span>
-            </div>
-          </span>
-        </div>
       </div>
 
       <!-- Generate node: the body above is IDENTICAL to an asset node (media
