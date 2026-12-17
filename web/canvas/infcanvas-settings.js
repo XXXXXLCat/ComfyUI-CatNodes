@@ -121,56 +121,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
   const readVal = (id, def) => (NS.prefs ? NS.prefs.get(id, def) : def);
   const writeVal = (id, value) => NS.prefs?.set(id, value);
 
-  /* 翻译模型下拉：选项来自 ComfyUI 自己的 text_encoders 目录（CLIPLoader 的
-     clip_name combo）。复用宿主 object_info 缓存，不加后端接口；模型名是文件
-     名不是 i18n key，故 options 用 label 原样承载。 */
-  const TRANSLATE_MODEL_ID = "InfCanvas.TranslateModel";
-  const translateDefault = () => (NS.translate?.defaultModel || "qwen3.5_2b_bf16.safetensors");
-  let translateOptionsReady = false;
-  let translateOptionsPromise = null;
-
-  async function loadTranslateOptions() {
-    const item = SETTINGS.find((s) => s.id === TRANSLATE_MODEL_ID);
-    if (!item) return;
-    let names = [];
-    try {
-      const api = window.comfyAPI?.api?.api;
-      let defs = null;
-      if (api?.getNodeDefs) defs = await api.getNodeDefs();
-      else if (api?.fetchApi) {
-        const response = await api.fetchApi("/object_info/CLIPLoader");
-        if (response.ok) defs = await response.json();
-      }
-      const raw = defs?.CLIPLoader?.input?.required?.clip_name;
-      if (Array.isArray(raw?.[0])) names = raw[0];
-      else if (Array.isArray(raw?.[1]?.options)) names = raw[1].options;
-    } catch (error) { /* object_info 不可用时保留当前值作为唯一选项 */ }
-    const unique = [...new Set(names.filter((n) => typeof n === "string" && n.trim()))];
-    unique.sort((a, b) => a.localeCompare(b));
-    const current = item.get();
-    if (typeof current === "string" && current && !unique.includes(current)) unique.unshift(current);
-    item.options = unique.map((name) => ({ value: name, label: name }));
-    translateOptionsReady = true;
-  }
-
-  function ensureTranslateOptions() {
-    if (!translateOptionsPromise) translateOptionsPromise = loadTranslateOptions();
-    return translateOptionsPromise;
-  }
-
-  /* prefs 是异步加载的：首次拉列表时它可能还没回来。打开面板时再确认一次
-     已保存的模型仍在选项里，避免下拉显示空白。 */
-  function syncCurrentTranslateOption() {
-    const item = SETTINGS.find((s) => s.id === TRANSLATE_MODEL_ID);
-    const current = item?.get();
-    if (!item || typeof current !== "string" || !current.trim()) return;
-    if (!(item.options || []).some((o) => String(o.value) === current)) {
-      item.options = [{ value: current, label: current }].concat(item.options || []);
-    }
-  }
-
-  /* ---- 内置翻译引擎（后端进程内 transformers，models/Translate 快照）---- */
-  const TRANSLATE_ENGINE_ID = "InfCanvas.TranslateEngine";
+  /* ---- 画布翻译模型（Hunyuan MT3，models/Translate 快照，后端 transformers）---- */
   const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
   let builtinModelsReady = false;
   let builtinModelsPromise = null;
@@ -191,8 +142,12 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
       }
     } catch { /* backend unavailable: keep the saved value as the only option */ }
     const current = item.get();
-    if (typeof current === "string" && current && !names.includes(current)) names.unshift(current);
-    item.options = (names.length ? names : [current || ""]).map((name) => ({ value: name, label: name }));
+    if (names.length && (!current || !names.includes(current))) {
+      item.set(names[0]);
+    } else if (!names.length && typeof current === "string" && current) {
+      names = [current];
+    }
+    item.options = (names.length ? names : [""]).map((name) => ({ value: name, label: name }));
     builtinModelsReady = true;
   }
 
@@ -225,39 +180,11 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
       set: (value) => writeVal("InfCanvas.Setting.WriteLoraTriggers", value),
     },
     {
-      id: TRANSLATE_MODEL_ID,
-      type: "select",
-      group: "canvas",
-      section: "translation",
-      sectionLabel: "settings.translationSection",
-      label: "settings.translateModel",
-      desc: "settings.translateModelDesc",
-      hint: "settings.translateModelHint",
-      def: translateDefault(),
-      options: [{ value: translateDefault(), label: translateDefault() }],
-      get: () => readVal(TRANSLATE_MODEL_ID, translateDefault()),
-      set: (value) => writeVal(TRANSLATE_MODEL_ID, value),
-    },
-    {
-      id: TRANSLATE_ENGINE_ID,
-      type: "select",
-      group: "canvas",
-      section: "translation",
-      label: "settings.translateEngine",
-      desc: "settings.translateEngineDesc",
-      def: "comfyui",
-      options: [
-        { value: "comfyui", labelKey: "settings.engineComfyUI" },
-        { value: "builtin", labelKey: "settings.engineBuiltin" },
-      ],
-      get: () => readVal(TRANSLATE_ENGINE_ID, "comfyui"),
-      set: (value) => writeVal(TRANSLATE_ENGINE_ID, value),
-    },
-    {
       id: TRANSLATE_BUILTIN_MODEL_ID,
       type: "select",
       group: "canvas",
       section: "translation",
+      sectionLabel: "settings.translationSection",
       label: "settings.builtinTranslateModel",
       desc: "settings.builtinTranslateModelDesc",
       hint: "settings.builtinTranslateModelHint",
@@ -268,7 +195,6 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     },
   ];
   /* 提前拉取模型列表；面板打开时若还没回来，open() 会等它并补一次重绘。 */
-  void ensureTranslateOptions();
   void ensureBuiltinModels();
 
   /* 左侧导航分组（useSettingUI.ts navGroups 的简化版）。每一项 id 对应一个
@@ -1023,14 +949,10 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     host.appendChild(mask);
 
     ui = { mask, nav, content, searchInput, clearBtn, searchIcon, syncClear };
-    syncCurrentTranslateOption();
     repaint();
     /* 模型管理页首开即核对下载状态；回来后 renderGroups 会重绘一次。 */
     void ensureInstallStatus();
-    /* 首开时 object_info / 后端模型列表可能还没回来；回来后各重绘一次。 */
-    if (!translateOptionsReady) {
-      void ensureTranslateOptions().then(() => { if (ui) repaint(); });
-    }
+    /* 首开时后端模型列表可能还没回来；回来后重绘一次。 */
     if (!builtinModelsReady) {
       void ensureBuiltinModels().then(() => { if (ui) repaint(); });
     }

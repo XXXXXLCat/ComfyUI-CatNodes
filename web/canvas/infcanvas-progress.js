@@ -994,23 +994,14 @@ NS.generate = {
 };
 
 /* ------------------------------------------------------------------ *
- * Text-node translation (local LLM, via ComfyUI's own generation queue).
+ * Text-node translation (Hunyuan MT3, via CatNodes' built-in engine).
  *
- * No new backend endpoint: build a one-shot prompt with the same node trio the
- * built-in "Qwen3.8 LLM Chat" workflow uses (CLIPLoader -> TextGenerateV2 ->
- * PreviewAny), submit it through the native api.queuePrompt, and poll /history
- * for the generated text. This is the same submit+poll path NS.generate.run
- * already uses, so it inherits the host's queue, cancellation and error handling.
- *
- * The model is a localStorage-overridable constant (the smallest local LLM that
- * can chat). Sampling is off/deterministic: translation must be reproducible.
+ * The canvas ships one translator only: POST /api/infcanvas/translate runs
+ * a local Hunyuan MT3 snapshot from ComfyUI's models/Translate folder
+ * in-process with transformers (no ComfyUI queue round-trip, no third-party
+ * runtime). The snapshot is a per-user pref; empty/auto picks the first one
+ * the backend finds. Sampling is off, so translation is reproducible.
  * ------------------------------------------------------------------ */
-const TRANSLATE_MODEL_KEY = "InfCanvas.TranslateModel";
-const TRANSLATE_MODEL_DEFAULT = "qwen3.5_2b_bf16.safetensors";
-/* Engine switch (settings): "comfyui" queues the TextGenerateV2 graph below;
-   "builtin" calls the CatNodes backend, which runs an HF snapshot from
-   models/Translate in-process (no ComfyUI queue, no third-party runtime). */
-const TRANSLATE_ENGINE_KEY = "InfCanvas.TranslateEngine";
 const TRANSLATE_BUILTIN_MODEL_KEY = "InfCanvas.TranslateBuiltinModel";
 
 /* ComfyUI's Comfy.Locale values (the raw setting, NOT our zh/en bucket) mapped
@@ -1050,16 +1041,8 @@ function translateLangName(locale) {
   return TRANSLATE_LANG_NAMES.en;
 }
 
-function translateModel() {
-  /* 设置面板把选择写进 per-user prefs；localStorage 仅作为迁移前旧值的兜底。 */
-  const saved = NS.prefs?.get?.(TRANSLATE_MODEL_KEY, null);
-  if (typeof saved === "string" && saved.trim()) return saved.trim();
-  try { return localStorage.getItem(TRANSLATE_MODEL_KEY) || TRANSLATE_MODEL_DEFAULT; }
-  catch (error) { return TRANSLATE_MODEL_DEFAULT; }
-}
-
 /* Built-in engine: POST to the backend's in-process transformers route.
-   Errors surface through the same status line as the graph path. */
+   Errors surface through the status line on the node. */
 async function translateViaBuiltin(source, langName) {
   const api = window.comfyAPI?.api?.api;
   if (!api?.fetchApi) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
@@ -1080,37 +1063,11 @@ async function translateText(text, targetLang) {
   const source = String(text ?? "").trim();
   if (!source) return "";
   const langName = translateLangName(targetLang);
-  /* Built-in engine: the backend runs the models/Translate snapshot in-process. */
-  const engine = NS.prefs?.get?.(TRANSLATE_ENGINE_KEY, "comfyui") || "comfyui";
-  if (engine === "builtin") return translateViaBuiltin(source, langName);
-  const instruction =
-    "You are a professional translator. Translate the text between the markers into " + langName + ".\n" +
-    "Preserve line breaks and markdown. Output ONLY the translation - no explanation, no quotes, no notes.\n\n" +
-    "<<<\n" + source + "\n>>>";
-  const maxLength = Math.min(4096, Math.max(512, Math.ceil(source.length * 3)));
-  const output = {
-    "1": { inputs: { clip_name: translateModel(), type: "stable_diffusion", device: "default" }, class_type: "CLIPLoader" },
-    "7": {
-      inputs: {
-        prompt: instruction, max_length: maxLength, sampling_mode: "off",
-        thinking: false, use_default_template: true, mtp: "auto", clip: ["1", 0],
-      },
-      class_type: "TextGenerateV2",
-    },
-    "4": { inputs: { source: ["7", 0] }, class_type: "PreviewAny" },
-  };
-  const queued = await API().queuePrompt(0, { output, workflow: {} });
-  const promptId = queued?.prompt_id;
-  if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
-  const outputs = await pollHistory(promptId);
-  const hit = (outputs || []).find((a) => a && a.kind === "text" && String(a.text || "").trim());
-  if (!hit) throw new Error(window.InfCanvas.i18n.t("trans.translateEmpty"));
-  return String(hit.text).trim();
+  return translateViaBuiltin(source, langName);
 }
 
 NS.translate = {
-  text: translateText, model: translateModel, langName: translateLangName,
-  defaultModel: TRANSLATE_MODEL_DEFAULT,
+  text: translateText, langName: translateLangName,
 };
 
 /* Studio Enhance: rewrite the prompt with the shared MOSS text reader
