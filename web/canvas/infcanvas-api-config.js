@@ -50,9 +50,6 @@ import {
     const raw = String(label ?? "");
     return raw.startsWith("field.") ? t(raw) : (raw || fallback);
   };
-  /* Category display: normalise legacy backend names, then translate. */
-  const cat = (name) => (NS.i18n?.cat ? NS.i18n.cat(name) : t(name || "api.uncategorized"));
-
 
   /* --------------------------- constants --------------------------- */
 
@@ -118,59 +115,6 @@ import {
   /* Native lucide `chevron-down` disclosure. Rotated -90deg when collapsed
      (see apply()); the <i> is caretWrap's firstElementChild. */
   const CHEVRON_SVG = '<i class="icon-[lucide--chevron-down] size-4" aria-hidden="true"></i>';
-
-  /* 2026-11-21 用户「二级图标要与一级对齐」：二级分类不再按语义单独分配图标，
-     而是直接复用其所属一级分组的 glyph，保证一级展开前后的图标完全一致。
-     「未分类」是独立一级，沿用 circle-question-mark。所有 class 均为宿主已内联
-     的 lucide（TOP_ICONS 各项已在宿主主 CSS 核实）。 */
-  const CAT_ICON_FILE = '<i class="icon-[lucide--circle-question-mark] size-4" aria-hidden="true"></i>';
-  function catIcon(title) {
-    const key = NS.i18n?.normalizeCategory ? NS.i18n.normalizeCategory(title) : String(title || "");
-    if (!key) return "";
-    if (key === "api.uncategorized") return CAT_ICON_FILE;
-    /* 2026-11-24: 左栏标题就是大类 key（group.*），直接匹配 name 取图标。
-       兼容旧细分类：若仍传入 cat.*，用 cats 反查所属大类。 */
-    for (const top of TOP_GROUPS) {
-      if (key === top.name || top.cats.includes(key)) return TOP_ICONS[top.icon] || "";
-    }
-    return "";
-  }
-
-  /* 2026-11-21：一级分组（纯展示层）。二级分类名仍是存储值/后端 category，
-     一级只用于左栏列表的视觉归类，不影响 fields.json / 生成节点过滤 / 下拉。
-     cats 覆盖全部 27 个后端 WORKFLOW_CATEGORIES；未分类不在此表，单独排最前。
-     图标严格照抄 ComfyUI 原生模板侧栏的分类图标：真值来自前端
-     categoryUtil-*.js 的 getCategoryIcon()（image/maximize-2/film/
-     sliders-horizontal/volume-2/message-square-text）；「音乐」是新增的展示
-     一级（原生无此分组），图标取宿主已内联的 lucide--music。不是自行挑选的
-     wrench/hammer/audio-lines/brain。所有 class 已确认在主 CSS 内联。 */
-  const TOP_GROUPS = [
-    { name: "group.image", icon: "image", cats: ["cat.textToImage", "cat.imageEdit", "cat.inpaint", "cat.panorama", "cat.outpaint"] },
-    { name: "group.imageTools", icon: "maximize", cats: ["cat.imageUpscale", "cat.removeBackground", "cat.imageRelight", "cat.multiAngle", "cat.removeWatermark", "cat.cutout"] },
-    { name: "group.video", icon: "film", cats: ["cat.refToVideo", "cat.textToVideo", "cat.imageToVideo", "cat.firstLastFrame"] },
-    { name: "group.videoTools", icon: "sliders", cats: ["cat.videoInterpolation", "cat.videoEdit", "cat.videoUpscale"] },
-    { name: "group.music", icon: "music", cats: ["cat.textToMusic", "cat.musicCover", "cat.textToSfx"] },
-    { name: "group.audio", icon: "volume", cats: ["cat.textToSpeech", "cat.voiceClone"] },
-    { name: "group.llm", icon: "message", cats: ["cat.llmChat", "cat.imageToPrompt", "cat.videoToPrompt", "cat.speechToText"] },
-  ];
-  const TOP_ICONS = {
-    image: '<i class="icon-[lucide--image] size-4" aria-hidden="true"></i>',
-    maximize: '<i class="icon-[lucide--maximize-2] size-4" aria-hidden="true"></i>',
-    film: '<i class="icon-[lucide--film] size-4" aria-hidden="true"></i>',
-    sliders: '<i class="icon-[lucide--sliders-horizontal] size-4" aria-hidden="true"></i>',
-    volume: '<i class="icon-[lucide--volume-2] size-4" aria-hidden="true"></i>',
-    music: '<i class="icon-[lucide--music] size-4" aria-hidden="true"></i>',
-    message: '<i class="icon-[lucide--message-square-text] size-4" aria-hidden="true"></i>',
-  };
-
-  /* 2026-11-21：默认全部折叠（一级、二级、未分类都是）。只记录用户主动展开的
-     内部键，toggle 结果跨 renderList() 重建保留（select / drag / 语言切换）。
-     二级键用原始中文分类名，绝不用翻译后的 label。 */
-  const DEFAULT_EXPANDED = new Set();
-  const expandedGroups = new Set(DEFAULT_EXPANDED);
-  /* 一级分组的折叠状态，独立于二级分类。默认全部折叠；
-     键为一级中文名，与二级状态一样跨 renderList() 重建保留。 */
-  const expandedTopGroups = new Set();
 
   /* buttonVariants() base verbatim (incl. the three [&_svg] rule classes that
      the host carries on every Button). Only rounded-md is dropped: each size
@@ -299,8 +243,6 @@ import {
   const D = {};                 // DOM refs
   let entries = [];             // NodeFields inspector rows
   let inspectorSnapshot = null; // state before the inspector was opened (for 取消)
-  let catDocDown = null;        // document handlers while the category menu is open
-  let catDocKey = null;
   let panDrag = null;
 
   const S = {
@@ -433,49 +375,6 @@ import {
     D.danger.type = "button";
     D.danger.addEventListener("click", removeWorkflow);
     D.favorite.addEventListener("click", setDefaultWorkflow);
-    /* 2026-11-21：改为 ComfyUI 设置里下拉的原生样式——selectTriggerVariants()
-       默认档 (size=lg, border=none) verbatim：实心 bg-secondary + 2.5px 透明边框
-       （仅 focus-visible / data-[state=open] 时显示 border-border）。之前是照
-       Templates dialog 的 trigger-class 覆盖成 bg-transparent + border-border/50，
-       用户指出颜色不对，改回原生设置下拉的外观。min-w-0/shrink/basis-40 是布局需要。 */
-    D.catBtn = el("button", "relative inline-flex cursor-pointer items-center "
-      + "rounded-lg border-[2.5px] border-solid bg-secondary text-foreground "
-      + "transition-all duration-200 ease-in-out outline-none select-none "
-      + "hover:bg-accent disabled:cursor-default disabled:opacity-30 disabled:hover:bg-secondary "
-      + "h-10 border-transparent focus-visible:border-border "
-      + "data-[state=open]:border-border min-w-0 shrink basis-40");
-    D.catBtn.type = "button";
-    /* 原生 SelectTrigger 是 button：computed padding 1px 6px / font 16px。
-       我们挂在 #infcanvas-root（继承 14px），不写回箭头会贴右且缩到 12px。 */
-    D.catBtn.style.padding = "1px 6px";
-    D.catBtn.style.fontSize = "16px";
-    D.catBtn.dataset.state = "closed";
-    bindTip(D.catBtn, () => t("api.workflowCategoryHint"));
-    /* SingleSelect.vue 内部结构：值容器 flex-1 overflow-hidden py-2 pl-2 text-sm
-       + truncate，箭头容器 pl-3 + 裸 lucide chevron-down（不写 size-4）。 */
-    const catText = el("div", "flex flex-1 items-center gap-2 overflow-hidden py-2 pl-2 text-sm");
-    D.catLabel = el("span", "truncate", t("api.uncategorized"));
-    catText.appendChild(D.catLabel);
-    const catChev = el("div", "flex shrink-0 cursor-pointer items-center justify-center pl-3");
-    const catChevIcon = el("i", "icon-[lucide--chevron-down] text-muted-foreground");
-    catChevIcon.setAttribute("aria-hidden", "true");
-    catChev.appendChild(catChevIcon);
-    D.catBtn.append(catText, catChev);
-    D.catBtn.setAttribute("aria-haspopup", "menu");
-    D.catBtn.setAttribute("aria-expanded", "false");
-    D.catBtn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (D.catMenu.hidden) openCatMenu(); else closeCatMenu();
-    });
-
-    /* 与语言下拉同一个 selectContentClass；fixed 定位由 .ac-catmenu 提供，
-       高度上限放到内层 .ac-catviewport（原生 SelectViewport 的做法）。 */
-    D.catMenu = el("div", "ac-catmenu " + SELECT_CONTENT);
-    D.catMenu.setAttribute("role", "menu");
-    D.catMenu.hidden = true;
-    /* Fixed-positioned, so it is not clipped by the panel; kept inside the
-       dialog so the [hidden] rule above applies. */
-    config.appendChild(D.catMenu);
     /* BaseModalLayout 关闭按钮：同设置弹窗，size=lg + w-10 + icon-[lucide--x]。 */
     const closeBtn = el("button", BTN_CLOSE);
     closeBtn.type = "button";
@@ -491,7 +390,7 @@ import {
        hug the LEFT; the param actions (保存为默认参数/调整顺序) hug the RIGHT.
        A flex-1 spacer between the two groups creates the gap. */
     const actionsSpacer = el("div", "min-w-4 flex-1");
-    actions.append(D.catBtn, D.rename, D.favorite, D.danger, actionsSpacer);
+    actions.append(D.rename, D.favorite, D.danger, actionsSpacer);
     right.appendChild(actions);
 
     /* ---- right: content (BaseModalLayout #content, default padding) ----
@@ -717,181 +616,55 @@ import {
   function renderList() {
     if (!D.list) return;
     D.list.replaceChildren();
-    /* Group workflows by their (second-level) category. Built from real workflows
-       for drag/drop addressing; the full category tree is rendered below. */
-    const groups = new Map();
-    S.workflows.forEach((item, index) => {
-      const key = (item.category || "").trim() || "api.uncategorized";
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ item, index });
-    });
-    /* Within each group the workflows are sorted by name. `index` stays the
-       item's index in S.workflows so drag/drop keeps addressing the real array. */
-    const byName = (a, b) => String(a.item.name || wfKey(a.item))
-      .localeCompare(String(b.item.name || wfKey(b.item)), "zh-Hans-CN");
-    for (const entries of groups.values()) entries.sort(byName);
-
-    /* Render ONE second-level category group (disclosure head + workflow rows)
-       into `host`. Extracted so it can be reused under a fixed first-level head
-       and for the standalone 未分类 bucket. Collapse state stays keyed by the
-       raw category title, so toggles survive renderList() rebuilds. */
-    /* level='top' 时按一级分类渲染（灰小字 + 图标 + chevron，用于「未分类」）；
-       默认 'second' 为二级分类（白字 14px + count 徽章）。两级的展开状态各自
-       独立：一级用 expandedTopGroups，二级用 expandedGroups。 */
-    const renderCategory = (title, host, level) => {
-      const isTop = level === "top";
-      const expandedSet = isTop ? expandedTopGroups : expandedGroups;
-      const entries = groups.get(title) || [];
-      const group = el("div", "flex flex-col gap-2");
-      /* Clickable disclosure head. 2026-11-21 起按用户要求对齐设置弹窗
-         NavItem 真值：pl-4 → 图标 x=29、headLeft gap-2 → 文字 x=53、
-         h-11(44px) → 行高 44px（原 pl-2/gap-1.5/pt-2：文字偏左约 10px、行高 48px）。
-         用固定高度而非 py-3：内部 count 徽章会把内容撑到 40px，py-3 会涨到 64px；
-         h-11 + items-center 与设置弹窗 NavItem 的 py-3(44px) 逐像素一致。
-         chevron 仍在末端 justify-between；group gap-2 对齐设置弹窗 nav 的分组间距。
-         一级（未分类）用 h-10，与六个一级分组头高度一致。 */
-      const head = el("div", (isTop
-        ? "m-0 flex h-10 w-full cursor-pointer items-center justify-between gap-2 pr-2"
-        : "m-0 flex h-11 w-full cursor-pointer items-center justify-between gap-2 pr-2"));
-      head.classList.add("pl-4");
-      /* Title + a small count badge share the left side; the chevron stays at
-         the trailing edge. The count is a SIBLING of the title (not its text) so
-         the group title stays a clean category name for sorting / a11y checks. */
-      const headLeft = el("div", "flex min-w-0 items-center gap-2");
-      /* 图标颜色跟随文字：一级（灰字）用 text-muted-foreground，二级（白字）
-         用 text-foreground。glyph 本身仍是 host lucide。 */
-      const iconWrap = el("span", "flex size-4 shrink-0 items-center justify-center "
-        + (isTop ? "text-muted-foreground" : "text-foreground"));
-      iconWrap.innerHTML = catIcon(title);
-      headLeft.appendChild(iconWrap);
-      if (isTop) {
-        /* 一级文字 = 图1「基础」灰小字大写：h3 text-xs font-bold text-muted-foreground uppercase。 */
-        headLeft.appendChild(el("h3", "text-xs font-bold text-muted-foreground uppercase", cat(title)));
-      } else {
-        /* 二级文字 = 图2「图像」白字 14px 常规；用 span 而非 h3，避免 h3 默认 700 粗体。 */
-        headLeft.appendChild(el("span", "text-sm text-foreground", cat(title)));
+    /* Workflows are listed flat — the new nodes no longer filter by
+       category. Sort by name; `index` stays the item's index in S.workflows
+       so drag/drop keeps addressing the real array. */
+    const order = S.workflows
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => String(a.item.name || wfKey(a.item))
+        .localeCompare(String(b.item.name || wfKey(b.item)), "zh-Hans-CN"));
+    for (const { item, index } of order) {
+      /* NavItem-style row, no leading icon: the workflow name is the whole
+         row. A <button> would paint the UA buttonface over the host classes,
+         so the row is a div with role="button". */
+      const button = el("div", "ac-item group/tree-node flex w-full min-w-0 cursor-pointer "
+        + "items-center rounded-lg py-3 pr-2 text-left text-sm text-foreground "
+        + "outline-none select-none transition-colors hover:bg-accent");
+      button.classList.add("pl-4");
+      button.setAttribute("role", "button");
+      button.draggable = !item.builtin;
+      button.dataset.index = String(index);
+      /* Name + optional 内置 tag. */
+      const label = el("div", "flex min-w-0 flex-1 items-center gap-1.5");
+      label.appendChild(el("span", "min-w-0 truncate", item.name || wfKey(item)));
+      if (item.builtin) {
+        const tag = el("span", "shrink-0 leading-none rounded-full bg-muted text-2xs text-muted-foreground",
+          t("api.builtinWorkflow"));
+        tag.style.padding = "2px 6px";
+        label.appendChild(tag);
       }
-      const count = el("span", "shrink-0 leading-none text-muted-foreground",
-        String(entries.length));
-      /* Inline styles: the host's Tailwind is prebuilt, so arbitrary-value
-         classes like text-[10px] resolve to nothing. Use host CSS vars. */
-      count.className += " text-2xs font-semibold leading-none rounded-full bg-muted";
-      count.style.padding = "2px 6px"; /* px-1.5/py-0.5 absent from host sheet */
-      count.setAttribute("aria-label", entries.length + t("api.workflows"));
-      if (!isTop) headLeft.appendChild(count); /* 一级分组头不显示数量，对齐其它一级 */
-      head.appendChild(headLeft);
-      /* chevron 同样跟随文字颜色：一级灰、二级白。 */
-      const caretWrap = el("span", "flex size-5 shrink-0 items-center justify-center "
-        + (isTop ? "text-muted-foreground" : "text-foreground"));
-      caretWrap.innerHTML = CHEVRON_SVG;
-      head.appendChild(caretWrap);
-      head.setAttribute("role", "button");
-      head.setAttribute("tabindex", "0");
-      group.appendChild(head);
-
-      /* Workflow rows live in their own container so the disclosure can show /
-         hide them without rebuilding the DOM (keeps drag state and scroll). */
-      const items = el("div", "flex flex-col gap-2");
-
-      for (const { item, index } of entries) {
-        /* NavItem.vue verbatim: rounded-md px-4 py-3 text-sm, active bg-muted,
-           hover bg-accent. "ac-item" is kept as the drag marker so the drag
-           handlers can toggle classes without rebuilding the list. */
-        /* treeStyles.ts treeItemClass (rounded-lg / py-3 / pr-2 / hover:bg-accent),
-           no leading icon: the workflow name is the whole row, so the text starts
-           at the group label's indent. A <button> would paint the UA buttonface on
-           top of these classes, so the row is a div with role="button". */
-        const button = el("div", "ac-item group/tree-node flex w-full min-w-0 cursor-pointer "
-          + "items-center rounded-lg py-3 pr-2 text-left text-sm text-foreground "
-          + "outline-none select-none transition-colors hover:bg-accent");
-        button.classList.add("pl-4");
-        button.setAttribute("role", "button");
-        button.draggable = !item.builtin;
-        button.dataset.index = String(index);
-        /* Name + optional 默认 tag. The tag is per-row state from the list
-           endpoint: `is_default` is true for the pinned workflow, or for the
-           first workflow of the category while nothing is pinned. */
-        const label = el("div", "flex min-w-0 flex-1 items-center gap-1.5");
-        label.appendChild(el("span", "min-w-0 truncate", item.name || wfKey(item)));
-        if (item.builtin) {
-          const tag = el("span", "shrink-0 leading-none rounded-full bg-muted text-2xs text-muted-foreground",
-            t("api.builtinWorkflow"));
-          tag.style.padding = "2px 6px";
-          label.appendChild(tag);
-        }
-        button.appendChild(label);
-        /* The tag sits at the row's trailing edge, not next to the name: the
-           label above is flex-1, so a sibling appended after it is pushed to the
-           right (button's own pr-2 sets the inset). */
-        if (item.is_default) {
-          const tag = el("i", "ml-2 flex size-4 shrink-0 items-center justify-center text-primary");
-          tag.innerHTML = TAG_SVG;
-          tag.setAttribute("role", "img");
-          tag.setAttribute("aria-label", item.default_pinned ? t("api.defaultWorkflow") : t("api.firstWorkflowNoDefaultSet"));
-          bindTip(tag, () => (item.default_pinned
-            ? t("api.defaultWorkflowCategory")
-            : t("api.noDefaultSetCategoryUsing")));
-          button.appendChild(tag);
-        }
-        bindTip(button, () => (item.name || wfKey(item)) + " · " + cat(item.category)
-          + " · " + (item.nodes ?? 0) + t("core.nodes"));        button.classList.toggle("bg-muted", wfKey(item) === S.currentName);
-        button.classList.toggle("is-dragging", S.dragIndex === index);
-        button.classList.toggle("is-drop", S.dropIndex === index && S.dragIndex !== index);
-        button.addEventListener("click", () => selectWorkflow(wfKey(item)));
-        button.addEventListener("dragstart", (event) => onDragStart(event, index));
-        button.addEventListener("dragover", (event) => onDragOver(event, index));
-        button.addEventListener("drop", (event) => onDrop(event, index));
-        button.addEventListener("dragend", onDragEnd);
-        items.appendChild(button);
+      button.appendChild(label);
+      /* Default marker at the trailing edge (pushed right by flex-1 label). */
+      if (item.is_default) {
+        const tag = el("i", "ml-2 flex size-4 shrink-0 items-center justify-center text-primary");
+        tag.innerHTML = TAG_SVG;
+        tag.setAttribute("role", "img");
+        tag.setAttribute("aria-label", item.default_pinned ? t("api.defaultWorkflow") : t("api.firstWorkflowNoDefaultSet"));
+        bindTip(tag, () => (item.default_pinned
+          ? t("api.defaultWorkflow")
+          : t("api.firstWorkflowNoDefaultSet")));
+        button.appendChild(tag);
       }
-
-      /* Disclosure state. Default collapsed; apply() is the single place that
-         syncs the caret rotation, items visibility and a11y title together. */
-      const apply = () => {
-        const open = expandedSet.has(title);
-        items.style.display = open ? "flex" : "none";
-        caretWrap.firstElementChild.style.transform = open ? "rotate(0deg)" : "rotate(-90deg)";
-        head.setAttribute("aria-expanded", open ? "true" : "false");
-        bindTip(head, () => ((open ? (isTop ? t("api.collapseGroup") : t("api.collapseCategory"))
-          : (isTop ? t("api.expandGroup") : t("api.expandCategory"))) + " · " + cat(title)));
-      };
-      const toggle = () => {
-        if (expandedSet.has(title)) expandedSet.delete(title);
-        else expandedSet.add(title);
-        apply();
-      };
-      head.addEventListener("click", toggle);
-      head.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
-      });
-      apply();
-      group.appendChild(items);
-      host.appendChild(group);
-    };
-
-    /* ---- 2026-11-24 单层大类结构 ----
-       category 现在是 7 个大类（group.*），二级细分移到 subCategory。左栏只
-       渲染一层大类，工作流直接挂在其大类下（renderCategory 的 'top' 样式）。
-       未分类仍是特殊 bucket，排最前。 */
-    const seen = new Set();
-
-    if (S.categories.includes("api.uncategorized") || groups.has("api.uncategorized")) {
-      renderCategory("api.uncategorized", D.list, "top");
-      seen.add("api.uncategorized");
-    }
-
-    /* 7 个大类，顺序取 TOP_GROUPS（后端 categories 顺序一致）。每个大类一个
-       可折叠 disclosure，其 children 直接是该大类的所有工作流行。 */
-    for (const top of TOP_GROUPS) {
-      if (!groups.has(top.name) && !S.categories.includes(top.name)) continue;
-      renderCategory(top.name, D.list, "top");
-      seen.add(top.name);
-    }
-
-    /* 兜底：工作流带来的、不属于任何已知大类的 stray category，追加到末尾，
-       确保没有工作流因展示分组而消失。 */
-    for (const c of groups.keys()) {
-      if (!seen.has(c) && c !== "api.uncategorized") { renderCategory(c, D.list, "top"); seen.add(c); }
+      bindTip(button, () => (item.name || wfKey(item)) + " · " + (item.nodes ?? 0) + t("core.nodes"));
+      button.classList.toggle("bg-muted", wfKey(item) === S.currentName);
+      button.classList.toggle("is-dragging", S.dragIndex === index);
+      button.classList.toggle("is-drop", S.dropIndex === index && S.dragIndex !== index);
+      button.addEventListener("click", () => selectWorkflow(wfKey(item)));
+      button.addEventListener("dragstart", (event) => onDragStart(event, index));
+      button.addEventListener("dragover", (event) => onDragOver(event, index));
+      button.addEventListener("drop", (event) => onDrop(event, index));
+      button.addEventListener("dragend", onDragEnd);
+      D.list.appendChild(button);
     }
   }
 
@@ -1046,196 +819,7 @@ import {
     D.favorite.hidden = !S.currentName;
     D.rename.hidden = !S.currentName || builtin;
     D.danger.hidden = !S.currentName || builtin;
-    if (D.catBtn) {
-      D.catBtn.disabled = !S.currentName || builtin;
-      D.catLabel.textContent = cat(S.category);
-      if (D.catMenu && !D.catMenu.hidden) openCatMenu();
-    }
     renderParamOrder();
-  }
-
-  /* ------------------------- category dropdown ------------------------- */
-
-  function openCatMenu() {
-    if (!D.catMenu || !D.catBtn) return;
-    /* menuContentClass (host) + min-h-8 px-3 py-1.5 text-sm; the checked entry
-       uses menuStyles' selectedMenuButtonClass. */
-    const viewport = el("div", "ac-catviewport scrollbar-custom w-full");
-    D.catMenu.replaceChildren(viewport);
-    const entry = (label, value) => {
-      const active = (S.category || "") === value;
-      /* selectItemVariants({ layout: 'single' }) verbatim; `<button>` brings the
-         UA text-align:center with it, so text-left is spelled out. */
-      /* <button> 的 UA 背景要显式透明；data-[state=checked]:bg-muted 会覆盖它。 */
-      const item = el("button", SELECT_ITEM + " border-0 bg-transparent text-left");
-      item.appendChild(el("span", "truncate", label));
-      item.type = "button";
-      item.dataset.state = active ? "checked" : "unchecked";
-      item.setAttribute("role", "menuitem");
-      item.setAttribute("aria-checked", active ? "true" : "false");
-      if (active) item.appendChild(el("i", "icon-[lucide--check] text-foreground"));
-      item.addEventListener("click", (event) => {
-        event.stopPropagation();
-        closeCatMenu();
-        if (!active) saveCategory(value);
-      });
-      viewport.appendChild(item);
-    };
-    entry(cat(""), "");
-    for (const c of S.categories) entry(cat(c), c);
-
-    D.catMenu.hidden = false;
-    D.catBtn.setAttribute("aria-expanded", "true");
-    D.catBtn.dataset.state = "open";
-    if (!catDocDown) {
-      /* Outside-click / Escape close, bound only while the menu is open so a
-         closed dialog leaves nothing listening on document. */
-      catDocDown = (event) => {
-        if (D.catMenu.hidden) return;
-        if (D.catMenu.contains(event.target) || D.catBtn.contains(event.target)) return;
-        closeCatMenu();
-      };
-      catDocKey = (event) => {
-        if (event.key !== "Escape" || D.catMenu.hidden) return;
-        /* Capture on window: the modal listens for Escape on window/document too,
-           and a later-registered document listener never gets the first word. */
-        event.stopImmediatePropagation(); event.preventDefault();
-        closeCatMenu();
-      };
-      document.addEventListener("pointerdown", catDocDown, true);
-      window.addEventListener("keydown", catDocKey, true);
-    }
-    const r = D.catBtn.getBoundingClientRect();
-    /* selectContentClass 的 min-w-(--reka-select-trigger-width) 需要 Reka 注入的
-       CSS 变量；我们是手搭浮层，自己写回 trigger 宽度，不再强制老值 192px。 */
-    D.catMenu.style.setProperty("--reka-select-trigger-width", Math.round(r.width) + "px");
-    D.catMenu.style.width = "";
-    const w = Math.max(D.catMenu.offsetWidth, Math.round(r.width));
-    const h = D.catMenu.offsetHeight;
-    D.catMenu.style.width = w + "px";
-    /* Right-aligned to the trigger: the list is wider than the button, and
-       growing rightwards pushed it past the panel edge. */
-    D.catMenu.style.left = Math.round(Math.min(Math.max(8, r.right - w), innerWidth - w - 8)) + "px";
-    /* Flip above the trigger when the list would run off the bottom. */
-    D.catMenu.style.top = (r.bottom + h > innerHeight - 8
-      ? Math.max(8, Math.round(r.top - h - 6))
-      : Math.round(r.bottom + 6)) + "px";
-  }
-
-  function closeCatMenu() {
-    if (!D.catMenu) return;
-    D.catMenu.hidden = true;
-    if (D.catBtn) {
-      D.catBtn.setAttribute("aria-expanded", "false");
-      D.catBtn.dataset.state = "closed";
-    }
-    if (catDocDown) {
-      document.removeEventListener("pointerdown", catDocDown, true);
-      window.removeEventListener("keydown", catDocKey, true);
-      catDocDown = null; catDocKey = null;
-    }
-  }
-
-  async function saveCategory(category) {
-    if (!S.currentName) return;
-    try {
-      await request("/workflows/" + encodeURIComponent(S.currentName) + "/category",
-        jsonOptions("PUT", { category }));
-      S.category = category;
-      await loadWorkflows();
-      renderList(); renderHead();
-      window.dispatchEvent(new CustomEvent("infcanvas:workflows-changed"));
-      notify(category ? t("api.categorySet", { category: cat(category) }) : t("api.categoryCleared"));
-    } catch (error) {
-      notify(error.message, true);
-      renderHead();
-    }
-  }
-
-  async function saveFields() {
-    if (!S.currentName) return false;
-    try {
-      const data = await request("/workflows/" + encodeURIComponent(S.currentName) + "/fields",
-        jsonOptions("PUT", { fields: S.fields }));
-      S.fields = data.fields || [];
-      S.fieldsDirty = false;
-      /* Saved state becomes the new baseline: 保存为默认参数 disables again
-         and the left 取消(revert) hides until the next edit. */
-      snapshotParams();
-      /* 默认值可能被后端夹进 min/max（或者解析成了别的写法），以落盘值为准
-         回填，免得输入框还显示一个早就被改掉的数。 */
-      for (const entry of entries) {
-        const hit = S.fields.find((field) => String(field.nodeId) === String(S.inspecting)
-          && String(field.key) === entry.key);
-        if (!hit) continue;
-        entry.original = hit.default;
-        entry.draft = hit.default === null || hit.default === undefined ? "" : String(hit.default);
-      }
-      if (entries.length) paintNodeFields();
-      renderHead(); updateExposedCounts();
-      /* 画布上已建的节点要重新取一次字段表，才会显示新的默认值。 */
-      window.dispatchEvent(new CustomEvent("infcanvas:workflows-changed"));
-      /* Title + description is the host toast's own two-line form: the title
-         says what happened, the second line says to what. */
-      notify(t("api.configSaved"), { detail: S.currentName });
-      return true;
-    } catch (error) {
-      notify(error.message, true);
-      return false;
-    }
-  }
-
-  /* ---------------------- upload / delete ---------------------- */
-
-  async function onFiles(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    for (const file of files) {
-      try {
-        let workflow;
-        try { workflow = JSON.parse(await file.text()); }
-        catch (_) { throw new Error(t("api.notValidJson", { name: file.name })); }
-        const isUiWorkflow = !!workflow && typeof workflow === "object" &&
-          Array.isArray(workflow.nodes) && Array.isArray(workflow.links);
-        if (!isApiWorkflow(workflow) && !isUiWorkflow) {
-          throw new Error(t("core.notWorkflowJsonExpectedRegular", { name: file.name }));
-        }
-        const name = file.name.replace(/\.json$/i, "");
-        const saved = await request("/workflows", jsonOptions("POST", { name, workflow }));
-        /* Import = fresh overwrite: re-detect and persist this workflow's
-           parameters now (the only automatic write allowed). Do it before the
-           read-only selectWorkflow so the panel shows the freshly saved fields. */
-        await resetFieldsForImport(saved.name);
-        await loadWorkflows();
-        await selectWorkflow(saved.name);
-        if (saved.converted) {
-          notify(t("core.convertedToApi", { name: saved.name }));
-          for (const warning of saved.warnings || []) notify(String(warning), true);
-        } else {
-          notify(t("api.saved", { name: saved.name }));
-        }
-      } catch (error) {
-        notify(error.message, true);
-      }
-    }
-  }
-
-  /* ------------------------------ rename ------------------------------
-
-     The title is the workflow's file stem. Renaming moves <name>.json and
-     <name>.fields.json on the backend; nodes hold the same stem, so they are
-     retargeted here (NS.flow.renameWorkflowRefs) before the shared list is
-     refreshed — that event is also what makes every API selector show the new
-     label without a reload. */
-
-  const WF_NAME_RE = /^[^/\\:*?"<>|]{1,120}$/;
-
-  function checkWorkflowName(name) {
-    if (!name) return t("core.nameCannotEmpty");
-    if (!WF_NAME_RE.test(name)) return t("core.nameCannotContain");
-    if (name === "." || name === ".." || name.includes("..")) return t("api.nameCannotContain");
-    if (name.toLowerCase().endsWith(".fields")) return t("api.nameCannotEndFields");
-    return "";
   }
 
   /* ---------------------------- default workflow ----------------------------
@@ -1247,11 +831,9 @@ import {
 
   async function setDefaultWorkflow() {
     if (!S.currentName) return;
-    const category = (S.category || "").trim();
-    if (!category) { notify(t("api.setCategoryWorkflowFirst"), true); return; }
     const current = S.workflows.find((item) => wfKey(item) === S.currentName);
     if (current && current.default_pinned) {
-      notify(t("api.alreadyDefault", { category: cat(category) }));
+      notify(t("api.alreadyDefault"), true);
       return;
     }
     try {
@@ -1261,9 +843,9 @@ import {
       if (data && Array.isArray(data.workflows)) S.workflows = userOnly(data.workflows);
       renderList(); renderHead();
       /* The generate nodes mirror this list: the event is what makes every node
-         that still follows its category default switch to the new one. */
+         that follows the default switch to the new one. */
       window.dispatchEvent(new CustomEvent("infcanvas:workflows-changed"));
-      notify(t("api.setDefaultWorkflow"), { detail: t("api.category", { name: S.currentName, category: cat(category) }) });
+      notify(t("api.setDefaultWorkflow"), { detail: S.currentName });
     } catch (error) {
       notify(error.message, true);
     }
@@ -2519,7 +2101,6 @@ import {
       setApiReady(ready) { banner.hidden = ready !== false; },
       close() {
         closeWidgetMenu();
-        closeCatMenu && closeCatMenu();
         document.removeEventListener("keydown", onKey, true);
         mask.remove();
         ui = null;
