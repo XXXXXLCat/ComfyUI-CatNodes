@@ -149,21 +149,16 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 
 #### 模型目录与下载
 
-模型为 Hugging Face 快照，解压后放到 `ComfyUI/models/Translate/<目录名>/`，目录内必须有 `config.json`。内置引擎只支持其中的 BF16 与 FP8 快照（共 6 个），GGUF 不可用。下表列出全部 9 个官方仓库：
+模型为 Hugging Face 快照，解压后放到 `ComfyUI/models/Translate/<目录名>/`，目录内必须有 `config.json`。可用的只有 1.8B 与 7B 两档（FP8 与 BF16 共 4 个）：
 
-| 模型仓库 | 格式 | 磁盘 / 约需显存 | 32 GB 显卡 | 支持 |
-| --- | --- | --- | --- | --- |
-| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 很宽裕 | ✅（当前已安装） |
-| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | 可用，CPU 也可跑 | ✅ |
-| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 很宽裕 | ✅ |
-| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 可用 | ✅ |
-| [tencent/Hy-MT3-30B-A3B-FP8](https://huggingface.co/tencent/Hy-MT3-30B-A3B-FP8) | FP8 | 30.59 GB | 非常紧张，易 OOM | ⚠️ |
-| [tencent/Hy-MT3-30B-A3B](https://huggingface.co/tencent/Hy-MT3-30B-A3B) | BF16 | 60.14 GB | 装不下 | ❌ |
-| [tencent/Hy-MT3-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) | GGUF | — | — | ❌ 不支持 |
-| [tencent/Hy-MT3-7B-GGUF](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) | GGUF | — | — | ❌ 不支持 |
-| [tencent/Hy-MT3-30B-A3B-GGUF](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF) | GGUF | — | — | ❌ 不支持 |
+| 模型仓库 | 格式 | 磁盘 / 约需显存 | 说明 |
+| --- | --- | --- | --- |
+| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 当前已安装，最省显存 |
+| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | CPU 也可运行 |
+| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 质量更好，显存宽裕，推荐 |
+| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 与 7B-FP8 效果相同，体积更大 |
 
-- **格式**：只支持 safetensors 快照（BF16 与 FP8）。GGUF 两个引擎都不支持 `hy_v3` 架构，无法作为翻译模型使用。
+- **格式**：只支持 safetensors 快照。30B-A3B 显存装不下，GGUF 两个引擎都不支持 `hy_v3` 架构，均未列出。
 - **依赖**：FP8 快照需要 `compressed_tensors`（`pip install compressed-tensors`），且必须跑在 CUDA 上；BF16 快照无额外依赖。
 - **下载**：只需权重文件与配置（`config.json`、tokenizer 等），无需 `README`、示例图片。可用 `hf download tencent/Hy-MT3-7B-FP8 --local-dir <目录>` 下载，例如：
 
@@ -172,7 +167,6 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
   ```
 
 - **生效**：新增目录后刷新前端页面，画布设置里的「翻译模型」下拉立即出现新选项（后端实时扫描目录）；节点上的 `model` 下拉需要重启 ComfyUI 才会刷新。
-- **显存**：30B-A3B-FP8 权重已接近 32 GB 上限，需要配合 `unload_after` 并先清掉其他模型；7B-FP8 是最推荐的折中。
 
 ## 开源协议
 
