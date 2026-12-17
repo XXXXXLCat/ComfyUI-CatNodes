@@ -1641,6 +1641,19 @@ def _pick_llm_path(requested: str) -> str | None:
     return models[0]["path"]  # fall back to the first snapshot
 
 
+def _llm_prefers_cuda(path: str) -> bool:
+    """FP8 (compressed-tensors) checkpoints keep weights in float8; CPU has no
+    float8 matmul, so these snapshots must run on the GPU."""
+    try:
+        with open(os.path.join(path, "config.json"), encoding="utf-8") as fp:
+            cfg = json.load(fp)
+    except Exception:  # noqa: BLE001 - missing/invalid config falls back to CPU
+        return False
+    quant = cfg.get("quantization_config") or {}
+    return "compressed-tensors" in str(quant.get("quant_method", "")).lower() or (
+        "fp8" in json.dumps(quant).lower())
+
+
 def _load_llm(path: str, device_pref: str = "cpu") -> dict:
     """Lazy single-slot cache: loading another model frees the previous one."""
     key = os.path.realpath(path) + "@" + device_pref
@@ -1649,7 +1662,16 @@ def _load_llm(path: str, device_pref: str = "cpu") -> dict:
     import torch  # noqa: PLC0415 - heavy import, only paid when engine is used
     from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
-    device = "cuda" if (device_pref == "cuda" and torch.cuda.is_available()) else "cpu"
+    device_pref = str(device_pref)
+    if device_pref == "auto":
+        device_pref = "cuda" if torch.cuda.is_available() else "cpu"
+    device = "cuda" if device_pref == "cuda" else "cpu"
+    if device == "cpu" and _llm_prefers_cuda(path):
+        if not torch.cuda.is_available():
+            raise RuntimeError(_err(
+                "该模型是 FP8 量化版，只能跑在 CUDA 显卡上",
+                "This model is FP8-quantized and requires a CUDA GPU"))
+        device = "cuda"
     old = _loaded_llm
     if old["model"] is not None:
         try:
@@ -1663,6 +1685,28 @@ def _load_llm(path: str, device_pref: str = "cpu") -> dict:
     model.eval()
     _loaded_llm.update(key=key, tokenizer=tokenizer, model=model)
     return _loaded_llm
+
+
+def _unload_llm() -> None:
+    """Drop the cached model slot and release CUDA memory (node unload switch)."""
+    import gc  # noqa: PLC0415
+
+    model = _loaded_llm["model"]
+    _loaded_llm.update(key=None, tokenizer=None, model=None)
+    if model is not None:
+        try:
+            model.to("meta")  # drop the weights like the slot-swap path does
+        except Exception:  # noqa: BLE001 - quantized models may refuse .to()
+            pass
+        del model
+    gc.collect()  # break any lingering quantizer/tokenizer references
+    try:
+        import torch  # noqa: PLC0415
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:  # noqa: BLE001 - CPU-only environments
+        pass
 
 
 def _translate_with_llm(path: str, text: str, lang: str, device_pref: str) -> str:

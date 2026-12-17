@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""LLM Translator 🐈‍⬛ — expose the built-in translation engine as a node.
+
+A thin wrapper over the canvas backend's in-process engine
+(:mod:`catnodes.canvas.server_routes`): same ``models/LLM`` snapshot scan,
+same single-slot lazy cache, same FP8-requires-CUDA guard and deterministic
+greedy decoding. ``unload_after`` drops the cached weights (and empties the
+CUDA cache) once the node finishes, so an FP8 translator (~2 GB VRAM) never
+lingers in ComfyUI's memory between runs.
+"""
+
+from comfy_api.latest import io
+
+try:
+    from ..canvas import server_routes as _routes
+except ImportError:  # pragma: no cover - direct import without the package
+    from canvas import server_routes as _routes
+
+_AUTO_MODEL = "auto (first found)"
+
+
+def _model_options() -> list[str]:
+    try:
+        names = [item["name"] for item in _routes._scan_llm_models()]
+    except Exception:  # noqa: BLE001 - startup outside ComfyUI (schema preview)
+        names = []
+    return [_AUTO_MODEL] + names
+
+
+class CatLLMTranslate(io.ComfyNode):
+    """Translate text with a local HF snapshot (BF16 or FP8) in-process.
+
+    The combo lists snapshots found under ``ComfyUI/models/LLM``; ``auto``
+    picks the first one found. Translation is deterministic (sampling off),
+    matching the canvas text-node translate path.
+    """
+
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="🐈‍⬛CatLLMTranslate",
+            display_name="LLM Translator 🐈‍⬛",
+            category="🐈‍⬛CatNodes/Text",
+            description=(
+                "Runs a local LLM snapshot from ComfyUI's models/LLM folder "
+                "in-process (transformers) to translate text. FP8 snapshots "
+                "automatically run on CUDA. Deterministic decoding; the model "
+                "loads lazily on first use and stays cached unless the unload "
+                "switch is on. Restart ComfyUI after adding model folders to "
+                "refresh the list."
+            ),
+            inputs=[
+                io.String.Input(
+                    "text",
+                    default="",
+                    multiline=True,
+                    tooltip="Source text to translate.",
+                ),
+                io.Combo.Input(
+                    "model",
+                    options=_model_options(),
+                    default=_AUTO_MODEL,
+                    tooltip=(
+                        "Model snapshot under ComfyUI/models/LLM. 'auto (first "
+                        "found)' uses the first snapshot; FP8 snapshots require "
+                        "a CUDA GPU."
+                    ),
+                ),
+                io.String.Input(
+                    "target_language",
+                    default="English",
+                    tooltip="Target language full name, e.g. English, Japanese, Chinese.",
+                ),
+                io.Combo.Input(
+                    "device",
+                    options=["auto", "cuda", "cpu"],
+                    default="auto",
+                    tooltip=(
+                        "auto prefers CUDA and falls back to CPU; FP8 snapshots "
+                        "always force CUDA."
+                    ),
+                ),
+                io.Boolean.Input(
+                    "unload_after",
+                    default=False,
+                    tooltip=(
+                        "Release the model and CUDA cache after this execution, "
+                        "so occasional translations never occupy VRAM between "
+                        "runs."
+                    ),
+                ),
+            ],
+            outputs=[
+                io.String.Output(display_name="translated_text"),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, text, model, target_language, device="auto", unload_after=False):
+        path = _routes._pick_llm_path(str(model or ""))
+        if path is None:
+            raise FileNotFoundError(
+                "未找到内置翻译模型：请把 HF 快照（含 config.json）放到 "
+                "ComfyUI/models/LLM/ 下后重启。| No built-in translation model: "
+                "put an HF snapshot (with config.json) under ComfyUI/models/LLM "
+                "and restart."
+            )
+        result = _routes._translate_with_llm(
+            path, str(text or ""), str(target_language or "English"), str(device))
+        if unload_after:
+            _routes._unload_llm()
+        return io.NodeOutput(result)
