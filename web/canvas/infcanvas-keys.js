@@ -30,7 +30,10 @@ function ensureSurface(stage) {
     const id = wrapper?.dataset?.id;
     if (!id) return null;
     const node = (flow()?.nodesOf?.() || []).find((entry) => String(entry.id) === String(id));
-    return node?.data?.role === "media" ? node : null;
+    /* Text material nodes carry role="text"; they are output-only carriers
+       too, so an empty one must accept a dropped text file just like the
+       image/video/audio material nodes. absorbReason() makes the final call. */
+    return (node?.data?.role === "media" || node?.data?.role === "text") ? node : null;
   };
   document.addEventListener("dragover", (event) => {
     if (!state.active) return;

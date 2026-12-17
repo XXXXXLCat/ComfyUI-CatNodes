@@ -396,7 +396,10 @@ import { createKeys } from "./infcanvas-keys.js";
   const MEDIA_LABELS = { image: "wire.image", video: "field.video", audio: "field.audio" };
   function absorbReason(node) {
     const data = node?.data;
-    if (!data || data.role !== "media") return tr("core.nodeNotAcceptAsset");
+    /* Text material nodes (role="text") are carriers too: an empty one takes
+       a dropped text file. A node that already holds an asset, result, or a
+       generator panel is still refused by the checks below. */
+    if (!data || (data.role !== "media" && data.role !== "text")) return tr("core.nodeNotAcceptAsset");
     if (data.asset) return tr("core.alreadyAssetNode");
     if (data.result) return tr("core.hasResultCannotConvert");
     /* A generator never absorbs dropped files/assets: media reaches it only

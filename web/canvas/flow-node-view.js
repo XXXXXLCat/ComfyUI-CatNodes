@@ -2894,7 +2894,6 @@ const IcNode = {
       if (isText) return !hasText.value;
       return true;
     });
-    const emptyMaterial = computed(() => materialNode.value && !assetOf.value && !hasText.value);
     /* Big centred glyph for a generator that has produced nothing yet. */
     const EMPTY_ICONS = { image: "image", video: "film", audio: "audio-lines", text: "message-square-text", omni: "sparkles" };
     const emptyIcon = computed(() => EMPTY_ICONS[kind.value] || "image");
@@ -3346,7 +3345,7 @@ const IcNode = {
       promptEl, mention, mentionItems, closeMention, onPromptInput, hoverMention, pickMention, onPromptKeydown,
       refPreview, refMetaDuration, onRefMeta, onComposeStart, onComposeEnd, onPromptPaste, onRefOver, onRefOut,
       setFileInput, pickFile, onPicked, acceptAttr, emptyHint, onImageLoad, onVideoMeta, onGenPreviewLoad, isVideoMime,
-      emptyIcon, emptyIconSize, canUpload, emptyMaterial, hasIncoming,
+      emptyIcon, emptyIconSize, canUpload, hasIncoming,
       actions, onAction, editing, draft, setEditor, textHtml, textPlain, copyText, startEdit, commitEdit, onEditKey,
       translated, translating, toggleTranslate, targetLangName,
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
