@@ -15,10 +15,7 @@ import { createKeys } from "./infcanvas-keys.js";
    are bound here. Documents hold plain JSON (nodes / edges / viewport); there
    is no LiteGraph graph object and no ComfyUI node-type registration.
 
-   Storage: payloads written by the old LiteGraph canvas are `version: 1` with a
-   `graph: { nodes: [{ id, type, pos, size, properties }], links: [...] }`.
-   `hydrate()` still reads those and converts them into canvas nodes, so every
-   canvas saved before the switch opens unchanged. New saves are `version: 2`. */
+   Storage: payloads use the current `nodes / edges / viewport` JSON format. */
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
   /* i18n: lazy reference; i18n.js loads after most modules, but every call
@@ -236,11 +233,10 @@ import { createKeys } from "./infcanvas-keys.js";
     storageRead, storageWrite, storageRemove, flow, activeDoc,
     autoSaveEnabled, autoSaveDelay,
   });
-  const { SPECS, TYPE_BY_KIND, SPEC_BY_TYPE, LEGACY_TYPE, TYPE_BY_LEGACY,
-    specOf, TITLE_H, SLOT_IDS, baseName, BOOKMARKS_KEY, LEGACY_MODE_NAMES,
+  const { SPECS, TYPE_BY_KIND, SPEC_BY_TYPE,
+    specOf, SLOT_IDS, baseName, BOOKMARKS_KEY,
     persistTabs, writeDraft, readDraft, sameCanvasGraph, clearDraft, newNodeId, nodeFromSpec,
-    migrateLegacyGraph, normalizeViewport, migrateMode, normalizeNodeData,
-    foldResultNodes, hydrate, unconflictedName, createDoc, markDirty,
+    hydrate, unconflictedName, createDoc, markDirty,
     syncDocFromFlow, switchDoc, openFromPayload, importCanvasFile,
     toggleNodeFlag, runSelected, interruptSelected, newCanvas, duplicateDoc, reorderDoc,
     readBookmarks, writeBookmarks, isBookmarked, toggleBookmark, renameCanvas,

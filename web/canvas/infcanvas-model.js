@@ -63,29 +63,10 @@ const TYPE_BY_KIND = {
   lora: "infcanvas/lora_stack",
 };
 const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
-/* The four legacy generator types (image / text / video / audio) are retired:
-   saved canvases that still name them open as material nodes instead. */
-const LEGACY_TYPE = {
-  "infcanvas/media_image": "infcanvas/material_image",
-  "infcanvas/media_video": "infcanvas/material_video",
-  "infcanvas/media_audio": "infcanvas/material_audio",
-  "infcanvas/asset_text": "infcanvas/material_text",
-  "infcanvas/asset_image": "infcanvas/material_image",
-  "infcanvas/asset_video": "infcanvas/material_video",
-  "infcanvas/asset_audio": "infcanvas/material_audio",
-  "infcanvas/gen_image": "infcanvas/material_image",
-  "infcanvas/gen_video": "infcanvas/material_video",
-  "infcanvas/gen_audio": "infcanvas/material_audio",
-};
-const TYPE_BY_LEGACY = Object.fromEntries(
-  Object.entries(LEGACY_TYPE).map(([old, current]) => [old, SPEC_BY_TYPE[current]]));
-/* Old type names keep working for saved graphs and for any script that still
-   asks for "infcanvas/gen_image" — the material node is what comes back. */
-const specOf = (type) => SPEC_BY_TYPE[type] || TYPE_BY_LEGACY[type] || null;
+const specOf = (type) => SPEC_BY_TYPE[type] || null;
 NS.SPECS = SPECS;
 NS.TYPE_BY_KIND = TYPE_BY_KIND;
 
-const TITLE_H = 30;
 const SLOT_IDS = ["image", "video", "audio", "text"];
 
 /* Persist the tab list + each doc's meta. Called after every tab operation
@@ -141,7 +122,6 @@ function newNodeId() { return "n_" + uid().slice(3); }
 
 function nodeFromSpec(spec, position, asset = null) {
   const data = {
-    role: spec.role, kind: spec.kind, legacyType: spec.type,
     title: spec.title,
     asset: asset || null,
     text: "", prompt: "", negative: "",
@@ -201,90 +181,8 @@ function nodeFromSpec(spec, position, asset = null) {
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
 }
 
-/* LiteGraph stored node.pos at the *body* top-left and drew the title 30px
-   above it; Vue Flow's node.position is the whole node's top-left, so the
-   conversion is a straight -30 on Y. Links become edges with the slot index
-   mapped back to a handle id (generate nodes have four typed inputs). */
-function migrateLegacyGraph(doc, data) {
-  const graph = data.graph || {};
-  const savedProps = graph.infcanvas_node_props || {};
-  const legacyNodes = Array.isArray(graph.nodes) ? graph.nodes : [];
-  const legacyLinks = Array.isArray(graph.links) ? graph.links : [];
-  const idMap = new Map();
-
-  for (const node of legacyNodes) {
-    const props = savedProps[String(node.id)] || node.properties || {};
-    const spec = TYPE_BY_LEGACY[node.type]
-      || SPEC_BY_TYPE[TYPE_BY_KIND[props.kind || "image"]]
-      || SPEC_BY_TYPE[TYPE_BY_KIND.image];
-    if (!spec) continue;
-    const pos = Array.isArray(node.pos) ? node.pos : [node.pos?.[0] || 0, node.pos?.[1] || 0];
-    const size = Array.isArray(node.size) ? node.size : (spec.size || [480, 270]);
-    const created = {
-      id: String(node.id),
-      type: "ic",
-      position: { x: pos[0], y: pos[1] - TITLE_H },
-      data: {
-        role: spec.role, kind: props.kind || spec.kind, legacyType: node.type,
-        title: props.title || node.title || spec.title,
-        asset: props.asset || null,
-        text: props.text || "",
-        prompt: props.prompt || "",
-        negative: props.negative || "",
-        seed: Number(props.seed) || 0,
-        steps: Number(props.steps) || 20,
-        width: Number(props.width) || 512,
-        height: Number(props.height) || 512,
-        workflow: props.workflow || spec.workflow || "",
-        status: props.status || "idle",
-        error: props.error || "",
-        result: props.result || null,
-        size: spec.assetOnly ? spec.size.slice() : [Number(size[0]) || 480, Number(size[1]) || 270],
-        assetOnly: !!spec.assetOnly,
-        materialSkinV2: !!spec.assetOnly,
-        audioWaveV1: !!spec.assetOnly && spec.kind === "audio",
-      },
-    };
-    /* Old labels were auto-composed ("图像 · a.png"). Keep a real user name,
-       otherwise name the node after its material file / its medium. */
-    const savedTitle = String(created.data.title || "").trim();
-    if (!savedTitle || savedTitle.indexOf(spec.title + " · ") === 0) {
-      created.data.title = created.data.asset
-        ? (created.data.asset.name || created.data.asset.filename || spec.title)
-        : spec.title;
-    }
-    idMap.set(String(node.id), created);
-    doc.nodes.push(created);
-  }
-
-  for (const link of legacyLinks) {
-    const parts = Array.isArray(link)
-      ? { id: link[0], origin_id: link[1], target_id: link[3], target_slot: link[4] }
-      : link;
-    const target = idMap.get(String(parts.target_id));
-    if (!target) continue;
-    // Only a generator (a media node with no material) accepts input; legacy
-    // links into material nodes (old "in" handle) are dropped to match it.
-    if (target.data.role !== "media" || target.data.asset || target.data.assetOnly) continue;
-    doc.edges.push({
-      id: "e_" + (parts.id ?? Math.random().toString(36).slice(2, 8)),
-      source: String(parts.origin_id),
-      sourceHandle: "out",
-      target: String(parts.target_id),
-      targetHandle: "in",
-      type: "ic",
-    });
-  }
-  doc.viewport = normalizeViewport(data.viewport);
-}
-
 function normalizeViewport(viewport) {
   if (!viewport) return null;
-  // v1 stored LiteGraph's offset (translation in screen px) and scale.
-  if (Array.isArray(viewport.offset) || viewport.scale !== undefined) {
-    const offset = Array.isArray(viewport.offset) ? viewport.offset : [0, 0];
-    return { x: Number(offset[0]) || 0, y: Number(offset[1]) || 0, zoom: Number(viewport.scale) || 1 };
-  }
   return {
     x: Number(viewport.x) || 0,
     y: Number(viewport.y) || 0,
@@ -292,41 +190,13 @@ function normalizeViewport(viewport) {
   };
 }
 
-/* Old canvases stored two roles (`asset` / `gen`) and two type names per
-   medium. The unified node keeps `data.asset` as the state, so all that has
-   to change is the role label; the title is rewritten too because material
-   nodes used to append the file name to it. */
-/* Categories were renamed globally on 2026-11-17 (twice that day); old canvases store
-   imageMode/videoMode/audioMode/textMode under the earliest names or the first-rename
-   intermediate names. On load, map everything to the final name or activeCategory
-   cannot filter workflows for the new categories. Keep in sync with server_routes.
-   CATEGORY_RENAMES. */
-const LEGACY_MODE_NAMES = {
-  "图片生成": "cat.textToImage", "图片编辑": "cat.imageEdit", "图片放大": "cat.imageUpscale",
-  "移除背景": "cat.removeBackground", "全能参考": "cat.refToVideo", "参考视频": "cat.refToVideo",
-  "首帧": "cat.imageToVideo", "首尾帧": "cat.firstLastFrame", "音乐设计": "cat.textToMusic",
-  "音乐翻唱": "cat.musicCover", "语音设计": "cat.textToSpeech", "TTS": "cat.textToSpeech",
-  "语音克隆": "cat.voiceClone", "LLM": "cat.llmChat", "LLM对话": "cat.llmChat",
-};
-const migrateMode = (value) => (value ? (LEGACY_MODE_NAMES[value] || value) : value);
-
 function normalizeNodeData(data) {
   if (!data) return;
-  if (data.role === "asset" || data.role === "gen") {
-    data.role = data.kind === "text" ? "text" : "media";
-  }
-  for (const key of ["imageMode", "videoMode", "audioMode", "textMode"]) {
-    if (typeof data[key] === "string") data[key] = migrateMode(data[key]);
-  }
   /* Old canvases store preview URLs without the user segment: recompute for the current
      account on load, or a same-named file in global input/output would show instead. */
   refreshViewUrl(data.asset);
   refreshViewUrl(data.result);
   if (data.role === "media" || data.role === "text") {
-    /* The legacy generator types are retired: any non-Studio media/text node
-       opens as a material node (output-only, no composer panel). The universal
-       generator (kind omni) keeps its input handle and workflow panel. */
-    if (!data.studio && data.kind !== "omni") data.assetOnly = true;
     /* One-time upgrade from legacy-sized material cards to the unified
        480x270 default. Later manual resizes are preserved by the marker. */
     if (data.assetOnly && !data.materialSkinV2) {
@@ -339,8 +209,8 @@ function normalizeNodeData(data) {
       data.size = [480, 270];
       data.audioWaveV1 = true;
     }
-    /* Studio nodes keep their own spec: legacyType resolves image vs video
-       so saved canvases reopen with the right composer and model list. */
+    /* Studio nodes keep their own spec so reloaded canvases reopen with the
+       right composer and model list. */
     const studioKind = data.studioKind === "video"
       ? "video"
       : (data.studioKind === "audio"
@@ -387,7 +257,6 @@ function normalizeNodeData(data) {
       });
     }
     if (spec) {
-      data.legacyType = spec.type;
       /* Titles are user-editable, so a saved name must survive a reload. Only
          the OLD auto-composed label ("图像 · a.png") is rewritten: a material
          node is named after its file, a generator after its medium. */
@@ -402,160 +271,13 @@ function normalizeNodeData(data) {
   }
 }
 
-/* Older versions left a result node beside the generator showing the same image. Fold
-   it away on load: the image stays in the generator, so old canvases look like new
-   output (material → generator). */
-function foldResultNodes(doc) {
-  const nodes = doc.nodes || [];
-  const byId = new Map(nodes.map((entry) => [String(entry.id), entry]));
-  const drop = new Map();
-  for (const entry of nodes) {
-    const ownerId = entry?.data?.resultOf;
-    if (!ownerId) continue;
-    const owner = byId.get(String(ownerId));
-    /* Leave a generator with no result to show untouched: the image is only in the result node. */
-    if (!owner?.data?.result) continue;
-    drop.set(String(entry.id), String(owner.id));
-  }
-  if (!drop.size) return;
-  doc.nodes = nodes.filter((entry) => !drop.has(String(entry.id)));
-  doc.edges = (doc.edges || []).filter((edge) =>
-    !drop.has(String(edge.source)) && !drop.has(String(edge.target)));
-  for (const ownerId of new Set(drop.values())) {
-    const owner = byId.get(ownerId);
-    if (owner?.data) owner.data.resultNodes = [];
-  }
-}
-
-/* Helper pills (cleanup VRAM/RAM/both and text collage) were retired from the
-   node library. Old saved canvases may still contain them; drop those nodes and
-   every edge touching them on load so no ghost pill survives the upgrade. */
-const RETIRED_TYPES = new Set([
-  "infcanvas/cleanup_vram", "infcanvas/cleanup_ram",
-  "infcanvas/cleanup_both", "infcanvas/text_merge",
-]);
-function dropRetiredNodes(doc) {
-  const nodes = doc.nodes || [];
-  const role = (entry) => entry?.data?.role;
-  const retired = new Set(nodes
-    .filter((entry) => role(entry) === "cleanup" || role(entry) === "text_merge"
-      || RETIRED_TYPES.has(entry?.type))
-    .map((entry) => String(entry.id)));
-  if (!retired.size) return;
-  doc.nodes = nodes.filter((entry) => !retired.has(String(entry.id)));
-  doc.edges = (doc.edges || []).filter((edge) =>
-    !retired.has(String(edge?.source)) && !retired.has(String(edge?.target)));
-}
-
-/* The very first Vue-Flow canvas format (before LiteGraph's graph:{} wrapper)
-   saved nodes at the top level with type "demo" and media stored as
-   `data.media` / `data.inputMedia` arrays of { name, kind, ref }. Map it onto
-   the current single-node schema so old files open as real, editable nodes
-   instead of silently loading as an empty canvas. */
-function migrateDemoNodes(doc, data) {
-  const idMap = new Map();
-  for (const node of (Array.isArray(data.nodes) ? data.nodes : [])) {
-    const raw = node?.data || {};
-    const kind = raw.kind || "image";
-    const spec = SPEC_BY_TYPE[TYPE_BY_KIND[kind] || "image"] || SPEC_BY_TYPE[TYPE_BY_KIND.image];
-    const toAsset = (entry) => {
-      if (!entry || typeof entry !== "object") return null;
-      const ref = entry.ref || {};
-      const asset = {
-        name: entry.name || ref.filename || "",
-        filename: ref.filename || "",
-        subfolder: ref.subfolder || "",
-        type: ref.type || "input",
-        kind: entry.kind || kind,
-      };
-      refreshViewUrl(asset);
-      return asset.filename ? asset : null;
-    };
-    const input = (Array.isArray(raw.inputMedia) ? raw.inputMedia.map(toAsset) : []).find(Boolean) || null;
-    const result = (Array.isArray(raw.media) ? raw.media.map(toAsset) : []).find(Boolean) || null;
-    const created = {
-      id: String(node.id),
-      type: "ic",
-      position: {
-        x: Number(node.position?.x) || 0,
-        y: Number(node.position?.y) || 0,
-      },
-      data: {
-        role: "media", kind, legacyType: node.type || "demo",
-        title: String(raw.label || "").trim() || spec.title,
-        asset: input || null,
-        result: result || null,
-        text: "", prompt: "", negative: "",
-        seed: 0, steps: 20, width: 512, height: 512,
-        workflow: raw.workflow || spec.workflow || "",
-        status: "idle", error: "",
-        size: spec.size.slice(),
-        assetOnly: !!spec.assetOnly,
-        materialSkinV2: !!spec.assetOnly,
-        audioWaveV1: !!spec.assetOnly && spec.kind === "audio",
-      },
-    };
-    idMap.set(String(node.id), created);
-    doc.nodes.push(created);
-  }
-  for (const edge of (Array.isArray(data.edges) ? data.edges : [])) {
-    if (!idMap.has(String(edge?.source)) || !idMap.has(String(edge?.target))) continue;
-    /* Material nodes are output-only: an old wire that targeted one pointed at
-       the retired generator input, so there is no handle to land on now. */
-    if (idMap.get(String(edge.target))?.data?.assetOnly) continue;
-    doc.edges.push({
-      id: String(edge.id || ("e_" + Math.random().toString(36).slice(2, 8))),
-      source: String(edge.source), sourceHandle: "out",
-      target: String(edge.target), targetHandle: "in",
-      type: "ic",
-    });
-  }
-  doc.viewport = normalizeViewport(data.viewport);
-}
-
 function hydrate(doc, data) {
-  if (!data) return;
-  if (Number(data.version) >= 2 && Array.isArray(data.nodes)) {
-    doc.nodes = data.nodes;
-    doc.edges = Array.isArray(data.edges) ? data.edges : [];
-    doc.groups = Array.isArray(data.groups) ? data.groups : [];
-    for (const node of doc.nodes) normalizeNodeData(node?.data);
-    foldResultNodes(doc);
-    /* Material nodes expose an output port only: drop any incoming wire left
-       by a converted legacy generator so no edge targets a missing handle. */
-    const materialIds = new Set(doc.nodes
-      .filter((n) => n?.data?.assetOnly)
-      .map((n) => String(n.id)));
-    if (materialIds.size) {
-      doc.edges = doc.edges.filter((edge) => !materialIds.has(String(edge.target)));
-    }
-    /* The unified node exposes a single input handle ("in"), and only in its
-       generator state. Normalize legacy edges that targeted the old four
-       typed handles so their lines survive. */
-    const genIds = new Set(doc.nodes
-      .filter((n) => n?.data?.role === "media" && !n.data.asset && !n.data.assetOnly)
-      .map((n) => String(n.id)));
-    for (const edge of doc.edges) {
-      if (genIds.has(String(edge.target))) edge.targetHandle = "in";
-    }
-    doc.viewport = normalizeViewport(data.viewport);
-    dropRetiredNodes(doc);
-    return;
-  }
-  /* v1 came in two shapes: LiteGraph's graph:{nodes,links} (handled below) and
-     the earlier top-level nodes:[] with type "demo" (handled above). Pick by
-     shape, not by version number alone. */
-  if (Array.isArray(data.nodes) && !data.graph) {
-    migrateDemoNodes(doc, data);
-    dropRetiredNodes(doc);
-    return;
-  }
-  try { migrateLegacyGraph(doc, data); }
-  catch (error) {
-    console.error("[InfCanvas] migrate failed", error);
-    toast("error", tr("core.canvasMigrationFailed"), String(error));
-  }
-  dropRetiredNodes(doc);
+  if (!data || !Array.isArray(data.nodes)) return;
+  doc.nodes = data.nodes;
+  doc.edges = Array.isArray(data.edges) ? data.edges : [];
+  doc.groups = Array.isArray(data.groups) ? data.groups : [];
+  for (const node of doc.nodes) normalizeNodeData(node?.data);
+  doc.viewport = normalizeViewport(data.viewport);
 }
 
 /* Mirrors workflowStore.getUnconflictedPath(). */
@@ -929,16 +651,9 @@ async function refreshNodeDefinitions() {
 }
 
 /* Build a new canvas tab from an in-memory payload. Shared by Ctrl+O file
-   import and any caller that already holds a canvas object; `hydrate` accepts
-   both v2 and legacy v1 payloads. Returns the new doc (or null). */
+   import and any caller that already holds a canvas object. Returns the new doc. */
 function openFromPayload(data, fallbackName = "") {
-  /* Accept every format hydrate() knows how to migrate: current v2 (top-level
-     nodes), the early demo canvas (top-level nodes, version 1), and LiteGraph
-     exports (graph:{ nodes, links }). Rejecting the latter two here used to
-     make valid old canvases unimportable before hydrate() ever saw them. */
-  const hasNodes = Array.isArray(data?.nodes);
-  const hasLegacyGraph = Array.isArray(data?.graph?.nodes);
-  if (!data || typeof data !== "object" || (!hasNodes && !hasLegacyGraph)) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.nodes)) {
     throw new Error(tr("core.notValidCanvasFile"));
   }
   const base = String(data.name || fallbackName || baseName())
@@ -1246,14 +961,10 @@ async function closeDocsAt(id, mode) {
     SPECS,
     TYPE_BY_KIND,
     SPEC_BY_TYPE,
-    LEGACY_TYPE,
-    TYPE_BY_LEGACY,
     specOf,
-    TITLE_H,
     SLOT_IDS,
     baseName,
     BOOKMARKS_KEY,
-    LEGACY_MODE_NAMES,
     persistTabs,
     writeDraft,
     readDraft,
@@ -1261,11 +972,6 @@ async function closeDocsAt(id, mode) {
     clearDraft,
     newNodeId,
     nodeFromSpec,
-    migrateLegacyGraph,
-    normalizeViewport,
-    migrateMode,
-    normalizeNodeData,
-    foldResultNodes,
     hydrate,
     unconflictedName,
     createDoc,

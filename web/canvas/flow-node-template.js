@@ -201,14 +201,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   :class="{ 'is-on': omniCategory === g }"
                   type="button" @click.stop="setOmniCategory(g)">{{ $t(g) }}</button>
         </div>
-        <!-- Medium generators keep their fine mode tabs; omni runs any picked
-             workflow and therefore shows no mode row. -->
-        <div v-if="!isGenOmni && !studioMode" class="icn__gpv-modes">
-          <button v-for="m in topModes" :key="m" class="icn__gpv-mode"
-                  :class="{ 'is-on': imageMode === m, 'is-disabled': !imageModeAvailable(m) }"
-                  type="button"
-                  @click.stop="setImageMode(m)">{{ $cat(m) }}</button>
-        </div>
         <!-- Wired assets: the SAME row the video generator uses, so a node in
              图像编辑 / 图像放大 / 背景移除 shows WHICH image is feeding it
              instead of leaving the user to read the wire on the canvas. -->

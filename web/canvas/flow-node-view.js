@@ -1599,17 +1599,6 @@ const IcNode = {
       if (studioSoundPick && !list.some((p) => p.id === studioSoundPick.id)) stopStudioSound();
       if (stPop.value === "clip" && stClipId.value && !list.some((p) => p.id === stClipId.value)) closeStPop();
     });
-    /* Same contract as setVideoMode / setTextMode: the wired pictures decide
-       which modes can be entered (see IMAGE_INPUT_RULES). */
-    const setImageMode = (mode) => {
-      if (imageModes.indexOf(mode) < 0 || mode === imageMode.value) return;
-      const reason = imageModeReason(mode);
-      if (reason) {
-        NS.api?.toast?.("warning", t("wire.modeUnavailable"), reason);
-        return;
-      }
-      patch({ imageMode: mode });
-    };
     const sizePresets = [
       { value: "512x512", label: "512×512" },
       { value: "512x768", label: "512×768" },
@@ -1918,7 +1907,6 @@ const IcNode = {
       return modeReasonFor(mode, counts, IMAGE_INPUT_RULES,
         (badKind, target) => t("wire.doesNotAccept", { target: t(target), bad: t(KIND_CN[badKind]?.label || "wire.mediaAsset") }));
     };
-    const imageModeAvailable = (mode) => !imageModeReason(mode);
     /* Text generator: LLM reads pictures + ONE video, 语音转录 exactly one
        audio clip. The two families never coexist, so the deny text names the
        wire that has to be cut first. */
@@ -3289,7 +3277,7 @@ const IcNode = {
       enabledTriggers, setLoraMainEl, loraFitBody,
       loraDragOver, onLoraDragOver, onLoraDragLeave, onLoraDrop,
       onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
-      imageModes, imageMode, setImageMode, isGenImage, imageModeReason, imageModeAvailable,
+      imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioAudio, studioText, studioHasSecondBox,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,

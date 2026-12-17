@@ -1418,9 +1418,6 @@ var infcanvas_vueflow_default = `\r
    强度，压过 .icn.is-selected 的 .icn__tools / .icn__genpanel 显示态。 */\r
 .icn.is-muted .icn__tools, .icn.is-muted .icn__genpanel,\r
 .icn.is-ignored .icn__tools, .icn.is-ignored .icn__genpanel { display:none !important; }\r
-/* Workflow switch — same Nodes 2.0 segmented control as .icn__gpv-modes.\r
-   px is 10px instead of the source's px-5: workflow names are arbitrary length\r
-   and this row holds 3-6 tabs, so the extra padding would truncate every label. */\r
 /* Prompt input area: every generator now paints the SAME rich box\r
    (.icn__gpv-rich) so the @ picker and its chips work on all of them. */\r
 /* Bottom parameter bar */\r
@@ -1516,27 +1513,6 @@ var infcanvas_vueflow_default = `\r
    置灰但保留 hover tooltip 说明缺什么，和二级 is-disabled 同一观感。 */\r
 .icn__gpv-top.is-disabled { opacity:.5; cursor:not-allowed; }\r
 .icn__gpv-top.is-disabled:hover { background:transparent; color:var(--ic-soft, #8a8a8a); }\r
-/* Mode switch = Nodes 2.0 WidgetToggleSwitch (a labelled BOOLEAN widget):\r
-   ToggleGroup gets WidgetInputBaseClass + "flex w-full gap-1 p-1" (bg-input\r
-   #313235 / rounded-md / 4px padding & gap), each ToggleGroupItem is size sm\r
-   (h-6 px-5 text-xs / rounded-sm / flex-1 truncate), inactive is transparent\r
-   muted-foreground hover:bg-secondary/50, active is bg-secondary + foreground. */\r
-.icn__gpv-modes { display:flex; align-items:center; justify-content:center; gap:4px;\r
-  margin-bottom:8px; padding:4px; border-radius:6px; background:var(--icnw-bg, #313235); }\r
-.icn__gpv-mode { display:inline-flex; align-items:center; justify-content:center;\r
-  flex:1 1 0; min-width:0; height:24px; padding:0 20px; border:0;\r
-  border-radius:var(--icnw-r-sm, 4px); background:transparent;\r
-  color:var(--ic-soft, #8a8a8a); font:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-normal, 400); line-height:1;\r
-  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;\r
-  transition:background-color .15s ease, color .15s ease; }\r
-/* hover only shifts the background (hover:bg-secondary/50); muted-foreground\r
-   text stays put — only the active item turns white. */\r
-.icn__gpv-mode:hover { background:color-mix(in srgb, var(--color-charcoal-600) 50%, transparent); }\r
-.icn__gpv-mode.is-on { background:var(--icnw-panel, #262729); color:var(--ic-text, #ffffff); }\r
-/* Kept pointer-events on (the source uses disabled:pointer-events-none) so the\r
-   disabled tab still surfaces its modeReason() tooltip on hover. */\r
-.icn__gpv-mode.is-disabled { opacity:.5; cursor:not-allowed; }\r
-.icn__gpv-mode.is-disabled:hover { background:transparent; color:var(--ic-soft, #8a8a8a); }\r
 /* Wired-assets row: incoming thumbnails */\r
 .icn__gpv-assets { display:flex; align-items:center; gap:6px; margin-bottom:9px; min-height:40px; }\r
 /* Wrapper is the positioning + hover context for the floating preview. It has\r
