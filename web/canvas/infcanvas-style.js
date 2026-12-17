@@ -961,7 +961,9 @@ var infcanvas_vueflow_default = `\r
   color:var(--studio-foreground, var(--foreground, #fff));\r
   font-size:var(--studio-text-ui, var(--text-xs, 12px));\r
   transition:background-color .15s ease, color .15s ease, border-color .15s ease; }\r
-.icn--badge-title .icn__tag-add { width:20px; padding:0; color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
+.icn--badge-title .icn__tag-add { width:20px; padding:0; border-color:transparent;\r
+  background:var(--accent, #313235); border-radius:5px;\r
+  color:var(--studio-foreground, var(--foreground, #fff)); }\r
 .icn--badge-title .icn__tag-add:hover { background:var(--studio-accent, var(--icnw-hover, #3c3d42));\r
   color:var(--studio-foreground, var(--foreground, #fff)); }\r
 .icn--badge-title .icn__tag-chip { max-width:130px; gap:5px; }\r
@@ -970,7 +972,7 @@ var infcanvas_vueflow_default = `\r
   border-color:var(--studio-border-strong, var(--studio-border, var(--border, #494a50))); }\r
 .icn--badge-title .icn__status-flag { margin-left:0; box-sizing:border-box; height:20px; min-width:20px;\r
   padding:0 5px; border-radius:5px; background:var(--accent, #313235); }\r
-.icn--badge-title .icn__tagmenu { top:24px; }\r
+.icn--badge-title .icn__tagmenu { top:-2px; }\r
 .icn--badge-title .icn__head-progress { top:24px; bottom:auto; left:0; height:2px; border-radius:0; }\r
 .icn--badge-title .icn__body { border-radius:12px; }\r
 /* Studio image card uses the LoRA node surface (dark sheet + the same radial\r
@@ -981,11 +983,11 @@ var infcanvas_vueflow_default = `\r
 .icn--studio .icn__gen-empty > i { width:var(--ic-empty-size, 120px); height:var(--ic-empty-size, 120px); line-height:1; }\r
 /* Palette menu: Studio card tokens, the same chip-pop language as the other pickers. */\r
 .icn__tagmenu { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70;\r
-  box-sizing:border-box; min-width:168px; padding:6px;\r
+  box-sizing:border-box; min-width:168px; padding:5px 6px 6px;\r
   border:1px solid var(--studio-border, var(--border, #494a50));\r
   border-radius:var(--studio-radius-card, 8px);\r
   background:var(--studio-card, var(--icnw-bg, #2b2c2f));\r
-  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
+  box-shadow:0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent);\r
   color:var(--studio-foreground, var(--ic-text, #fff));\r
   display:flex; flex-direction:column; gap:2px; }\r
 .icn__tagmenu-item { display:flex; align-items:center; gap:8px; width:100%; height:32px;\r
@@ -2892,23 +2894,6 @@ var infcanvas_nodes_default = `/* ---- CANVAS NODE DESIGN SYSTEM (canonical) ---
 }\r
 :where(#infcanvas-vueflow) .icn__tool-icon { flex: 0 0 auto; display: block; opacity: .9; }\r
 :where(#infcanvas-vueflow) .icn__tool:hover .icn__tool-icon { opacity: 1; }\r
-\r
-/* ---- Node tag menu (palette popover under the header tag button) ----------- */\r
-:where(#infcanvas-vueflow) .icn__tagmenu {\r
-  box-sizing: border-box; min-width: 132px; padding: 4px;\r
-  border-radius: var(--node-widget-radius);\r
-  background: var(--studio-card);\r
-  border: 1px solid var(--studio-border-strong);\r
-  box-shadow: var(--studio-shadow-popover);\r
-}\r
-:where(#infcanvas-vueflow) .icn__tagmenu-item {\r
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 28px;\r
-  padding: 0 8px; box-sizing: border-box; border: 0;\r
-  border-radius: calc(var(--node-widget-radius) - 1px);\r
-  background: transparent; color: var(--studio-foreground);\r
-  font-size: var(--text-xs, 12px); text-align: left; cursor: pointer;\r
-}\r
-:where(#infcanvas-vueflow) .icn__tagmenu-item:hover { background: var(--studio-accent); }\r
 \r
 \r
 `;
