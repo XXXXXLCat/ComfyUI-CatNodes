@@ -1331,8 +1331,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     rotate180: "rotate-ccw",
   };
   const mirrorIcon = (key) => MIRROR_GLYPH[key]
-    ? '<i class="icon-[lucide--' + MIRROR_GLYPH[key] + '] size-5" aria-hidden="true"></i>'
-    : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" ' +
+    ? '<i class="icon-[lucide--' + MIRROR_GLYPH[key] + ']" aria-hidden="true"></i>'
+    : '<svg viewBox="0 0 24 24" fill="none" ' +
       'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       (MIRROR_PATHS[key] || "") + "</svg>";
 
