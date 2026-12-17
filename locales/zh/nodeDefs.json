@@ -251,23 +251,23 @@
     "name": "缺失时自动下载",
     "tooltip": "开启后，模型不存在时会在翻译前自动从 Hugging Face 下载到 models/Translate/。模型选 auto 时下载默认的 Hy-MT3-1.8B-FP8（约 2 GB）；选了具体模型则下载同名仓库。需要联网。"
    },
-   "terminology": {
+   "task_terminology": {
     "name": "术语表",
     "tooltip": "任务选 terminology 时显示；每行一条：原文=译文。"
    },
-   "style": {
+   "task_style": {
     "name": "翻译风格",
     "tooltip": "任务选 style 时显示；例如：正式、口语、古风。"
    },
-   "preferences": {
+   "task_preferences": {
     "name": "个性化要求",
     "tooltip": "任务选 personalization 时显示；每行一条要求。"
    },
-   "format_type": {
+   "task_format_type": {
     "name": "数据格式",
     "tooltip": "任务选 structured 时显示；例如 JSON、XML、YAML、HTML。"
    },
-   "background": {
+   "task_background": {
     "name": "背景信息",
     "tooltip": "任务选 background 时显示；翻译时参考的背景资料。"
    }

@@ -251,23 +251,23 @@
     "name": "Download if Missing",
     "tooltip": "When on, a missing model is downloaded from Hugging Face into models/Translate before translating. With model on auto, the default is Hy-MT3-1.8B-FP8 (~2 GB); a specific model name downloads the repository of the same name. Needs internet access."
    },
-   "terminology": {
+   "task_terminology": {
     "name": "Terminology",
     "tooltip": "Shown when task is terminology: one 'source=target' pair per line."
    },
-   "style": {
+   "task_style": {
     "name": "Translation Style",
     "tooltip": "Shown when task is style, e.g. formal, casual, poetic."
    },
-   "preferences": {
+   "task_preferences": {
     "name": "Requirements",
     "tooltip": "Shown when task is personalization: one requirement per line."
    },
-   "format_type": {
+   "task_format_type": {
     "name": "Data Format",
     "tooltip": "Shown when task is structured, e.g. JSON, XML, YAML, HTML."
    },
-   "background": {
+   "task_background": {
     "name": "Background",
     "tooltip": "Shown when task is background: background information to consider."
    }
