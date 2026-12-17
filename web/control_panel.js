@@ -38,6 +38,21 @@ export const LIST_PAD = 6;
 export const MODES = ["free", "always_one", "at_most_one", "at_least_one"];
 export const SORTS = ["name", "position", "state", "color"];
 
+/* 画布颜色菜单（LGraphCanvas.node_colors）的九个预设：名字 → 该预设可能涂在
+   node.color / node.bgcolor / group.color 上的归一化 hex。颜色筛选用名字，
+   匹配时展开成这些 hex（面板里的 tint 都经过 normColor）。 */
+export const CANVAS_COLORS = {
+  red: ["#332222", "#553333", "#aa8888"],
+  brown: ["#332922", "#593930", "#b06634"],
+  green: ["#223322", "#335533", "#88aa88"],
+  blue: ["#222233", "#333355", "#8888aa"],
+  pale_blue: ["#2a363b", "#3f5159", "#3f789e"],
+  cyan: ["#222333", "#335555", "#88aaaa"],
+  purple: ["#332233", "#553355", "#a1309b"],
+  yellow: ["#443322", "#665533", "#b58b2a"],
+  black: ["#222222", "#000000", "#444444"],
+};
+
 const DEFAULTS = {
   keyword: "",
   colors: [],
@@ -242,13 +257,16 @@ export function createControlPanel(node, opts) {
     const kw = wv("keyword") ?? legacy("keyword");
     if (typeof kw === "string") next.keyword = kw;
 
+    /* colors 是 MultiCombo，值为画布颜色菜单预设的名字列表。 */
     const rawColors = wv("colors");
     if (Array.isArray(rawColors)) {
-      next.colors = rawColors.map(normColor).filter(Boolean);
-    } else if (typeof rawColors === "string" && rawColors.trim()) {
-      next.colors = rawColors.split(/[;,\s]+/).map(normColor).filter(Boolean);
+      next.colors = rawColors.filter((c) => typeof c === "string" && CANVAS_COLORS[c]);
     } else if (Array.isArray(legacy("colors"))) {
-      next.colors = legacy("colors").map(normColor).filter(Boolean);
+      /* 旧版弹窗存的是 hex；反查回预设名，迁到新语义。 */
+      const hexes = legacy("colors").map(normColor).filter(Boolean);
+      next.colors = Object.keys(CANVAS_COLORS).filter((name) =>
+        hexes.some((h) => CANVAS_COLORS[name].includes(h))
+      );
     }
 
     const sort = wv("sort") ?? legacy("sort");
@@ -271,7 +289,6 @@ export function createControlPanel(node, opts) {
 
   function reload() {
     cfg = loadCfg(node);
-    dirty = true;
   }
 
   /* ---- filtering ---- */
@@ -294,8 +311,8 @@ export function createControlPanel(node, opts) {
       });
     }
     if (cfg.colors.length) {
-      const picked = new Set(cfg.colors.map((c) => c.toLowerCase()));
-      list = list.filter((it) => it.tint && picked.has(it.tint.toLowerCase()));
+      const allowed = new Set(cfg.colors.flatMap((name) => CANVAS_COLORS[name] || []));
+      list = list.filter((it) => it.tint && allowed.has(it.tint.toLowerCase()));
     }
     const byName = (a, b) =>
       (a.label || "").localeCompare(b.label || "", undefined, { sensitivity: "base", numeric: true });
@@ -607,6 +624,9 @@ export function createControlPanel(node, opts) {
     if (document.hidden || !dirty) return;
     dirty = false;
     try {
+      /* 设置内容住在高级输入 widget 里：每次刷新先重读一遍，用户在 ⋮ 面板里
+         改关键词/排序/模式才会生效（widget callback 只是提前标记 dirty）。 */
+      reload();
       refresh(false);
     } catch (err) {
       console.error(`[${p}] refresh failed`, err);

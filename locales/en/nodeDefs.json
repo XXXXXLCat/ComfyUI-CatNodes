@@ -101,7 +101,7 @@
    },
    "colors": {
     "name": "Colour filter",
-    "tooltip": "Filter by colour: pick one or more colours. Empty shows every colour. Uncoloured nodes inherit their group colour."
+    "tooltip": "Filter by colour: multi-select from the nine canvas colour-menu presets (red / brown / green / blue / pale_blue / cyan / purple / yellow / black). Empty shows every colour."
    },
    "sort": {
     "name": "Sort",
@@ -141,7 +141,7 @@
    },
    "colors": {
     "name": "Colour filter",
-    "tooltip": "Filter by colour: pick one or more colours. Empty shows every colour. Uncoloured nodes inherit their group colour."
+    "tooltip": "Filter by colour: multi-select from the nine canvas colour-menu presets (red / brown / green / blue / pale_blue / cyan / purple / yellow / black). Empty shows every colour."
    },
    "sort": {
     "name": "Sort",

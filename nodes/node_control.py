@@ -12,6 +12,9 @@ from comfy_api.latest import io
 
 SORTS = ["name", "position", "state", "color"]
 MODES = ["free", "always_one", "at_most_one", "at_least_one"]
+# The canvas colour menu (LGraphCanvas.node_colors) presets; the front end maps
+# each name to the colour/background/group hexes that preset paints.
+COLORS = ["red", "brown", "green", "blue", "pale_blue", "cyan", "purple", "yellow", "black"]
 
 
 class CatNodeControl(io.ComfyNode):
@@ -45,12 +48,12 @@ class CatNodeControl(io.ComfyNode):
                     advanced=True,
                     tooltip="Name / type keywords, semicolon separated, any match shows the node. Empty hides every row.",
                 ),
-                io.Colors.Input(
+                io.MultiCombo.Input(
                     "colors",
+                    options=COLORS,
                     default=[],
-                    socketless=True,
                     advanced=True,
-                    tooltip="Colour filter: pick one or more node/group colours. Empty shows every colour.",
+                    tooltip="Colour filter: multi-select from the canvas colour-menu presets (red/brown/green/blue/pale_blue/cyan/purple/yellow/black). Empty shows every colour. Uncoloured nodes inherit their group colour.",
                 ),
                 io.Combo.Input(
                     "sort",
