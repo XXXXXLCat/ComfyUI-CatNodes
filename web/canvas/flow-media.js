@@ -424,7 +424,9 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     ctx.closePath();
   }
 
-  function useAudioWave(getUrl, getMedia, isEnabled, getZoom) {
+  /* staticMode: draw a non-interactive waveform (no playhead / seek) for
+     nodes whose playback is owned by a native <audio controls>. */
+  function useAudioWave(getUrl, getMedia, isEnabled, getZoom, staticMode = false) {
     const host = ref(null);
     const canvas = ref(null);
     const inst = {
@@ -496,8 +498,8 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const col = colors();
-      ctx.fillStyle = col.bg;
-      ctx.fillRect(0, 0, width, height);
+      if (staticMode) ctx.clearRect(0, 0, width, height);
+      else { ctx.fillStyle = col.bg; ctx.fillRect(0, 0, width, height); }
 
       const span = plotW();
       const box = plotBox(height);
@@ -513,7 +515,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
       for (let i = 0; i < count; i += 1) {
         const x = WAVE_PAD_X + (i + 0.5) * step;
         const barH = Math.max(2, peaks[i] * box.h);
-        ctx.strokeStyle = x <= hx ? col.played : col.bar;
+        ctx.strokeStyle = staticMode ? col.bar : (x <= hx ? col.played : col.bar);
         ctx.lineWidth = lineWidth;
         ctx.beginPath();
         ctx.moveTo(x, middle - barH / 2);
@@ -521,35 +523,37 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
         ctx.stroke();
       }
 
-      ctx.strokeStyle = col.head;
-      ctx.lineWidth = grabbed ? 3 : 2;
-      ctx.beginPath();
-      ctx.moveTo(hx + 0.5, box.top);
-      ctx.lineTo(hx + 0.5, box.top + box.h);
-      ctx.stroke();
-
-      if (!grabbed) {
-        ctx.fillStyle = col.head;
+      if (!staticMode) {
+        ctx.strokeStyle = col.head;
+        ctx.lineWidth = grabbed ? 3 : 2;
         ctx.beginPath();
-        ctx.arc(hx, box.top, 5, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        const capX = clamp(hx - 16, 1, Math.max(1, width - 33));
-        const centre = capX + 16;
-        ctx.fillStyle = col.head;
-        capsule(ctx, capX, box.top - 9, 32, 18, 9);
-        ctx.fill();
-        ctx.strokeStyle = col.headFg;
-        ctx.lineWidth = 1.8;
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(centre - 6, box.top - 3.5);
-        ctx.lineTo(centre - 9.5, box.top);
-        ctx.lineTo(centre - 6, box.top + 3.5);
-        ctx.moveTo(centre + 6, box.top - 3.5);
-        ctx.lineTo(centre + 9.5, box.top);
-        ctx.lineTo(centre + 6, box.top + 3.5);
+        ctx.moveTo(hx + 0.5, box.top);
+        ctx.lineTo(hx + 0.5, box.top + box.h);
         ctx.stroke();
+
+        if (!grabbed) {
+          ctx.fillStyle = col.head;
+          ctx.beginPath();
+          ctx.arc(hx, box.top, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const capX = clamp(hx - 16, 1, Math.max(1, width - 33));
+          const centre = capX + 16;
+          ctx.fillStyle = col.head;
+          capsule(ctx, capX, box.top - 9, 32, 18, 9);
+          ctx.fill();
+          ctx.strokeStyle = col.headFg;
+          ctx.lineWidth = 1.8;
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(centre - 6, box.top - 3.5);
+          ctx.lineTo(centre - 9.5, box.top);
+          ctx.lineTo(centre - 6, box.top + 3.5);
+          ctx.moveTo(centre + 6, box.top - 3.5);
+          ctx.lineTo(centre + 9.5, box.top);
+          ctx.lineTo(centre + 6, box.top + 3.5);
+          ctx.stroke();
+        }
       }
     };
 

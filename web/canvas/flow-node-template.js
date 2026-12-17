@@ -139,12 +139,16 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           @loadedmetadata="onVideoMeta"
           @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
         ></video>
-        <audio
-          v-else-if="hasMedia && displayKind === 'audio'"
-          class="icn__media-audio" :src="url" preload="metadata" controls
-          style="position:absolute;left:0;right:0;bottom:0;width:100%;pointer-events:auto"
-          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
-        ></audio>
+        <template v-else-if="hasMedia && displayKind === 'audio'">
+          <div class="icn__wave-host icn__wave-host--static" :ref="wave.host">
+            <canvas :ref="wave.canvas" class="icn__wave"></canvas>
+          </div>
+          <audio
+            class="icn__media-audio" :src="url" preload="metadata" controls
+            style="position:absolute;left:0;right:0;bottom:0;width:100%;pointer-events:auto"
+            @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @wheel.stop
+          ></audio>
+        </template>
         <template v-else-if="showTextBody">
           <textarea v-if="editing" :ref="setEditor" v-model="draft"
                     class="icn__text-edit nodrag nopan" spellcheck="false"

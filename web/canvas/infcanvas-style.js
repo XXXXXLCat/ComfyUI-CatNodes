@@ -1022,6 +1022,9 @@ var infcanvas_vueflow_default = `\r
 .icn__wave-host { position:absolute; inset:0; overflow:hidden; background:var(--icw-bg);\r
   cursor:inherit; touch-action:none; user-select:none; }\r
 .icn__wave { display:block; width:100%; height:100%; pointer-events:none; }\r
+/* Static preview: waveform fills the area above the native controls and\r
+   stays transparent so the Studio card surface shows through. */\r
+.icn__wave-host--static { inset:0 0 56px 0; background:transparent; pointer-events:none; }\r
 /* The name capsule floats at top-left (top:8, height:22) and the copy button\r
    at top-right (top:6, height:22). Reserve the whole first line (30px) so the\r
    text starts on line two and is never covered by either corner affordance. */\r

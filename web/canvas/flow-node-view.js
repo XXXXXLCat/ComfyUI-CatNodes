@@ -4,6 +4,7 @@
    injected; all NS.flow.* calls intentionally stay on the façade. */
 import { Vue as VueNS, VueFlow as FlowNS } from "./vendor/vueflow.bundle.mjs";
 import { IcIcon } from "./flow-icons.js";
+import { useAudioWave } from "./flow-media.js";
 import {
   KIND_CN,
   MODE_ASSET_SLOTS,
@@ -302,6 +303,11 @@ const IcNode = {
        playback of a generated video/audio lives in the node's own body, which
        shows the result it keeps in data.result. */
     const hasMedia = computed(() => !!assetOf.value && (displayKind.value === "image" || displayKind.value === "video" || displayKind.value === "audio"));
+    /* Static waveform for material audio nodes: peaks are decoded and drawn,
+       but playback/seek stays with the native <audio controls> below it. */
+    const wave = useAudioWave(() => url.value, () => null,
+      () => !!data.assetOnly && displayKind.value === "audio",
+      () => state.viewport.value.zoom, true);
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
        /* Live sample preview (ComfyUI b_preview stream) is written to data.genPreviewUrl
@@ -322,9 +328,8 @@ const IcNode = {
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
           : Math.max(GEN_RUN_BODY_H, size.value[1] - frameHead.value);
       }
-      /* Material audio holds a native <audio controls> (~54px): keep the
-         card tight around it, not a 300px body with a blank band above. */
-      const floor = data.assetOnly && data.kind === "audio" ? 68 : 80;
+      /* Material audio shows a static waveform above native controls. */
+      const floor = data.assetOnly && data.kind === "audio" ? 180 : 80;
       return isLora
         ? Math.max(floor, size.value[1] - frameHead.value, loraFitBody.value)
         : Math.max(floor, size.value[1] - frameHead.value);
@@ -3246,7 +3251,7 @@ const IcNode = {
        animated WebP). The template picks <video> vs <img> off this field. */
     const isVideoMime = (mime) => typeof mime === "string" && mime.startsWith("video/");
     return {
-      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, materialNode, badgeTitle, kind, displayKind, url, hasMedia, size, bodyH, rootStyle, handleTop,
+      data, isGen, isProgressing, isWaiting, isError, isRunningFrame, isText, isLora, studioNode, materialNode, badgeTitle, kind, displayKind, url, hasMedia, wave, size, bodyH, rootStyle, handleTop,
       loras, shortLora, loraQuery, loraLoading, loraSelIndex, loraSelStyle, loraSelName,
       filteredLoraOptions, loraMenuNote, setLoraSearchEl, toggleLoraSel, pickLoraSel, closeLoraSel,
       readLoras, addLora, removeLora, setLoraStrength, stepLora, toggleLora, loraStrengthText,
