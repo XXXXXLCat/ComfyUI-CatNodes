@@ -634,17 +634,17 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      Float32Array and encoded back; 8-bit in-place maths loses dark detail. */
 
   const ADJUST_FIELDS = [
-    { key: "brightness", label: t("image.brightness"), min: -1, max: 1 },
-    { key: "exposure", label: t("image.exposure"), min: -1, max: 1 },
-    { key: "contrast", label: t("image.contrast"), min: -1, max: 1 },
-    { key: "highlights", label: t("image.highlights"), min: -1, max: 1 },
-    { key: "shadows", label: t("image.shadows"), min: -1, max: 1 },
-    { key: "saturation", label: t("image.saturation"), min: -1, max: 1 },
-    { key: "vibrance", label: t("image.vibrance"), min: -1, max: 1 },
-    { key: "temperature", label: t("image.warmth"), min: -1, max: 1 },
-    { key: "tint", label: t("image.fade"), min: -1, max: 1 },
-    { key: "clarity", label: t("image.clarity"), min: -1, max: 1 },
-    { key: "vignette", label: t("image.vignette"), min: 0, max: 1 },
+    { key: "brightness", get label() { return t("image.brightness"); }, min: -1, max: 1 },
+    { key: "exposure", get label() { return t("image.exposure"); }, min: -1, max: 1 },
+    { key: "contrast", get label() { return t("image.contrast"); }, min: -1, max: 1 },
+    { key: "highlights", get label() { return t("image.highlights"); }, min: -1, max: 1 },
+    { key: "shadows", get label() { return t("image.shadows"); }, min: -1, max: 1 },
+    { key: "saturation", get label() { return t("image.saturation"); }, min: -1, max: 1 },
+    { key: "vibrance", get label() { return t("image.vibrance"); }, min: -1, max: 1 },
+    { key: "temperature", get label() { return t("image.warmth"); }, min: -1, max: 1 },
+    { key: "tint", get label() { return t("image.fade"); }, min: -1, max: 1 },
+    { key: "clarity", get label() { return t("image.clarity"); }, min: -1, max: 1 },
+    { key: "vignette", get label() { return t("image.vignette"); }, min: 0, max: 1 },
   ];
   const defaultParams = () => Object.fromEntries(ADJUST_FIELDS.map((f) => [f.key, 0]));
   const srgbToLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -874,7 +874,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   /* ------------------------------ image tools ---------------------------- */
 
   const RATIOS = [
-    { key: "origin", label: t("image.original"), value: 0 },
+    { key: "origin", get label() { return t("image.original"); }, value: 0 },
     { key: "1:1", label: "1:1", value: 1 },
     { key: "2:3", label: "2:3", value: 2 / 3 },
     { key: "3:2", label: "3:2", value: 3 / 2 },
@@ -883,7 +883,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     { key: "9:16", label: "9:16", value: 9 / 16 },
     { key: "16:9", label: "16:9", value: 16 / 9 },
     { key: "21:9", label: "21:9", value: 21 / 9 },
-    { key: "free", label: t("image.free"), value: null },
+    { key: "free", get label() { return t("image.free"); }, value: null },
   ];
 
   /* ---------------------------------------------------------------- crop ----
@@ -1305,10 +1305,10 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   };
 
   const MIRRORS = [
-    { key: "flipX", label: t("image.flipHorizontal"), css: "scaleX(-1)", swap: false },
-    { key: "flipY", label: t("image.flipVertical"), css: "scaleY(-1)", swap: false },
-    { key: "rotate90", label: t("image.rotate90Cw"), css: "rotate(90deg)", swap: true },
-    { key: "rotate270", label: t("image.rotate90Ccw"), css: "rotate(-90deg)", swap: true },
+    { key: "flipX", get label() { return t("image.flipHorizontal"); }, css: "scaleX(-1)", swap: false },
+    { key: "flipY", get label() { return t("image.flipVertical"); }, css: "scaleY(-1)", swap: false },
+    { key: "rotate90", get label() { return t("image.rotate90Cw"); }, css: "rotate(90deg)", swap: true },
+    { key: "rotate270", get label() { return t("image.rotate90Ccw"); }, css: "rotate(-90deg)", swap: true },
     { key: "rotate180", label: "180°", css: "rotate(180deg)", swap: false },
   ];
   /* rotate-*-square glyphs (lucide): a framed square whose top corner opens
@@ -1358,7 +1358,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         for (const item of MIRRORS) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "ict-mirror-btn" + (item.key === "rotate180" ? " is-wide" : "");
+          button.className = "ict-mirror-btn";
           button.innerHTML = `<span class="ict-mirror-icon">${mirrorIcon(item.key)}</span>` +
             `<span class="ict-mirror-label">${item.label}</span>`;
           const show = () => { preview.style.transform = item.css; };
