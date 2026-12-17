@@ -248,6 +248,9 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
   position: absolute; top: 0; bottom: 0;\r
   left: calc(var(--ic-sidebar-left, 56px) + var(--infcanvas-panel-width, 312px));\r
   width: 1px; display: none; z-index: 13;\r
+  /* reka-ui's SplitterResizeHandle paints no cursor class; the native handle\r
+     renders col-resize inline. Without it the hover blue line is a dead end. */\r
+  cursor: ew-resize; touch-action: none;\r
 }\r
 #infcanvas-root.has-panel #infcanvas-panel-resize-handle { display: flex; }\r
 /* reka-ui injects a global '*{cursor:ew-resize!important}' style during drag;\r
@@ -492,6 +495,10 @@ var infcanvas_vueflow_default = `\r
 .ic-flow.mode-select .vue-flow__viewport { cursor:default; }\r
 .ic-flow.mode-select .vue-flow__node { cursor:grab; }\r
 .ic-flow.mode-select .vue-flow__node.dragging { cursor:grab; }\r
+/* Native InputSlot/OutputSlot carry cursor-crosshair. Without it the slot\r
+   inherits the node's grab hand and reads as "drag the node" instead of\r
+   "start a wire". Drag mode neutralises handles via pointer-events:none. */\r
+.ic-flow .vue-flow__handle { cursor:crosshair; }\r
 /* Ctrl/Cmd-drag marquee selection: crosshair. Outranks the select default. */\r
 .ic-flow .vue-flow__pane.selection { cursor:crosshair; }\r
 /* Actively dragging the CANVAS: grabbing hand. Dragging a NODE keeps the grab\r
