@@ -331,8 +331,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   function closeModal() {
     closeMenu();
     if (!modal) return;
-    const { mask, onClose } = modal;
+    const { mask, onClose, cleanup } = modal;
     modal = null;
+    try { cleanup?.(); } catch (error) { /* optional */ }
     if (mask?.parentElement) mask.parentElement.removeChild(mask);
     try { onClose?.(); } catch (error) { /* optional */ }
   }
@@ -484,8 +485,49 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       if (event.key === "Escape") { event.preventDefault(); closeModal(); }
     });
     try { options.build?.(body, ui); } catch (error) { console.error("[InfCanvas tools] build", error); }
-    /* Footer actions are part of the card body (no separate bar). */
-    body.appendChild(foot);
+    /* Footer actions are part of the card body (no separate bar).
+       Split layouts (preview left / side column right): the row lives at the
+       bottom of the side column, in flow - it can never cover the form.
+       Other layouts: dock it bottom-right on the content's last line, and fall
+       back below the content whenever leaf controls would sit under it. */
+    const sideCol = body.querySelector(":scope > .ict-split > .ict-side, :scope > .ict-adjust > .ict-side");
+    if (sideCol) {
+      sideCol.appendChild(foot);
+    } else {
+      body.appendChild(foot);
+      let dockRaf = 0;
+      const DOCK_LEAF_TAGS = new Set(["BUTTON", "INPUT", "IMG", "CANVAS", "VIDEO", "SELECT", "TEXTAREA", "OUTPUT", "TIME", "P", "SMALL", "B", "SPAN"]);
+      const dockFoot = () => {
+        dockRaf = 0;
+        if (!foot.isConnected) return;
+        foot.classList.remove("is-clear");
+        const fr = foot.getBoundingClientRect();
+        let hit = false;
+        if (fr.width && fr.height) {
+          for (const el of body.querySelectorAll("*")) {
+            if (el === foot || foot.contains(el) || el.contains(foot)) continue;
+            const leaf = el.children.length === 0 || DOCK_LEAF_TAGS.has(el.tagName);
+            if (!leaf || !el.getClientRects().length) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 &&
+                r.left < fr.right && r.right > fr.left &&
+                r.top < fr.bottom && r.bottom > fr.top) { hit = true; break; }
+          }
+        }
+        foot.classList.toggle("is-clear", hit);
+      };
+      const scheduleDock = () => { if (!dockRaf) dockRaf = requestAnimationFrame(dockFoot); };
+      const dockObserver = new MutationObserver(scheduleDock);
+      dockObserver.observe(body, { childList: true, subtree: true, characterData: true });
+      const dockResize = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleDock) : null;
+      dockResize?.observe(body);
+      scheduleDock();
+      if (modal) modal.cleanup = () => {
+        if (dockRaf) cancelAnimationFrame(dockRaf);
+        dockObserver.disconnect();
+        dockResize?.disconnect();
+      };
+    }
     /* ComfyUI's Slider paints its fill with a range element, we have no
        SliderRange node, so the value is mirrored into --ict-p for the track
        gradient. Sliders are created by build(), hence the paint here. */
@@ -1022,7 +1064,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     }
 
     openModal({
-      title: t("image.crop"), size: "xl",
+      title: t("image.crop"), size: "split",
       applyLabel: t("image.cropCreateNode"), applyDisabled: true,
       extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
         const r = ratioValue();
@@ -1212,7 +1254,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     let uiRef = null;
     openModal({
-      title: t("image.gridCrop"), size: "xl",
+      title: t("image.gridCrop"), size: "split",
       applyLabel: t("image.splitIntoImageNodes"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
@@ -1350,7 +1392,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const img = await loadImage(ctx.url);
     let current = MIRRORS[0];
     openModal({
-      title: t("image.mirrorRotate"), size: "xl",
+      title: t("image.mirrorRotate"), size: "split",
       applyLabel: null, cancelLabel: t("settings.close"),
       build(body, ui) {
         body.innerHTML = `
@@ -1484,7 +1526,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), size: "xl",
+      title: t("image.colorAdjust"), size: "split",
       applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
         Object.assign(params, defaultParams());

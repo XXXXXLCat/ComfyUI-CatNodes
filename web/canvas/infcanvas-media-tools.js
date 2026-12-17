@@ -188,7 +188,7 @@
     let current = items[0], ui = null;
     const mirrorIcon = T().mirrorIcon;
     T().openModal({
-      title: t("image.mirrorRotate"), size: "xl",
+      title: t("image.mirrorRotate"), size: "split",
       applyLabel: null, cancelLabel: t("settings.close"),
       warn: T().warnHtml(),
       build(body, modalUi) {
@@ -1552,7 +1552,7 @@
       paint();
     }
     T().openModal({
-      title: t("image.crop"), size: "lg",
+      title: t("image.crop"), size: "split",
       applyLabel: t("media.generateCroppedVideo"), applyDisabled: false, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
