@@ -123,6 +123,26 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
 }\r
 #infcanvas-body { display: flex; flex: 1 1 auto; min-height: 0; position: relative; }\r
 \r
+/* Sidebar geometry lives on the canvas root, not inherited from :root.\r
+   ComfyUI declares --sidebar-width as the 48px floating width on :root and\r
+   only swaps in the 56px connected width on the rail itself\r
+   (.side-tool-bar-container.connected-sidebar). The stage, drawer and resize\r
+   handle are siblings of the rail, so they resolved to 48px and the canvas\r
+   painted over the right 8px of the connected rail. Mirror the rail state\r
+   classes (set by applySidebarState) here so every offset agrees, and add the\r
+   floating gutter that pushes the rail in from the left edge. */\r
+#infcanvas-root {\r
+  --sidebar-width: 56px;\r
+  --sidebar-item-height: 56px;\r
+  --sidebar-padding: 4px;\r
+  --ic-sidebar-left: var(--sidebar-width);\r
+}\r
+#infcanvas-root.ic-sidebar-small { --sidebar-item-height: 48px; }\r
+#infcanvas-root.ic-sidebar-floating {\r
+  --sidebar-width: 48px;\r
+  --ic-sidebar-left: calc(var(--sidebar-width) + var(--comfy-canvas-gutter, 8px));\r
+}\r
+\r
 /* ---- 4. left rail: SideToolbar.vue / SidebarIcon.vue --------------------\r
    The rail and its buttons carry ComfyUI's own class names, so button\r
    variants, --sidebar-* tokens, hover and .side-bar-button-selected all come\r
@@ -136,7 +156,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
   border-right: 1px solid var(--ic-border-50);\r
   /* Shadow comes from the native shadow-md class already on the element\r
      (identical to ComfyUI's .connected-sidebar); no hard-coded override. */\r
-  overflow: hidden; z-index: 2;\r
+  overflow: hidden; z-index: 3;\r
 }\r
 .ic-side-btn { position: relative; }\r
 /* Brand mark at the top of the rail: deliberately a div, not a side-bar-button\r
@@ -176,7 +196,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    is absolutely positioned and never resized by the panel. */\r
 #infcanvas-panel {\r
   position: absolute; top: 0; bottom: 0;\r
-  left: var(--sidebar-width, 56px);\r
+  left: var(--ic-sidebar-left, 56px);\r
   width: var(--infcanvas-panel-width, 312px);\r
   display: none; overflow: hidden;\r
   background: var(--ic-input, #171718);\r
@@ -226,7 +246,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    It sits on the overlay too, at the panel's right edge. */\r
 #infcanvas-panel-resize-handle {\r
   position: absolute; top: 0; bottom: 0;\r
-  left: calc(var(--sidebar-width, 56px) + var(--infcanvas-panel-width, 312px));\r
+  left: calc(var(--ic-sidebar-left, 56px) + var(--infcanvas-panel-width, 312px));\r
   width: 1px; display: none; z-index: 13;\r
 }\r
 #infcanvas-root.has-panel #infcanvas-panel-resize-handle { display: flex; }\r
@@ -244,7 +264,7 @@ var infcanvas_layout_default = `/* ---- 3. workflow-style tab bar --------------
    changes its rect (nor triggers resizeSurface / shifts graph coordinates). */\r
 #infcanvas-stage {\r
   position: absolute; top: 0; right: 0; bottom: 0;\r
-  left: var(--sidebar-width, 56px);\r
+  left: var(--ic-sidebar-left, 56px);\r
   overflow: hidden;\r
 }\r
 /* The graph surface itself is Vue Flow (#infcanvas-vueflow); its layout and the\r
