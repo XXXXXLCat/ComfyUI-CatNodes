@@ -184,7 +184,7 @@ const menuTopLocal = (side, rootRect, anchorRect, scale, gap, menuH) => {
     ? local(anchorRect.top) - gap - menuH / scale
     : local(anchorRect.bottom) + gap);
 };
-export function createIcNode({ NS, state, t, clamp, bindTip, SHARED_WF_LIST, loadWorkflows, bringToFront, SLOT_STEP, ASSET_MIN_W, ASSET_DEF_W, HEAD_H, ensureVideoThumb }) {
+export function createIcNode({ NS, state, t, clamp, bindTip, SHARED_WF_LIST, bringToFront, SLOT_STEP, ASSET_MIN_W, ASSET_DEF_W, HEAD_H, ensureVideoThumb }) {
 /* ------------------------------ node view ------------------------------ */
 const IcNode = {
   name: "IcNode",
@@ -2526,9 +2526,6 @@ const IcNode = {
       stStatus.value = "";
       stStatusBad.value = false;
     });
-    /* Keep the shared list loaded for the bottom-left selector; the API 配置
-       dialog refreshes it through the same workflows-changed event. */
-    loadWorkflows();
     /* ---- Nodes 2.0 select (ComfyUI src/components/ui/select) -----------
        A native <select> popup is painted by the OS and cannot be themed, so
        the trigger is a plain button and the list is our own popover:

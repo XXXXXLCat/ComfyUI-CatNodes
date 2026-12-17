@@ -158,19 +158,7 @@ const backend = NS.backend = {
      Fetched in one batched request (?name= repeatable); names without a sidecar get []. */
   loraMeta: (names) => backend.call("/lora/meta?" + (names || [])
     .map((name) => "name=" + encodeURIComponent(name)).join("&")),
-  workflows: () => backend.call("/workflows"),
-  /* The generate node may point at ANY workflow file, including Chinese names
-     such as 文生音乐：MiniMax Music 3. The legacy ?name= route validates with
-     the old ASCII-only NAME_RE, so the newer REST route is tried first (it
-     accepts every legal filename) and ?name= only back-stops an un-restarted
-     backend that does not have it yet. */
-  async workflow(name) {
-    try {
-      const data = await backend.call("/workflows/" + encodeURIComponent(name));
-      if (data && data.workflow) return data.workflow;
-    } catch (error) { /* fall through to the legacy route */ }
-    return backend.call("/workflow?name=" + encodeURIComponent(name));
-  },
+
   async upload(file) {
     const form = new FormData();
     form.append("file", file, file.name);

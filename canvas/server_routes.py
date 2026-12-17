@@ -26,18 +26,13 @@ PACK_ROOT = os.path.dirname(os.path.realpath(__file__))
 PLUGIN_ROOT = os.path.dirname(PACK_ROOT)
 
 # Namespace folder for this plugin's data inside ``user/<user>/``. Canvas
-# documents (in canvases/), api_settings.json and the user's workflow templates
-# (in api/) all live under it. The plugin also ships read-only default templates
-# in <plugin root>/workflows/; a user file with the same stem always wins.
+# documents (in canvases/) live under it.
 PLUGIN_DATA_DIR = "Cat-Nodes"
-BUILTIN_WORKFLOW_DIR = os.path.join(PLUGIN_ROOT, "workflows")
-# Non-workflow JSON shipped next to the templates (model download-link
-# manifest). Never enumerate these as built-in workflows.
 
 # Canvas names come from unconflictedName()/duplicateDoc() as e.g.
 # "Unsaved Canvas (3)" and "Foo (Copy)", and users may type Chinese names.
 # Reject only characters that are illegal in a file name (plus the ".."
-# traversal check in _safe_name); this mirrors WF_NAME_RE used by workflows.
+# traversal check in _safe_name).
 NAME_RE = re.compile(r"^[^/\\:*?\"<>|]{1,120}$")
 STEM_RE = re.compile(r"[^A-Za-z0-9_\- ]")
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -59,7 +54,7 @@ _registered = False
 def _current_user() -> str:
     """当前用户 id；未开启多用户或无用户上下文时返回 ``default``。
 
-    画布数据与 api_settings 都按这个身份分目录：多用户下每个账号独立，单用户
+    画布数据与 prefs 都按这个身份分目录：多用户下每个账号独立，单用户
     下统一落到 ``default``。与 input/output 的素材隔离共用同一个 contextvar。
     """
     try:
@@ -104,16 +99,6 @@ def _canvas_dir() -> str:
     return path
 
 
-def _workflow_dir() -> str:
-    """Per-user workflow templates, under user/<用户>/Cat-Nodes/api/.
-
-    Bundled templates live in <plugin root>/workflows/ and are never copied
-    here: the user directory stays writable and shadows built-ins by name.
-    The directory is created empty on first access so the dialog can save.
-    """
-    path = os.path.join(_user_root(), PLUGIN_DATA_DIR, "api")
-    os.makedirs(path, exist_ok=True)
-    return path
 
 
 def _upload_dir() -> str:
@@ -317,36 +302,13 @@ async def list_assets(request: web.Request) -> web.Response:
     return web.json_response({"assets": items[:MAX_ASSETS]})
 
 
-# ------------------------------------------------------- API config dialog -----
-# Mirrors the reference project's "workflow config" backend contract
-# (the original infinite-canvas reference project __init__.py):
-#   GET /settings (readiness probe), GET/POST /workflows, PUT /workflows/order,
-#   GET/DELETE /workflows/{name}, GET/PUT /workflows/{name}/fields
-# The older read-only /workflows + /workflow?name= pair above is kept for the
-# generate node's workflow selector; these new routes do not change it.
+# ------------------------------------------------------- per-user prefs -----
 
-API_SETTINGS_FILE = "api_settings.json"
 # All canvas UI parameters (tabs, drafts, view flags, sidebar width, language,
 # gallery view mode, ...) live in one per-user JSON file. Saved canvas documents
 # stay as separate files in canvases/; this file is the single home for the
 # small preferences that used to live in the browser's localStorage.
 PREFS_FILE = "prefs.json"
-WF_NAME_RE = re.compile(r"^[^/\\:*?\"<>|]{1,120}$")
-# The bundled templates carry manifest keys that are not ComfyUI API nodes.
-WF_META_KEYS = {"kind", "name", "hint"}
-
-
-def _api_settings_path() -> str:
-    return os.path.join(_user_root(), PLUGIN_DATA_DIR, API_SETTINGS_FILE)
-
-
-def _load_api_settings() -> dict:
-    try:
-        with open(_api_settings_path(), "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
 
 
 def _prefs_path() -> str:
@@ -416,375 +378,58 @@ async def patch_prefs(request: web.Request) -> web.Response:
     return web.json_response({"prefs": _save_prefs(patch)})
 
 
-def _safe_workflow_name(name: Any) -> str:
-    if not isinstance(name, str):
-        raise web.HTTPBadRequest(reason="Invalid workflow name")
-    value = name.strip()
-    if (not WF_NAME_RE.fullmatch(value) or value in (".", "..") or ".." in value
-            or value.lower().endswith(".fields")):
-        raise web.HTTPBadRequest(reason="Invalid workflow name")
-    return value
-
-
-def _workflow_path(name: str) -> str:
-    return os.path.join(_workflow_dir(), name + ".json")
-
-
-def _builtin_workflow_path(name: str) -> str:
-    return os.path.join(BUILTIN_WORKFLOW_DIR, name + ".json")
-
-
-def _builtin_fields_path(name: str) -> str:
-    return os.path.join(BUILTIN_WORKFLOW_DIR, name + ".fields.json")
-
-
-def _is_builtin_only(name: str) -> bool:
-    """True when this stem resolves to a shipped template, not a user file.
-
-    A user file with the same stem wins everywhere, so read-only guards must
-    check BOTH paths before rejecting an edit.
-    """
-    return (not os.path.isfile(_workflow_path(name))
-            and os.path.isfile(_builtin_workflow_path(name)))
-
-
-# Top-level workflow categories (7 "big" groups). Stored in `category` and
-# shown in the API dialog's list + category picker. Generated nodes use the
-# finer `subCategory` (below) for their mode tabs and input rules.
-WORKFLOW_CATEGORIES = [
-    "group.image",
-    "group.imageTools",
-    "group.video",
-    "group.videoTools",
-    "group.music",
-    "group.audio",
-    "group.llm",
-]
-
-# Fine-grained sub-categories (27), stored in `subCategory`. These are the
-# former category values; the 4 medium generators keep using them as mode keys
-# so their mode tabs and input-rule tables need no changes.
-WORKFLOW_SUBCATEGORIES = [
-    "cat.textToImage", "cat.imageEdit", "cat.imageUpscale", "cat.removeBackground",
-    "cat.refToVideo", "cat.textToVideo", "cat.imageToVideo", "cat.firstLastFrame",
-    "cat.textToMusic", "cat.musicCover", "cat.textToSfx", "cat.textToSpeech",
-    "cat.voiceClone", "cat.llmChat", "cat.speechToText", "cat.videoToPrompt",
-    "cat.imageToPrompt", "cat.videoInterpolation", "cat.videoEdit", "cat.videoUpscale",
-    "cat.imageRelight", "cat.multiAngle", "cat.inpaint", "cat.panorama",
-    "cat.outpaint", "cat.removeWatermark", "cat.cutout",
-]
-
-# sub-category -> owning top category. Same mapping as flow-rules.js TOP_OF_MODE.
-SUBCATEGORY_TOP = {
-    **{k: "group.image" for k in ("cat.textToImage", "cat.imageEdit", "cat.inpaint", "cat.panorama", "cat.outpaint")},
-    **{k: "group.imageTools" for k in ("cat.imageUpscale", "cat.removeBackground", "cat.imageRelight", "cat.multiAngle", "cat.removeWatermark", "cat.cutout")},
-    **{k: "group.video" for k in ("cat.refToVideo", "cat.textToVideo", "cat.imageToVideo", "cat.firstLastFrame")},
-    **{k: "group.videoTools" for k in ("cat.videoInterpolation", "cat.videoEdit", "cat.videoUpscale")},
-    **{k: "group.music" for k in ("cat.textToMusic", "cat.musicCover", "cat.textToSfx")},
-    **{k: "group.audio" for k in ("cat.textToSpeech", "cat.voiceClone")},
-    **{k: "group.llm" for k in ("cat.llmChat", "cat.imageToPrompt", "cat.videoToPrompt", "cat.speechToText")},
-}
-
-# Legacy aliases: old Chinese names AND every former cat.* value map to the
-# owning TOP category, so old fields.json / saved category_defaults keys that
-# still carry a fine-grained value keep working after the 7-category migration.
-CATEGORY_RENAMES = {
-    "图片生成": "group.image", "图片编辑": "group.image", "图片放大": "group.imageTools",
-    "移除背景": "group.imageTools", "全能参考": "group.video", "参考视频": "group.video",
-    "首帧": "group.video", "首尾帧": "group.video", "音乐设计": "group.music",
-    "音乐翻唱": "group.music", "语音设计": "group.audio", "TTS": "group.audio",
-    "语音克隆": "group.audio", "LLM": "group.llm", "LLM对话": "group.llm",
-    **{sub: top for sub, top in SUBCATEGORY_TOP.items()},
-}
-
-
-def _fields_path(name: str) -> str:
-    return os.path.join(_workflow_dir(), name + ".fields.json")
-
-
-def _read_fields_file(path: str) -> dict:
-    """Raw fields sidecar as a dict; {} when absent/invalid."""
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            raw = json.load(handle)
-    except Exception:
-        return {}
-    return raw if isinstance(raw, dict) else {}
-
-
-def _load_raw_fields(name: str) -> dict:
-    """Raw user fields.json ({fields, category}); {} when absent/invalid."""
-    return _read_fields_file(_fields_path(name))
-
-
-def _load_builtin_raw_fields(name: str) -> dict:
-    """Shipped fields sidecar; `is_default: true` pins a category default."""
-    return _read_fields_file(_builtin_fields_path(name))
 
 
 
 
-def _read_json_object(path: str) -> dict | None:
-    if not os.path.isfile(path):
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except Exception:
-        return None
-    return data if isinstance(data, dict) else None
 
 
-def _read_workflow_data(name: str) -> dict | None:
-    """Read a user workflow. Built-ins are a separate read-only overlay."""
-    return _read_json_object(_workflow_path(name))
 
 
-def _read_effective_workflow(name: str) -> dict | None:
-    """User file wins; shipped template is the fallback.
-
-    For a built-in-only workflow the user's saved field-default overrides are
-    applied on top of the shipped template in memory. The template itself is
-    never written, and a user file with the same stem shadows it completely —
-    those overrides are for built-ins only and never touch user workflows.
-
-    Shipped templates carry a `_catnodes_builtin` stem suffix; callers that
-    pass a bare stem (studio-audio's template names) resolve through the
-    suffixed shipped file, while a bare-stem user file still wins.
-    """
-    data = _read_workflow_data(name) or _read_json_object(_builtin_workflow_path(name))
-    if data is None:
-        suffix = "_catnodes_builtin"
-        if not name.endswith(suffix):
-            data = _read_workflow_data(name + suffix) or \
-                _read_json_object(_builtin_workflow_path(name + suffix))
-    if data is not None and _is_builtin_only(name):
-        _apply_builtin_defaults(name, data)
-    return data
 
 
-def _api_nodes(data: Any) -> dict:
-    if not isinstance(data, dict):
-        return {}
-    return {
-        key: value for key, value in data.items()
-        if not str(key).startswith("_") and str(key) not in WF_META_KEYS
-        and isinstance(value, dict) and "class_type" in value
-    }
 
 
-# Per-user edited defaults for exposed fields of read-only bundled workflows.
-# api_settings.json -> {"builtin_field_defaults": {"<stem>": {"<nodeId>:<key>": value}}}
-# The shipped JSON is never written: overrides are applied on top of it at read
-# time (_read_effective_workflow), so every consumer — the generator node, the
-# fields panel and the run itself — sees the same effective value.
-BUILTIN_DEFAULTS_KEY = "builtin_field_defaults"
-
-def _load_fields(name: str) -> list[dict]:
-    """Exposed fields for read paths; a built-in sidecar is used only when no
-    user workflow shadows that name (see _is_builtin_only)."""
-    raw = _load_raw_fields(name)
-    if _is_builtin_only(name):
-        raw = _load_builtin_raw_fields(name)
-    fields = raw.get("fields") if isinstance(raw, dict) else None
-    return [item for item in fields if isinstance(item, dict)] if isinstance(fields, list) else []
 
 
-def _clean_fields(raw: Any, workflow: dict) -> list[dict]:
-    """Only keep fields that really exist and whose input is a literal value
-    (links / nested objects cannot be edited through a form)."""
-    nodes = _api_nodes(workflow)
-    cleaned: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    for item in raw if isinstance(raw, list) else []:
-        if not isinstance(item, dict):
-            continue
-        node_id = str(item.get("nodeId") or "")
-        key = str(item.get("key") or "")
-        node = nodes.get(node_id)
-        if not node or not key or (node_id, key) in seen:
-            continue
-        inputs = node.get("inputs") or {}
-        if key not in inputs or isinstance(inputs[key], (list, dict)):
-            continue
-        seen.add((node_id, key))
-        field = {
-            "nodeId": node_id, "key": key,
-            "type": str(item.get("type") or "text"),
-            "label": str(item.get("label") or key),
-        }
-        # Advanced flag: set by the checkbox in the API config dialog; the node panel
-        # uses it to decide whether to fold these into "Show advanced inputs". Older
-        # fields.json has no key — omit it so the frontend's label whitelist takes over.
-        if isinstance(item.get("advanced"), bool):
-            field["advanced"] = item["advanced"]
-        if item.get("options") is not None:
-            field["options"] = [str(v) for v in item["options"]] if isinstance(item["options"], list) else []
-        for numeric in ("min", "max", "step"):
-            value = item.get(numeric)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                field[numeric] = value
-        cleaned.append(field)
-    return cleaned
 
 
-def _coerce_default(text: Any, current: Any) -> Any:
-    """Parse the inspector's text back into the type the template already holds.
-
-    The dialog can only give us strings, while an input may be an int seed, a
-    float CFG, a bool switch or a string prompt. Casting everything to str would
-    make ComfyUI reject the prompt ("expected INT, got '20'"), so the current
-    value decides the type. Returns None when the text does not fit.
-    """
-    if isinstance(current, bool):
-        if isinstance(text, bool):
-            return text
-        low = str(text).strip().lower()
-        if low in ("true", "1", "yes", "on"):
-            return True
-        if low in ("false", "0", "no", "off"):
-            return False
-        return None
-    if isinstance(current, int):
-        raw = str(text).strip()
-        try:
-            return int(raw)
-        except ValueError:
-            pass
-        try:
-            return int(float(raw))
-        except ValueError:
-            return None
-    if isinstance(current, float):
-        try:
-            return float(str(text).strip())
-        except ValueError:
-            return None
-    return str(text)
 
 
-def _apply_field_defaults(workflow: dict, raw: Any, fields: list[dict]) -> int:
-    """Write edited defaults back into the workflow file, return how many changed.
-
-    The default of an exposed parameter IS the value stored in the template --
-    that is the single source of truth every consumer reads (the node panel's
-    untouched row, the run that never touches the field, the value-control
-    baseline). Keeping a second copy in fields.json would only drift.
-    """
-    nodes = _api_nodes(workflow)
-    allowed = {(f["nodeId"], f["key"]): f for f in fields}
-    changed = 0
-    for item in raw if isinstance(raw, list) else []:
-        if not isinstance(item, dict) or "default" not in item:
-            continue
-        node_id = str(item.get("nodeId") or "")
-        key = str(item.get("key") or "")
-        spec = allowed.get((node_id, key))
-        if spec is None:
-            continue
-        inputs = (nodes.get(node_id) or {}).get("inputs")
-        if not isinstance(inputs, dict) or key not in inputs:
-            continue
-        current = inputs[key]
-        # Links and nested groups cannot be exposed at all; a placeholder is
-        # filled at run time and must keep its {{token}}.
-        if isinstance(current, (list, dict)):
-            continue
-        if isinstance(current, str) and "{{" in current:
-            continue
-        value = _coerce_default(item.get("default"), current)
-        if value is None and current is not None:
-            continue
-        if isinstance(value, str) and "{{" in value:
-            continue
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            low, high = spec.get("min"), spec.get("max")
-            if isinstance(low, (int, float)) and not isinstance(low, bool) and value < low:
-                value = int(low) if isinstance(current, int) else low
-            if isinstance(high, (int, float)) and not isinstance(high, bool) and value > high:
-                value = int(high) if isinstance(current, int) else high
-        if value == current and isinstance(value, bool) == isinstance(current, bool):
-            continue
-        inputs[key] = value
-        changed += 1
-    return changed
 
 
-def _builtin_defaults_key(node_id: str, key: str) -> str:
-    """Composite key stored in api_settings for one exposed built-in field."""
-    return str(node_id) + ":" + str(key)
 
 
-def _load_builtin_defaults() -> dict:
-    """Raw builtin_field_defaults map from per-user api_settings."""
-    raw = _load_api_settings().get(BUILTIN_DEFAULTS_KEY)
-    return raw if isinstance(raw, dict) else {}
 
 
-def _apply_builtin_defaults(name: str, workflow: dict) -> int:
-    """Overlay saved per-user defaults onto an in-memory built-in workflow.
-
-    Only fields still exposed in the shipped sidecar are honoured; values are
-    coerced to the template's own types and clamped to its min/max exactly like
-    the user-workflow editor. Returns how many inputs were changed.
-    """
-    saved = _load_builtin_defaults().get(name)
-    if not isinstance(saved, dict) or not saved:
-        return 0
-    fields = _clean_fields(_load_fields(name), workflow)
-    allowed = {(field["nodeId"], field["key"]): field for field in fields}
-    # Reuse the editor's coercion/clamp routine by feeding it field-shaped items.
-    raw: list[dict] = []
-    for key, value in saved.items():
-        # ComfyUI UI-format node ids contain a colon themselves (e.g. "30:24"),
-        # so split from the RIGHT: the input key never has a colon.
-        parts = str(key).rsplit(":", 1)
-        if len(parts) != 2 or (parts[0], parts[1]) not in allowed:
-            continue
-        raw.append({"nodeId": parts[0], "key": parts[1], "default": value})
-    return _apply_field_defaults(workflow, raw, fields)
 
 
-def _node_input_options(class_type: str, key: str) -> dict:
-    """Live options (min / max / step) for one input, straight from the node class.
-
-    A seed ceiling belongs to the node, not to the workflow file: on one install
-    KSampler reports 2^64-1, SeedNode 2^63-1 and several Flux nodes 2^32-1. A
-    fields.json keeps whatever was current when the field was ticked, so the
-    range is refreshed from INPUT_TYPES on every read instead of drifting.
-    """
-    if not class_type:
-        return {}
-    try:
-        # Local import: ComfyUI registers custom nodes after this module loads.
-        import nodes as comfy_nodes
-        cls = comfy_nodes.NODE_CLASS_MAPPINGS.get(class_type)
-        if cls is None:
-            return {}
-        spec = cls.INPUT_TYPES()
-    except Exception:
-        return {}
-    for section in ("required", "optional"):
-        entry = (spec.get(section) or {}).get(key)
-        if isinstance(entry, (list, tuple)) and len(entry) > 1 and isinstance(entry[1], dict):
-            return entry[1]
-    return {}
 
 
-async def api_get_workflow(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    data = _read_effective_workflow(name)
-    if data is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    return web.json_response({"name": name, "workflow": data})
 
 
-async def get_workflow(request: web.Request) -> web.Response:
-    name = _safe_name(request.query.get("name", ""))
-    data = _read_effective_workflow(name)
-    if data is None:
-        raise web.HTTPNotFound(reason="Workflow template not found")
-    return web.json_response(data)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 # ---------------------------------------------------------------- FFmpeg -----
@@ -1975,8 +1620,6 @@ def register_routes() -> None:
         ("GET", "/api/infcanvas/lora/preview", lora_preview),
         ("GET", "/api/infcanvas/lora/meta", lora_meta),
         # Workflow template reads (studio audio fetches its graph templates here).
-        ("GET", "/api/infcanvas/workflows/{name}", api_get_workflow),
-        ("GET", "/api/infcanvas/workflow", get_workflow),
     )
     try:
         for method, path, handler in routes:

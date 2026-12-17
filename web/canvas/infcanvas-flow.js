@@ -12,7 +12,6 @@ import {
   isImageGenData,
   isTextGenData,
   dedupeEdges,
-  WF_FALLBACK,
 } from "./flow-rules.js";
 import { videoThumbs } from "./flow-components.js";
 import { injectStyles } from "./flow-styles.js";
@@ -197,21 +196,9 @@ import { createFlowController } from "./flow-controller.js";
 
 
   /* Shared workflow list for the bottom-left selector of every generate node.
-     A workflow upload (e.g. the status-bar import, now retired) used to
-     dispatch "infcanvas:workflows-changed" — the same wiring as the reference
-     project's "infinite-canvas:workflows-changed" -> useGraph.loadWorkflowNames(true).
-     One module-level listener keeps all node selectors in sync. */
+     The workflow store retired (2026-12-17): studio nodes build their API
+     graphs in code, so there is nothing to list and the ref stays empty. */
   const SHARED_WF_LIST = ref([]);
-  const loadWorkflows = (force = false) => {
-    if (!force && SHARED_WF_LIST.value.length && SHARED_WF_LIST.value !== WF_FALLBACK) return;
-    Promise.resolve(NS.backend?.workflows?.())
-      .then((res) => {
-        const list = Array.isArray(res?.workflows) ? res.workflows : [];
-        SHARED_WF_LIST.value = list.length ? list : WF_FALLBACK;
-      })
-      .catch(() => { SHARED_WF_LIST.value = WF_FALLBACK; });
-  };
-  window.addEventListener("infcanvas:workflows-changed", () => loadWorkflows(true));
 
 
 
@@ -219,7 +206,7 @@ import { createFlowController } from "./flow-controller.js";
   /* node view (flow-node-view.js): one component for every node role.
      The component keeps calling the NS.flow façade, so no call sites change. */
   const IcNode = createIcNode({
-    NS, state, t, clamp, bindTip, SHARED_WF_LIST, loadWorkflows, bringToFront,
+    NS, state, t, clamp, bindTip, SHARED_WF_LIST, bringToFront,
     SLOT_STEP, ASSET_MIN_W, ASSET_DEF_W, HEAD_H, ensureVideoThumb,
   });
 

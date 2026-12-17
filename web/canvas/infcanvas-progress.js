@@ -49,7 +49,7 @@ export function missingRequiredTexts(data, tr = (s) => s) {
   return missing;
 }
 
-export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras, buildPrompt }) {
+export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras }) {
 function extractOutputs(outputs) {
   const result = [];
   for (const output of Object.values(outputs || {})) {
@@ -822,17 +822,7 @@ NS.generate = {
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
       if (wrong) { note("warning", tr(wrong.key, wrong.params || {})); return; }
     }
-    let template = null;
     let audioPlan = null;
-    if (!studio) {
-      const templateName = data.workflow || kind;
-      try { template = await backend.workflow(templateName); }
-      catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
-      if (template?._requires_config) {
-        note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
-        return;
-      }
-    }
     /* collectInputs walks edges by NODE id, so it needs the node, not its
        data object (data has no id — passing it silently yielded zero
        wired inputs, so {{image}}/{{text}}/{{audio}} were always empty). */
@@ -844,15 +834,6 @@ NS.generate = {
     const effective = effectiveTextData(data, inputs, kind);
     if (studioAudio) {
       audioPlan = planStudioAudio(data, effective.prompt, effective.lyrics);
-      try { template = await backend.workflow(audioPlan.workflow); }
-      catch (error) {
-        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
-        return;
-      }
-      if (!template || template._requires_config) {
-        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
-        return;
-      }
     }
     if (studio) {
       /* YuE2 cover works from the wired audio clip alone: caption and lyrics
@@ -905,7 +886,6 @@ NS.generate = {
       } else if (studioAudio) {
         studioResult = await buildStudioAudioPrompt(data, effective.prompt, {
           lyrics: effective.lyrics,
-          template,
           ensureAudio: (pick) => ensureStudioRef(pick, "studio.soundUnreadable"),
         });
         prompt = studioResult.graph;
@@ -914,8 +894,6 @@ NS.generate = {
           ensureRef: (pick) => ensureStudioRef(pick, "studio.refUnreadable"),
         });
         prompt = studioResult.graph;
-      } else {
-        prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node));
       }
     }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
