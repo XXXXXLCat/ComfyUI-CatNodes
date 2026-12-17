@@ -103,7 +103,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 
 #### 面板设置（组控制、节点控制共用）
 
-点击节点底部的「⚙ 设置」按钮打开。
+设置项位于节点的高级输入中：点击节点右下角的 ⋮ 展开「高级输入」即可修改。
 
 | 项 | 选项 | 说明 |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 | 排序 | 名称（默认）、位置、状态、颜色 | 行排序依据 |
 | 反向排序 | 关（默认）、开 | 排序是否逆序 |
 | 名称关键词 | 空 | 以 `;` 分隔多个词，命中任一即列出。为空时不列出行，仅显示提示 |
-| 颜色筛选 | 无 | 可多选，仅保留所选颜色的对象；节点无自身颜色时继承所属分组颜色 |
+| 颜色筛选 | 任意（默认） | 只列出所选颜色的对象，可选画布颜色菜单中的九种预设色；节点未设颜色时按所属分组的颜色算 |
 
 画布变更时面板自动刷新（增删节点、改名、改色）。节点宽度可拖动调整，记录于节点属性并随工作流保存。
 
@@ -135,38 +135,37 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 
 ### Hunyuan MT3 翻译 🐈‍⬛
 
-本地文本翻译，位于 `🐈‍⬛CatNodes/Text` 分类。节点调用后端同一套内置翻译引擎（transformers 进程内运行、单槽懒加载、确定性解码），与画布文本节点的翻译按钮共用模型与缓存。支持 102 种目标语言，可在下拉中直接搜索。
+把文本翻译成指定的语言，位于 `🐈‍⬛CatNodes/Text` 分类。支持 102 种语言，画布里文本节点的翻译也使用同一套模型。
 
 | 输入 | 默认 | 说明 |
 | --- | --- | --- |
-| `text` | 空 | 待翻译的文本 |
-| `model` | auto (first found) | `models/Translate` 下的模型快照；auto 取扫描到的第一个 |
-| `target_language` | English | 目标语言，102 种可选并支持搜索 |
-| `device` | auto | auto 优先 CUDA、不可用时回退 CPU；FP8 快照强制使用 CUDA |
-| `unload_after` | 关 | 本次执行后释放模型权重与显存缓存，适合偶尔翻译 |
+| 文本 | 空 | 要翻译的内容 |
+| 模型 | auto | 使用的翻译模型；只装了一个模型时保持默认即可 |
+| 目标语言 | English | 翻译成哪种语言，共 102 种，可搜索 |
+| 设备 | auto | auto 优先使用显卡、没有显卡时用 CPU；FP8 模型必须使用显卡 |
+| 完成后卸载 | 关 | 开启后每次翻译完就释放显存；需要连续翻译时保持关闭更快 |
 
-输出 `translated_text` 为译文。画布设置里的「翻译」→「翻译模型」下拉读取同一目录，可选的模型与节点一致。
+输出「译文」为翻译结果。
 
-#### 模型目录与下载
+#### 下载翻译模型
 
-模型为 Hugging Face 快照，解压后放到 `ComfyUI/models/Translate/<目录名>/`，目录内必须有 `config.json`。可用的只有 1.8B 与 7B 两档（FP8 与 BF16 共 4 个）：
+从 Hugging Face 下载下面任意一个模型，放进 `ComfyUI/models/Translate/` 下的一个文件夹（例如 `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`），文件夹内应直接包含 `config.json`。节点的「模型」下拉和画布设置里的「翻译」→「翻译模型」读取的是同一个目录。
 
-| 模型仓库 | 格式 | 磁盘 / 约需显存 | 说明 |
+| 模型 | 格式 | 下载大小 | 建议 |
 | --- | --- | --- | --- |
-| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 体积最小，最省显存 |
-| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | CPU 也可运行 |
-| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 质量更好，显存宽裕，推荐 |
-| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 与 7B-FP8 效果相同，体积更大 |
+| [Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 体积最小、速度快，占用约 2 GB 显存 |
+| [Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | 无特殊要求，CPU 也可运行 |
+| [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 译文质量更好，占用约 8 GB 显存，推荐 |
+| [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 译文质量更好，CPU 也可运行（较慢） |
 
-- **格式**：只支持 safetensors 快照。30B-A3B 显存装不下，GGUF 两个引擎都不支持 `hy_v3` 架构，均未列出。
-- **依赖**：FP8 快照需要 `compressed_tensors`（`pip install compressed-tensors`），且必须跑在 CUDA 上；BF16 快照无额外依赖。
-- **下载**：只需权重文件与配置（`config.json`、tokenizer 等），无需 `README`、示例图片。可用 `hf download tencent/Hy-MT3-7B-FP8 --local-dir <目录>` 下载，例如：
+- FP8 模型需要 NVIDIA 显卡，并安装 `compressed-tensors`（`pip install compressed-tensors`）；BF16 模型无需额外安装。
+- 也可以用命令行直接下载到模型目录：
 
   ```bash
   hf download tencent/Hy-MT3-7B-FP8 --local-dir ComfyUI/models/Translate/Hy-MT3-7B-FP8
   ```
 
-- **生效**：新增目录后刷新前端页面，画布设置里的「翻译模型」下拉立即出现新选项（后端实时扫描目录）；节点上的 `model` 下拉需要重启 ComfyUI 才会刷新。
+- 放好后重启 ComfyUI，在节点或画布设置里选择该模型即可。
 
 ## 开源协议
 

@@ -69,28 +69,25 @@ class CatLLMTranslate(io.ComfyNode):
             display_name="Hunyuan MT3 Translator 🐈‍⬛",
             category="🐈‍⬛CatNodes/Text",
             description=(
-                "Runs a local Hunyuan MT3 snapshot from ComfyUI's models/Translate folder "
-                "in-process (transformers) to translate text. FP8 snapshots "
-                "automatically run on CUDA. Deterministic decoding; the model "
-                "loads lazily on first use and stays cached unless the unload "
-                "switch is on. Restart ComfyUI after adding model folders to "
-                "refresh the list."
+                "Translates text into a target language using a Hunyuan MT3 model "
+                "from ComfyUI's models/Translate folder. Supports 102 languages; "
+                "FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a "
+                "model folder."
             ),
             inputs=[
                 io.String.Input(
                     "text",
                     default="",
                     multiline=True,
-                    tooltip="Source text to translate.",
+                    tooltip="The text to translate.",
                 ),
                 io.Combo.Input(
                     "model",
                     options=_model_options(),
                     default=_AUTO_MODEL,
                     tooltip=(
-                        "Model snapshot under ComfyUI/models/Translate. 'auto (first "
-                        "found)' uses the first snapshot; FP8 snapshots require "
-                        "a CUDA GPU."
+                        "Translation model under models/Translate; auto uses the "
+                        "first model found. FP8 models need an NVIDIA GPU."
                     ),
                 ),
                 io.Combo.Input(
@@ -98,9 +95,8 @@ class CatLLMTranslate(io.ComfyNode):
                     options=LANGUAGES,
                     default="English",
                     tooltip=(
-                        "Target language - all 102 languages Hy-MT3 supports, "
-                        "searchable. Use full names (the model card requires "
-                        "them in the translation instruction)."
+                        "Language to translate into: all 102 languages supported "
+                        "by Hy-MT3 (full names), searchable dropdown."
                     ),
                 ),
                 io.Combo.Input(
@@ -108,22 +104,21 @@ class CatLLMTranslate(io.ComfyNode):
                     options=["auto", "cuda", "cpu"],
                     default="auto",
                     tooltip=(
-                        "auto prefers CUDA and falls back to CPU; FP8 snapshots "
-                        "always force CUDA."
+                        "Where to run: auto uses the GPU when available and falls "
+                        "back to CPU; FP8 models always use the GPU."
                     ),
                 ),
                 io.Boolean.Input(
                     "unload_after",
                     default=False,
                     tooltip=(
-                        "Release the model and CUDA cache after this execution, "
-                        "so occasional translations never occupy VRAM between "
-                        "runs."
+                        "Release model VRAM after each translation; turn off for "
+                        "faster repeated runs."
                     ),
                 ),
             ],
             outputs=[
-                io.String.Output(display_name="translated_text"),
+                io.String.Output(display_name="Translated Text"),
             ],
         )
 

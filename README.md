@@ -103,7 +103,7 @@ The same panel at node granularity. Notes, reroutes, primitive nodes and the con
 
 #### Panel settings (Group Control and Node Control)
 
-Open with the **⚙ Settings** button at the bottom of the node.
+Settings live in the node's advanced inputs: click the ⋮ at the bottom right of the node to expand **Advanced** and edit them.
 
 | Setting | Options | Description |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Open with the **⚙ Settings** button at the bottom of the node.
 | Sort | By name (default), By position, By state, By color | Row ordering |
 | Reverse order | Off (default), On | Reverse the ordering |
 | Name keywords | empty | Semicolon-separated; a row is listed when any word matches. Empty lists no rows and shows only a hint |
-| Color filter | none | Multi-select; only objects of the chosen colors are kept. An uncolored node inherits its group's color |
+| Color filter | Any (default) | Shows only objects of the chosen color, picked from the nine preset canvas colors; an uncolored node counts as its group's color |
 
 The panel refreshes automatically when the canvas changes (nodes added, removed, renamed or recolored). You can drag the node wider; the width is saved in the node properties and travels with the workflow.
 
@@ -135,38 +135,37 @@ Found as **Infinite Canvas Asset** in the `infinite_canvas` category. Brings a c
 
 ### Hunyuan MT3 Translator 🐈‍⬛
 
-Local text translation, in the `🐈‍⬛CatNodes/Text` category. The node calls the same in-process built-in translation engine as the canvas (transformers, single-slot lazy loading, deterministic decoding) and shares its model and cache with the canvas text-node translate button. It supports 102 target languages, searchable straight from the dropdown.
+Translates text into a target language, in the `🐈‍⬛CatNodes/Text` category. It supports 102 languages, and the translate button on canvas text nodes uses the same models.
 
 | Input | Default | Notes |
 | --- | --- | --- |
-| `text` | empty | Text to translate |
-| `model` | auto (first found) | Model snapshot under `models/Translate`; auto picks the first snapshot found |
-| `target_language` | English | Target language, 102 choices with search |
-| `device` | auto | auto prefers CUDA and falls back to CPU; FP8 snapshots always force CUDA |
-| `unload_after` | off | Release the model weights and CUDA cache after this run, for occasional translations |
+| Text | empty | Text to translate |
+| Model | auto | Translation model to use; leave it on auto when you have only one model installed |
+| Target Language | English | Language to translate into, 102 choices, searchable |
+| Device | auto | auto uses the GPU when available and falls back to CPU; FP8 models always need a GPU |
+| Unload After | off | Frees VRAM after each translation; turn it off for faster repeated translations |
 
-The output `translated_text` holds the translation. The **Translation → Translation model** dropdown in canvas settings reads the same folder, so both list the same models.
+The **Translated Text** output holds the translation.
 
-#### Model folder and downloads
+#### Downloading translation models
 
-Models are Hugging Face snapshots: put a snapshot into `ComfyUI/models/Translate/<folder>/`, and make sure `config.json` sits directly inside that folder. Only the 1.8B and 7B tiers are usable (FP8 and BF16, four snapshots in total):
+Download any model below from Hugging Face and put it in a folder under `ComfyUI/models/Translate/` (for example `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`); `config.json` should sit directly in that folder. The node's **Model** dropdown and **Translation → Translation model** in canvas settings read the same folder.
 
-| Repository | Format | Disk / approx. VRAM | Notes |
+| Model | Format | Size | Notes |
 | --- | --- | --- | --- |
-| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | smallest size, smallest VRAM footprint |
-| [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | also runs on CPU |
-| [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | better quality, comfortable VRAM, recommended |
-| [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | same quality as 7B-FP8, larger on disk |
+| [Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | Smallest and fastest, uses about 2 GB of VRAM |
+| [Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | No special requirements, also runs on CPU |
+| [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | Better translations, uses about 8 GB of VRAM, recommended |
+| [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | Better translations, also runs on CPU (slower) |
 
-- **Formats**: only safetensors snapshots work. The 30B-A3B tier does not fit in VRAM and neither engine supports the `hy_v3` architecture in GGUF, so those are not listed.
-- **Dependencies**: FP8 snapshots need `compressed_tensors` (`pip install compressed-tensors`) and must run on CUDA; BF16 snapshots need no extra packages.
-- **Downloading**: only the weights and config files (`config.json`, tokenizer, etc.) are needed — skip `README`, sample images and so on. Use `hf download tencent/Hy-MT3-7B-FP8 --local-dir <folder>`, for example:
+- FP8 models need an NVIDIA GPU and `compressed-tensors` (`pip install compressed-tensors`); BF16 models need no extra packages.
+- You can also download straight into the model folder from the command line:
 
   ```bash
   hf download tencent/Hy-MT3-7B-FP8 --local-dir ComfyUI/models/Translate/Hy-MT3-7B-FP8
   ```
 
-- **Taking effect**: after adding a folder, refresh the front end and the **Translation model** dropdown in canvas settings lists it right away (the backend scans the folder on every request). The node's `model` dropdown needs a ComfyUI restart to refresh.
+- Restart ComfyUI after adding the folder, then pick the model in the node or in canvas settings.
 
 ## License
 

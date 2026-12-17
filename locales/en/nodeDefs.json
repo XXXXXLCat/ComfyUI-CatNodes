@@ -221,27 +221,27 @@
  },
  "🐈‍⬛CatLLMTranslate": {
   "display_name": "Hunyuan MT3 Translator 🐈‍⬛",
-  "description": "Runs a local Hunyuan MT3 snapshot from ComfyUI's models/Translate folder in-process (transformers) to translate text. FP8 snapshots automatically run on CUDA. Deterministic decoding; the model loads lazily on first use and stays cached unless the unload switch is on. Restart ComfyUI after adding model folders to refresh the list.",
+  "description": "Translates text into a target language using a Hunyuan MT3 model from ComfyUI's models/Translate folder. Supports 102 languages; FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a model folder.",
   "inputs": {
    "text": {
     "name": "Text",
-    "tooltip": "Source text to translate."
+    "tooltip": "The text to translate."
    },
    "model": {
     "name": "Model",
-    "tooltip": "Model snapshot under models/Translate; 'auto (first found)' picks the first one. FP8 snapshots require a CUDA GPU."
+    "tooltip": "Translation model under models/Translate; auto uses the first model found. FP8 models need an NVIDIA GPU."
    },
    "target_language": {
     "name": "Target Language",
-    "tooltip": "All 102 languages Hy-MT3 officially supports (full names), searchable dropdown. Includes Traditional Chinese, Cantonese, Arabic/Cyrillic Kazakh and Mongolian variants."
+    "tooltip": "Language to translate into: all 102 languages supported by Hy-MT3 (full names), searchable dropdown."
    },
    "device": {
     "name": "Device",
-    "tooltip": "auto prefers CUDA and falls back to CPU; FP8 snapshots always force CUDA."
+    "tooltip": "Where to run: auto uses the GPU when available and falls back to CPU; FP8 models always use the GPU."
    },
    "unload_after": {
     "name": "Unload After",
-    "tooltip": "Release the model and CUDA cache after execution, keeping VRAM clean between occasional runs."
+    "tooltip": "Release model VRAM after each translation; turn off for faster repeated runs."
    }
   },
   "outputs": {

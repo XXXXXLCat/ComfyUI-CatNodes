@@ -221,33 +221,33 @@
  },
  "🐈‍⬛CatLLMTranslate": {
   "display_name": "Hunyuan MT3 翻译 🐈‍⬛",
-  "description": "使用内置翻译引擎在进程内运行 ComfyUI/models/Translate 下的本地模型快照（BF16 / FP8）翻译文本，FP8 快照自动使用 CUDA。确定性解码；模型懒加载并常驻缓存，除非打开卸载开关。新增模型目录后需重启 ComfyUI 刷新列表。",
+  "description": "把文本翻译成指定的目标语言，使用 ComfyUI/models/Translate 下的 Hunyuan MT3 模型。支持 102 种语言；FP8 模型需要 NVIDIA 显卡。新增模型文件夹后需重启 ComfyUI。",
   "inputs": {
    "text": {
     "name": "文本",
-    "tooltip": "要翻译的源文本。"
+    "tooltip": "要翻译的内容。"
    },
    "model": {
     "name": "模型",
-    "tooltip": "models/Translate 下的模型快照；auto 自动选第一个。FP8 快照需要 CUDA 显卡。"
+    "tooltip": "models/Translate 下的翻译模型；auto 自动使用扫描到的第一个。FP8 模型需要 NVIDIA 显卡。"
    },
    "target_language": {
     "name": "目标语言",
-    "tooltip": "Hy-MT3 官方支持的 102 种语言（全称），下拉框可搜索。含简体/繁体中文、粤语、西里尔与阿拉伯字母哈萨克语等变体。"
+    "tooltip": "翻译成哪种语言，共 102 种（使用语言全称），下拉可搜索。"
    },
    "device": {
     "name": "设备",
-    "tooltip": "auto 优先 CUDA、无显卡回退 CPU；FP8 快照强制 CUDA。"
+    "tooltip": "运行设备：auto 优先使用显卡、没有显卡时用 CPU；FP8 模型固定使用显卡。"
    },
    "unload_after": {
     "name": "完成后卸载",
-    "tooltip": "执行完成后释放模型与 CUDA 缓存，低频翻译时保持显存干净。"
+    "tooltip": "开启后每次翻译完成即释放模型显存；需要连续翻译时关闭更快。"
    }
   },
   "outputs": {
    "0": {
     "name": "译文",
-    "tooltip": "翻译结果文本。"
+    "tooltip": "翻译结果。"
    }
   }
  }
