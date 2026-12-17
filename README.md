@@ -4,14 +4,15 @@
 
 ComfyUI-CatNodes is a ComfyUI extension that adds eight workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
 
-The interface follows ComfyUI's language (Chinese or English). The plugin itself needs no extra Python packages; only translation with FP8 models requires installing `compressed-tensors`. Everything the canvas needs is included.
+The interface follows ComfyUI's language (Chinese or English). The only Python dependency is `compressed-tensors` (used by FP8 translation models, see **Installation**); everything the canvas needs is included.
 
 ## Getting started
 
 ### Installation
 
 1. Copy the `ComfyUI-CatNodes` folder into `ComfyUI/custom_nodes/`.
-2. Restart ComfyUI.
+2. Install dependencies: `pip install -r ComfyUI/custom_nodes/ComfyUI-CatNodes/requirements.txt` (ComfyUI Manager does this automatically).
+3. Restart ComfyUI.
 
 The status bar and canvas become available as soon as ComfyUI starts. You do not need to add any node to a workflow to use them. To open the canvas, press `Ctrl+Shift+I`, choose **View → Toggle Infinite Canvas**, or click the canvas button in the menu-bar status area.
 
@@ -19,7 +20,7 @@ The status bar and canvas become available as soon as ComfyUI starts. You do not
 
 - A ComfyUI version that includes `comfy_api` (the nodes use the V3 node interface).
 - The CPU and RAM readings and the file-cache / working-set parts of RAM reclamation need Windows; on other systems those two readings are unavailable and RAM reclamation only runs the Linux heap trim. GPU, VRAM and temperature readings come from `nvidia-smi` and show `N/A` without an NVIDIA card.
-- The plugin itself needs no extra Python dependencies. Translation with FP8 models also requires `compressed-tensors>=0.15.0`: `pip install -r custom_nodes/ComfyUI-CatNodes/requirements-fp8.txt`; BF16 models need nothing extra.
+- Requires `compressed-tensors>=0.15.0` (listed in `requirements.txt` and installed automatically by ComfyUI Manager) for FP8 translation models; nothing else needs extra Python packages.
 
 ### Uninstall
 
@@ -160,7 +161,7 @@ Download any model below from Hugging Face and put it in a folder under `ComfyUI
 | [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | Better translations, weights about 8 GB, recommended |
 | [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | Better translations, also runs on CPU (slower) |
 
-- FP8 models need an NVIDIA GPU and `compressed-tensors>=0.15.0`: `pip install -r custom_nodes/ComfyUI-CatNodes/requirements-fp8.txt`; BF16 models need no extra packages.
+- FP8 models need an NVIDIA GPU; `compressed-tensors>=0.15.0` is already installed with `requirements.txt`.
 - You can also download straight into the model folder from the command line:
 
   ```bash
