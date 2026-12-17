@@ -81,6 +81,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                     "text",
                     default="",
                     multiline=True,
+                    placeholder="输入要翻译的文本，或从左侧连线传入",
                     tooltip="The text to translate.",
                 ),
                 io.Combo.Input(
@@ -127,6 +128,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 "terminology",
                                 default="",
                                 multiline=True,
+                                placeholder="每行一条，例如：\nAPI=接口\nLoRA=低秩适配",
                                 tooltip=(
                                     "Terminology list for the terminology task: "
                                     "one 'source=target' pair per line."
@@ -137,6 +139,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                             io.String.Input(
                                 "style",
                                 default="",
+                                placeholder="例如：正式 / 口语 / 古风",
                                 tooltip=(
                                     "Target style for the style task, e.g. formal, "
                                     "casual, poetic."
@@ -148,6 +151,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 "preferences",
                                 default="",
                                 multiline=True,
+                                placeholder="每行一条，例如：\n不要翻译人名\n使用敬语",
                                 tooltip=(
                                     "For the personalization task: one requirement "
                                     "per line."
@@ -159,6 +163,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                             io.String.Input(
                                 "format_type",
                                 default="JSON",
+                                placeholder="例如：JSON、XML、YAML、HTML",
                                 tooltip=(
                                     "Data format of the source for the structured "
                                     "task, e.g. JSON, XML, YAML, HTML."
@@ -170,6 +175,7 @@ class CatHunyuanTranslate(io.ComfyNode):
                                 "background",
                                 default="",
                                 multiline=True,
+                                placeholder="例如：这是一款仙侠游戏的台词，面向年轻玩家",
                                 tooltip=(
                                     "Background information for the background task. "
                                     "Only shown when task is 'background'."
