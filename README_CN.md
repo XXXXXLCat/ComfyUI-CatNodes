@@ -153,7 +153,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 
 | 模型仓库 | 格式 | 磁盘 / 约需显存 | 说明 |
 | --- | --- | --- | --- |
-| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 当前已安装，最省显存 |
+| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | 体积最小，最省显存 |
 | [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | CPU 也可运行 |
 | [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | 质量更好，显存宽裕，推荐 |
 | [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | 与 7B-FP8 效果相同，体积更大 |

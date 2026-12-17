@@ -153,7 +153,7 @@ Models are Hugging Face snapshots: put a snapshot into `ComfyUI/models/Translate
 
 | Repository | Format | Disk / approx. VRAM | Notes |
 | --- | --- | --- | --- |
-| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | currently installed, smallest VRAM footprint |
+| [tencent/Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | smallest size, smallest VRAM footprint |
 | [tencent/Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | also runs on CPU |
 | [tencent/Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | better quality, comfortable VRAM, recommended |
 | [tencent/Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | same quality as 7B-FP8, larger on disk |
