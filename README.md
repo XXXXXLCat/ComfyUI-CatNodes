@@ -154,7 +154,7 @@ The **Translated Text** output holds the translation. Prompts follow the English
 
 #### Downloading translation models
 
-Download any model below from Hugging Face and put it in a folder under `ComfyUI/models/Translate/` (for example `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`); `config.json` should sit directly in that folder. The node's **Model** dropdown and **Translation → Translation model** in canvas settings read the same folder.
+Download any model below from Hugging Face and put it in a folder under `ComfyUI/models/Translate/` (for example `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`); `config.json` should sit directly in that folder. **Translation → Translation model** in canvas settings lists only the models already present in that folder, and is empty when the folder has none.
 
 | Model | Format | Size | Notes |
 | --- | --- | --- | --- |

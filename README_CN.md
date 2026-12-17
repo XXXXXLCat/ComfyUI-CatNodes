@@ -154,7 +154,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 
 #### 下载翻译模型
 
-从 Hugging Face 下载下面任意一个模型，放进 `ComfyUI/models/Translate/` 下的一个文件夹（例如 `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`），文件夹内应直接包含 `config.json`。节点的「模型」下拉和画布设置里的「翻译」→「翻译模型」读取的是同一个目录。
+从 Hugging Face 下载下面任意一个模型，放进 `ComfyUI/models/Translate/` 下的一个文件夹（例如 `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`），文件夹内应直接包含 `config.json`。画布设置里的「翻译」→「翻译模型」只列出该目录下已有的模型，目录为空时下拉为空。
 
 | 模型 | 格式 | 下载大小 | 建议 |
 | --- | --- | --- | --- |

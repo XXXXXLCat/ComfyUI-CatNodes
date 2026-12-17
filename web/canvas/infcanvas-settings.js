@@ -140,14 +140,16 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
             .map((m) => String(m?.name || "")).filter(Boolean);
         }
       }
-    } catch { /* backend unavailable: keep the saved value as the only option */ }
+    } catch { /* backend unavailable: leave the list empty */ }
     const current = item.get();
     if (names.length && (!current || !names.includes(current))) {
       item.set(names[0]);
-    } else if (!names.length && typeof current === "string" && current) {
-      names = [current];
+    } else if (!names.length && current) {
+      item.set("");
     }
-    item.options = (names.length ? names : [""]).map((name) => ({ value: name, label: name }));
+    /* Only models that are actually installed under models/Translate; an empty
+       folder yields an empty dropdown. */
+    item.options = names.map((name) => ({ value: name, label: name }));
     builtinModelsReady = true;
   }
 
@@ -700,7 +702,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     const toggle = (event) => {
       event.stopPropagation();
       if (selectMenu) closeSelectMenu();
-      else openSelectMenu(item, trigger);
+      else if ((item.options || []).length) openSelectMenu(item, trigger);
     };
     trigger.addEventListener("click", toggle);
     trigger.addEventListener("keydown", (event) => {
