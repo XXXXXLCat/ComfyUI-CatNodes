@@ -122,6 +122,7 @@ function newNodeId() { return "n_" + uid().slice(3); }
 
 function nodeFromSpec(spec, position, asset = null) {
   const data = {
+    role: spec.role, kind: spec.kind,
     title: spec.title,
     asset: asset || null,
     text: "", prompt: "", negative: "",
@@ -196,6 +197,24 @@ function normalizeNodeData(data) {
      account on load, or a same-named file in global input/output would show instead. */
   refreshViewUrl(data.asset);
   refreshViewUrl(data.result);
+  /* Recovery for nodes saved while nodeFromSpec omitted role/kind: without a
+     role every node degrades to an empty material card (no input handle, no
+     composer, no drag-in menu). Re-derive both from the surviving signals. */
+  if (!data.role || !data.kind) {
+    const knownKind = data.kind || data.asset?.kind || data.result?.kind || "";
+    const inferred = data.studioKind
+      ? (data.studioKind === "text" ? "infcanvas/studio_text"
+          : (data.studioKind === "video" ? "infcanvas/studio_video"
+              : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))
+      : (data.assetOnly
+          ? (TYPE_BY_KIND[knownKind] || "infcanvas/material_image")
+          : (knownKind ? TYPE_BY_KIND[knownKind] : "infcanvas/universal_gen"));
+    const spec = SPEC_BY_TYPE[inferred];
+    if (spec) {
+      if (!data.role) data.role = spec.role;
+      if (!data.kind) data.kind = spec.kind;
+    }
+  }
   if (data.role === "media" || data.role === "text") {
     /* One-time upgrade from legacy-sized material cards to the unified
        480x270 default. Later manual resizes are preserved by the marker. */
