@@ -23,6 +23,11 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
+try:
+    from . import agent_bridge as _agent_bridge
+except ImportError:  # pragma: no cover - direct module import fallback
+    import agent_bridge as _agent_bridge
+
 PACK_ROOT = os.path.dirname(os.path.realpath(__file__))
 PLUGIN_ROOT = os.path.dirname(PACK_ROOT)
 
@@ -1976,6 +1981,11 @@ def register_routes() -> None:
         ("GET", "/api/infcanvas/lora/meta", lora_meta),
         ("GET", "/api/infcanvas/translate/models", translate_models),
         ("POST", "/api/infcanvas/translate", translate_text),
+        # Agent bridge: external MCP drives the open canvas page (in-memory queue).
+        ("POST", "/api/infcanvas/agent/poll", _agent_bridge.poll),
+        ("POST", "/api/infcanvas/agent/result", _agent_bridge.result),
+        ("POST", "/api/infcanvas/agent/command", _agent_bridge.command),
+        ("GET", "/api/infcanvas/agent/status", _agent_bridge.status),
         # Workflow template reads (studio audio fetches its graph templates here).
     )
     try:
