@@ -3039,7 +3039,11 @@ const IcNode = {
        inline-block and must grow with the text instead of being pinned to a
        guessed width. */
     const DEFAULT_TITLE = {
-      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack", studio_image: "core.studioImage",
+      image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", omni: "core.universal", lora: "core.loraStack",
+      studio_image: "core.studioImage", studio_video: "core.studioVideo",
+      studio_audio: "core.studioAudio", studio_text: "core.studioText",
+      asset_image: "core.imageAsset", asset_video: "core.videoAsset",
+      asset_audio: "core.audioAsset", asset_text: "core.textAsset",
     };
     /* Titles are persisted as the Chinese medium name (an internal key, same
        as the category keys), but the capsule must read Text / Image / Video /
@@ -3052,6 +3056,13 @@ const IcNode = {
       "field.audio": "audio", "Audio": "audio", "field.text": "text", "Text": "text",
       "core.loraStack": "lora", "LoRA 栈": "lora", "LoRA Stack": "lora",
       "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
+      "core.studioVideo": "studio_video", "Studio Video": "studio_video", "Studio 视频": "studio_video",
+      "core.studioAudio": "studio_audio", "Studio Audio": "studio_audio", "Studio 音频": "studio_audio",
+      "core.studioText": "studio_text", "Studio Text": "studio_text", "Studio 文本": "studio_text",
+      "core.imageAsset": "asset_image", "Image asset": "asset_image", "图像素材": "asset_image",
+      "core.videoAsset": "asset_video", "Video asset": "asset_video", "视频素材": "asset_video",
+      "core.audioAsset": "asset_audio", "Audio asset": "asset_audio", "音频素材": "asset_audio",
+      "core.textAsset": "asset_text", "Text asset": "asset_text", "文本素材": "asset_text",
       "shortcuts.group.node": "node", "Node": "node",
     };
     const canonicalTitle = (name) => {
