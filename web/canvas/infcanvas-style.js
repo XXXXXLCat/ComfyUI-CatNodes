@@ -966,10 +966,11 @@ var infcanvas_vueflow_default = `\r
   color:var(--studio-foreground, var(--foreground, #fff)); }\r
 .icn--badge-title .icn__tag-add:hover { background:var(--studio-accent, var(--icnw-hover, #3c3d42));\r
   color:var(--studio-foreground, var(--foreground, #fff)); }\r
-.icn--badge-title .icn__tag-chip { max-width:130px; gap:5px; }\r
-.icn--badge-title .icn__tag-chip-dot { width:6px; height:6px; }\r
+.icn--badge-title .icn__tag-chip { max-width:130px; gap:5px; border-color:transparent;\r
+  background:var(--accent, #313235); border-radius:5px; }\r
+.icn--badge-title .icn__tag-chip-dot { width:6px; height:6px; box-shadow:none; }\r
 .icn--badge-title .icn__tag-chip:hover { background:var(--studio-accent, var(--icnw-hover, #3c3d42));\r
-  border-color:var(--studio-border-strong, var(--studio-border, var(--border, #494a50))); }\r
+  border-color:transparent; }\r
 .icn--badge-title .icn__status-flag { margin-left:0; box-sizing:border-box; height:20px; min-width:20px;\r
   padding:0 5px; border-radius:5px; background:var(--accent, #313235); }\r
 .icn--badge-title .icn__tagmenu { top:-2px; }\r
