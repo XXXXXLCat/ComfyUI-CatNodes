@@ -1382,7 +1382,7 @@ var infcanvas_vueflow_default = `\r
 .icn__lora-menu { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface); --ic-text:var(--studio-foreground);\r
   position:absolute; z-index:66; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; padding:6px;\r
   border-radius:var(--studio-radius-card); background:var(--card); border:1px solid var(--studio-border);\r
-  box-shadow:var(--studio-shadow-popover); color:var(--ic-text); text-align:left; }\r
+  box-shadow:0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent); color:var(--ic-text); text-align:left; }\r
 .icn__lora-menu .lora-search { flex:none; display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border-radius:var(--studio-radius-control);\r
   background:var(--studio-secondary); color:var(--muted-foreground); }\r
 .icn__lora-menu .lora-search-input { flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none; background:transparent;\r
@@ -1814,7 +1814,7 @@ var infcanvas_vueflow_default = `\r
   position:fixed; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
   margin:0; padding:6px; border:1px solid var(--border); border-radius:var(--studio-radius-card);\r
   background:var(--card);\r
-  box-shadow:var(--studio-shadow-popover);\r
+  box-shadow:0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent);\r
   color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
