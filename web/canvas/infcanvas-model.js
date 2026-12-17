@@ -39,7 +39,7 @@ const SPECS = [
      and pasted files/text land here; wire them into a Studio generator. */
   { type: "infcanvas/material_image", role: "media", kind: "image", assetOnly: true, title: "core.imageAsset", desc: "core.imageAssetHint", icon: "pi pi-image", size: [560, 300] },
   { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [560, 300] },
-  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [560, 300] },
+  { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [560, 68] },
   { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [560, 300] },
   /* Universal generator: accepts a wire from ANY node and can run ANY
      workflow. Unlike the medium-specific generators it has no fixed input
@@ -157,7 +157,7 @@ function nodeFromSpec(spec, position, asset = null) {
     workflow: spec.workflow || "",
     status: "idle", error: "", result: null,
     size: spec.size.slice(),
-    ...(spec.assetOnly ? { assetOnly: true, materialSkinV2: true } : {}),
+    ...(spec.assetOnly ? { assetOnly: true, materialSkinV2: true, ...(spec.kind === "audio" ? { audioCompactV1: true } : {}) } : {}),
   };
   if (asset) {
     data.kind = asset.kind || data.kind;
@@ -242,6 +242,7 @@ function migrateLegacyGraph(doc, data) {
         size: spec.assetOnly ? spec.size.slice() : [Number(size[0]) || 480, Number(size[1]) || 270],
         assetOnly: !!spec.assetOnly,
         materialSkinV2: !!spec.assetOnly,
+        audioCompactV1: !!spec.assetOnly && spec.kind === "audio",
       },
     };
     /* Old labels were auto-composed ("图像 · a.png"). Keep a real user name,
@@ -331,6 +332,13 @@ function normalizeNodeData(data) {
     if (data.assetOnly && !data.materialSkinV2) {
       data.size = [560, 300];
       data.materialSkinV2 = true;
+    }
+    /* Material audio wraps a native <audio controls> (~54px): keep the
+       card tight around it instead of a 300px body with a blank band.
+       Marker preserves a user-resized height on later reloads. */
+    if (data.assetOnly && data.kind === "audio" && !data.audioCompactV1) {
+      data.size = [560, 68];
+      data.audioCompactV1 = true;
     }
     /* Studio nodes keep their own spec: legacyType resolves image vs video
        so saved canvases reopen with the right composer and model list. */
@@ -485,6 +493,7 @@ function migrateDemoNodes(doc, data) {
         size: spec.size.slice(),
         assetOnly: !!spec.assetOnly,
         materialSkinV2: !!spec.assetOnly,
+        audioCompactV1: !!spec.assetOnly && spec.kind === "audio",
       },
     };
     idMap.set(String(node.id), created);

@@ -322,9 +322,12 @@ const IcNode = {
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
           : Math.max(GEN_RUN_BODY_H, size.value[1] - frameHead.value);
       }
+      /* Material audio holds a native <audio controls> (~54px): keep the
+         card tight around it, not a 300px body with a blank band above. */
+      const floor = data.assetOnly && data.kind === "audio" ? 68 : 80;
       return isLora
-        ? Math.max(80, size.value[1] - frameHead.value, loraFitBody.value)
-        : Math.max(80, size.value[1] - frameHead.value);
+        ? Math.max(floor, size.value[1] - frameHead.value, loraFitBody.value)
+        : Math.max(floor, size.value[1] - frameHead.value);
     });
     const rootStyle = computed(() => ({
       width: size.value[0] + "px",
