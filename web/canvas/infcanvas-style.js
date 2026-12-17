@@ -960,7 +960,7 @@ var infcanvas_vueflow_default = `\r
 /* Studio image card uses the LoRA node surface (dark sheet + the same radial\r
    highlight) so the two new node types read as one family. Only the Studio\r
    node is targeted; media/text results keep their original backgrounds. */\r
-.icn--studio .icn__body, .icn--studio .icn__gen-empty {\r
+.icn--studio .icn__body, .icn--studio .icn__gen-empty, .icn--studio .icn__empty {\r
   background:radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%), #151515; }\r
 .icn--studio .icn__gen-empty > i { width:var(--ic-empty-size, 120px); height:var(--ic-empty-size, 120px); line-height:1; }\r
 /* Palette menu: same dark floating card language as the other pickers. */\r
