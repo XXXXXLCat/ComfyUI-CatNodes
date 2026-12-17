@@ -198,7 +198,6 @@
             <div class="ict-preview ict-mirror-preview"><img alt="${t("core.mirrorPreview")}" /></div>
             <aside class="ict-side">
               <section class="ict-card">
-                <p class="ict-label">${t("core.transform")}</p>
                 <div class="ict-mirror-grid"></div>
               </section>
             </aside>
@@ -741,7 +740,6 @@
         ui = modalUi;
         body.innerHTML =
           '<section class="ict-card ict-scene-controls">' +
-            '<p class="ict-label">' + t("media.sceneSensitivity") + '</p>' +
             '<div class="ict-slider-field ict-scene-sens">' +
               '<input class="ict-slider-range ict-scene-threshold" type="range" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
               '<input class="ict-input ict-scene-number" type="number" min="0.05" max="1" step="0.05" value="0.35" aria-label="' + t("media.sceneSensitivity") + '" />' +
@@ -1569,7 +1567,6 @@
             </div>
             <aside class="ict-side">
               <section class="ict-card">
-                <p class="ict-label">${t("core.ratio")}</p>
                 <div class="ict-chips ict-ratios"></div>
               </section>
               <section class="ict-card">

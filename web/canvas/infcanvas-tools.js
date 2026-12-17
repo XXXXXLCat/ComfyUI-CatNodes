@@ -1087,7 +1087,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
             </div>
             <aside class="ict-side">
               <section class="ict-card">
-                <p class="ict-label">${t('core.ratio')}</p>
                 <div class="ict-chips ict-ratios"></div>
               </section>
               <section class="ict-card">
@@ -1265,7 +1264,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
             </div></div>
             <aside class="ict-side">
               <section class="ict-card">
-                <p class="ict-label">${t('core.preset')}</p>
                 <div class="ict-grid-presets"></div>
                 <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
                 <div class="ict-grid-custom" hidden>
@@ -1400,7 +1398,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
             <div class="ict-preview ict-mirror-preview"><img alt="${t('core.mirrorPreview')}" /></div>
             <aside class="ict-side">
               <section class="ict-card">
-                <p class="ict-label">${t('core.transform')}</p>
                 <div class="ict-mirror-grid"></div>
               </section>
             </aside>
@@ -1553,7 +1550,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
                 <div class="ict-sliders"></div>
               </section>
               <section class="ict-card ict-lut-block">
-                <p class="ict-label">${t('core.filterLut')}</p>
                 <div class="ict-lut-file">
                   <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
                   <input type="file" accept=".cube,.3dl,.txt,text/plain" />
