@@ -1007,6 +1007,11 @@ NS.generate = {
  * ------------------------------------------------------------------ */
 const TRANSLATE_MODEL_KEY = "InfCanvas.TranslateModel";
 const TRANSLATE_MODEL_DEFAULT = "qwen3.5_2b_bf16.safetensors";
+/* Engine switch (settings): "comfyui" queues the TextGenerateV2 graph below;
+   "builtin" calls the CatNodes backend, which runs an HF snapshot from
+   models/LLM in-process (no ComfyUI queue, no third-party runtime). */
+const TRANSLATE_ENGINE_KEY = "InfCanvas.TranslateEngine";
+const TRANSLATE_BUILTIN_MODEL_KEY = "InfCanvas.TranslateBuiltinModel";
 
 /* ComfyUI's Comfy.Locale values (the raw setting, NOT our zh/en bucket) mapped
    to full natural-language names. Qwen understands 201 languages, but a plain
@@ -1053,10 +1058,31 @@ function translateModel() {
   catch (error) { return TRANSLATE_MODEL_DEFAULT; }
 }
 
+/* Built-in engine: POST to the backend's in-process transformers route.
+   Errors surface through the same status line as the graph path. */
+async function translateViaBuiltin(source, langName) {
+  const api = window.comfyAPI?.api?.api;
+  if (!api?.fetchApi) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
+  const model = NS.prefs?.get?.(TRANSLATE_BUILTIN_MODEL_KEY, "");
+  const response = await api.fetchApi("/api/infcanvas/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: source, lang: langName, model: model || undefined }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(String(data?.error || `HTTP ${response.status}`));
+  const text = String(data.text || "").trim();
+  if (!text) throw new Error(window.InfCanvas.i18n.t("trans.translateEmpty"));
+  return text;
+}
+
 async function translateText(text, targetLang) {
   const source = String(text ?? "").trim();
   if (!source) return "";
   const langName = translateLangName(targetLang);
+  /* Built-in engine: the backend runs the models/LLM snapshot in-process. */
+  const engine = NS.prefs?.get?.(TRANSLATE_ENGINE_KEY, "comfyui") || "comfyui";
+  if (engine === "builtin") return translateViaBuiltin(source, langName);
   const instruction =
     "You are a professional translator. Translate the text between the markers into " + langName + ".\n" +
     "Preserve line breaks and markdown. Output ONLY the translation - no explanation, no quotes, no notes.\n\n" +

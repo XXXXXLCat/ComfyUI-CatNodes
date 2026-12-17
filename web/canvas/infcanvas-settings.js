@@ -169,6 +169,38 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     }
   }
 
+  /* ---- 内置翻译引擎（后端进程内 transformers，models/LLM 快照）---- */
+  const TRANSLATE_ENGINE_ID = "InfCanvas.TranslateEngine";
+  const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
+  let builtinModelsReady = false;
+  let builtinModelsPromise = null;
+
+  async function loadBuiltinModels() {
+    const item = SETTINGS.find((s) => s.id === TRANSLATE_BUILTIN_MODEL_ID);
+    if (!item) return;
+    let names = [];
+    try {
+      const api = window.comfyAPI?.api?.api;
+      if (api?.fetchApi) {
+        const response = await api.fetchApi("/api/infcanvas/llm/models");
+        if (response.ok) {
+          const data = await response.json();
+          names = (Array.isArray(data?.models) ? data.models : [])
+            .map((m) => String(m?.name || "")).filter(Boolean);
+        }
+      }
+    } catch { /* backend unavailable: keep the saved value as the only option */ }
+    const current = item.get();
+    if (typeof current === "string" && current && !names.includes(current)) names.unshift(current);
+    item.options = (names.length ? names : [current || ""]).map((name) => ({ value: name, label: name }));
+    builtinModelsReady = true;
+  }
+
+  function ensureBuiltinModels() {
+    if (!builtinModelsPromise) builtinModelsPromise = loadBuiltinModels();
+    return builtinModelsPromise;
+  }
+
   /* ---- 设置注册表：新增设置往这里加一项即可 ----
      type 支持 "switch" / "number" / "select"；group 决定它落在左侧哪个分类。 */
   const SETTINGS = [
@@ -206,9 +238,38 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
       get: () => readVal(TRANSLATE_MODEL_ID, translateDefault()),
       set: (value) => writeVal(TRANSLATE_MODEL_ID, value),
     },
+    {
+      id: TRANSLATE_ENGINE_ID,
+      type: "select",
+      group: "canvas",
+      section: "translation",
+      label: "settings.translateEngine",
+      desc: "settings.translateEngineDesc",
+      def: "comfyui",
+      options: [
+        { value: "comfyui", labelKey: "settings.engineComfyUI" },
+        { value: "builtin", labelKey: "settings.engineBuiltin" },
+      ],
+      get: () => readVal(TRANSLATE_ENGINE_ID, "comfyui"),
+      set: (value) => writeVal(TRANSLATE_ENGINE_ID, value),
+    },
+    {
+      id: TRANSLATE_BUILTIN_MODEL_ID,
+      type: "select",
+      group: "canvas",
+      section: "translation",
+      label: "settings.builtinTranslateModel",
+      desc: "settings.builtinTranslateModelDesc",
+      hint: "settings.builtinTranslateModelHint",
+      def: "",
+      options: [{ value: "", label: "" }],
+      get: () => readVal(TRANSLATE_BUILTIN_MODEL_ID, ""),
+      set: (value) => writeVal(TRANSLATE_BUILTIN_MODEL_ID, value),
+    },
   ];
   /* 提前拉取模型列表；面板打开时若还没回来，open() 会等它并补一次重绘。 */
   void ensureTranslateOptions();
+  void ensureBuiltinModels();
 
   /* 左侧导航分组（useSettingUI.ts navGroups 的简化版）。每一项 id 对应一个
      分类；点击后右侧只渲染 group===id 的设置。 */
@@ -966,9 +1027,12 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     repaint();
     /* 模型管理页首开即核对下载状态；回来后 renderGroups 会重绘一次。 */
     void ensureInstallStatus();
-    /* 首开时 object_info 可能还没回来；回来后重绘一次让下拉拿到完整列表。 */
+    /* 首开时 object_info / 后端模型列表可能还没回来；回来后各重绘一次。 */
     if (!translateOptionsReady) {
       void ensureTranslateOptions().then(() => { if (ui) repaint(); });
+    }
+    if (!builtinModelsReady) {
+      void ensureBuiltinModels().then(() => { if (ui) repaint(); });
     }
 
     const onKey = (event) => {

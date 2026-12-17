@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.parse
 import uuid
@@ -1590,6 +1591,136 @@ async def lora_preview(request) -> web.Response:
     return web.FileResponse(path)
 
 
+# ---- Built-in translation engine (transformers, in-process) -----------------
+# The canvas text-node translate feature defaults to a ComfyUI graph
+# (CLIPLoader -> TextGenerateV2). It can also call the routes below, which run
+# a local LLM snapshot in THIS process: models/LLM/<name> is a plain HF repo
+# folder (config.json + *.safetensors + tokenizer). No third-party servers,
+# no separate runtimes - transformers/torch come from the ComfyUI environment.
+# The default device is CPU so a small translator never competes with ComfyUI's
+# VRAM manager; pass device=cuda in the request to pin it to the GPU.
+TRANSLATE_LLM_DIR = "LLM"
+
+_translate_lock = threading.Lock()
+_loaded_llm: dict = {"key": None, "tokenizer": None, "model": None}
+
+
+def _llm_root() -> str:
+    path = os.path.join(folder_paths.models_dir, TRANSLATE_LLM_DIR)
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
+def _scan_llm_models() -> list[dict]:
+    """Model folders under models/LLM: any directory holding config.json."""
+    root = _llm_root()
+    found: list[dict] = []
+    try:
+        for name in sorted(os.listdir(root)):
+            model_dir = os.path.join(root, name)
+            if name.startswith(".") or not os.path.isdir(model_dir):
+                continue
+            if not os.path.isfile(os.path.join(model_dir, "config.json")):
+                continue
+            found.append({"name": name, "path": model_dir})
+    except OSError:
+        pass
+    return found
+
+
+def _pick_llm_path(requested: str) -> str | None:
+    models = _scan_llm_models()
+    if not models:
+        return None
+    for item in models:
+        if item["name"] == requested:
+            return item["path"]
+    return models[0]["path"]  # fall back to the first snapshot
+
+
+def _load_llm(path: str, device_pref: str = "cpu") -> dict:
+    """Lazy single-slot cache: loading another model frees the previous one."""
+    key = os.path.realpath(path) + "@" + device_pref
+    if _loaded_llm["key"] == key:
+        return _loaded_llm
+    import torch  # noqa: PLC0415 - heavy import, only paid when engine is used
+    from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
+
+    device = "cuda" if (device_pref == "cuda" and torch.cuda.is_available()) else "cpu"
+    old = _loaded_llm
+    if old["model"] is not None:
+        try:
+            old["model"].to("meta")  # drop the previous snapshot's weights
+        except Exception:  # noqa: BLE001 - GC is best-effort
+            pass
+    tokenizer = AutoTokenizer.from_pretrained(key.split("@")[0], trust_remote_code=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        key.split("@")[0], dtype="auto", trust_remote_code=True,
+    ).to(device)
+    model.eval()
+    _loaded_llm.update(key=key, tokenizer=tokenizer, model=model)
+    return _loaded_llm
+
+
+def _translate_with_llm(path: str, text: str, lang: str, device_pref: str) -> str:
+    with _translate_lock:
+        state = _load_llm(path, device_pref)
+        tokenizer, model = state["tokenizer"], state["model"]
+        import torch  # noqa: PLC0415
+
+        instruction = (
+            "Translate the following text into " + lang + ". "
+            "Output ONLY the translation - no explanation, no quotes, no notes.\n\n"
+            + text
+        )
+        messages = [{"role": "user", "content": instruction}]
+        prompt = tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        # Sampling off: translation must be reproducible (same as the graph path).
+        max_new_tokens = max(256, min(4096, len(text) * 3 + 64))
+        with torch.inference_mode():
+            output = model.generate(
+                **inputs, do_sample=False, max_new_tokens=max_new_tokens)
+        new_tokens = output[0][inputs["input_ids"].shape[1]:]
+        return tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+
+
+async def llm_models(request: web.Request) -> web.Response:
+    return web.json_response({"models": _scan_llm_models(), "llmDir": _llm_root()})
+
+
+async def translate_llm(request: web.Request) -> web.Response:
+    try:
+        payload = await _read_payload(request)
+    except Exception:  # noqa: BLE001 - invalid body
+        payload = {}
+    text = str(payload.get("text") or "")
+    lang = str(payload.get("lang") or "English")
+    device_pref = str(payload.get("device") or "cpu")
+    if not text.strip():
+        return web.json_response(
+            {"error": _err("翻译文本为空", "Nothing to translate")}, status=400)
+    path = _pick_llm_path(str(payload.get("model") or ""))
+    if path is None:
+        return web.json_response({"error": _err(
+            "未找到内置翻译模型：请把 HF 快照（含 config.json）放到 " + _llm_root(),
+            "No built-in translation model: put an HF snapshot (with config.json) under " + _llm_root(),
+        )}, status=404)
+    try:
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(
+            None, _translate_with_llm, path, text, lang, device_pref)
+    except Exception as exc:  # noqa: BLE001 - surface the load/generate error
+        return web.json_response({"error": _err(
+            "内置翻译失败: " + str(exc), "Built-in translation failed: " + str(exc),
+        )}, status=500)
+    return web.json_response({"text": result, "model": os.path.basename(path)})
+
+
 def register_routes() -> None:
     """Idempotently attach routes to the running PromptServer application."""
     global _registered
@@ -1619,6 +1750,8 @@ def register_routes() -> None:
         ("GET", "/api/infcanvas/loras", list_loras),
         ("GET", "/api/infcanvas/lora/preview", lora_preview),
         ("GET", "/api/infcanvas/lora/meta", lora_meta),
+        ("GET", "/api/infcanvas/llm/models", llm_models),
+        ("POST", "/api/infcanvas/translate", translate_llm),
         # Workflow template reads (studio audio fetches its graph templates here).
     )
     try:
