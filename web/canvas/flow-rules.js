@@ -457,23 +457,43 @@ export function textWireFullReason(targetNode, sourceNode, edges, nodes) {
     return "";
   }
 
-  /* The five Studio extension nodes (video extend / image extend / remove
-     background / image upscale / video upscale) share one slot per canvas:
-     when one exists, none of the others (nor a second copy) may be added.
-     lora_stack also carries `extension: true` but is not part of this group. */
+  /* The five Studio extension nodes split into two exclusive groups:
+       - video: video_extend, video_upscale
+       - image: image_extend, remove_background, image_upscale
+     Within a group only one node may exist on a canvas: when one exists, the
+     other group members (and a second copy) cannot be added. The two groups
+     are independent — an image extension never blocks a video extension
+     wired from a video output, and vice versa. lora_stack also carries
+     `extension: true` but is not part of either group. */
   export const STUDIO_EXTENSION_KINDS = [
     "video_extend", "image_extend", "remove_background", "image_upscale", "video_upscale",
   ];
+  export const STUDIO_EXTENSION_GROUPS = {
+    video_extend: "video",
+    video_upscale: "video",
+    image_extend: "image",
+    remove_background: "image",
+    image_upscale: "image",
+  };
+  export const studioExtensionGroupOf = (kind) => STUDIO_EXTENSION_GROUPS[kind] || "";
   export const isStudioExtensionSpec = (spec) => !!(spec && spec.studio === true
     && spec.extension === true && STUDIO_EXTENSION_KINDS.includes(spec.studioKind));
   export const isStudioExtensionData = (data) => !!(data && data.studio === true
     && STUDIO_EXTENSION_KINDS.includes(data.studioKind));
-  export const studioExtensionOf = (nodes) => (nodes || [])
-    .find((node) => isStudioExtensionData(node?.data)) || null;
-  /* Non-empty reason when `spec` conflicts with an existing extension node. */
+  /* Existing extension node in `nodes` that belongs to the same group as
+     `spec` (video / image); null when none or `spec` carries no group. */
+  export const studioExtensionOf = (nodes, spec) => {
+    const group = studioExtensionGroupOf(spec?.studioKind);
+    if (!group) return null;
+    return (nodes || []).find((node) => isStudioExtensionData(node?.data)
+      && studioExtensionGroupOf(node.data.studioKind) === group) || null;
+  };
+  /* Non-empty reason when `spec` conflicts with an existing extension node
+     from the same group; the other group never conflicts. */
   export function studioExtensionConflict(spec, existing) {
     if (!isStudioExtensionSpec(spec) || !existing) return "";
     const data = existing.data || existing;
+    if (studioExtensionGroupOf(spec.studioKind) !== studioExtensionGroupOf(data.studioKind)) return "";
     const titleKey = (NS.SPECS || []).find((s) => s.studioKind === data.studioKind)?.title;
     const name = titleKey ? t(titleKey) : String(data.title || "");
     return t("prompt.studioExtensionOnlyOne", { name });
@@ -481,7 +501,7 @@ export function textWireFullReason(targetNode, sourceNode, edges, nodes) {
   /* "" while `spec` may still be added to `nodes`, else the user-facing reason. */
   export function studioExtensionBlock(spec, nodes) {
     if (!isStudioExtensionSpec(spec)) return "";
-    return studioExtensionConflict(spec, studioExtensionOf(nodes));
+    return studioExtensionConflict(spec, studioExtensionOf(nodes, spec));
   }
 
   /* Fallback workflow options if the backend list is unavailable. */

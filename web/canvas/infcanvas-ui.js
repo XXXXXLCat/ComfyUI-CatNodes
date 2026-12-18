@@ -24,11 +24,12 @@
   const st = () => NS.state;
   const api = () => NS.api;
   const backend = () => NS.backend;
-  /* The five Studio extension nodes (extend / remove background / upscale)
-     share one slot per canvas: api().studioExtensionBlock(spec) is "" while
-     the spec may still be added, else the reason shown to the user. Blocked
-     entries stay visible but dimmed in both the node library panel and the
-     add / connect menus, and clicking them explains why nothing happens. */
+  /* Studio extension nodes are exclusive within their media group (video:
+     video extend / video upscale; image: image extend / remove background /
+     image upscale): api().studioExtensionBlock(spec) is "" while the spec may
+     still be added, else the reason shown to the user. Blocked entries stay
+     visible but dimmed in both the node library panel and the add / connect
+     menus, and clicking them explains why nothing happens. */
   const extensionBlockOf = (spec) => api()?.studioExtensionBlock?.(spec) || "";
   let nodeLibraryRows = [];
   function syncNodeLibrary() {

@@ -358,9 +358,10 @@ import { createKeys } from "./infcanvas-keys.js";
       toast("error", tr("core.cannotCreateNode"), tr("core.canvasNotReadyRefreshRetry"));
       return null;
     }
-    /* One Studio extension node per canvas: the five extend / matting /
-       upscale nodes share a single slot, so any other one (or a second copy)
-       is refused before a node is made. */
+    /* Studio extension nodes are exclusive within their media group
+       (video: extend / upscale; image: extend / matting / upscale): any
+       other node in the same group is refused before a node is made, while
+       the other group stays available. */
     const extensionBlock = studioExtensionBlock(spec, flow()?.state?.nodes?.value || []);
     if (extensionBlock) {
       toast("warning", tr("prompt.cannotConnect"), extensionBlock);

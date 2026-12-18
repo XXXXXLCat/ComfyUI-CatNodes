@@ -172,18 +172,19 @@ function copySelection() {
 function pasteGraph(payload, point) {
   if (!payload || payload.app !== CLIPBOARD_APP || !Array.isArray(payload.nodes)) return null;
   syncLivePositions();
-  /* One Studio extension node per canvas: a pasted copy never adds a second
-     extension (neither alongside one already on the canvas nor a second one
-     inside the same payload). Blocked nodes are skipped with a warning. */
-  let extTaken = (state.nodes.value || []).find((node) => isStudioExtensionData(node?.data)) || null;
+  /* Extension nodes share one slot per media group (video / image): a pasted
+     copy never adds a second extension into a group already taken (neither on
+     the canvas nor inside the same payload). Blocked nodes are skipped with a
+     warning; an image extension never blocks a video extension (or vice versa). */
+  let extTaken = (state.nodes.value || []).filter((node) => isStudioExtensionData(node?.data));
   let extDropped = "";
   const src = payload.nodes.filter((node) => node && node.id && node.position && node.data)
     .filter((node) => {
       if (!isStudioExtensionData(node.data)) return true;
       const spec = { studio: true, extension: true, studioKind: node.data.studioKind };
-      const denied = studioExtensionConflict(spec, extTaken);
+      const denied = extTaken.map((taken) => studioExtensionConflict(spec, taken)).find(Boolean) || "";
       if (denied) { extDropped = extDropped || denied; return false; }
-      extTaken = { data: node.data };
+      extTaken.push({ data: node.data });
       return true;
     });
   if (extDropped) {
