@@ -1990,13 +1990,10 @@ var infcanvas_vueflow_default = `\r
 /* Extend the Picture: frame editor popover. Ported from the official\r
    Extend the Picture app; all colours/sizes map to Studio native tokens. */\r
 .icn__st-pop.icn__st-pop--frame { gap:8px; padding:10px; overflow:visible; }\r
-.icn__st-pop.icn__st-pop--count { gap:2px; }\r
 .icn__gpv--studio .icn__st-prompt.is-extend { flex-direction:column; gap:4px; }\r
 .icn__gpv--studio .icn__st-plabel { display:flex; align-items:center; gap:8px; min-width:0; }\r
 .icn__gpv--studio .icn__st-plabel-t { color:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:500; }\r
 .icn__gpv--studio .icn__st-plabel-o { color:var(--studio-muted-foreground, var(--muted-foreground)); font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
-.icn__gpv--studio .icn__st-pacts { display:inline-flex; align-items:center; gap:4px; margin-left:auto; }\r
-.icn__gpv--studio .icn__st-pacts .icn__st-btn[data-size="icon"] { width:24px; height:24px; padding:0; border-radius:6px; }\r
 .icn__gpv--studio .icn__st-select { box-sizing:border-box; height:24px; padding:0 20px 0 8px; border:0; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
   font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer; }\r

@@ -613,7 +613,9 @@ export function planOf(data, promptText) {
   const shape = shapeNowOf(data?.studioExtendShape);
   const stored = normalizePads(w, h, data?.studioExtendPads);
   const pads = stored || shapedPads(w, h, shape, 0.5, 0.5, 1);
-  const count = clampCount(data?.studioCount);
+  /* Extend the Picture produces a single result; the count control was
+     retired, so ignore any stale studioCount left in saved node data. */
+  const count = 1;
   const seedText = data?.studioSeed == null ? "" : String(data.studioSeed).replace(/\D/g, "").slice(0, 10);
   const seed = seedText !== "" ? Number(seedText) % MAX_SEED : Math.floor(Math.random() * MAX_SEED);
   const prompt = String(promptText || "");

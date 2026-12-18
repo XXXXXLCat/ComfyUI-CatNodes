@@ -40,7 +40,6 @@ import {
   IMAGE_RATIOS as STUDIO_RATIOS,
   SEED_MODE_KEYS as STUDIO_SEED_MODE_KEYS,
   SEED_MODES as STUDIO_SEED_MODES,
-  MAX_COUNT as STUDIO_MAX_COUNT,
   isStudioImage,
   modelOf as studioModelOf,
   specOf as studioSpecOf,
@@ -91,12 +90,10 @@ import {
   DEFAULT_MODEL as STUDIO_IMAGE_EXTEND_DEFAULT_MODEL,
   SHAPE_KEYS as STUDIO_IMAGE_EXTEND_SHAPE_KEYS,
   SCALES as STUDIO_IMAGE_EXTEND_SCALES,
-  COUNT_RANGE as STUDIO_IMAGE_EXTEND_COUNT_RANGE,
   isStudioImageExtend,
   modelOf as studioImageExtendModelOf,
   specOf as studioImageExtendSpecOf,
   sizeNowOf as studioImageExtendSizeNow,
-  clampCount as studioImageExtendClampCount,
   shapeNowOf as studioImageExtendShapeNow,
   zoomedAt as studioImageExtendZoomedAt,
   frameOf as studioImageExtendFrameOf,
@@ -695,10 +692,7 @@ const IcNode = {
     };
     const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
     const studioRatioOptions = computed(() => studioRatios.value.map((value) => ({ value, rect: studioRatioRectOf(value) })));
-    const studioCount = computed(() => (studioImageExtend.value
-      ? studioImageExtendClampCount(data.studioCount)
-      : 1));
-    const studioMaxCount = STUDIO_MAX_COUNT;
+    const studioCount = 1;
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
       ? data.studioSeedMode : "random"));
@@ -1198,7 +1192,6 @@ const IcNode = {
       if (id === "format") return 132;
       if (id === "duration") return 260;
       if (id === "out") return 210;
-      if (id === "count") return 132;
       if (id === "frame") return Math.min(620, Math.max(300, window.innerWidth - 16));
       if (id === "tune") return 250;
       if (id === "maxLength") return 200;
@@ -1443,14 +1436,6 @@ const IcNode = {
     };
     const pickStudioSize = (value) => {
       if (studioSizes.value.includes(value)) patch({ studioSize: value });
-      closeStPop();
-    };
-    const setStudioCount = (value) => {
-      const n = Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(value)) || 1));
-      if (n !== studioCount.value) patch({ studioCount: n });
-    };
-    const pickStudioCount = (value) => {
-      setStudioCount(value);
       closeStPop();
     };
     const setStudioSeconds = (value) => {
@@ -3852,10 +3837,10 @@ const IcNode = {
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       studioImageExtend, studioExtendFrame, stPic, stFrEl, onStPicLoad,
       stApplyShape, stPickScale, stFrameCenter, stFrameUndo, stFrameRedo, stFrameReset,
-      stFrameGrab, stFramePull, stFrameRelease, stFrameKey, pickStudioCount, studioDescribe, stDescribing,
+      stFrameGrab, stFramePull, stFrameRelease, stFrameKey, studioDescribe, stDescribing,
       toggleStShapeMenu, pickStShape,
       videoThumbs,
-      studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
+      studioRatioRect, studioRatioRectOf, studioRatioOptions, studioSeed, studioSeedMode, studioTurbo,
       studioFormat, studioAudioFormats: STUDIO_AUDIO_FORMATS, pickStudioFormat,
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
@@ -3867,7 +3852,7 @@ const IcNode = {
       stPendingEnhanced, stEnhancing, studioPromptValue, studioPromptWired, setStudioPrompt,
       studioLyricsValue, studioLyricsWired, setStudioLyrics,
       setStudioStatus, openStPop, closeStPop, pickStudioModel, pickStudioRatio, pickStudioSize,
-      setStudioCount, onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
+      onStudioSeedInput, pickStudioSeedMode, toggleStudioTurbo,
        studioRunning, studioRunStatus, studioRunIssue, applyPendingEnhanced, undoStudioEnhance,
       studioEnhance, studioRun, studioCancel,
       studioPickViews, studioRoles, studioRoleLabel, studioRoleTag, studioRolePick, studioUseLabel,

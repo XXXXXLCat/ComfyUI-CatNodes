@@ -287,23 +287,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <div v-if="studioImageExtend" class="icn__st-plabel">
                 <span class="icn__st-plabel-t">{{ $t('studio.imageExtendPrompt') }}</span>
                 <span class="icn__st-plabel-o">{{ $t('studio.imageExtendOptional') }}</span>
-                <span class="icn__st-pacts">
-                  <button class="icn__st-btn" data-size="icon" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
-                          :aria-label="$t('studio.enhance')" :disabled="stEnhancing || stDescribing || !!studioRunIssue"
-                          v-tip="$t('studio.imageExtendEnhanceTip')" @click.stop="studioEnhance()">
-                    <span class="cs-spin"></span><IcIcon :local="true" name="magic" :size="14" />
-                  </button>
-                  <button class="icn__st-btn" data-size="icon" type="button" :aria-busy="stDescribing ? 'true' : 'false'"
-                          :aria-label="$t('studio.imageExtendDescribe')" :disabled="stDescribing || stEnhancing || !!studioRunIssue"
-                          v-tip="$t('studio.imageExtendDescribeTip')" @click.stop="studioDescribe()">
-                    <span class="cs-spin"></span><IcIcon :local="true" name="eye" :size="14" />
-                  </button>
-                  <button class="icn__st-btn" data-size="icon" type="button" :aria-label="$t('studio.imageExtendClear')"
-                          :disabled="!studioPromptValue" v-tip="$t('studio.imageExtendClearTip')"
-                          @click.stop="setStudioPrompt('')">
-                    <IcIcon :local="true" name="st-eraser" :size="14" />
-                  </button>
-                </span>
               </div>
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
@@ -483,14 +466,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     @click.stop="toggleStudioCleanup()">
               <IcIcon :local="true" name="st-brush-cleaning" :size="14" />
             </button>
-            <button v-if="studioImageExtend" class="icn__st-btn" type="button" data-st-pop="count"
-                    :aria-haspopup="'listbox'" :aria-expanded="stPop === 'count' ? 'true' : 'false'"
-                    v-tip="$t('studio.imageExtendCount')" :aria-label="$t('studio.imageExtendCount')"
-                    @click.stop="openStPop('count', $event)">
-              <span class="model-face">
-                <IcIcon :local="true" name="layers" :size="14" />
-                <span class="model-name">{{ studioCount }}</span>
-              </span>
+            <button v-if="studioImageExtend" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
+                    data-size="icon"
+                    :aria-label="$t('studio.enhance')" :disabled="stEnhancing || stDescribing || !!studioRunIssue"
+                    v-tip="$t('studio.imageExtendEnhanceTip')" @click.stop="studioEnhance()">
+              <span class="cs-spin"></span><IcIcon :local="true" name="magic" :size="14" />
+            </button>
+            <button v-if="studioImageExtend" class="icn__st-btn" type="button" :aria-busy="stDescribing ? 'true' : 'false'"
+                    data-size="icon"
+                    :aria-label="$t('studio.imageExtendDescribe')" :disabled="stDescribing || stEnhancing || !!studioRunIssue"
+                    v-tip="$t('studio.imageExtendDescribeTip')" @click.stop="studioDescribe()">
+              <span class="cs-spin"></span><IcIcon :local="true" name="eye" :size="14" />
             </button>
             <button v-if="studioInfo.writer && !studioImageExtend" class="icn__st-btn" type="button" :aria-busy="stEnhancing ? 'true' : 'false'"
                     data-size="icon"
@@ -949,17 +935,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
                    :value="studioTune.steps" :aria-label="$t('studio.extendSteps')"
                    @input="onStudioStepsInput($event)" />
-          </template>
-          <template v-else-if="stPop === 'count'">
-            <div class="pop-title">{{ $t('studio.imageExtendCount') }}</div>
-            <div role="listbox" :aria-label="$t('studio.imageExtendCount')">
-              <button v-for="n in [1, 2, 3, 4]" :key="n" class="model-item" type="button" role="option"
-                      :aria-selected="n === studioCount ? 'true' : 'false'"
-                      @click.stop="pickStudioCount(n)">
-                <span class="ratio-value">{{ n }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="n === studioCount" name="st-check" :size="16" /></span>
-              </button>
-            </div>
           </template>
           <template v-else-if="stPop === 'frame'">
             <div class="icn__st-fe">
