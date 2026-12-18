@@ -360,9 +360,9 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
-            <button v-if="studioImageUpscale || (studioVideoUpscale && studioUpscaleVariants.length > 1)" class="icn__st-btn" type="button" data-st-pop="upscaleVariant" :aria-haspopup="'listbox'"
+            <button v-if="studioImageUpscale" class="icn__st-btn" type="button" data-st-pop="upscaleVariant" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'upscaleVariant' ? 'true' : 'false'"
-                    v-tip="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')"
+                    v-tip="$t('studio.imageUpscaleVariant')" :aria-label="$t('studio.imageUpscaleVariant')"
                     @click.stop="openStPop('upscaleVariant', $event)">
               <span class="model-face">
                 <span class="model-name">{{ studioUpscaleVariantWord }}</span>
@@ -376,6 +376,25 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <span class="model-face">
                 <IcIcon :local="true" name="image-upscale" :size="14" />
                 <span class="model-name">{{ studioScaleWord }}</span>
+              </span>
+            </button>
+            <button v-if="studioColorMethods.length > 0" class="icn__st-btn" type="button" data-st-pop="colorMethod" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'colorMethod' ? 'true' : 'false'"
+                    v-tip="$t('studio.upscaleColorCorrection')" :aria-label="$t('studio.upscaleColorCorrection')"
+                    @click.stop="openStPop('colorMethod', $event)">
+              <span class="model-face">
+                <IcIcon :local="true" name="aperture" :size="14" />
+                <span class="model-name">{{ studioColorMethodLabel(studioColorMethod) }}</span>
+              </span>
+            </button>
+            <button v-if="studioSplitLatentAvailable" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioSplitLatent ? 'true' : 'false'"
+                    :data-variant="studioSplitLatent ? 'inverted' : null"
+                    v-tip="$t('studio.upscaleSplitLatentTip')" :aria-label="$t('studio.upscaleSplitLatent')"
+                    @click.stop="toggleStudioSplitLatent()">
+              <span class="model-face">
+                <IcIcon :local="true" name="layers" :size="14" />
+                <span class="model-name">{{ $t('studio.upscaleSplitLatent') }}</span>
               </span>
             </button>
             <button v-if="studioText" class="icn__st-btn" type="button" data-st-pop="maxLength" :aria-haspopup="'dialog'"
@@ -699,8 +718,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'upscaleVariant'">
-            <div class="pop-title">{{ $t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant') }}</div>
-            <div role="listbox" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')">
+            <div class="pop-title">{{ $t('studio.imageUpscaleVariant') }}</div>
+            <div role="listbox" :aria-label="$t('studio.imageUpscaleVariant')">
               <button v-for="v in studioUpscaleVariants" :key="v.id" class="model-item" type="button" role="option"
                       :aria-selected="v.id === studioUpscaleVariant ? 'true' : 'false'"
                       @click.stop="pickStudioUpscaleVariant(v.id)">
@@ -717,6 +736,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                       @click.stop="pickStudioScale(n)">
                 <span class="ratio-value">{{ n }}x</span>
                 <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="n === studioScale" name="st-check" :size="16" /></span>
+              </button>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'colorMethod'">
+            <div class="pop-title">{{ $t('studio.upscaleColorCorrection') }}</div>
+            <div role="listbox" :aria-label="$t('studio.upscaleColorCorrection')">
+              <button v-for="m in studioColorMethods" :key="m" class="model-item" type="button" role="option"
+                      :aria-selected="m === studioColorMethod ? 'true' : 'false'"
+                      @click.stop="pickStudioColorMethod(m)">
+                <span class="ratio-value">{{ studioColorMethodLabel(m) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m === studioColorMethod" name="st-check" :size="16" /></span>
               </button>
             </div>
           </template>

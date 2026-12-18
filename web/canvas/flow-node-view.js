@@ -134,9 +134,12 @@ import {
   VARIANTS as STUDIO_IMAGE_UPSCALE_VARIANTS,
   VARIANT_ORDER as STUDIO_IMAGE_UPSCALE_VARIANT_ORDER,
   SCALES as STUDIO_IMAGE_UPSCALE_SCALES,
+  COLOR_METHODS as STUDIO_IMAGE_UPSCALE_COLOR_METHODS,
+  DEFAULT_COLOR_METHOD as STUDIO_IMAGE_UPSCALE_DEFAULT_COLOR,
   isStudioImageUpscale,
   variantIdOf as studioImageUpscaleVariantIdOf,
   scaleOf as studioImageUpscaleScaleOf,
+  colorMethodOf as studioImageUpscaleColorMethodOf,
   modelOf as studioImageUpscaleModelOf,
   specOf as studioImageUpscaleSpecOf,
   pickRulesOf as studioImageUpscalePickRules,
@@ -145,11 +148,14 @@ import {
   MODELS as STUDIO_VIDEO_UPSCALE_MODELS,
   MODEL_LIST as STUDIO_VIDEO_UPSCALE_MODEL_LIST,
   DEFAULT_MODEL as STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL,
+  COLOR_METHODS as STUDIO_VIDEO_UPSCALE_COLOR_METHODS,
   isStudioVideoUpscale,
   variantsOf as studioVideoUpscaleVariantsOf,
   variantIdOf as studioVideoUpscaleVariantIdOf,
+  variantIdForScale as studioVideoUpscaleVariantIdForScale,
   scalesOf as studioVideoUpscaleScalesOf,
   scaleOf as studioVideoUpscaleScaleOf,
+  colorMethodOf as studioVideoUpscaleColorMethodOf,
   modelOf as studioVideoUpscaleModelOf,
   specOf as studioVideoUpscaleSpecOf,
   pickRulesOf as studioVideoUpscalePickRules,
@@ -788,8 +794,9 @@ const IcNode = {
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
       ? data.studioSeedMode : "random"));
     /* Upscale nodes: the image composer switches SeedVR2 3B / 7B and a
-       2x / 4x multiplier; the video composer switches SeedVR2 (3B, 2x / 4x
-       multiplier) or RelayVSR (x2 / x4 checkpoint pair). */
+       2x / 4x multiplier; the video composer switches SeedVR2 or RelayVSR
+       and one unified 2x / 4x multiplier (RelayVSR swaps its checkpoint +
+       VAE pair for the factor). */
     const studioUpscaleVariants = computed(() => (studioImageUpscale.value
       ? STUDIO_IMAGE_UPSCALE_VARIANT_ORDER.map((id) => STUDIO_IMAGE_UPSCALE_VARIANTS[id])
       : studioVideoUpscale.value ? studioVideoUpscaleVariantsOf(studioModel.value) : []));
@@ -822,12 +829,54 @@ const IcNode = {
     const pickStudioScale = (value) => {
       const n = Number(value);
       if (!studioScales.value.includes(n)) return;
-      patch({
-        studioScale: studioVideoUpscale.value
-          ? studioVideoUpscaleScaleOf(studioModel.value, n)
-          : studioImageUpscaleScaleOf(n)
-      });
+      if (studioVideoUpscale.value) {
+        const next = studioVideoUpscaleScaleOf(studioModel.value, n);
+        patch({
+          studioScale: next,
+          studioUpscaleVariant: studioVideoUpscaleVariantIdForScale(studioModel.value, next)
+        });
+      } else {
+        patch({ studioScale: studioImageUpscaleScaleOf(n) });
+      }
       closeStPop();
+    };
+    /* Upscale post-processing buttons: SeedVR2 always picks the colour
+       correction method; the video chain also offers the SeedVR2 latent
+       temporal split (TemporalChunk / TemporalMerge) for long clips. */
+    const studioColorMethods = computed(() => (studioImageUpscale.value
+      ? STUDIO_IMAGE_UPSCALE_COLOR_METHODS
+      : studioVideoUpscale.value && studioModel.value === "seedvr2"
+        ? STUDIO_VIDEO_UPSCALE_COLOR_METHODS
+        : []));
+    const studioColorMethod = computed(() => (studioImageUpscale.value
+      ? studioImageUpscaleColorMethodOf(data.studioColorCorrection)
+      : studioVideoUpscale.value
+        ? studioVideoUpscaleColorMethodOf(data.studioColorCorrection)
+        : STUDIO_IMAGE_UPSCALE_DEFAULT_COLOR));
+    const studioColorMethodLabel = (value) => {
+      const keys = {
+        none: "studio.upscaleColorNone",
+        lab: "studio.upscaleColorLab",
+        wavelet: "studio.upscaleColorWavelet",
+        adain: "studio.upscaleColorAdain",
+      };
+      return t(keys[value] || keys.none);
+    };
+    const pickStudioColorMethod = (value) => {
+      const next = studioImageUpscale.value
+        ? studioImageUpscaleColorMethodOf(value)
+        : studioVideoUpscale.value
+          ? studioVideoUpscaleColorMethodOf(value)
+          : STUDIO_IMAGE_UPSCALE_DEFAULT_COLOR;
+      if (!studioColorMethods.value.includes(next)) return;
+      if (next !== studioColorMethod.value) patch({ studioColorCorrection: next });
+      closeStPop();
+    };
+    const studioSplitLatentAvailable = computed(() => studioVideoUpscale.value && studioModel.value === "seedvr2");
+    const studioSplitLatent = computed(() => data.studioSplitLatent === true);
+    const toggleStudioSplitLatent = () => {
+      if (!studioSplitLatentAvailable.value) return;
+      patch({ studioSplitLatent: !studioSplitLatent.value });
     };
     const studioFormat = computed(() => studioAudioFormatOf(data.studioFormat));
     const pickStudioFormat = (value) => {
@@ -1364,6 +1413,7 @@ const IcNode = {
       if (id === "maxLength") return 200;
       if (id === "upscaleVariant") return 150;
       if (id === "upscaleScale") return 150;
+      if (id === "colorMethod") return 150;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
@@ -1580,8 +1630,9 @@ const IcNode = {
         fields.studioScale = studioImageUpscaleScaleOf(data.studioScale);
       } else if (studioVideoUpscale.value) {
         fields.studioSize = "";
-        fields.studioUpscaleVariant = studioVideoUpscaleVariantIdOf(id, "");
-        fields.studioScale = studioVideoUpscaleScaleOf(id, 0);
+        const nextScale = studioVideoUpscaleScaleOf(id, data.studioScale);
+        fields.studioScale = nextScale;
+        fields.studioUpscaleVariant = studioVideoUpscaleVariantIdForScale(id, nextScale);
       } else if (studioImageExtend.value) {
         fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
       } else if (studioExtend.value) {
@@ -4215,6 +4266,8 @@ const IcNode = {
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       studioUpscaleVariant, studioUpscaleVariantWord, studioUpscaleVariants, pickStudioUpscaleVariant,
       studioScale, studioScaleWord, studioScales, pickStudioScale,
+      studioColorMethods, studioColorMethod, studioColorMethodLabel, pickStudioColorMethod,
+      studioSplitLatent, studioSplitLatentAvailable, toggleStudioSplitLatent,
       stPop, stPopStyle, stPopEl, stPopHostEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, stLyricsH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,

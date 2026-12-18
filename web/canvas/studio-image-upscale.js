@@ -2,8 +2,9 @@
    templates (3B Int8 / 7B Int8) folded into one code-built API graph.
    Both run the same chain — join alpha, Lanczos resize by the chosen factor,
    SeedVR2 pre-process, VAE encode, SeedVR2 conditioning, 1-step KSampler,
-   decode, SeedVR2 post-process (no colour transfer, alpha re-applied) and
-   SaveImage. One wired picture goes in, a scaled PNG comes out. Local
+   decode, SeedVR2 post-process (chosen colour-correction method, alpha
+   re-applied) and SaveImage. One wired picture goes in, a scaled PNG comes
+   out. Local
    ComfyUI only — nothing here touches the workflow store. */
 
 function fileOf(folder, node, field, name, label, size) {
@@ -39,6 +40,16 @@ export const DEFAULT_SCALE = 4;
 export const scaleOf = (value) => {
   const n = Number(value);
   return SCALES.includes(n) ? n : DEFAULT_SCALE;
+};
+
+/* SeedVR2PostProcessing colour transfer: none keeps the model's own colour
+   (the official templates wire none); lab / wavelet / adain match the
+   source picture. */
+export const COLOR_METHODS = ["none", "lab", "wavelet", "adain"];
+export const DEFAULT_COLOR_METHOD = "none";
+export const colorMethodOf = (value) => {
+  const key = String(value == null ? "" : value).trim().toLowerCase();
+  return COLOR_METHODS.includes(key) ? key : DEFAULT_COLOR_METHOD;
 };
 
 export const MODELS = {
@@ -94,10 +105,12 @@ export function buildGraph({
   variant = DEFAULT_VARIANT,
   file,
   seed = 0,
-  scale = DEFAULT_SCALE
+  scale = DEFAULT_SCALE,
+  colorCorrection = DEFAULT_COLOR_METHOD
 } = {}) {
   const picked = variantOf(variant);
   const mult = scaleOf(scale);
+  const colorMethod = colorMethodOf(colorCorrection);
   return {
     load: { class_type: "LoadImage", inputs: { image: file } },
     /* Official template keeps the source alpha through the resize and
@@ -149,7 +162,7 @@ export function buildGraph({
     post: {
       class_type: "SeedVR2PostProcessing",
       inputs: {
-        color_correction_method: "none",
+        color_correction_method: colorMethod,
         images: o("decode"),
         original_resized_images: o("resize")
       }
@@ -199,6 +212,7 @@ export function planOf(data) {
     engine: spec.id,
     variant: variant.id,
     scale: scaleOf(data?.studioScale),
+    colorCorrection: colorMethodOf(data?.studioColorCorrection),
     seed,
     seedText,
     seedMode: ["random", "fixed", "up", "down"].includes(data?.studioSeedMode) ? data.studioSeedMode : "random"
@@ -212,13 +226,15 @@ export function buildStudioImageUpscalePrompt(data, fileName) {
     variant: plan.variant,
     file: String(fileName || ""),
     seed: plan.seed,
-    scale: plan.scale
+    scale: plan.scale,
+    colorCorrection: plan.colorCorrection
   });
   return {
     graph,
     model: plan.engine,
     variant: plan.variant,
     scale: plan.scale,
+    colorCorrection: plan.colorCorrection,
     ratio: null,
     size: "",
     seconds: null,

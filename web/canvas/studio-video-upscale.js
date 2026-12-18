@@ -1,10 +1,11 @@
 /* Studio video upscale: three official video-upscale templates folded into
-   one composer — SeedVR2 3B Int8 (multiplier resize, same chain as the
-   single-image upscaler but running over video frames) and RelayVSR x2 / x4
-   (one-step Wan keyframe conditioning + VSR decode). One wired video clip
-   goes in and the full clip's frames come back scaled with its audio, frame
-   rate and bit depth preserved. Local ComfyUI only — nothing here touches
-   the workflow store. */
+   one composer — SeedVR2 3B Int8 (multiplier resize, colour correction and
+   optional latent temporal split, same chain as the single-image upscaler
+   but running over video frames) and RelayVSR x2 / x4 (one-step Wan keyframe
+   conditioning + VSR decode, multiplier picks the matching checkpoint + VAE
+   pair). One wired video clip goes in and the full clip's frames come back
+   scaled with its audio, frame rate and bit depth preserved. Local ComfyUI
+   only — nothing here touches the workflow store. */
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -25,10 +26,11 @@ const FILES = {
     "relayvsr_flash_vae_x2_fp32.safetensors", "its x2 VAE", 127759464)
 };
 
-/* Each engine has its own variant list:
-   - SeedVR2 has one size (3B) and a separate 2x / 4x output multiplier.
+/* Each engine exposes the same 2x / 4x multiplier buttons:
+   - SeedVR2 has one size (3B) and multiplies the resized input before
+     SeedVR2Preprocess.
    - RelayVSR's 2x / 4x are distinct checkpoint + Flash VAE pairs; the
-     factor comes from the pair itself (mixing pairs fails). */
+     multiplier picks the matching pair (mixing pairs fails). */
 export const MODELS = {
   seedvr2: {
     id: "seedvr2", name: "SeedVR2", maker: "ByteDance", version: "3B",
@@ -44,7 +46,7 @@ export const MODELS = {
       { id: "x2", label: "x2", file: FILES.relayx2, vae: FILES.relayx2Vae },
       { id: "x4", label: "x4", file: FILES.relayx4, vae: FILES.relayx4Vae }
     ],
-    scales: [], scale: 0,
+    scales: [2, 4], scale: 2,
     files: () => [
       FILES.relayx2, FILES.relayx2Vae, FILES.relayx4, FILES.relayx4Vae
     ]
@@ -56,6 +58,14 @@ export const DEFAULT_MODEL = "seedvr2";
 export const DEFAULT_VARIANT = "3b";
 export const SCALES = [2, 4];
 export const DEFAULT_SCALE = 2;
+
+/* SeedVR2PostProcessing colour transfer shared with the image upscaler. */
+export const COLOR_METHODS = ["none", "lab", "wavelet", "adain"];
+export const DEFAULT_COLOR_METHOD = "none";
+export const colorMethodOf = (value) => {
+  const key = String(value == null ? "" : value).trim().toLowerCase();
+  return COLOR_METHODS.includes(key) ? key : DEFAULT_COLOR_METHOD;
+};
 
 export const MODEL_LIST = OPEN_ORDER.map((id) => {
   const m = MODELS[id];
@@ -111,6 +121,11 @@ export const scaleOf = (id, value) => {
   const n = Number(value);
   return list.includes(n) ? n : (specOf(id).scale || DEFAULT_SCALE);
 };
+/* RelayVSR's stored variant id follows its unified 2x / 4x multiplier;
+   SeedVR2 keeps its single 3B variant. */
+export const variantIdForScale = (id, value) => (id === "relayvsr"
+  ? variantOf(id, `x${scaleOf(id, value)}`).id
+  : variantIdOf(id, ""));
 
 /* One whole wired video clip; upscaling covers the whole clip (the trim
    bar still lets the user cut a span first). */
@@ -186,10 +201,24 @@ function head(clipName, { start = 0, length = 0, trimmed = false } = {}) {
 }
 
 /* SeedVR2 video: pre-resize by the chosen multiplier, pre-process, encode,
-   SeedVR2 conditioning, one-step KSampler, decode, SeedVR2 post-process and
-   rebuild the clip with the source fps / bit depth / audio. */
-function buildSeedVR2Graph({ variant, clipName, seed, scale, start, length, trimmed, sound }) {
+   SeedVR2 conditioning, one-step KSampler (optionally splitting the latent
+   into temporal chunks and merging them back for long clips), decode,
+   SeedVR2 post-process and rebuild the clip with the source fps / bit depth
+   / audio. */
+function buildSeedVR2Graph({
+  variant,
+  clipName,
+  seed,
+  scale,
+  colorCorrection,
+  splitLatent,
+  start,
+  length,
+  trimmed,
+  sound
+}) {
   const picked = variant || variantOf("seedvr2", "");
+  const method = colorMethodOf(colorCorrection);
   const g = head(clipName, { start, length, trimmed });
   Object.assign(g, {
     resize: {
@@ -207,10 +236,19 @@ function buildSeedVR2Graph({ variant, clipName, seed, scale, start, length, trim
       inputs: { unet_name: picked.file.name, weight_dtype: "default" }
     },
     vae: { class_type: "VAELoader", inputs: { vae_name: picked.vae.name } },
-    encode: { class_type: "VAEEncode", inputs: { pixels: o("pre"), vae: o("vae") } },
+    encode: { class_type: "VAEEncode", inputs: { pixels: o("pre"), vae: o("vae") } }
+  });
+  if (splitLatent) {
+    g.chunk = {
+      class_type: "SeedVR2TemporalChunk",
+      inputs: { latent: o("encode"), temporal_overlap: 0, chunking_mode: "auto" }
+    };
+  }
+  const latentIn = splitLatent ? o("chunk", 0) : o("encode");
+  Object.assign(g, {
     cond: {
       class_type: "SeedVR2Conditioning",
-      inputs: { model: o("unet"), vae_conditioning: o("encode") }
+      inputs: { model: o("unet"), vae_conditioning: latentIn }
     },
     sample: {
       class_type: "KSampler",
@@ -224,14 +262,25 @@ function buildSeedVR2Graph({ variant, clipName, seed, scale, start, length, trim
         model: o("unet"),
         positive: o("cond", 0),
         negative: o("cond", 1),
-        latent_image: o("encode")
+        latent_image: latentIn
       }
+    }
+  });
+  if (splitLatent) {
+    g.merge = {
+      class_type: "SeedVR2TemporalMerge",
+      inputs: { latents: o("sample"), temporal_overlap: o("chunk", 1) }
+    };
+  }
+  Object.assign(g, {
+    decode: {
+      class_type: "VAEDecode",
+      inputs: { samples: splitLatent ? o("merge") : o("sample"), vae: o("vae") }
     },
-    decode: { class_type: "VAEDecode", inputs: { samples: o("sample"), vae: o("vae") } },
     post: {
       class_type: "SeedVR2PostProcessing",
       inputs: {
-        color_correction_method: "none",
+        color_correction_method: method,
         images: o("decode"),
         original_resized_images: o("resize")
       }
@@ -258,7 +307,7 @@ function buildSeedVR2Graph({ variant, clipName, seed, scale, start, length, trim
 
 /* RelayVSR video: keyframe conditioning + one-step KSampler over that
    latent, VSRDecode fills the frames between keyframes using the same
-   source frames and the matching Flash VAE pair. */
+   source frames and the matching Flash VAE pair picked by the multiplier. */
 function buildRelayGraph({ variant, clipName, seed, start, length, trimmed, sound }) {
   const picked = variant || variantOf("relayvsr", "");
   const g = head(clipName, { start, length, trimmed });
@@ -322,18 +371,18 @@ export function buildGraph({
   file,
   seed = 0,
   scale,
+  colorCorrection = DEFAULT_COLOR_METHOD,
+  splitLatent = false,
   start = 0,
   length = 0,
   trimmed = false,
   sound = true
 } = {}) {
   const id = modelOf(engine).id;
-  const picked = typeof variant === "string"
-    ? variantOf(id, variant)
-    : (variant || variantOf(id, ""));
+  const factor = scaleOf(id, scale);
   if (id === "relayvsr") {
     return buildRelayGraph({
-      variant: picked,
+      variant: variantOf(id, `x${factor}`),
       clipName: file,
       seed,
       start,
@@ -342,11 +391,16 @@ export function buildGraph({
       sound
     });
   }
+  const picked = typeof variant === "string"
+    ? variantOf(id, variant)
+    : (variant || variantOf(id, ""));
   return buildSeedVR2Graph({
     variant: picked,
     clipName: file,
     seed,
-    scale: scaleOf(id, scale),
+    scale: factor,
+    colorCorrection,
+    splitLatent,
     start,
     length,
     trimmed,
@@ -357,7 +411,10 @@ export function buildGraph({
 /* Read the node's persisted composer fields into the buildGraph args. */
 export function planOf(data, clipName) {
   const id = modelOf(data?.studioModel).id;
-  const variant = variantOf(id, data?.studioUpscaleVariant) || { id: "" };
+  const scale = scaleOf(id, data?.studioScale);
+  const variant = id === "relayvsr"
+    ? variantOf(id, `x${scale}`)
+    : (variantOf(id, data?.studioUpscaleVariant) || { id: "" });
   const clip = clipOf(data) || {};
   const seedText = data?.studioSeed == null ? "" : String(data.studioSeed).replace(/\D/g, "").slice(0, 10);
   const seed = seedText !== "" ? Number(seedText) % MAX_SEED : Math.floor(Math.random() * MAX_SEED);
@@ -365,7 +422,9 @@ export function planOf(data, clipName) {
     engine: id,
     variant: variant.id,
     variantSpec: variant,
-    scale: scaleOf(id, data?.studioScale),
+    scale,
+    colorCorrection: colorMethodOf(data?.studioColorCorrection),
+    splitLatent: data?.studioSplitLatent === true,
     clipName: String(clipName || clip.name || ""),
     start: Number(clip.start) || 0,
     length: Number(clip.length) || 0,
@@ -386,6 +445,8 @@ export function buildStudioVideoUpscalePrompt(data, clipName) {
     file: plan.clipName,
     seed: plan.seed,
     scale: plan.scale,
+    colorCorrection: plan.colorCorrection,
+    splitLatent: plan.splitLatent,
     start: plan.start,
     length: plan.length,
     trimmed: plan.trimmed,
@@ -396,6 +457,8 @@ export function buildStudioVideoUpscalePrompt(data, clipName) {
     model: plan.engine,
     variant: plan.variant,
     scale: plan.scale,
+    colorCorrection: plan.colorCorrection,
+    splitLatent: plan.splitLatent,
     ratio: null,
     size: "",
     seconds: null,

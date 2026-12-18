@@ -22,15 +22,19 @@ import {
   DEFAULT_MODEL as STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL,
   DEFAULT_VARIANT as STUDIO_IMAGE_UPSCALE_DEFAULT_VARIANT,
   DEFAULT_SCALE as STUDIO_IMAGE_UPSCALE_DEFAULT_SCALE,
+  DEFAULT_COLOR_METHOD as STUDIO_IMAGE_UPSCALE_DEFAULT_COLOR,
   variantIdOf as studioImageUpscaleVariantIdOf,
   scaleOf as studioImageUpscaleScaleOf,
+  colorMethodOf as studioImageUpscaleColorMethodOf,
 } from "./studio-image-upscale.js";
 import {
   DEFAULT_MODEL as STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL,
   DEFAULT_VARIANT as STUDIO_VIDEO_UPSCALE_DEFAULT_VARIANT,
   DEFAULT_SCALE as STUDIO_VIDEO_UPSCALE_DEFAULT_SCALE,
-  variantIdOf as studioVideoUpscaleVariantIdOf,
+  DEFAULT_COLOR_METHOD as STUDIO_VIDEO_UPSCALE_DEFAULT_COLOR,
+  variantIdForScale as studioVideoUpscaleVariantIdForScale,
   scaleOf as studioVideoUpscaleScaleOf,
+  colorMethodOf as studioVideoUpscaleColorMethodOf,
 } from "./studio-video-upscale.js";
 import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
@@ -268,12 +272,15 @@ function nodeFromSpec(spec, position, asset = null) {
         ? {
             studioUpscaleVariant: STUDIO_IMAGE_UPSCALE_DEFAULT_VARIANT,
             studioScale: STUDIO_IMAGE_UPSCALE_DEFAULT_SCALE,
+            studioColorCorrection: STUDIO_IMAGE_UPSCALE_DEFAULT_COLOR,
           }
         : {}),
       ...(videoUpscale
         ? {
             studioUpscaleVariant: STUDIO_VIDEO_UPSCALE_DEFAULT_VARIANT,
             studioScale: STUDIO_VIDEO_UPSCALE_DEFAULT_SCALE,
+            studioColorCorrection: STUDIO_VIDEO_UPSCALE_DEFAULT_COLOR,
+            studioSplitLatent: false,
           }
         : {}),
       ...(spec.studioKind === "text"
@@ -455,11 +462,14 @@ function normalizeNodeData(data) {
         data.studioSize = "";
         data.studioUpscaleVariant = studioImageUpscaleVariantIdOf(data.studioUpscaleVariant);
         data.studioScale = studioImageUpscaleScaleOf(data.studioScale);
+        data.studioColorCorrection = studioImageUpscaleColorMethodOf(data.studioColorCorrection);
       }
       if (videoUpscale) {
         data.studioSize = "";
-        data.studioUpscaleVariant = studioVideoUpscaleVariantIdOf(studioModel, data.studioUpscaleVariant);
         data.studioScale = studioVideoUpscaleScaleOf(studioModel, data.studioScale);
+        data.studioUpscaleVariant = studioVideoUpscaleVariantIdForScale(studioModel, data.studioScale);
+        data.studioColorCorrection = studioVideoUpscaleColorMethodOf(data.studioColorCorrection);
+        data.studioSplitLatent = data.studioSplitLatent === true;
       }
       /* One-time upgrade: all three text models now ship 4096. Nodes that
          still hold an old shipped default follow the new one; hand-set values
