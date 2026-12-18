@@ -301,9 +301,9 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
               </button>
             </div>
-            <!-- RMBG 3.0 subject_note: only read when auto_prompt is on;
-                 leave it empty and the model decides what stays solid. -->
-            <div v-if="studioRmbg3 && studioRmbg3Auto" class="icn__st-prompt">
+            <!-- RMBG 3.0 subject_note: always visible; the writer reads it
+                 (empty: the model decides what stays solid). -->
+            <div v-if="studioRmbg3" class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioRmbg3Note"
                 :style="stPromptH ? { height: stPromptH + 'px' } : null"
@@ -446,16 +446,12 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     @click.stop="openStPop('tune', $event)">
               <IcIcon :local="true" name="settings-2" :size="14" />
             </button>
-            <!-- RMBG 3.0 only: auto_prompt switch (OFF = shipped edit
-                 instruction; ON = vision-model writer + optional note). -->
-            <button v-if="studioRmbg3" class="icn__st-btn" type="button" role="switch"
-                    :aria-checked="studioRmbg3Auto ? 'true' : 'false'"
-                    :data-variant="studioRmbg3Auto ? 'inverted' : null"
-                    data-size="icon"
-                    :aria-label="$t('studio.rmbg3AutoPrompt')"
-                    v-tip="$t('studio.rmbg3AutoPromptTip')"
-                    @click.stop="toggleStudioRmbg3Auto()">
-              <IcIcon :local="true" name="text-pen" :size="14" />
+            <!-- RMBG 3.0 only: MOSS 9B reader writes the subject note
+                 (overwrites the box above with an editable draft). -->
+            <button v-if="studioRmbg3" class="icn__st-btn" type="button" :aria-busy="stRmbg3Describing ? 'true' : 'false'"
+                    :aria-label="$t('studio.rmbg3Describe')" :disabled="stRmbg3Describing || stEnhancing || !!studioRunIssue"
+                    v-tip="$t('studio.rmbg3DescribeTip')" @click.stop="studioRmbg3Describe()">
+              <span class="cs-spin"></span><IcIcon :local="true" name="eye" :size="14" />
             </button>
             <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioThinking ? 'true' : 'false'"

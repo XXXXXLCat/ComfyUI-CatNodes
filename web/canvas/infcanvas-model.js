@@ -227,9 +227,8 @@ function nodeFromSpec(spec, position, asset = null) {
             studioSampler: "",
             studioScheduler: "",
             studioSteps: 0,
-            /* RMBG 3.0: auto_prompt switch, subject_note, KSampler cfg and
-               AdjustBrightness ("alpha_brightness") factor (0 = recipe). */
-            studioRmbg3Auto: false,
+            /* RMBG 3.0: subject_note, KSampler cfg and AdjustBrightness
+               ("alpha_brightness") factor (0 = recipe). */
             studioRmbg3Note: "",
             studioCfg: 0,
             studioBrightness: 0,
@@ -389,7 +388,6 @@ function normalizeNodeData(data) {
         data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
         data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
         data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));
-        data.studioRmbg3Auto = !!data.studioRmbg3Auto;
         data.studioRmbg3Note = typeof data.studioRmbg3Note === "string" ? data.studioRmbg3Note : "";
         data.studioCfg = Number.isFinite(Number(data.studioCfg)) && Number(data.studioCfg) > 0 ? Number(data.studioCfg) : 0;
         data.studioBrightness = Number.isFinite(Number(data.studioBrightness)) && Number(data.studioBrightness) > 0

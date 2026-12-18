@@ -23,6 +23,7 @@ import {
   isStudioRemoveBackground,
   imageOf as studioRemoveBackgroundImage,
   buildStudioRemoveBackgroundPrompt,
+  buildStudioRemoveBackgroundNoteGraph,
   pickRulesOf as studioRemoveBackgroundPickRules,
 } from "./studio-remove-background.js";
 import {
@@ -1164,7 +1165,14 @@ async function describePrompt(file) {
   return runReaderGraph(studioImageExtendReaderGraph({ file: String(file || ""), prompt: "" }));
 }
 
-NS.studio = { enhance: enhancePrompt, describe: describePrompt };
+/* RMBG 3.0 subject note: the MOSS 9B reader writes one sentence about
+   materials and see-through parts; the node's eye button overwrites
+   the note box with it. */
+async function removeBackgroundNotePrompt(file) {
+  return runReaderGraph(buildStudioRemoveBackgroundNoteGraph(String(file || "")));
+}
+
+NS.studio = { enhance: enhancePrompt, describe: describePrompt, removeBackgroundNote: removeBackgroundNotePrompt };
 
   return {
     extractOutputs,

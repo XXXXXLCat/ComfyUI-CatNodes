@@ -33,7 +33,9 @@ const FILES = {
   qwenText: fileOf("text_encoders", "CLIPLoader", "clip_name",
     "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
   qwenVae: fileOf("vae", "VAELoader", "vae_name",
-    "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688)
+    "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688),
+  mossNote: fileOf("text_encoders", "CLIPLoader", "clip_name",
+    "qwen3.5_9b_w4a8_gptq.safetensors", "subject-note reader (MOSS 9B)", 7343591088)
 };
 
 const NATIVE_FILES = {
@@ -71,7 +73,7 @@ export const MODELS = {
   },
   rmbg3: {
     id: "rmbg3", name: "RMBG 3.0", maker: "BRIA", version: "3.0", sampled: true,
-    files: () => [FILES.rmbg3, FILES.rmbg3Text, FILES.rmbg3Vae]
+    files: () => [FILES.rmbg3, FILES.rmbg3Text, FILES.rmbg3Vae, FILES.mossNote]
   },
   qwen: {
     id: "qwen", name: "Qwen Image 2.1", maker: "Qwen", version: "2.1", sampled: true,
@@ -178,7 +180,7 @@ export function buildGraph({
   steps = 0,
   cfg = 0,
   brightness = 0,
-  auto = false,
+  auto = true,
   note = ""
 } = {}) {
   const spec = specOf(engine);
@@ -228,8 +230,9 @@ export function buildGraph({
         mtp: "auto"
       }
     };
-    /* auto_prompt OFF keeps Bria's shipped edit instruction (preset);
-       ON routes the vision-model writer (image + optional note). */
+    /* The writer is always on (the old auto_prompt switch is gone):
+       pickPrompt routes the vision-model writer, which reads the note
+       box and decides from the image alone when the note is empty. */
     g.pickPrompt = {
       class_type: "ComfySwitchNode",
       inputs: { switch: !!auto, on_false: o("preset"), on_true: o("writer") }
@@ -391,8 +394,7 @@ export function planOf(data) {
     steps: Number(data?.studioSteps) || 0,
     cfg: Number(data?.studioCfg) || 0,
     brightness: Number(data?.studioBrightness) || 0,
-    /* RMBG 3.0 auto_prompt switch + subject_note (other engines ignore both). */
-    auto: !!data?.studioRmbg3Auto,
+    /* RMBG 3.0 subject_note (other engines ignore it). */
     note: typeof data?.studioRmbg3Note === "string" ? data.studioRmbg3Note : "",
     seedMode: ["random", "fixed", "up", "down"].includes(data?.studioSeedMode) ? data.studioSeedMode : "random"
   };
@@ -410,7 +412,6 @@ export function buildStudioRemoveBackgroundPrompt(data, fileName) {
     steps: plan.steps,
     cfg: plan.cfg,
     brightness: plan.brightness,
-    auto: plan.auto,
     note: plan.note
   });
   return {
@@ -422,5 +423,57 @@ export function buildStudioRemoveBackgroundPrompt(data, fileName) {
     seeds: [String(plan.seed)],
     count: 1,
     seedMode: plan.seedMode
+  };
+}
+
+export const RMBG3_NOTE_SYSTEM = `You write the optional subject note for RMBG 3.0, an image-matting model.
+The note tells the matte writer which parts of the main subject must stay solid and which parts are see-through. Look only at the main subject(s) in the picture; ignore the background, lighting, colour mood, pose and camera.
+
+Reply with ONE plain English sentence of at most 30 words, naming the subject and its visible parts and material. State what is opaque and what is see-through:
+- opaque: paper, metal, skin, wood, stone, fabric, petals, fur, plastic, ceramic, food;
+- see-through: clear or coloured glass, liquid, frosted glass, sheer fabric, tulle, veil, mesh, smoke, steam, thin film.
+Say whether a transparent part is clear, frosted, tinted or coloured; coloured glass is still see-through, never call it opaque. If the subject is entirely solid, say "entirely opaque".
+Never describe the scene, background, style, lighting, pose, camera, or what the object is used for. Never write instructions ("remove the background", "keep the subject"). No lists, quotes, markdown or explanations.
+
+Examples:
+Clear glass bottle with a paper label and a metal cap: the glass and liquid are see-through, the label and cap are opaque.
+Frosted serum bottle: the glass body is semi-transparent, the dropper cap is opaque and the inner tube is visible.
+Bride wearing a tulle veil: the gown and skin are opaque, the veil is see-through.
+Solid leather handbag with brass hardware: entirely opaque.`;
+export const RMBG3_NOTE_ASK = "Describe the main subject's materials and see-through parts for the note.";
+
+/* Subject-note reverse-prompt graph (eye button): the shared MOSS 9B
+   vision reader writes one plain sentence about materials and see-through
+   parts into the note box. Same reader model as Extend the Picture's
+   Describe, no extra weights beyond the reader. */
+export function buildStudioRemoveBackgroundNoteGraph(file) {
+  return {
+    load: { class_type: "LoadImage", inputs: { image: String(file || "") } },
+    reader: {
+      class_type: "CLIPLoader",
+      inputs: { clip_name: FILES.mossNote.name, type: "moss_image", device: "default" }
+    },
+    note: {
+      class_type: "TextGenerateV2",
+      inputs: {
+        clip: o("reader"),
+        prompt: RMBG3_NOTE_ASK,
+        "images.image1": o("load"),
+        system_prompt: RMBG3_NOTE_SYSTEM,
+        max_length: 300,
+        sampling_mode: "on",
+        "sampling_mode.temperature": 0.3,
+        "sampling_mode.top_k": 64,
+        "sampling_mode.top_p": 0.95,
+        "sampling_mode.min_p": 0.05,
+        "sampling_mode.repetition_penalty": 1.05,
+        "sampling_mode.presence_penalty": 0,
+        "sampling_mode.seed": 20260925,
+        thinking: false,
+        use_default_template: true,
+        mtp: "auto"
+      }
+    },
+    answer: { class_type: "PreviewAny", inputs: { source: o("note") } }
   };
 }

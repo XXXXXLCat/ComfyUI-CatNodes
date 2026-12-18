@@ -1695,17 +1695,11 @@ const IcNode = {
       if (el && el.value !== digits) el.value = digits;
     };
     /* ---- RMBG 3.0 matte prompt (official guide) ----
-       auto_prompt OFF keeps the shipped edit instruction; ON lets the
-       vision-model writer draft the matte instruction from the picture and
-       the optional subject_note (may stay empty: the model decides what is
-       solid and what is see-through). The note box only shows while the
-       switch is on. */
+       The subject_note box is always visible; the vision-model writer
+       reads it (may stay empty: the model decides what is solid and what
+       is see-through from the picture alone). The eye button overwrites
+       the box with a MOSS 9B reverse-prompt draft. */
     const studioRmbg3 = computed(() => studioRemoveBackground.value && studioModel.value === "rmbg3");
-    const studioRmbg3Auto = computed(() => !!data.studioRmbg3Auto);
-    const toggleStudioRmbg3Auto = () => {
-      if (!studioRmbg3.value) return;
-      patch({ studioRmbg3Auto: !studioRmbg3Auto.value });
-    };
     const studioRmbg3Note = computed(() => String(data.studioRmbg3Note || ""));
     const setStudioRmbg3Note = (value) => patch({ studioRmbg3Note: String(value ?? "") });
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
@@ -1810,6 +1804,35 @@ const IcNode = {
         setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
       } finally {
         stDescribing.value = false;
+      }
+    };
+    /* RMBG 3.0 subject note reverse-prompt: the MOSS 9B reader looks at the
+       wired picture and overwrites the note box with one sentence about
+       materials and see-through parts; the draft stays editable. */
+    const stRmbg3Describing = ref(false);
+    const studioRmbg3Describe = async () => {
+      if (stRmbg3Describing.value || stEnhancing.value) return;
+      if (!studioRmbg3.value) return;
+      const pick = studioRefs.value.find((p) => p.kind === "image" || !p.kind) || null;
+      if (!pick) { setStudioStatus(t("studio.needsImage", { model: studioInfo.value.name }), true); return; }
+      const wrong = studioRunIssue.value;
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params || {}), true); return; }
+      stRmbg3Describing.value = true;
+      stStatus.value = t("studio.rmbg3Describing");
+      stStatusBad.value = false;
+      try {
+        const file = await studioImageExtendInput(pick);
+        const text = await NS.studio?.removeBackgroundNote?.(file);
+        if (!text) throw new Error(t("studio.noEnhanced"));
+        setStudioRmbg3Note(String(text).trim());
+        stUndo.value = "";
+        stPendingEnhanced.value = "";
+        stStatus.value = t("studio.rmbg3Described");
+        stStatusBad.value = false;
+      } catch (error) {
+        setStudioStatus(t("studio.rmbg3DescribeFailed") + "：" + String(error?.message || error), true);
+      } finally {
+        stRmbg3Describing.value = false;
       }
     };
     const studioEnhance = async () => {
@@ -4044,7 +4067,7 @@ const IcNode = {
       imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioRmbg3,
-      studioRmbg3Auto, toggleStudioRmbg3Auto, studioRmbg3Note, setStudioRmbg3Note, studioHasSecondBox,
+      studioRmbg3Note, setStudioRmbg3Note, stRmbg3Describing, studioRmbg3Describe, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
       studioTune, studioAdvanced, studioTuneAvailable, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
       pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
