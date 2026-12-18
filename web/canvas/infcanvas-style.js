@@ -1990,19 +1990,14 @@ var infcanvas_vueflow_default = `\r
 /* Extend the Picture: frame editor popover. Ported from the official\r
    Extend the Picture app; all colours/sizes map to Studio native tokens. */\r
 .icn__st-pop.icn__st-pop--frame { gap:8px; padding:10px; overflow:visible; }\r
-.icn__gpv--studio .icn__st-select { box-sizing:border-box; height:24px; padding:0 20px 0 8px; border:0; border-radius:6px;\r
-  background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
-  font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer; }\r
-.icn__gpv--studio .icn__st-select:focus-visible { outline:2px solid var(--studio-ring, var(--ring)); outline-offset:1px; }\r
-.icn__gpv--studio .icn__st-select option { background:var(--studio-card, var(--background)); color:var(--studio-foreground, var(--foreground)); }\r
 \r
-.icn__st-fe { display:grid; grid-template-rows:minmax(0, 1fr) auto; min-height:0; }\r
-.icn__st-fe-stage { position:relative; container-type:size; display:grid; place-items:center; min-height:0;\r
-  height:300px; padding:16px; border-radius:var(--studio-radius-card, 12px); overflow:hidden;\r
+.icn__st-fe { display:grid; grid-template-rows:auto auto; min-height:0; }\r
+.icn__st-fe-stage { position:relative; container-type:size; display:grid; place-items:center; align-self:start; min-height:0;\r
+  aspect-ratio:1 / 1; width:100%; padding:16px; border-radius:var(--studio-radius-card, 12px); overflow:hidden;\r
   background:var(--studio-window, var(--studio-surface, var(--background))); }\r
 .icn__st-fe-stage.over { outline:1.5px dashed var(--studio-ring, var(--ring)); outline-offset:-4px; }\r
 .icn__st-fe .icn__st-fr { width:min(100cqw, calc(100cqh * var(--ar, 1.5))); }\r
-.icn__st-fe-empty { display:grid; place-items:center; height:300px; padding:16px; text-align:center;\r
+.icn__st-fe-empty { display:grid; place-items:center; aspect-ratio:1 / 1; width:100%; padding:16px; text-align:center;\r
   border-radius:var(--studio-radius-card, 12px); background:var(--studio-window, var(--studio-surface, var(--background)));\r
   color:var(--studio-muted-foreground, var(--muted-foreground)); font-size:var(--studio-text-body, var(--text-sm, 13px)); }\r
 \r
@@ -2043,10 +2038,14 @@ var infcanvas_vueflow_default = `\r
 \r
 .icn__st-fe-bar { display:flex; flex-direction:column; align-items:center; gap:8px;\r
   color:var(--studio-muted-foreground, var(--muted-foreground)); font-size:var(--studio-text-body, var(--text-sm, 13px)); }\r
-.icn__st-fe-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; max-width:100%; }\r
-.icn__st-fe-scale { display:inline-flex; align-items:center; gap:6px; }\r
-.icn__st-fe-scale-t { color:var(--studio-muted-foreground, var(--muted-foreground)); }\r
-.icn__st-fe-shapes { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; }\r
+.icn__st-fe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:100%; }\r
+.icn__st-fe-tools { display:inline-flex; align-items:center; gap:6px; min-width:0; }\r
+.icn__st-fe-tool { position:relative; display:inline-flex; }\r
+.icn__st-fe-menu { position:absolute; top:calc(100% + 4px); left:0; z-index:10; padding:4px;\r
+  border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
+  background:var(--studio-card, var(--background)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent)); }\r
+.icn__st-fe-scales { min-width:96px; max-height:220px; overflow-y:auto; }\r
+.icn__st-fe-shapes { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; width:460px; max-width:calc(100vw - 32px); }\r
 .icn__st-fe-shape { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0;\r
   height:52px; padding:4px; border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
   color:inherit; font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer; }\r
@@ -2058,7 +2057,7 @@ var infcanvas_vueflow_default = `\r
 .icn__st-fe-note { margin:0; text-align:center; color:var(--studio-foreground, var(--foreground)); line-height:1.4; }\r
 .icn__st-fe-note:empty { display:none; }\r
 .icn__st-fe-note.bad { color:var(--destructive, var(--studio-destructive, oklch(0.62 0.19 25))); }\r
-.icn__st-fe-dock { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; width:fit-content; max-width:100%; }\r
+.icn__st-fe-dock { display:inline-flex; flex:none; align-items:center; justify-content:flex-end; gap:4px; }\r
 `;
 
 // ../../web/canvas/css/infcanvas-nodes.css

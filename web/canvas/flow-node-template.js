@@ -960,54 +960,68 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
             <div class="icn__st-fe-bar">
               <div class="icn__st-fe-row">
-                <button class="icn__st-btn" type="button" :aria-expanded="studioExtendFrame.shapeMenu ? 'true' : 'false'"
-                        v-tip="$t('studio.imageExtendRatio')" :aria-label="$t('studio.imageExtendRatio')"
-                        @click.stop="toggleStShapeMenu()">
-                  <span class="model-face">
-                    <span class="model-name">{{ studioExtendFrame.word }}</span>
-                    <IcIcon :local="true" name="chevron-down" :size="16" />
+                <span class="icn__st-fe-tools">
+                  <span class="icn__st-fe-tool">
+                    <button class="icn__st-btn" type="button" :aria-expanded="studioExtendFrame.shapeMenu ? 'true' : 'false'"
+                            v-tip="$t('studio.imageExtendRatio')" :aria-label="$t('studio.imageExtendRatio')"
+                            @click.stop="toggleStShapeMenu()">
+                      <span class="model-face">
+                        <span class="model-name">{{ studioExtendFrame.word }}</span>
+                        <IcIcon :local="true" name="chevron-down" :size="16" />
+                      </span>
+                    </button>
+                    <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-menu icn__st-fe-shapes" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
+                      <button v-for="sh in studioExtendFrame.shapes" :key="sh.value" class="icn__st-fe-shape" type="button" role="option"
+                              :class="{ 'is-on': studioExtendFrame.shape === sh.value }"
+                              :aria-selected="studioExtendFrame.shape === sh.value ? 'true' : 'false'"
+                              @click.stop="pickStShape(sh.value)">
+                        <span class="ratio-shape">
+                          <svg v-if="sh.rect" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="sh.rect.x" :y="sh.rect.y" :width="sh.rect.w" :height="sh.rect.h" rx="1.5" /></svg>
+                          <IcIcon v-else :local="true" name="st-image" :size="14" />
+                        </span>
+                        <span class="icn__st-fe-shape-t">{{ sh.label }}</span>
+                      </button>
+                    </div>
                   </span>
-                </button>
-                <label class="icn__st-fe-scale">
-                  <span class="icn__st-fe-scale-t">{{ $t('studio.imageExtendScale') }}</span>
-                  <select class="icn__st-select" :value="studioExtendFrame.scale" :aria-label="$t('studio.imageExtendScale')"
-                          @change="stPickScale($event.target.value)">
-                    <option v-for="s in studioExtendFrame.scales" :key="s.value" :value="s.value" :disabled="s.off">{{ s.text }}</option>
-                  </select>
-                </label>
-              </div>
-              <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-shapes" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
-                <button v-for="sh in studioExtendFrame.shapes" :key="sh.value" class="icn__st-fe-shape" type="button" role="option"
-                        :class="{ 'is-on': studioExtendFrame.shape === sh.value }"
-                        :aria-selected="studioExtendFrame.shape === sh.value ? 'true' : 'false'"
-                        @click.stop="pickStShape(sh.value)">
-                  <span class="ratio-shape">
-                    <svg v-if="sh.rect" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="sh.rect.x" :y="sh.rect.y" :width="sh.rect.w" :height="sh.rect.h" rx="1.5" /></svg>
-                    <IcIcon v-else :local="true" name="st-image" :size="14" />
+                  <span class="icn__st-fe-tool">
+                    <button class="icn__st-btn" type="button" :aria-expanded="studioExtendFrame.scaleMenu ? 'true' : 'false'"
+                            v-tip="$t('studio.imageExtendScale')" :aria-label="$t('studio.imageExtendScale')"
+                            @click.stop="toggleStScaleMenu()">
+                      <span class="model-face">
+                        <span class="model-name">{{ studioExtendFrame.scaleText }}</span>
+                        <IcIcon :local="true" name="chevron-down" :size="16" />
+                      </span>
+                    </button>
+                    <div v-if="studioExtendFrame.scaleMenu" class="icn__st-fe-menu icn__st-fe-scales" role="listbox" :aria-label="$t('studio.imageExtendScale')">
+                      <button v-for="s in studioExtendFrame.scales" :key="s.value" class="model-item" type="button" role="option"
+                              :disabled="s.off" :aria-selected="s.on ? 'true' : 'false'" @click.stop="pickStScale(s.value)">
+                        <span class="ratio-value">{{ s.text }}</span>
+                        <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="s.on" name="st-check" :size="16" /></span>
+                      </button>
+                    </div>
                   </span>
-                  <span class="icn__st-fe-shape-t">{{ sh.label }}</span>
-                </button>
+                </span>
+                <span class="icn__st-fe-dock">
+                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.center"
+                          :aria-label="$t('studio.imageExtendCenter')" v-tip="$t('studio.imageExtendCenter')" @click.stop="stFrameCenter()">
+                    <IcIcon :local="true" name="center" :size="14" />
+                  </button>
+                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.undo"
+                          :aria-label="$t('studio.imageExtendUndo')" v-tip="$t('studio.imageExtendUndo')" @click.stop="stFrameUndo()">
+                    <IcIcon :local="true" name="undo" :size="14" />
+                  </button>
+                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.redo"
+                          :aria-label="$t('studio.imageExtendRedo')" v-tip="$t('studio.imageExtendRedo')" @click.stop="stFrameRedo()">
+                    <IcIcon :local="true" name="redo" :size="14" />
+                  </button>
+                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.reset"
+                          :aria-label="$t('studio.imageExtendReset')" v-tip="$t('studio.imageExtendReset')" @click.stop="stFrameReset()">
+                    <IcIcon :local="true" name="refresh-cw" :size="14" />
+                  </button>
+                </span>
               </div>
               <p v-if="studioExtendFrame.verdictText" class="icn__st-fe-note"
                  :class="studioExtendFrame.verdict && studioExtendFrame.verdict.level">{{ studioExtendFrame.verdictText }}</p>
-              <div class="icn__st-fe-dock">
-                <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.center"
-                        :aria-label="$t('studio.imageExtendCenter')" v-tip="$t('studio.imageExtendCenter')" @click.stop="stFrameCenter()">
-                  <IcIcon :local="true" name="center" :size="14" />
-                </button>
-                <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.undo"
-                        :aria-label="$t('studio.imageExtendUndo')" v-tip="$t('studio.imageExtendUndo')" @click.stop="stFrameUndo()">
-                  <IcIcon :local="true" name="undo" :size="14" />
-                </button>
-                <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.redo"
-                        :aria-label="$t('studio.imageExtendRedo')" v-tip="$t('studio.imageExtendRedo')" @click.stop="stFrameRedo()">
-                  <IcIcon :local="true" name="redo" :size="14" />
-                </button>
-                <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.reset"
-                        :aria-label="$t('studio.imageExtendReset')" v-tip="$t('studio.imageExtendReset')" @click.stop="stFrameReset()">
-                  <IcIcon :local="true" name="refresh-cw" :size="14" />
-                </button>
-              </div>
             </div>
           </template>
           <template v-else-if="stPop === 'role'">

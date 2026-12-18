@@ -876,7 +876,12 @@ const IcNode = {
       stFrameApply(pads, chip);
     };
     const stShapeMenu = ref(false);
-    const toggleStShapeMenu = () => { stShapeMenu.value = !stShapeMenu.value; };
+    const stScaleMenu = ref(false);
+    const toggleStShapeMenu = () => {
+      const open = !stShapeMenu.value;
+      stScaleMenu.value = false;
+      stShapeMenu.value = open;
+    };
     const pickStShape = (value) => {
       stShapeMenu.value = false;
       stApplyShape(value);
@@ -891,6 +896,7 @@ const IcNode = {
       stFrameFuture.value = [];
       stFrameLive.value = null;
       stShapeMenu.value = false;
+      stScaleMenu.value = false;
       if (!id) return;
       const shape = stShape.value === "custom" ? "16:9" : stShape.value;
       patch({ studioExtendPads: null, studioExtendShape: shape });
@@ -903,6 +909,15 @@ const IcNode = {
       const cur = studioImageExtendScaleOf(pic.w, pic.h, stPads.value);
       if (!(cur > 0)) return;
       stFrameApply(studioImageExtendZoomedAt(pic.w, pic.h, stPads.value, want / cur), stShape.value);
+    };
+    const toggleStScaleMenu = () => {
+      const open = !stScaleMenu.value;
+      stShapeMenu.value = false;
+      stScaleMenu.value = open;
+    };
+    const pickStScale = (value) => {
+      stScaleMenu.value = false;
+      stPickScale(value);
     };
     const stFrameCenter = () => {
       const p = stPads.value;
@@ -1056,7 +1071,9 @@ const IcNode = {
       shapes: stFrameShapeOptions.value,
       shapeMenu: stShapeMenu.value,
       scales: stScaleOptions.value,
+      scaleMenu: stScaleMenu.value,
       scale: (stScaleOptions.value.find((o) => o.on) || {}).value || "1",
+      scaleText: (stScaleOptions.value.find((o) => o.on) || {}).text || "1x",
       dragging: stFrameDragging.value,
       dragStyle: stFrameDragStyle.value,
       movable: stPads.value.l + stPads.value.r + stPads.value.t + stPads.value.b > 0,
@@ -1211,6 +1228,7 @@ const IcNode = {
     const closeStPop = () => {
       if (stPop.value === "clip") endStudioClipState();
       stShapeMenu.value = false;
+      stScaleMenu.value = false;
       stPop.value = "";
       stPopStyle.value = null;
     };
@@ -1259,6 +1277,7 @@ const IcNode = {
       if (!at) return;
       if (stPop.value === "clip") { stopStudioSound(); endStudioClipState(); }
       stShapeMenu.value = false;
+      stScaleMenu.value = false;
       stPop.value = id;
       stPopStyle.value = {
         left: Math.max(8, at.left) + "px",
@@ -3836,7 +3855,7 @@ const IcNode = {
       studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
       studioImageExtend, studioExtendFrame, stPic, stFrEl, onStPicLoad,
-      stApplyShape, stPickScale, stFrameCenter, stFrameUndo, stFrameRedo, stFrameReset,
+      stApplyShape, stPickScale, toggleStScaleMenu, pickStScale, stFrameCenter, stFrameUndo, stFrameRedo, stFrameReset,
       stFrameGrab, stFramePull, stFrameRelease, stFrameKey, studioDescribe, stDescribing,
       toggleStShapeMenu, pickStShape,
       videoThumbs,
