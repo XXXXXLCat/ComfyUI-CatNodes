@@ -1092,6 +1092,33 @@ const clampCount = (spec, value) =>
   Math.max(1, Math.min(MAX_COUNT, Math.round(Number(value)) || 1));
 
 /* Read the node's persisted studio fields into the native plan shape. */
+/* Advanced (tune) plan for the open-image composer. buildGraph applies only
+   fields listed in spec.advanced(fast), so the UI uses that same whitelist to
+   decide which controls to show, and tuneOf echoes it here: a field the model
+   does not support is ignored even if the node data carries a stale override.
+   scheduler is null for models shipping a fixed-sigma schedule (Ideogram /
+   Qwen Turbo). */
+export const advancedOf = (id, turbo) => {
+  const spec = specOf(id);
+  return spec.advanced(spec.turbo && !!turbo);
+};
+export function tuneOf(id, { turbo, refs, sampler, scheduler, steps, cfg } = {}) {
+  const spec = specOf(id);
+  const fast = spec.turbo && !!turbo;
+  const base = spec.settings(fast, !!refs);
+  const adv = spec.advanced(fast);
+  const n = Number(steps);
+  const c = Number(cfg);
+  const customSteps = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;
+  const customCfg = Number.isFinite(c) && String(cfg ?? '').trim() !== '' && c > 0;
+  return {
+    sampler: adv.includes('sampler') && SAMPLERS.includes(sampler) ? sampler : base.sampler,
+    scheduler: adv.includes('scheduler') && SCHEDULERS.includes(scheduler) ? scheduler : base.scheduler,
+    steps: adv.includes('steps') && customSteps ? Math.min(100, Math.max(1, Math.round(n))) : base.steps,
+    cfg: adv.includes('cfg') && customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : base.cfg,
+  };
+}
+
 export function planOf(data, promptText) {
   const spec = specOf(data.studioModel);
   const m = modelOf(spec.id);
@@ -1134,6 +1161,10 @@ export function planOf(data, promptText) {
     loras,
     refs,
     refNames: refs.map((r) => r.name),
+    sampler: typeof data.studioSampler === 'string' ? data.studioSampler : '',
+    scheduler: typeof data.studioScheduler === 'string' ? data.studioScheduler : '',
+    steps: Number(data.studioSteps) || 0,
+    cfg: Number(data.studioCfg) || 0,
   };
 }
 
@@ -1159,6 +1190,10 @@ export function buildStudioPrompt(data, promptText, externalLoras = []) {
     seeds: plan.seeds,
     loras,
     refs: plan.refNames,
+    steps: plan.steps,
+    cfg: plan.cfg,
+    sampler: plan.sampler,
+    scheduler: plan.scheduler,
   });
   return {
     graph,

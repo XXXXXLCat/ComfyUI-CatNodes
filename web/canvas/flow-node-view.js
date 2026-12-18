@@ -51,6 +51,10 @@ import {
   refLimit as studioRefLimit,
   pickRulesOf as studioImagePickRules,
   ENHANCE_WITH_IMAGES as STUDIO_IMAGE_ENHANCE_WITH_REFS,
+  SAMPLERS as STUDIO_IMAGE_SAMPLERS,
+  SCHEDULERS as STUDIO_IMAGE_SCHEDULERS,
+  advancedOf as studioImageAdvancedOf,
+  tuneOf as studioImageTuneOf,
 } from "./studio-image.js";
 import {
   MODELS as STUDIO_VIDEO_MODELS,
@@ -502,6 +506,7 @@ const IcNode = {
        generators keep their mode tabs and workflow panel untouched. */
     const studioVideo = computed(() => isStudioVideo(data));
     const studioExtend = computed(() => isStudioVideoExtend(data));
+    const studioImage = computed(() => isStudioImage(data));
     const studioImageExtend = computed(() => isStudioImageExtend(data));
     const studioAudio = computed(() => isStudioAudio(data));
     const studioText = computed(() => isStudioText(data));
@@ -1435,6 +1440,13 @@ const IcNode = {
         fields.studioSteps = 0;
       } else if (studioAudio.value) {
         fields.studioSeconds = studioAudioClampSeconds(id, data.studioSeconds);
+      } else if (studioImage.value) {
+        /* Open-image composer: reset the tuned plan to the new model's
+           shipped recipe (its advanced() field set may differ). */
+        fields.studioSampler = "";
+        fields.studioScheduler = "";
+        fields.studioSteps = 0;
+        fields.studioCfg = 0;
       } else if (studioText.value) {
         /* Keep a hand-set max length; an untouched (model default) value
            follows the newly picked model's shipped default. */
@@ -1505,8 +1517,8 @@ const IcNode = {
       patch({ studioTurbo: !studioTurbo.value,
         /* Extend/Video: Turbo switches between two shipped sampling recipes —
            the tuned overrides reset to the new recipe's defaults. */
-        ...((studioExtend.value || studioVideo.value)
-          ? { studioSampler: "", studioScheduler: "", studioSteps: 0 } : {}) });
+        ...((studioExtend.value || studioVideo.value || studioImage.value)
+          ? { studioSampler: "", studioScheduler: "", studioSteps: 0, studioCfg: 0 } : {}) });
     };
     /* ---- Extend Video options: whole-video / new-clip output, sound
        switch and the Advanced sampler plan (sampler / scheduler / steps),
@@ -1522,24 +1534,50 @@ const IcNode = {
        composer, but each engine has its own sampler recipe and scheduler
        vocabulary: Extend pins its fixed sigma to "pika", open-video to
        "default" (its TUNED sentinel). Dispatch data sources by node kind. */
-    const studioTune = computed(() => (studioVideo.value
-      ? studioVideoTuneOf(studioModel.value, {
+    /* Advanced (tune) is shared by Extend Video, the open-video composer and
+       the open-image composer. Each engine owns its sampler recipe, scheduler
+       vocabulary and supported-field whitelist: Extend pins fixed sigma to
+       "pika", open-video to "default" (TUNED); open-image uses spec.advanced()
+       to hide fields the picked model cannot apply. Dispatch by node kind. */
+    const studioTune = computed(() => {
+      const fallback = { sampler: "", scheduler: "", steps: 0, cfg: 0 };
+      if (studioVideo.value) {
+        return studioVideoTuneOf(studioModel.value, {
           fast: studioTurbo.value,
           sampler: data.studioSampler,
           scheduler: data.studioScheduler,
           steps: data.studioSteps,
-        })
-      : studioExtendTuneOf(studioModel.value, {
+        }) || fallback;
+      }
+      if (studioImage.value) {
+        return studioImageTuneOf(studioModel.value, {
           turbo: studioTurbo.value,
+          refs: studioHasRefs.value,
           sampler: data.studioSampler,
           scheduler: data.studioScheduler,
           steps: data.studioSteps,
-        })) || { sampler: "", scheduler: "", steps: 0 });
+          cfg: data.studioCfg,
+        }) || fallback;
+      }
+      return studioExtendTuneOf(studioModel.value, {
+        turbo: studioTurbo.value,
+        sampler: data.studioSampler,
+        scheduler: data.studioScheduler,
+        steps: data.studioSteps,
+      }) || fallback;
+    });
+    /* Which fields the Advanced card shows. Video/Extend always show all
+       three (sampler/scheduler/steps); image follows the model whitelist and
+       adds CFG where supported. */
+    const studioAdvanced = computed(() => studioImage.value
+      ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
+      : ["sampler", "scheduler", "steps"]);
     const studioSamplerOptions = computed(() => studioVideo.value
-      ? STUDIO_VIDEO_SAMPLERS : STUDIO_EXTEND_SAMPLERS);
+      ? STUDIO_VIDEO_SAMPLERS
+      : studioImage.value ? STUDIO_IMAGE_SAMPLERS : STUDIO_EXTEND_SAMPLERS);
     const studioSchedulerOptions = computed(() => studioVideo.value
       ? studioVideoSchedulersOf(studioModel.value)
-      : studioExtendSchedulersOf(studioModel.value));
+      : studioImage.value ? STUDIO_IMAGE_SCHEDULERS : studioExtendSchedulersOf(studioModel.value));
     const studioSchedulerLabel = (name) => ((name === "pika" || name === "default")
       ? t("studio.extendSchedulerDefault") : name);
     const pickStudioSampler = (name) => {
@@ -1550,17 +1588,21 @@ const IcNode = {
       if (!studioSchedulerOptions.value.includes(name)) return;
       /* Official setScheduler(): a fixed-sigma scheduler pins its shipped
          step count (Extend's "pika" = 6, open-video's "default" = the model
-         recipe); switching away leaves steps free. */
+         recipe); switching away leaves steps free. Images have no pinned
+         scheduler, so this branch never fires for them. */
       const fixed = studioVideo.value ? "default" : "pika";
       patch({ studioScheduler: name, ...(name === fixed ? { studioSteps: 0 } : {}) });
     };
     const onStudioStepsInput = (event) => {
       const el = event && event.target ? event.target : null;
       const digits = String(el ? el.value : event).replace(/\D/g, "").slice(0, 3);
-      const base = (studioVideo.value
-        ? studioVideoTuneOf(studioModel.value, { fast: studioTurbo.value })
-        : studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value }))
-        || { sampler: "", scheduler: "", steps: 0 };
+      let base;
+      if (studioVideo.value) base = studioVideoTuneOf(studioModel.value, { fast: studioTurbo.value });
+      else if (studioImage.value) base = studioImageTuneOf(studioModel.value, {
+        turbo: studioTurbo.value, refs: studioHasRefs.value,
+      });
+      else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value });
+      base = base || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));
       const fields = { studioSteps: digits === "" ? 0 : wanted };
       const fixed = studioVideo.value ? "default" : "pika";
@@ -1568,6 +1610,20 @@ const IcNode = {
          active falls back to the first regular scheduler. */
       if (studioTune.value.scheduler === fixed && wanted !== base.steps) fields.studioScheduler = "simple";
       patch(fields);
+      if (el && el.value !== digits) el.value = digits;
+    };
+    const onStudioCfgInput = (event) => {
+      const el = event && event.target ? event.target : null;
+      const raw = String(el ? el.value : event).replace(/[^\d.]/g, "").slice(0, 5);
+      const parts = raw.split(".");
+      const digits = parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : raw;
+      const base = studioImageTuneOf(studioModel.value, {
+        turbo: studioTurbo.value, refs: studioHasRefs.value,
+      }) || { cfg: 0 };
+      const n = Number(digits);
+      const valid = digits !== "" && digits !== "." && Number.isFinite(n);
+      const wanted = valid ? Math.min(100, Math.max(0.1, Math.round(n * 10) / 10)) : base.cfg;
+      patch({ studioCfg: valid ? wanted : 0 });
       if (el && el.value !== digits) el.value = digits;
     };
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
@@ -3886,8 +3942,8 @@ const IcNode = {
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
       studioExtend, studioAudio, studioText, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
-      studioTune, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
-      pickStudioSampler, pickStudioScheduler, onStudioStepsInput,
+      studioTune, studioAdvanced, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
+      pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
       studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,

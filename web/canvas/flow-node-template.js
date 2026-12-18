@@ -420,7 +420,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioExtendOut === 'new' ? $t('studio.extendNewClip') : $t('studio.extendWhole') }}</span>
               </span>
             </button>
-            <button v-if="studioVideo || studioExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
+            <button v-if="studioImage || studioVideo || studioExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'tune' ? 'true' : 'false'"
                     v-tip="$t('studio.extendTuneTip')" :aria-label="$t('studio.extendTune')"
                     @click.stop="openStPop('tune', $event)">
@@ -633,28 +633,42 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'tune'">
-            <div class="pop-title">{{ $t('studio.extendSampler') }}</div>
-            <div class="model-list" style="max-height: 180px" role="listbox" :aria-label="$t('studio.extendSampler')">
-              <button v-for="name in studioSamplerOptions" :key="name" class="model-item" type="button" role="option"
-                      :aria-selected="name === studioTune.sampler ? 'true' : 'false'"
-                      @click.stop="pickStudioSampler(name)">
-                <span class="ratio-value">{{ name }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.sampler" name="st-check" :size="16" /></span>
-              </button>
-            </div>
-            <div class="pop-title">{{ $t('studio.extendScheduler') }}</div>
-            <div class="model-list" style="max-height: 150px" role="listbox" :aria-label="$t('studio.extendScheduler')">
-              <button v-for="name in studioSchedulerOptions" :key="name" class="model-item" type="button" role="option"
-                      :aria-selected="name === studioTune.scheduler ? 'true' : 'false'"
-                      @click.stop="pickStudioScheduler(name)">
-                <span class="ratio-value">{{ studioSchedulerLabel(name) }}</span>
-                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.scheduler" name="st-check" :size="16" /></span>
-              </button>
-            </div>
-            <div class="pop-title">{{ $t('studio.extendSteps') }}</div>
-            <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
-                   :value="studioTune.steps" :aria-label="$t('studio.extendSteps')"
-                   @input="onStudioStepsInput($event)" />
+            <!-- Each field is gated by the picked model's advanced() whitelist:
+                 e.g. Ideogram has no scheduler/CFG, Qwen Turbo only sampler. -->
+            <template v-if="studioAdvanced.includes('sampler')">
+              <div class="pop-title">{{ $t('studio.extendSampler') }}</div>
+              <div class="model-list" style="max-height: 180px" role="listbox" :aria-label="$t('studio.extendSampler')">
+                <button v-for="name in studioSamplerOptions" :key="name" class="model-item" type="button" role="option"
+                        :aria-selected="name === studioTune.sampler ? 'true' : 'false'"
+                        @click.stop="pickStudioSampler(name)">
+                  <span class="ratio-value">{{ name }}</span>
+                  <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.sampler" name="st-check" :size="16" /></span>
+                </button>
+              </div>
+            </template>
+            <template v-if="studioAdvanced.includes('scheduler')">
+              <div class="pop-title">{{ $t('studio.extendScheduler') }}</div>
+              <div class="model-list" style="max-height: 150px" role="listbox" :aria-label="$t('studio.extendScheduler')">
+                <button v-for="name in studioSchedulerOptions" :key="name" class="model-item" type="button" role="option"
+                        :aria-selected="name === studioTune.scheduler ? 'true' : 'false'"
+                        @click.stop="pickStudioScheduler(name)">
+                  <span class="ratio-value">{{ studioSchedulerLabel(name) }}</span>
+                  <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.scheduler" name="st-check" :size="16" /></span>
+                </button>
+              </div>
+            </template>
+            <template v-if="studioAdvanced.includes('steps')">
+              <div class="pop-title">{{ $t('studio.extendSteps') }}</div>
+              <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
+                     :value="studioTune.steps" :aria-label="$t('studio.extendSteps')"
+                     @input="onStudioStepsInput($event)" />
+            </template>
+            <template v-if="studioAdvanced.includes('cfg')">
+              <div class="pop-title">{{ $t('field.cfg') }}</div>
+              <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
+                     :value="studioTune.cfg" :aria-label="$t('field.cfg')"
+                     @input="onStudioCfgInput($event)" />
+            </template>
           </template>
           <template v-else-if="stPop === 'frame'">
             <div class="icn__st-fe">
