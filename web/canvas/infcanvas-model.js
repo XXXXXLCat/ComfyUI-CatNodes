@@ -35,7 +35,7 @@ const SPECS = [
   /* Studio video-extend node: the official Extend Video app (local MiniMax H3
      + Pika H3 Flex), driven by studio-video-extend.js. One wired clip is
      trimmed on its timeline and continued by `studioSeconds` new seconds. */
-  { type: "infcanvas/studio_video_extend", role: "media", kind: "video", studio: true, studioKind: "video_extend", title: "core.studioVideoExtend", desc: "core.studioVideoExtendHint", icon: "pi pi-step-forward", workflow: "", size: [480, 270] },
+  { type: "infcanvas/studio_video_extend", role: "media", kind: "video", studio: true, studioKind: "video_extend", extension: true, title: "core.studioVideoExtend", desc: "core.studioVideoExtendHint", icon: "pi pi-step-forward", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
   { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [480, 270] },
