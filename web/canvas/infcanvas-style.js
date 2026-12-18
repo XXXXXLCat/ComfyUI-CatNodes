@@ -1605,6 +1605,20 @@ var infcanvas_vueflow_default = `\r
   box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
+/* Popovers are teleported outside .icn__gpv--studio, so the studio button\r
+   skin must be re-declared here \u2014 otherwise .icn__st-btn renders as a bare\r
+   native button (no surface, no radius) inside popovers. */\r
+.icn__st-pop .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
+  box-sizing:border-box; height:var(--studio-control-height); padding:8px; border:0;\r
+  border-radius:var(--studio-radius-control);\r
+  background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
+  font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
+  transition:background-color .15s ease; }\r
+.icn__st-pop .icn__st-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
+.icn__st-pop .icn__st-btn:disabled { opacity:.5; cursor:not-allowed; }\r
+.icn__st-pop .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
+.icn__st-pop .icn__st-btn > svg,\r
+.icn__st-pop .icn__st-btn > i { flex:none; }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
 .icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r

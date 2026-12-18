@@ -1002,19 +1002,19 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   </span>
                 </span>
                 <span class="icn__st-fe-dock">
-                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.center"
+                  <button class="icn__st-btn" data-size="icon" type="button" :disabled="!studioExtendFrame.can.center"
                           :aria-label="$t('studio.imageExtendCenter')" v-tip="$t('studio.imageExtendCenter')" @click.stop="stFrameCenter()">
                     <IcIcon :local="true" name="center" :size="14" />
                   </button>
-                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.undo"
+                  <button class="icn__st-btn" data-size="icon" type="button" :disabled="!studioExtendFrame.can.undo"
                           :aria-label="$t('studio.imageExtendUndo')" v-tip="$t('studio.imageExtendUndo')" @click.stop="stFrameUndo()">
                     <IcIcon :local="true" name="undo" :size="14" />
                   </button>
-                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.redo"
+                  <button class="icn__st-btn" data-size="icon" type="button" :disabled="!studioExtendFrame.can.redo"
                           :aria-label="$t('studio.imageExtendRedo')" v-tip="$t('studio.imageExtendRedo')" @click.stop="stFrameRedo()">
                     <IcIcon :local="true" name="redo" :size="14" />
                   </button>
-                  <button class="icn__st-btn" type="button" :disabled="!studioExtendFrame.can.reset"
+                  <button class="icn__st-btn" data-size="icon" type="button" :disabled="!studioExtendFrame.can.reset"
                           :aria-label="$t('studio.imageExtendReset')" v-tip="$t('studio.imageExtendReset')" @click.stop="stFrameReset()">
                     <IcIcon :local="true" name="refresh-cw" :size="14" />
                   </button>
