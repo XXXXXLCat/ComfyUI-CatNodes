@@ -1630,9 +1630,9 @@ const IcNode = {
     const studioCleanup = computed(() => !!data.studioCleanup);
     const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
     /* ---- MOSS Image (plain generation only) extra controls. The icon switch
-       is ON for SFT (default) and OFF for Base; Base weights cannot serve
-       edit/refs, so the switch is hidden in edit mode and the graph forces
-       SFT there. SLG is a manual switch; with refs it is forced on (legacy recipe). */
+       is ON for SFT (default) and OFF for Base; both switches are hidden in
+       edit mode and the graph forces SFT there. SLG is a manual switch; with
+       refs it is forced on (legacy recipe). */
     const studioMossPlain = computed(() => studioImage.value
       && studioModel.value === "moss" && !studioHasRefs.value);
     const studioMossBase = computed(() => !!data.studioMossBase);
@@ -1642,7 +1642,7 @@ const IcNode = {
       patch({ studioMossBase: !studioMossBase.value });
     };
     const studioMossSlgAvailable = computed(() => studioImage.value
-      && studioModel.value === "moss");
+      && studioModel.value === "moss" && !studioHasRefs.value);
     const studioMossSlg = computed(() => !!data.studioMossSlg || studioHasRefs.value);
     const toggleStudioMossSlg = () => {
       if (!studioMossSlgAvailable.value || studioHasRefs.value) return;
