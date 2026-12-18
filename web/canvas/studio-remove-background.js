@@ -146,8 +146,7 @@ export function advancedOf(engine) {
   if (!base) return [];
   return [
     "sampler", "scheduler", "steps",
-    ...("cfg" in base ? ["cfg"] : []),
-    ...("brightness" in base ? ["brightness"] : [])
+    ...("cfg" in base ? ["cfg"] : [])
   ];
 }
 

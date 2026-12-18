@@ -721,12 +721,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                      :value="studioTune.cfg" :aria-label="$t('field.cfg')"
                      @input="onStudioCfgInput($event)" />
             </template>
-            <template v-if="studioAdvanced.includes('brightness')">
-              <div class="pop-title">{{ $t('studio.rmbg3AlphaBrightness') }}</div>
-              <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
-                     :value="studioTune.brightness" :aria-label="$t('studio.rmbg3AlphaBrightness')"
-                     @input="onStudioBrightnessInput($event)" />
-            </template>
           </template>
           <template v-else-if="stPop === 'frame'">
             <div class="icn__st-fe">

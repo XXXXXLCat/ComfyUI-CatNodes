@@ -1458,7 +1458,7 @@ const IcNode = {
       if (studioRemoveBackground.value) {
         fields.studioSize = "";
         /* Switching engines resets the tuned sampler plan (and RMBG 3.0's
-           cfg / alpha-brightness overrides) to the new engine's recipe. */
+           cfg override) to the new engine's recipe. */
         fields.studioSampler = "";
         fields.studioScheduler = "";
         fields.studioSteps = 0;
@@ -1694,13 +1694,12 @@ const IcNode = {
       patch({ studioCfg: valid ? wanted : 0 });
       if (el && el.value !== digits) el.value = digits;
     };
-    /* ---- RMBG 3.0 matte prompt + alpha brightness (official guide) ----
+    /* ---- RMBG 3.0 matte prompt (official guide) ----
        auto_prompt OFF keeps the shipped edit instruction; ON lets the
        vision-model writer draft the matte instruction from the picture and
        the optional subject_note (may stay empty: the model decides what is
        solid and what is see-through). The note box only shows while the
-       switch is on. alpha_brightness is the AdjustBrightness factor
-       (0.1-2.0, default 1.0); lower it when coloured glass comes back white. */
+       switch is on. */
     const studioRmbg3 = computed(() => studioRemoveBackground.value && studioModel.value === "rmbg3");
     const studioRmbg3Auto = computed(() => !!data.studioRmbg3Auto);
     const toggleStudioRmbg3Auto = () => {
@@ -1709,18 +1708,6 @@ const IcNode = {
     };
     const studioRmbg3Note = computed(() => String(data.studioRmbg3Note || ""));
     const setStudioRmbg3Note = (value) => patch({ studioRmbg3Note: String(value ?? "") });
-    const onStudioBrightnessInput = (event) => {
-      const el = event && event.target ? event.target : null;
-      const raw = String(el ? el.value : event).replace(/[^\d.]/g, "").slice(0, 4);
-      const parts = raw.split(".");
-      const digits = parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : raw;
-      const base = studioRemoveBackgroundTuneOf(studioModel.value) || { brightness: 1 };
-      const n = Number(digits);
-      const valid = digits !== "" && digits !== "." && Number.isFinite(n);
-      const wanted = valid ? Math.min(2, Math.max(0.1, Math.round(n * 100) / 100)) : base.brightness;
-      patch({ studioBrightness: valid ? wanted : 0 });
-      if (el && el.value !== digits) el.value = digits;
-    };
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
     const studioCleanup = computed(() => !!data.studioCleanup);
     const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
@@ -4060,7 +4047,7 @@ const IcNode = {
       studioRmbg3Auto, toggleStudioRmbg3Auto, studioRmbg3Note, setStudioRmbg3Note, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
       studioTune, studioAdvanced, studioTuneAvailable, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
-      pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput, onStudioBrightnessInput,
+      pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
       studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
