@@ -374,7 +374,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="studioExtend ? $t('studio.extendQuality') : $t('studio.size')" :aria-label="studioExtend ? $t('studio.extendQuality') : $t('studio.size')"
                     @click.stop="openStPop('size', $event)">
               <span class="model-face">
-                <IcIcon :local="true" name="scaling" :size="14" />
+                <IcIcon :local="true" name="gem" :size="14" />
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
