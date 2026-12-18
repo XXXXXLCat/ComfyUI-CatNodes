@@ -1671,7 +1671,7 @@ import { langCode, rawLocale } from "../i18n.js";
     "studio.mossVariant": "MOSS SFT",
     "studio.mossVariantTip": "开：SFT｜关：Base",
     "studio.mossSlg": "跳层引导",
-    "studio.mossSlgTip": "开启跳层引导",
+    "studio.mossSlgTip": "跳层引导",
     "studio.cleanup": "清理",
     "studio.cleanupTip": "完成后一键释放显存并回收内存",
     "studio.enhance": "增强",
