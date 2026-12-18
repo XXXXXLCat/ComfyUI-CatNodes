@@ -20,8 +20,9 @@ import {
   TEXT_WIRE_CAPS,
   TEXT_MODES,
   TAG_BY_NAME,
-  GEN_ACCEPTS,
   acceptsKind,
+  acceptedKindsOf,
+  acceptsSpecKind,
   isAudioGenData,
   isVideoGenData,
   isImageGenData,
@@ -615,6 +616,19 @@ const Root = {
        active mode decide (modeReasonFor). */
     const genWireReason = (targetId, sourceId) => {
       const target = state.nodes.value.find((n) => n.id === targetId);
+      /* Extend nodes have fixed inputs: Extend Video takes ONE video clip,
+         Extend the Picture ONE picture. They are not generic video/image
+         generators, so acceptKind(spec.kind) alone would wrongly admit an
+         image wire into Extend Video. Both the drag gate and onConnect use
+         this same guard. */
+      if (target?.data?.studioKind === "video_extend"
+        || target?.data?.studioKind === "image_extend") {
+        const srcKind = assetKindOf(state.nodes.value.find((n) => n.id === sourceId));
+        if (srcKind === "text" && !workflowAcceptsText(target.data)) {
+          return t("prompt.workflowHasNoPromptInput");
+        }
+        return acceptsSpecKind(target.data, srcKind) ? "" : t("prompt.extendRejectsAsset");
+      }
       if (isAudioGenData(target?.data)) return audioWireReason(targetId, sourceId);
       if (isImageGenData(target?.data)) return imageWireReason(targetId, sourceId);
       if (isTextGenData(target?.data)) return textWireReason(targetId, sourceId);
@@ -697,14 +711,14 @@ const Root = {
         if (!kind) return [];
         return specs.filter((spec) => !spec.assetOnly && (spec.role === "text"
           ? true
-          : spec.role === "media" && acceptsKind(spec.kind, kind)));
+          : spec.role === "media" && acceptsSpecKind(spec, kind)));
       }
       /* Drag started on an INPUT handle: offer the types that can feed it.
          Text and the universal generator accept every kind, so their menu
          lists all. */
       if (from.data?.role === "text") return specs.slice();
       if (from.data?.role !== "media") return [];
-      const accepts = GEN_ACCEPTS[from.data.kind] || [];
+      const accepts = acceptedKindsOf(from.data);
       return specs.filter((spec) => accepts.indexOf(spec.kind) >= 0);
     };
 

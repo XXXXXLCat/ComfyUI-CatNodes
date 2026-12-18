@@ -211,6 +211,19 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
   /* Wire acceptance by medium: a generator accepts the kinds its mode tables
      consume (see GEN_ACCEPTS), a LoRA stack rides along as a MODEL modifier. */
   export const acceptsKind = (genKind, srcKind) => (GEN_ACCEPTS[genKind] || []).indexOf(srcKind) >= 0;
+  /* Extend nodes are NOT generic video/image generators: Extend Video takes
+     one video clip, Extend the Picture takes one picture. Both take a prompt
+     text and an optional LoRA stack. Mirrors pickRulesOf() in the two extend
+     modules; the wire menu and the connect gate both read this table. */
+  export const EXTEND_ACCEPTS = {
+    video_extend: ["video", "text", "lora"],
+    image_extend: ["image", "text", "lora"],
+  };
+  export const acceptedKindsOf = (spec) => {
+    const extend = EXTEND_ACCEPTS[spec?.studioKind];
+    return extend ? extend.slice() : (GEN_ACCEPTS[spec?.kind] || []).slice();
+  };
+  export const acceptsSpecKind = (spec, srcKind) => acceptedKindsOf(spec).indexOf(srcKind) >= 0;
   /* A LoRA stack is a MODEL modifier, not a media asset: it never occupies a
      wired-assets slot, never counts toward a mode's min/max, and is accepted by
      every generator (it rides into the workflow via buildPrompt's MODEL chain).
