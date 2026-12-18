@@ -127,9 +127,8 @@ export const variantIdForScale = (id, value) => (id === "relayvsr"
   ? variantOf(id, `x${scaleOf(id, value)}`).id
   : variantIdOf(id, ""));
 
-/* One whole wired video clip; upscaling covers the whole clip (the trim
-   bar still lets the user cut a span first). */
-const CLIP_LIMIT = 3600;
+/* One whole wired video clip; upscaling covers the full clip (no duration
+   trim window, no length cap). */
 export function pickRulesOf(id) {
   const m = modelOf(id);
   return {
@@ -138,7 +137,7 @@ export function pickRulesOf(id) {
     name: m.name,
     refs: 0,
     files: 1,
-    clips: { max: 1, each: [0, CLIP_LIMIT], total: CLIP_LIMIT },
+    clips: { max: 1, each: [0, Infinity], total: Infinity },
     audios: null,
     start: false,
     end: "no",
@@ -147,26 +146,15 @@ export function pickRulesOf(id) {
   };
 }
 
-/* The stored video pick as the build arguments (full clip or trimmed span). */
+/* The stored video pick as the build arguments (always the whole clip). */
 export function clipOf(data) {
   const list = Array.isArray(data?.studioRefs) ? data.studioRefs : [];
   const raw = list.find((r) => r && r.name && (r.kind === "video" || !r.kind));
   if (!raw) return null;
-  const duration = Math.max(0, Number(raw.duration != null ? raw.duration : raw.length) || 0);
-  const from = Math.max(0, Math.min(Number(raw.from) || 0, duration > 0 ? duration - 0.1 : Number.MAX_SAFE_INTEGER));
-  const rawTo = raw.to != null ? Number(raw.to) : 0;
-  const to = rawTo > from ? rawTo : (duration > from ? duration : from);
-  const length = Math.max(0, (duration > 0 ? Math.min(to, duration) : to) - from);
-  const start = Math.round(from * 10) / 10;
-  const span = Math.round(length * 10) / 10;
   return {
     ...raw,
     name: raw.name,
     filename: raw.filename || raw.name,
-    start,
-    length: span,
-    duration,
-    trimmed: start > 0 || (duration > 0 && span < duration - 0.05),
     sound: raw.sound === undefined ? true : !!raw.sound
   };
 }
@@ -178,26 +166,14 @@ const PREFIX = "apps/video-upscale/video";
 const MAX_SEED = 2 ** 31;
 const SAVE_AUTO = { format: "auto", codec: "auto", "format.codec": "auto" };
 
-function head(clipName, { start = 0, length = 0, trimmed = false } = {}) {
-  const g = {
-    clip: { class_type: "LoadVideo", inputs: { file: String(clipName || "") } }
+function head(clipName) {
+  return {
+    clip: { class_type: "LoadVideo", inputs: { file: String(clipName || "") } },
+    parts: {
+      class_type: "GetVideoComponents",
+      inputs: { video: o("clip") }
+    }
   };
-  if (trimmed) {
-    g.slice = {
-      class_type: "Video Slice",
-      inputs: {
-        start_time: Math.max(0, Number(start) || 0),
-        duration: Math.max(0, Number(length) || 0),
-        strict_duration: false,
-        video: o("clip")
-      }
-    };
-  }
-  g.parts = {
-    class_type: "GetVideoComponents",
-    inputs: { video: trimmed ? o("slice") : o("clip") }
-  };
-  return g;
 }
 
 /* SeedVR2 video: pre-resize by the chosen multiplier, pre-process, encode,
@@ -212,14 +188,11 @@ function buildSeedVR2Graph({
   scale,
   colorCorrection,
   splitLatent,
-  start,
-  length,
-  trimmed,
   sound
 }) {
   const picked = variant || variantOf("seedvr2", "");
   const method = colorMethodOf(colorCorrection);
-  const g = head(clipName, { start, length, trimmed });
+  const g = head(clipName);
   Object.assign(g, {
     resize: {
       class_type: "ResizeImageMaskNode",
@@ -308,9 +281,9 @@ function buildSeedVR2Graph({
 /* RelayVSR video: keyframe conditioning + one-step KSampler over that
    latent, VSRDecode fills the frames between keyframes using the same
    source frames and the matching Flash VAE pair picked by the multiplier. */
-function buildRelayGraph({ variant, clipName, seed, start, length, trimmed, sound }) {
+function buildRelayGraph({ variant, clipName, seed, sound }) {
   const picked = variant || variantOf("relayvsr", "");
-  const g = head(clipName, { start, length, trimmed });
+  const g = head(clipName);
   Object.assign(g, {
     unet: {
       class_type: "UNETLoader",
@@ -373,9 +346,6 @@ export function buildGraph({
   scale,
   colorCorrection = DEFAULT_COLOR_METHOD,
   splitLatent = false,
-  start = 0,
-  length = 0,
-  trimmed = false,
   sound = true
 } = {}) {
   const id = modelOf(engine).id;
@@ -385,9 +355,6 @@ export function buildGraph({
       variant: variantOf(id, `x${factor}`),
       clipName: file,
       seed,
-      start,
-      length,
-      trimmed,
       sound
     });
   }
@@ -401,9 +368,6 @@ export function buildGraph({
     scale: factor,
     colorCorrection,
     splitLatent,
-    start,
-    length,
-    trimmed,
     sound
   });
 }
@@ -426,9 +390,6 @@ export function planOf(data, clipName) {
     colorCorrection: colorMethodOf(data?.studioColorCorrection),
     splitLatent: data?.studioSplitLatent === true,
     clipName: String(clipName || clip.name || ""),
-    start: Number(clip.start) || 0,
-    length: Number(clip.length) || 0,
-    trimmed: !!clip.trimmed,
     sound: clip.sound !== false,
     seed,
     seedText,
@@ -447,9 +408,6 @@ export function buildStudioVideoUpscalePrompt(data, clipName) {
     scale: plan.scale,
     colorCorrection: plan.colorCorrection,
     splitLatent: plan.splitLatent,
-    start: plan.start,
-    length: plan.length,
-    trimmed: plan.trimmed,
     sound: plan.sound
   });
   return {
