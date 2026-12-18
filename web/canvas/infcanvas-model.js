@@ -18,7 +18,13 @@ import {
   sizeNowOf as studioImageExtendSizeNow,
 } from "./studio-image-extend.js";
 import { DEFAULT_MODEL as STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL } from "./studio-remove-background.js";
-import { DEFAULT_MODEL as STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL } from "./studio-image-upscale.js";
+import {
+  DEFAULT_MODEL as STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL,
+  DEFAULT_VARIANT as STUDIO_IMAGE_UPSCALE_DEFAULT_VARIANT,
+  DEFAULT_SCALE as STUDIO_IMAGE_UPSCALE_DEFAULT_SCALE,
+  variantIdOf as studioImageUpscaleVariantIdOf,
+  scaleOf as studioImageUpscaleScaleOf,
+} from "./studio-image-upscale.js";
 import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
   DEFAULT_FORMAT as STUDIO_AUDIO_DEFAULT_FORMAT,
@@ -57,7 +63,8 @@ const SPECS = [
   { type: "infcanvas/studio_remove_background", role: "media", kind: "image", studio: true, studioKind: "remove_background", extension: true, title: "core.studioRemoveBackground", desc: "core.studioRemoveBackgroundHint", icon: "pi pi-eraser", workflow: "", size: [480, 270] },
   /* Studio image-upscale node: the two official SeedVR2 single-image
      upscale templates (3B / 7B Int8) folded into one composer driven by
-     studio-image-upscale.js. One wired picture goes in, a 4x PNG comes out. */
+     studio-image-upscale.js. One wired picture goes in, a 2x / 4x PNG
+     comes out; the model size is a 3B / 7B switch on the node. */
   { type: "infcanvas/studio_image_upscale", role: "media", kind: "image", studio: true, studioKind: "image_upscale", extension: true, title: "core.studioImageUpscale", desc: "core.studioImageUpscaleHint", icon: "pi pi-window-maximize", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
@@ -244,9 +251,8 @@ function nodeFromSpec(spec, position, asset = null) {
         : {}),
       ...(imageUpscale
         ? {
-            studioSampler: "",
-            studioScheduler: "",
-            studioSteps: 0,
+            studioUpscaleVariant: STUDIO_IMAGE_UPSCALE_DEFAULT_VARIANT,
+            studioScale: STUDIO_IMAGE_UPSCALE_DEFAULT_SCALE,
           }
         : {}),
       ...(spec.studioKind === "text"
@@ -418,9 +424,8 @@ function normalizeNodeData(data) {
       }
       if (imageUpscale) {
         data.studioSize = "";
-        data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
-        data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
-        data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));
+        data.studioUpscaleVariant = studioImageUpscaleVariantIdOf(data.studioUpscaleVariant);
+        data.studioScale = studioImageUpscaleScaleOf(data.studioScale);
       }
       /* One-time upgrade: all three text models now ship 4096. Nodes that
          still hold an old shipped default follow the new one; hand-set values

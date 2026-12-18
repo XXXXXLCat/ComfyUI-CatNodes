@@ -131,12 +131,15 @@ import {
   MODELS as STUDIO_IMAGE_UPSCALE_MODELS,
   MODEL_LIST as STUDIO_IMAGE_UPSCALE_MODEL_LIST,
   DEFAULT_MODEL as STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL,
+  VARIANTS as STUDIO_IMAGE_UPSCALE_VARIANTS,
+  VARIANT_ORDER as STUDIO_IMAGE_UPSCALE_VARIANT_ORDER,
+  SCALES as STUDIO_IMAGE_UPSCALE_SCALES,
   isStudioImageUpscale,
+  variantIdOf as studioImageUpscaleVariantIdOf,
+  scaleOf as studioImageUpscaleScaleOf,
   modelOf as studioImageUpscaleModelOf,
   specOf as studioImageUpscaleSpecOf,
   pickRulesOf as studioImageUpscalePickRules,
-  tuneOf as studioImageUpscaleTuneOf,
-  advancedOf as studioImageUpscaleAdvancedOf,
 } from "./studio-image-upscale.js";
 import {
   MODELS as STUDIO_AUDIO_MODELS,
@@ -215,6 +218,7 @@ const STUDIO_LOGO_FILES = {
   SenseTime: "sensenova.svg",
   "Tongyi-MAI": "qwen.svg",
   BRIA: "bria.svg",
+  ByteDance: "bytedance.svg",
 };
 const STUDIO_LOGOS = Object.fromEntries(
   Object.entries(STUDIO_LOGO_FILES).map(([maker, file]) => [maker, new URL("./logos/" + file, import.meta.url).href])
@@ -757,6 +761,24 @@ const IcNode = {
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
       ? data.studioSeedMode : "random"));
+    /* Image Upscale: SeedVR2 3B / 7B size switch + 2x / 4x scale chooser. */
+    const studioUpscaleVariants = computed(() => STUDIO_IMAGE_UPSCALE_VARIANT_ORDER
+      .map((id) => STUDIO_IMAGE_UPSCALE_VARIANTS[id]));
+    const studioUpscaleVariant = computed(() => studioImageUpscaleVariantIdOf(data.studioUpscaleVariant));
+    const studioUpscaleVariantWord = computed(() => studioImageUpscaleVariantIdOf(data.studioUpscaleVariant).toUpperCase());
+    const pickStudioUpscaleVariant = (id) => {
+      const next = studioImageUpscaleVariantIdOf(id);
+      if (next !== studioUpscaleVariant.value) patch({ studioUpscaleVariant: next });
+      closeStPop();
+    };
+    const studioScales = computed(() => (studioImageUpscale.value ? STUDIO_IMAGE_UPSCALE_SCALES : []));
+    const studioScale = computed(() => studioImageUpscaleScaleOf(data.studioScale));
+    const studioScaleWord = computed(() => `${studioScale.value}x`);
+    const pickStudioScale = (value) => {
+      if (!STUDIO_IMAGE_UPSCALE_SCALES.includes(Number(value))) return;
+      patch({ studioScale: studioImageUpscaleScaleOf(value) });
+      closeStPop();
+    };
     const studioFormat = computed(() => studioAudioFormatOf(data.studioFormat));
     const pickStudioFormat = (value) => {
       if (!STUDIO_AUDIO_FORMATS.includes(value)) return;
@@ -1290,6 +1312,8 @@ const IcNode = {
       if (id === "frame") return Math.min(620, Math.max(300, window.innerWidth - 16));
       if (id === "tune") return 250;
       if (id === "maxLength") return 200;
+      if (id === "upscaleVariant") return 150;
+      if (id === "upscaleScale") return 150;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
       return 180;
@@ -1498,9 +1522,8 @@ const IcNode = {
         fields.studioBrightness = 0;
       } else if (studioImageUpscale.value) {
         fields.studioSize = "";
-        fields.studioSampler = "";
-        fields.studioScheduler = "";
-        fields.studioSteps = 0;
+        fields.studioUpscaleVariant = studioImageUpscaleVariantIdOf(data.studioUpscaleVariant);
+        fields.studioScale = studioImageUpscaleScaleOf(data.studioScale);
       } else if (studioImageExtend.value) {
         fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
       } else if (studioExtend.value) {
@@ -1658,13 +1681,7 @@ const IcNode = {
           brightness: data.studioBrightness,
         }) || fallback;
       }
-      if (studioImageUpscale.value) {
-        return studioImageUpscaleTuneOf(studioModel.value, {
-          sampler: data.studioSampler,
-          scheduler: data.studioScheduler,
-          steps: data.studioSteps,
-        }) || fallback;
-      }
+      if (studioImageUpscale.value) return fallback;
       return studioExtendTuneOf(studioModel.value, {
         turbo: studioTurbo.value,
         sampler: data.studioSampler,
@@ -1677,21 +1694,18 @@ const IcNode = {
        adds CFG where supported. */
     const studioAdvanced = computed(() => (studioRemoveBackground.value
       ? studioRemoveBackgroundAdvancedOf(studioModel.value)
-      : (studioImageUpscale.value
-          ? studioImageUpscaleAdvancedOf(studioModel.value)
-          : (studioImage.value
-              ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
-              : ["sampler", "scheduler", "steps"]))));
+      : (studioImage.value
+          ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
+          : ["sampler", "scheduler", "steps"])));
     const studioTuneAvailable = computed(() => studioImage.value || studioVideo.value || studioExtend.value
-      || studioImageExtend.value || (studioRemoveBackground.value && !!studioSpec.value.sampled)
-      || (studioImageUpscale.value && !!studioSpec.value.sampled));
+      || studioImageExtend.value || (studioRemoveBackground.value && !!studioSpec.value.sampled));
     const studioSamplerOptions = computed(() => studioVideo.value
       ? STUDIO_VIDEO_SAMPLERS
-      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value) ? STUDIO_IMAGE_SAMPLERS
+      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value) ? STUDIO_IMAGE_SAMPLERS
         : STUDIO_EXTEND_SAMPLERS);
     const studioSchedulerOptions = computed(() => studioVideo.value
       ? studioVideoSchedulersOf(studioModel.value)
-      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value) ? STUDIO_IMAGE_SCHEDULERS
+      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value) ? STUDIO_IMAGE_SCHEDULERS
         : studioExtendSchedulersOf(studioModel.value));
     const studioSchedulerLabel = (name) => ((name === "pika" || name === "default")
       ? t("studio.extendSchedulerDefault") : name);
@@ -1718,7 +1732,6 @@ const IcNode = {
       });
       else if (studioImageExtend.value) base = studioImageExtendTuneOf(studioModel.value);
       else if (studioRemoveBackground.value) base = studioRemoveBackgroundTuneOf(studioModel.value);
-      else if (studioImageUpscale.value) base = studioImageUpscaleTuneOf(studioModel.value);
       else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value });
       base = base || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));
@@ -1737,9 +1750,7 @@ const IcNode = {
       const digits = parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : raw;
       const base = (studioRemoveBackground.value
         ? studioRemoveBackgroundTuneOf(studioModel.value)
-        : (studioImageUpscale.value
-            ? studioImageUpscaleTuneOf(studioModel.value)
-            : studioImageTuneOf(studioModel.value, { turbo: studioTurbo.value, refs: studioHasRefs.value }))) || { cfg: 0 };
+        : studioImageTuneOf(studioModel.value, { turbo: studioTurbo.value, refs: studioHasRefs.value })) || { cfg: 0 };
       const n = Number(digits);
       const valid = digits !== "" && digits !== "." && Number.isFinite(n);
       const wanted = valid ? Math.min(100, Math.max(0.1, Math.round(n * 10) / 10)) : base.cfg;
@@ -4140,6 +4151,8 @@ const IcNode = {
       studioMossSlgAvailable, studioMossSlg, toggleStudioMossSlg,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
+      studioUpscaleVariant, studioUpscaleVariantWord, studioUpscaleVariants, pickStudioUpscaleVariant,
+      studioScale, studioScaleWord, studioScales, pickStudioScale,
       stPop, stPopStyle, stPopEl, stPopHostEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, stLyricsH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,

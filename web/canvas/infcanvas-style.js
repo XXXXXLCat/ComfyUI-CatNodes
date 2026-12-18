@@ -1656,6 +1656,8 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop.icn__st-pop--seed .model-item,\r
 .icn__st-pop.icn__st-pop--size .model-item,\r
 .icn__st-pop.icn__st-pop--ratio .model-item,\r
+.icn__st-pop.icn__st-pop--upscaleVariant .model-item,\r
+.icn__st-pop.icn__st-pop--upscaleScale .model-item,\r
 .icn__st-pop .lora-list .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
