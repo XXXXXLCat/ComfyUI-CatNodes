@@ -967,7 +967,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                             @click.stop="toggleStShapeMenu()">
                       <span class="model-face">
                         <span class="model-name">{{ studioExtendFrame.word }}</span>
-                        <IcIcon :local="true" name="chevron-down" :size="16" />
                       </span>
                     </button>
                     <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-menu icn__st-fe-shapes" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
@@ -989,7 +988,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                             @click.stop="toggleStScaleMenu()">
                       <span class="model-face">
                         <span class="model-name">{{ studioExtendFrame.scaleText }}</span>
-                        <IcIcon :local="true" name="chevron-down" :size="16" />
                       </span>
                     </button>
                     <div v-if="studioExtendFrame.scaleMenu" class="icn__st-fe-menu icn__st-fe-scales" role="listbox" :aria-label="$t('studio.imageExtendScale')">
