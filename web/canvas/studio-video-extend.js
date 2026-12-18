@@ -6,10 +6,8 @@
    and the result is either the joined video or only the new part.
    Nothing here touches the workflow store. */
 
-const HF = "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main";
-
 function fileOf(folder, node, field, name, label, size) {
-  return { folder, node, field, name, label, size, url: `${HF}/${folder}/${name}` };
+  return { folder, node, field, name, label, size };
 }
 
 const FILES = {
@@ -60,7 +58,35 @@ const FILES = {
     "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
     "its Turbo LoRA",
     1956193000
+  ),
+  dmad8: fileOf(
+    "loras",
+    "LoraLoaderModelOnly",
+    "lora_name",
+    "MiniMax-H3\\dmad_minimax_h3_8step_full_critic_comfyui.safetensors",
+    "the DMAD 8-step LoRA",
+    0
+  ),
+  dmad4: fileOf(
+    "loras",
+    "LoraLoaderModelOnly",
+    "lora_name",
+    "MiniMax-H3\\dmad_minimax_h3_4step_full_critic_comfyui.safetensors",
+    "the DMAD 4-step LoRA",
+    0
   )
+};
+
+/* ByteDance few-step LoRAs for MiniMax H3: the 8-step LoRA runs 10 sampling
+   steps, the 4-step LoRA runs 6, both on lcm + simple with SigmaShift 12/2. */
+export const DMAD_VARIANTS = [
+  { id: "dmad8", label: "8 步", steps: 10, file: FILES.dmad8 },
+  { id: "dmad4", label: "4 步", steps: 6, file: FILES.dmad4 }
+];
+const DEFAULT_DMAD_VARIANT = "dmad8";
+const dmadVariant = (variant) => {
+  const key = String(variant == null ? "" : variant).trim().toLowerCase();
+  return DMAD_VARIANTS.find((v) => v.id === key) || DMAD_VARIANTS[0];
 };
 
 const H3_FPS = 24;
@@ -74,8 +100,8 @@ const H3_SIZES = {
   "480p": { edge: 480, most: 864 * 480 },
   "768p": { edge: 768, most: 1344 * 768 }
 };
-const QUALITIES = { h3: ["480p", "768p"], pika: ["480p", "768p"] };
-const DEFAULT_QUALITY = { h3: "768p", pika: "768p" };
+const QUALITIES = { h3: ["480p", "768p"], pika: ["480p", "768p"], dmad: ["480p", "768p"] };
+const DEFAULT_QUALITY = { h3: "768p", pika: "768p", dmad: "768p" };
 
 /* Source clip span on the timeline (local: LIMITS.min 2 .. LOCAL_MAX 10) and
    the added seconds range (ADD: 4 .. 13, default 5) from the page. */
@@ -96,7 +122,9 @@ const PIKA_STEPS = "pika";
 const TUNED = {
   pika: { sampler: "lcm", scheduler: PIKA_STEPS, steps: 6 },
   h3: { sampler: "res_multistep", scheduler: "simple", steps: 20 },
-  h3turbo: { sampler: "res_multistep", scheduler: "simple", steps: 8 }
+  h3turbo: { sampler: "res_multistep", scheduler: "simple", steps: 8 },
+  dmad8: { sampler: "lcm", scheduler: "simple", steps: 10 },
+  dmad4: { sampler: "lcm", scheduler: "simple", steps: 6 }
 };
 const PIKA_SIGMAS = "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0";
 const SAVE_AUTO = { format: "auto", codec: "auto", "format.codec": "auto" };
@@ -105,14 +133,18 @@ const PREFIX = "apps/extend-video";
 const H3_NEXT = "The video carries on from its opening frames: the same subjects in the same place and light keep moving naturally, and the camera keeps its movement.";
 const H3_SOUND = "The same ambient sound as in the opening frames continues at the same level.";
 
-const tuneKey = (model, turbo) => (model === "h3" && turbo ? "h3turbo" : model);
-const settingsOf = (model, turbo) => TUNED[tuneKey(model, turbo)] ?? null;
+const tuneKey = (model, turbo, variant) => (
+  model === "h3" && turbo
+    ? "h3turbo"
+    : (model === "dmad" ? dmadVariant(variant).id : model)
+);
+const settingsOf = (model, turbo, variant) => TUNED[tuneKey(model, turbo, variant)] ?? null;
 export const schedulersOf = (model) => (model === "pika" ? [PIKA_STEPS, ...SCHEDULERS] : SCHEDULERS);
 
 /* Official tuneOf(): an unknown sampler/scheduler falls back to the tuned
    base; a Pika-scheduler plan always runs its fixed 6-step sigma ladder. */
-export function tuneOf(model, { turbo, sampler, scheduler, steps } = {}) {
-  const base = settingsOf(model, turbo);
+export function tuneOf(model, { turbo, variant, sampler, scheduler, steps } = {}) {
+  const base = settingsOf(model, turbo, variant);
   if (!base) return null;
   const plan = schedulersOf(model).includes(scheduler) ? scheduler : base.scheduler;
   const n = Number(steps);
@@ -142,7 +174,8 @@ export const MODELS = {
     fps: H3_FPS,
     fast: true,
     local: true,
-    turboDefault: true
+    turboDefault: true,
+    files: () => [FILES.h3, FILES.h3Text, FILES.h3Vae, FILES.h3Audio, FILES.fast]
   },
   pika: {
     id: "pika",
@@ -156,11 +189,29 @@ export const MODELS = {
     fps: H3_FPS,
     fast: false,
     local: true,
-    turboDefault: false
+    turboDefault: false,
+    files: () => [FILES.h3, FILES.h3Text, FILES.h3Vae, FILES.h3Audio, FILES.pika]
+  },
+  dmad: {
+    id: "dmad",
+    name: "DMAD H3",
+    maker: "ByteDance",
+    family: "h3",
+    version: "H3",
+    sizes: QUALITIES.dmad,
+    size: DEFAULT_QUALITY.dmad,
+    seconds: CLIP_RANGE,
+    fps: H3_FPS,
+    fast: false,
+    local: true,
+    turboDefault: false,
+    dmad: true,
+    variants: DMAD_VARIANTS,
+    files: () => [FILES.h3, FILES.h3Text, FILES.h3Vae, FILES.h3Audio, FILES.dmad8, FILES.dmad4]
   }
 };
 
-export const OPEN_VIDEO_ORDER = ["h3", "pika"];
+export const OPEN_VIDEO_ORDER = ["h3", "pika", "dmad"];
 export const DEFAULT_MODEL = "h3";
 
 export const MODEL_LIST = OPEN_VIDEO_ORDER.map((id) => {
@@ -197,6 +248,14 @@ export const MODEL_LIST = OPEN_VIDEO_ORDER.map((id) => {
 const CATALOG_BY_ID = Object.fromEntries(MODEL_LIST.map((m) => [m.id, m]));
 export const modelOf = (id) => CATALOG_BY_ID[id] || CATALOG_BY_ID[DEFAULT_MODEL];
 export const specOf = (id) => MODELS[id] || MODELS[DEFAULT_MODEL];
+export const dmadVariantsOf = (id) => (specOf(id).variants || DMAD_VARIANTS).slice();
+export const dmadVariantIdOf = (id, value) => {
+  const list = specOf(id).dmad ? DMAD_VARIANTS : [];
+  const key = String(value == null ? "" : value).trim().toLowerCase();
+  const v = list.find((x) => x.id === key) || list[0];
+  return v ? v.id : "";
+};
+export const DEFAULT_DMAD_VARIANT_ID = DEFAULT_DMAD_VARIANT;
 export const isStudioVideoExtend = (data) => !!data && data.studio === true && data.studioKind === "video_extend";
 
 export const addRange = () => [ADD_RANGE[0], ADD_RANGE[1]];
@@ -360,6 +419,7 @@ export function h3Prompt(text) {
    or "new" (only the generated part). */
 export function buildGraph({
   model = DEFAULT_MODEL,
+  variant = DEFAULT_DMAD_VARIANT_ID,
   clipName,
   start = 0,
   length = CLIP_RANGE[1],
@@ -377,8 +437,9 @@ export function buildGraph({
   out = "join"
 }) {
   const pika = model === "pika";
-  const set = tuneOf(pika ? "pika" : "h3", { turbo, sampler, scheduler, steps });
-  const tuned = o(pika ? "h_pika" : set.turbo ? "h_fast" : "h_unet");
+  const dmad = model === "dmad";
+  const set = tuneOf(dmad ? "dmad" : pika ? "pika" : "h3", { turbo, variant, sampler, scheduler, steps });
+  const tuned = o(pika ? "h_pika" : dmad ? "h_sigma" : set.turbo ? "h_fast" : "h_unet");
   const size = QUALITIES[model]?.includes(quality) ? quality : DEFAULT_QUALITY[model] || DEFAULT_QUALITY.h3;
   const [W, H] = h3Size(w, h, size);
   const fresh = h3NewFrames(add);
@@ -426,6 +487,16 @@ export function buildGraph({
     h_frames: { class_type: "VAEDecode", inputs: { samples: o("h_sample"), vae: o("h_vae") } },
     n_frames: { class_type: "ImageFromBatch", inputs: { image: o("h_frames"), batch_index: H3_CONTEXT, length: fresh } }
   });
+  if (dmad) {
+    g.h_dmad = {
+      class_type: "LoraLoaderModelOnly",
+      inputs: { model: o("h_unet"), lora_name: dmadVariant(variant).file.name, strength_model: 1 }
+    };
+    g.h_sigma = {
+      class_type: "MiniMaxH3SigmaShift",
+      inputs: { model: o("h_dmad"), shift_video: 12, shift_audio: 2 }
+    };
+  }
   if (sound) {
     g.h_sound = { class_type: "VAEDecodeAudio", inputs: { samples: o("h_sample"), vae: o("h_audio_vae") } };
     g.n_audio = { class_type: "TrimAudioDuration", inputs: { audio: o("h_sound"), start_index: lead, duration: fresh / H3_FPS } };
@@ -466,6 +537,7 @@ export function planOf(data, promptText, clipName) {
   const sound = data?.studioExtendSound !== false;
   return {
     model: id,
+    variant: dmadVariantIdOf(id, data?.studioUpscaleVariant),
     clipName: String(clipName || clip.name || ""),
     start: Number(clip.start) || 0,
     length: Number(clip.length) || CLIP_RANGE[0],

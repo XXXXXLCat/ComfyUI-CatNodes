@@ -14,23 +14,6 @@ import { FIBO_EDIT_SYSTEM, FIBO_NEGATIVE } from "./fibo-guides.js";
    installed under ComfyUI's shared models folders. Nothing here touches the
    backend workflow store. */
 
-const HF = {
-  moss: "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main",
-  h3: "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main",
-  h3Text: "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main",
-  qwen: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main",
-  krea: "https://huggingface.co/Comfy-Org/Krea-2/resolve/main",
-  flux: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main",
-  sensenova: "https://huggingface.co/Comfy-Org/SenseNova-U1/resolve/main",
-  ideogram:
-    "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main",
-  qwen3vl: "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main",
-  flux2: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files",
-  zimage:
-    "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files",
-  fibo: "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main",
-};
-
 const KINDS = {
   unet: ["diffusion_models", "UNETLoader", "unet_name"],
   text: ["text_encoders", "CLIPLoader", "clip_name"],
@@ -39,28 +22,28 @@ const KINDS = {
   ckpt: ["checkpoints", "CheckpointLoaderSimple", "ckpt_name"],
 };
 
-function fileOf(kind, repo, name, label, size) {
+function fileOf(kind, name, label, size) {
   const [folder, node, field] = KINDS[kind];
-  return { folder, node, field, name, label, size, url: `${repo}/${folder}/${name}` };
+  return { folder, node, field, name, label, size };
 }
 
 const FILES = {
-  moss: fileOf("unet", HF.moss, "moss_image_sft_int8_convrot.safetensors", "MOSS Image", 5413698958),
+  moss: fileOf("unet", "moss_image_sft_int8_convrot.safetensors", "MOSS Image", 5413698958),
   /* MOSS Base is the same-size sibling unet; SFT stays the edit/refs weights. */
-  mossBase: fileOf("unet", HF.moss, "moss_image_base_int8_convrot.safetensors", "MOSS Image Base", 5413698958),
-  mossText: fileOf("text", HF.moss, "qwen3.5_9b_w4a8_gptq.safetensors", "its text encoder", 7343591088),
-  mossVae: fileOf("vae", HF.moss, "flux2-vae_small.safetensors", "its VAE", 249521340),
-  mossEdit: fileOf("lora", HF.moss, "moss_image_edit_lora_rank_64_bf16.safetensors", "the edit LoRA", 297382216),
-  h3: fileOf("unet", HF.h3, "minimax_h3_image_pruned_int8_convrot.safetensors", "MiniMax H3 Image", 20979314802),
-  h3Text: fileOf("text", HF.h3Text, "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "its text encoder", 27141342152),
-  h3Vae: fileOf("vae", HF.h3, "minimax_h3_image_vae_fp16.safetensors", "its VAE", 1168505312),
-  qwen: fileOf("unet", HF.qwen, "qwen_image_2.1_int8_convrot.safetensors", "Qwen Image 2.1", 7256783064),
-  qwenTurbo: fileOf("unet", HF.qwen, "qwen_image_2.1_turbo_int8_convrot.safetensors", "Qwen Image 2.1 Turbo", 7256787829),
-  qwenText: fileOf("text", HF.qwen, "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
-  qwenVae: fileOf("vae", HF.qwen, "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688),
-  krea: fileOf("unet", HF.krea, "krea2_turbo_int8_convrot.safetensors", "Krea 2", 13492686496),
-  kreaText: fileOf("text", HF.krea, "qwen3vl_4b_fp8_scaled.safetensors", "its text encoder", 5242467968),
-  kreaVae: fileOf("vae", HF.krea, "qwen_image_vae.safetensors", "its VAE", 253806246),
+  mossBase: fileOf("unet", "moss_image_base_int8_convrot.safetensors", "MOSS Image Base", 5413698958),
+  mossText: fileOf("text", "qwen3.5_9b_w4a8_gptq.safetensors", "its text encoder", 7343591088),
+  mossVae: fileOf("vae", "flux2-vae_small.safetensors", "its VAE", 249521340),
+  mossEdit: fileOf("lora", "moss_image_edit_lora_rank_64_bf16.safetensors", "the edit LoRA", 297382216),
+  h3: fileOf("unet", "minimax_h3_image_pruned_int8_convrot.safetensors", "MiniMax H3 Image", 20979314802),
+  h3Text: fileOf("text", "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "its text encoder", 27141342152),
+  h3Vae: fileOf("vae", "minimax_h3_image_vae_fp16.safetensors", "its VAE", 1168505312),
+  qwen: fileOf("unet", "qwen_image_2.1_int8_convrot.safetensors", "Qwen Image 2.1", 7256783064),
+  qwenTurbo: fileOf("unet", "qwen_image_2.1_turbo_int8_convrot.safetensors", "Qwen Image 2.1 Turbo", 7256787829),
+  qwenText: fileOf("text", "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
+  qwenVae: fileOf("vae", "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688),
+  krea: fileOf("unet", "krea2_turbo_int8_convrot.safetensors", "Krea 2", 13492686496),
+  kreaText: fileOf("text", "qwen3vl_4b_fp8_scaled.safetensors", "its text encoder", 5242467968),
+  kreaVae: fileOf("vae", "qwen_image_vae.safetensors", "its VAE", 253806246),
   /* Klein weights use the local underscore spelling. Matches the official
      Image and Video Studio templates: the regular build points at the *base*
      weights (image_flux3_klein_t2i / _image_edit), the distilled/Turbo build
@@ -68,28 +51,28 @@ const FILES = {
      files — giving both the same name collapsed the Turbo row in the
      model manager's filename-keyed unionFiles() and loaded the wrong unet.
      The model catalog lists both regardless of what is installed locally. */
-  flux: fileOf("unet", HF.flux, "flux3_image_klein_base_int8_convrot.safetensors", "FLUX 3 Klein", 5807427339),
-  fluxTurbo: fileOf("unet", HF.flux, "flux3_image_klein_int8_convrot.safetensors", "FLUX 3 Klein Turbo", 5827874779),
-  fluxText: fileOf("text", HF.flux, "qwen3vl_4b_int8_convrot.safetensors", "its text encoder", 4858559240),
-  fluxVae: fileOf("vae", HF.flux, "flux2-vae.safetensors", "its VAE", 336211292),
-  sensenova: fileOf("ckpt", HF.sensenova, "sensenova_u1.6_8b_mot_int8_convrot.safetensors", "SenseNova U1.6", 17628895236),
-  sensenovaTurbo: fileOf("lora", HF.sensenova, "sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", "the Turbo LoRA", 814855596),
-  zimage: fileOf("unet", HF.zimage, "z_image_turbo_int8_convrot.safetensors", "Z-Image Turbo", 6201001296),
+  flux: fileOf("unet", "flux3_image_klein_base_int8_convrot.safetensors", "FLUX 3 Klein", 5807427339),
+  fluxTurbo: fileOf("unet", "flux3_image_klein_int8_convrot.safetensors", "FLUX 3 Klein Turbo", 5827874779),
+  fluxText: fileOf("text", "qwen3vl_4b_int8_convrot.safetensors", "its text encoder", 4858559240),
+  fluxVae: fileOf("vae", "flux2-vae.safetensors", "its VAE", 336211292),
+  sensenova: fileOf("ckpt", "sensenova_u1.6_8b_mot_int8_convrot.safetensors", "SenseNova U1.6", 17628895236),
+  sensenovaTurbo: fileOf("lora", "sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", "the Turbo LoRA", 814855596),
+  zimage: fileOf("unet", "z_image_turbo_int8_convrot.safetensors", "Z-Image Turbo", 6201001296),
   /* Native names the fp8_mixed build; this install carries the bf16 file. */
-  zimageText: fileOf("text", HF.zimage, "qwen_3_4b.safetensors", "its text encoder", 5631994051),
-  zimageVae: fileOf("vae", HF.zimage, "ae.safetensors", "its VAE", 335304388),
-  ideogram: fileOf("unet", HF.ideogram, "ideogram_4.6_int8_convrot.safetensors", "Ideogram 4.6 Dev", 9588217306),
-  ideogramText: fileOf("text", HF.qwen3vl, "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
-  ideogramVae: fileOf("vae", HF.flux2, "flux2-vae.safetensors", "its VAE", 336211292),
-  ideogramMagic: fileOf("lora", HF.ideogram, "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "the Magic prompt LoRA", 840052936),
+  zimageText: fileOf("text", "qwen_3_4b.safetensors", "its text encoder", 5631994051),
+  zimageVae: fileOf("vae", "ae.safetensors", "its VAE", 335304388),
+  ideogram: fileOf("unet", "ideogram_4.6_int8_convrot.safetensors", "Ideogram 4.6 Dev", 9588217306),
+  ideogramText: fileOf("text", "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
+  ideogramVae: fileOf("vae", "flux2-vae.safetensors", "its VAE", 336211292),
+  ideogramMagic: fileOf("lora", "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "the Magic prompt LoRA", 840052936),
   /* Fibo 2.0 ships as two separate edit weights (not one Turbo toggle):
      Dev runs 50 steps / CFG 5, Turbo is its 4-step / CFG-1 distillation.
      Both use Qwen3-VL-4B as the generation encoder and the FLUX.2 VAE.
      The prompt enhancer is a split graph using the shared qwen3.5 reader. */
-  fiboDev: fileOf("unet", HF.fibo, "fibo2_dev_int8_convrot.safetensors", "Fibo 2.0 Dev", 8408562474),
-  fiboTurbo: fileOf("unet", HF.fibo, "fibo2_edit_turbo_int8_convrot.safetensors", "Fibo 2.0 Turbo", 8408562474),
-  fiboText: fileOf("text", HF.fibo, "qwen3vl_4b_bf16.safetensors", "its text encoder", 8875719384),
-  fiboVae: fileOf("vae", HF.fibo, "flux2-vae.safetensors", "its VAE", 336211292),
+  fiboDev: fileOf("unet", "fibo2_dev_int8_convrot.safetensors", "Fibo 2.0 Dev", 8408562474),
+  fiboTurbo: fileOf("unet", "fibo2_edit_turbo_int8_convrot.safetensors", "Fibo 2.0 Turbo", 8408562474),
+  fiboText: fileOf("text", "qwen3vl_4b_bf16.safetensors", "its text encoder", 8875719384),
+  fiboVae: fileOf("vae", "flux2-vae.safetensors", "its VAE", 336211292),
 };
 
 export const SIDES = { "1k": 1024, "1.5k": 1536, "2k": 2048, "4k": 4096 };
@@ -369,6 +352,7 @@ export function isStudioImage(data) {
     && data.studioKind !== "remove_background"
     && data.studioKind !== "image_upscale"
     && data.studioKind !== "video_upscale"
+    && data.studioKind !== "video_interpolate"
     && data.studioKind !== "audio" && data.studioKind !== "text";
 }
 

@@ -9,18 +9,6 @@
    as the shipped Image and Video Studio app. */
 import { H3_BASE_GUIDE, H3_REF_GUIDE } from "./h3-guides.js";
 
-const HF = {
-  h3: 'https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main',
-  ltx23: 'https://huggingface.co/Lightricks/LTX-2.3-fp8/resolve/main',
-  ltx23Parts: 'https://huggingface.co/Lightricks/LTX-2.3/resolve/main',
-  ltx23Comfy:
-    'https://huggingface.co/Comfy-Org/ltx-2.3/resolve/main/split_files',
-  ltx2Comfy: 'https://huggingface.co/Comfy-Org/ltx-2/resolve/main/split_files',
-  ltx25: 'https://huggingface.co/Lightricks/LTX-2.5/resolve/main',
-  gemma4: 'https://huggingface.co/Comfy-Org/gemma-4/resolve/main',
-  moss: 'https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main'
-}
-
 const KINDS = {
   unet: ['diffusion_models', 'UNETLoader', 'unet_name'],
   text: ['text_encoders', 'CLIPLoader', 'clip_name'],
@@ -31,145 +19,169 @@ const KINDS = {
   upscaler: ['latent_upscale_models', 'LatentUpscaleModelLoader', 'model_name']
 }
 
-function fileOf(kind, url, label, size) {
+function fileOf(kind, name, label, size) {
   const [folder, node, field] = KINDS[kind]
-  return { folder, node, field, name: url.split('/').pop(), label, size, url }
+  return { folder, node, field, name, label, size }
 }
 
 const FILES = {
   h3Writer: fileOf(
     'text',
-    `${HF.moss}/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors`,
+    'qwen3.5_9b_w4a8_gptq.safetensors',
     'the prompt writer',
     7343591088
   ),
   h3: fileOf(
     'unet',
-    `${HF.h3}/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors`,
+    'minimax_h3_fl2va_pruned_int8_convrot.safetensors',
     'MiniMax H3',
     20970379616
   ),
   h3Refs: fileOf(
     'unet',
-    `${HF.h3}/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors`,
+    'minimax_h3_ref2va_pruned_int8_convrot.safetensors',
     'MiniMax H3 for references',
     20970379616
   ),
   h3Text: fileOf(
     'text',
-    `${HF.h3}/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`,
+    'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors',
     'its text encoder',
     15687142551
   ),
   h3Vae: fileOf(
     'vae',
-    `${HF.h3}/vae/minimax_h3_video_vae_int8_convrot.safetensors`,
+    'minimax_h3_video_vae_int8_convrot.safetensors',
     'its video VAE',
     2811065184
   ),
   h3Audio: fileOf(
     'vae',
-    `${HF.h3}/vae/minimax_h3_audio_vae_fp32.safetensors`,
+    'minimax_h3_audio_vae_fp32.safetensors',
     'its sound VAE',
     605254808
   ),
   h3Fast: fileOf(
     'lora',
-    `${HF.h3}/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`,
+    'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',
     'the 8-step LoRA',
     1956193000
   ),
   h3RefFast: fileOf(
     'lora',
-    `${HF.h3}/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors`,
+    'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors',
     'the 4-step Turbo LoRA for references',
     1956193000
   ),
   pika: fileOf(
     'lora',
-    `${HF.h3}/loras/pika_h3_flex_fl2va_v1_bf16.safetensors`,
+    'pika_h3_flex_fl2va_v1_bf16.safetensors',
     'Pika H3 Flex',
     1956172304
   ),
   pikaRefs: fileOf(
     'lora',
-    `${HF.h3}/loras/pika_h3_flex_ref2va_v1_bf16.safetensors`,
+    'pika_h3_flex_ref2va_v1_bf16.safetensors',
     'Pika H3 Flex for references',
     1956172304
   ),
   ltx23: fileOf(
     'ckpt',
-    `${HF.ltx23}/ltx-2.3-22b-dev-fp8.safetensors`,
+    'ltx-2.3-22b-dev-fp8.safetensors',
     'LTX 2.3',
     29145431166
   ),
   ltx23Frames: fileOf(
     'ckpt',
-    `${HF.ltx23}/ltx-2.3-22b-distilled-fp8.safetensors`,
+    'ltx-2.3-22b-distilled-fp8.safetensors',
     'LTX 2.3 for a start and end image',
     29531884062
   ),
   ltx23Fast: fileOf(
     'lora',
-    `${HF.ltx23Comfy}/loras/ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors`,
+    'ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors',
     'its distilled LoRA',
     2741024390
   ),
   ltx23Text: fileOf(
     'ltxText',
-    `${HF.ltx2Comfy}/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors`,
+    'gemma_3_12B_it_fp4_mixed.safetensors',
     'its text encoder',
     9447702218
   ),
   ltx23Upscaler: fileOf(
     'upscaler',
-    `${HF.ltx23Parts}/ltx-2.3-spatial-upscaler-x2-1.1.safetensors`,
+    'ltx-2.3-spatial-upscaler-x2-1.1.safetensors',
     'its upscaler',
     995743560
   ),
   ltx23Writer: fileOf(
     'lora',
-    `${HF.ltx2Comfy}/loras/gemma-3-12b-it-abliterated_lora_rank64_bf16.safetensors`,
+    'gemma-3-12b-it-abliterated_lora_rank64_bf16.safetensors',
     'the prompt writer',
     628203616
   ),
   ltx25: fileOf(
     'unet',
-    `${HF.ltx25}/diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors`,
+    'ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors',
     'LTX 2.5',
     0
   ),
   ltx25Text: fileOf(
     'text',
-    `${HF.ltx25}/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors`,
+    'gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors',
     'its text encoder',
     0
   ),
   ltx25Vae: fileOf(
     'vae',
-    `${HF.ltx25}/vae/ltx-2.5-video-vae-bf16.safetensors`,
+    'ltx-2.5-video-vae-bf16.safetensors',
     'its video VAE',
     0
   ),
   ltx25Audio: fileOf(
     'vae',
-    `${HF.ltx25}/vae/ltx-2.5-audio-vae-bf16.safetensors`,
+    'ltx-2.5-audio-vae-bf16.safetensors',
     'its sound VAE',
     0
   ),
   ltx25Upscaler: fileOf(
     'upscaler',
-    `${HF.ltx25}/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors`,
+    'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors',
     'its upscaler',
     0
   ),
   ltx25Writer: fileOf(
     'text',
-    `${HF.gemma4}/text_encoders/gemma4_e2b_it_int8_convrot.safetensors`,
+    'gemma4_e2b_it_int8_convrot.safetensors',
     'the prompt writer',
     5199997904
   )
 }
+
+/* DMAD: ByteDance few-step LoRAs for MiniMax H3. The two critic checkpoints
+   are loaded from the installed loras folder. */
+const DMAD_8 = {
+  folder: 'loras', node: 'LoraLoaderModelOnly', field: 'lora_name',
+  name: 'MiniMax-H3\\dmad_minimax_h3_8step_full_critic_comfyui.safetensors',
+  label: 'the DMAD 8-step LoRA', size: 0,
+};
+const DMAD_4 = {
+  folder: 'loras', node: 'LoraLoaderModelOnly', field: 'lora_name',
+  name: 'MiniMax-H3\\dmad_minimax_h3_4step_full_critic_comfyui.safetensors',
+  label: 'the DMAD 4-step LoRA', size: 0,
+};
+/* Mirrors the official DMAD API graphs: the 8-step LoRA runs 10 sampling
+   steps (podcast), the 4-step LoRA runs 6 steps. Both use lcm + simple. */
+const DMAD_VARIANTS = [
+  { id: 'dmad8', label: '8 步', steps: 10, file: DMAD_8 },
+  { id: 'dmad4', label: '4 步', steps: 6, file: DMAD_4 },
+];
+const DEFAULT_DMAD_VARIANT = 'dmad8';
+const dmadVariant = (value) => {
+  const key = String(value == null ? '' : value).trim().toLowerCase();
+  return DMAD_VARIANTS.find((v) => v.id === key) || DMAD_VARIANTS[0];
+};
 
 const H3_CLOUD_VAE = 'minimax_h3_video_vae_fp16.safetensors'
 const H3_FPS = 24
@@ -187,6 +199,13 @@ const H3_REFS = {
   clip: [2, 15],
   total: 15
 }
+/* Reference-to-video scales every wired reference into the output frame.
+   `match` fits each reference to the output frame; `max` keeps the whole
+   reference, letterboxing where its aspect ratio differs. */
+export const REF_IMAGE_SIZES = ['match', 'max']
+export const DEFAULT_REF_IMAGE_SIZE = 'match'
+export const refImageSizeOf = (value) =>
+  REF_IMAGE_SIZES.includes(value) ? value : DEFAULT_REF_IMAGE_SIZE
 
 export const TUNED = 'default'
 
@@ -275,6 +294,36 @@ export const MODELS = {
       setOf(fast ? 4 : 20, 'res_multistep', 'simple'),
     local: true,
     files: h3Files,
+    writerFiles: () => [FILES.h3Writer]
+  },
+  dmad: {
+    id: 'dmad',
+    name: 'DMAD H3',
+    maker: 'ByteDance',
+    family: 'h3',
+    version: 'H3',
+    sizes: ['480p', '768p'],
+    size: '480p',
+    seconds: [5, 15],
+    fps: H3_FPS,
+    end: 'alone',
+    refs: H3_REFS,
+    fast: false,
+    dmad: true,
+    variants: DMAD_VARIANTS,
+    settings: ({ variant } = {}) => setOf(dmadVariant(variant).steps, 'lcm', 'simple'),
+    local: true,
+    /* Both LoRA files are listed so the model manager shows what the node may
+       need, regardless of the currently picked variant. References use H3's
+       ref UNet, like every other H3-family reference run. */
+    files: ({ refs } = {}) => [
+      refs ? FILES.h3Refs : FILES.h3,
+      DMAD_8,
+      DMAD_4,
+      FILES.h3Text,
+      FILES.h3Vae,
+      FILES.h3Audio
+    ],
     writerFiles: () => [FILES.h3Writer]
   },
   ltx25: {
@@ -684,11 +733,14 @@ function h3Graph(
     seed,
     start,
     end,
-    refs
+    refs,
+    variant,
+    refImageSize
   }
 ) {
   const byRefs = refs.length > 0
   const pika = spec.id === 'pika'
+  const dmad = spec.id === 'dmad'
   g.unet = {
     class_type: 'UNETLoader',
     inputs: {
@@ -696,19 +748,30 @@ function h3Graph(
       weight_dtype: 'default'
     }
   }
-  const lora = pika
-    ? byRefs
-      ? FILES.pikaRefs
-      : FILES.pika
-    : fast
-      ? byRefs ? FILES.h3RefFast : FILES.h3Fast
-      : null
+  const lora = dmad
+    ? dmadVariant(variant).file
+    : pika
+      ? byRefs
+        ? FILES.pikaRefs
+        : FILES.pika
+      : fast
+        ? byRefs ? FILES.h3RefFast : FILES.h3Fast
+        : null
   if (lora)
     g.lora = {
       class_type: 'LoraLoaderModelOnly',
       inputs: { model: o('unet'), lora_name: lora.name, strength_model: 1 }
     }
-  const model = o(lora ? 'lora' : 'unet')
+  let model = o(lora ? 'lora' : 'unet')
+  /* The DMAD graphs run a MiniMaxH3SigmaShift after the LoRA and draw its
+     conditioning/sigmas from the shifted model (shift_video 12, audio 2). */
+  if (dmad) {
+    g.sigma = {
+      class_type: 'MiniMaxH3SigmaShift',
+      inputs: { model, shift_video: 12, shift_audio: 2 }
+    }
+    model = o('sigma')
+  }
   g.clip = {
     class_type: 'CLIPLoader',
     inputs: { clip_name: FILES.h3Text.name, type: 'minimax', device: 'default' }
@@ -730,7 +793,7 @@ function h3Graph(
         width,
         height,
         length: frames,
-        ref_image_size: 'match',
+        ref_image_size: refImageSizeOf(refImageSize),
         vae: o('vae'),
         audio_vae: o('audio_vae')
       }
@@ -1103,6 +1166,7 @@ export function buildGraph({
   steps,
   sampler: samplerName,
   scheduler,
+  variant,
   prompt,
   width,
   height,
@@ -1110,12 +1174,13 @@ export function buildGraph({
   seed,
   start = null,
   end = null,
-  refs = []
+  refs = [],
+  refImageSize
 }) {
   const spec = MODELS[model]
   const given = spec.refs ? refs : []
   const quick = fastFor(model, fast, given.length > 0)
-  const set = spec.settings({ fast: quick, both: Boolean(start && end) })
+  const set = spec.settings({ fast: quick, both: Boolean(start && end), variant })
   const tuned = set.scheduler === TUNED
   if (samplerName) set.sampler = samplerName
   if (scheduler && (tuned || scheduler !== TUNED)) set.scheduler = scheduler
@@ -1126,6 +1191,7 @@ export function buildGraph({
     where,
     fast: quick,
     set,
+    variant,
     prompt,
     width,
     height,
@@ -1134,7 +1200,8 @@ export function buildGraph({
     seed,
     start,
     end,
-    refs: given
+    refs: given,
+    refImageSize
   }
   if (spec.family === 'h3') h3Graph(g, args)
   else ltxGraph(g, args)
@@ -1277,6 +1344,14 @@ export const DEFAULT_MODEL = OPEN_VIDEO_ORDER[0];
 const CATALOG_BY_ID = Object.fromEntries(MODEL_LIST.map((m) => [m.id, m]));
 export const modelOf = (id) => CATALOG_BY_ID[id] || CATALOG_BY_ID[DEFAULT_MODEL];
 export const specOf = (id) => MODELS[id] || MODELS[DEFAULT_MODEL];
+export const dmadVariantsOf = (id) => (specOf(id).variants || DMAD_VARIANTS).slice();
+export const dmadVariantIdOf = (id, value) => {
+  const list = specOf(id).dmad ? DMAD_VARIANTS : [];
+  const key = String(value == null ? '' : value).trim().toLowerCase();
+  const v = list.find((x) => x.id === key) || list[0];
+  return v ? v.id : '';
+};
+export const DEFAULT_DMAD_VARIANT_ID = DEFAULT_DMAD_VARIANT;
 export const shortName = (name) => String(name || "").replace(/\.safetensors$/i, "");
 export const isStudioVideo = (data) => !!data && data.studio === true && data.studioKind === "video";
 export const refLimitOf = (id) => {
@@ -1376,8 +1451,8 @@ export function refsFor(data) {
 /* Advanced (tune) plan: same override rules as buildGraph — sampler is always
    accepted, scheduler only inside the model's allowed set, steps only while a
    named scheduler (not the fixed-sigma TUNED plan) is active. */
-export function tuneOf(id, { fast, sampler, scheduler, steps } = {}) {
-  const base = specOf(id).settings({ fast: !!fast });
+export function tuneOf(id, { fast, sampler, scheduler, steps, variant } = {}) {
+  const base = specOf(id).settings({ fast: !!fast, variant });
   const plan = schedulersOf(id).includes(scheduler) ? scheduler : base.scheduler;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;
@@ -1401,9 +1476,13 @@ export function planOf(data, promptText) {
   const seed = data.studioSeed == null ? "" : String(data.studioSeed).replace(/\D/g, "").slice(0, 10);
   const seedNum = seed ? Number(seed) : Math.floor(Math.random() * MAX_SEED);
   const turbo = data.studioTurbo == null ? !!spec.fast : !!data.studioTurbo;
+  const variant = spec.dmad
+    ? (DMAD_VARIANTS.find((v) => v.id === data.studioUpscaleVariant) || DMAD_VARIANTS[0]).id
+    : '';
   return {
     model: id,
     engine: id,
+    variant,
     prompt: String(promptText || ""),
     ratio,
     size,
@@ -1416,6 +1495,7 @@ export function planOf(data, promptText) {
     refs: given,
     start,
     end,
+    refImageSize: refImageSizeOf(data.studioRefImageSize),
     sampler: typeof data.studioSampler === 'string' ? data.studioSampler : '',
     scheduler: typeof data.studioScheduler === 'string' ? data.studioScheduler : '',
     steps: Number(data.studioSteps) || 0,
@@ -1439,9 +1519,11 @@ export function buildStudioVideoPrompt(data, promptText, externalLoras = []) {
     start: plan.start,
     end: plan.end,
     refs: plan.refs,
+    refImageSize: plan.refImageSize,
     steps: plan.steps,
     sampler: plan.sampler,
     scheduler: plan.scheduler,
+    variant: plan.variant,
   });
   const loras = (externalLoras || []).filter((e) => e && e.name && e.enabled !== false);
   for (let i = 0; i < loras.length; i += 1) {

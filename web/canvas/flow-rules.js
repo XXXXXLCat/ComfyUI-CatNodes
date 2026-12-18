@@ -221,6 +221,7 @@ const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
     remove_background: ["image"],
     image_upscale: ["image"],
     video_upscale: ["video"],
+    video_interpolate: ["video"],
   };
   export const acceptedKindsOf = (spec) => {
     const extend = EXTEND_ACCEPTS[spec?.studioKind];

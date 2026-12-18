@@ -18,12 +18,22 @@ import {
   OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
   READER_FILES as IMAGE_READER_FILES,
 } from "./studio-image.js";
+import {
+  MODELS as IMAGE_EXTEND_MODEL_SPECS,
+  OPEN_IMAGE_ORDER as IMAGE_EXTEND_MODEL_ORDER,
+  READER_FILES as IMAGE_EXTEND_READER_FILES,
+} from "./studio-image-extend.js";
 import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
+import {
+  MODELS as VIDEO_EXTEND_MODEL_SPECS,
+  OPEN_VIDEO_ORDER as VIDEO_EXTEND_MODEL_ORDER,
+} from "./studio-video-extend.js";
 import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
 import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
 import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS } from "./studio-remove-background.js";
 import { MODELS as IMAGE_UPSCALE_MODEL_SPECS } from "./studio-image-upscale.js";
 import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
+import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpolate.js";
 
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
@@ -221,9 +231,11 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
      该文件已在本地模型目录（用宿主 object_info 各加载器节点的 combo 实时
      核对，与节点运行时的可选列表同一来源）。每张卡片一个开关控制该主模型
      是否出现在节点的模型列表：写入 prefs「InfCanvas.Models.Hidden」并广播
-     infcanvas:models-changed，节点视图监听同一事件即时过滤。 */
+     infcanvas:models-changed，节点视图监听同一事件即时过滤。卡片名称前的
+     折叠箭头只收起文件明细，默认折叠，展开状态写入 prefs「InfCanvas.Models.Expanded」。 */
 
   const MODELS_HIDDEN_KEY = "InfCanvas.Models.Hidden";
+  const MODELS_EXPANDED_KEY = "InfCanvas.Models.Expanded";
   const MODELS_CHANGED_EVENT = "infcanvas:models-changed";
 
   const readHiddenModels = () => {
@@ -233,6 +245,13 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
   const writeHiddenModels = (map) => {
     NS.prefs?.set(MODELS_HIDDEN_KEY, map);
     window.dispatchEvent(new CustomEvent(MODELS_CHANGED_EVENT));
+  };
+  const readExpandedModels = () => {
+    const value = NS.prefs ? NS.prefs.get(MODELS_EXPANDED_KEY, {}) : {};
+    return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+  };
+  const writeExpandedModels = (map) => {
+    NS.prefs?.set(MODELS_EXPANDED_KEY, map);
   };
 
   /* 文件类型标签与图标（图标只用画布已打包的 lucide 子集）。 */
@@ -325,8 +344,18 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
     return [...byName.values()];
   };
 
-  /* 每个节点一份主模型目录，顺序与节点模型列表一致。 */
+  /* 每个节点一份主模型目录，顺序与「添加节点」菜单一致：
+     文本生成、图像生成、视频生成、音频生成、图像扩展、图像放大、
+     移除背景、视频延长、视频放大、视频补帧。 */
   const NODE_MODEL_GROUPS = [
+    {
+      kind: "text",
+      labelKey: "settings.modelNodeText",
+      models: Object.values(TEXT_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker,
+        files: [{ folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: spec.file, size: 0 }],
+      })),
+    },
     {
       kind: "image",
       labelKey: "settings.modelNodeImage",
@@ -351,11 +380,20 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
       })),
     },
     {
-      kind: "text",
-      labelKey: "settings.modelNodeText",
-      models: Object.values(TEXT_MODEL_SPECS).map((spec) => ({
+      kind: "image_extend",
+      labelKey: "settings.modelNodeImageExtend",
+      models: IMAGE_EXTEND_MODEL_ORDER.map((id) => {
+        const spec = IMAGE_EXTEND_MODEL_SPECS[id];
+        return { id: spec.id, name: spec.name, maker: spec.maker,
+          files: unionFiles(spec, [{}], IMAGE_EXTEND_READER_FILES) };
+      }),
+    },
+    {
+      kind: "image_upscale",
+      labelKey: "settings.modelNodeImageUpscale",
+      models: Object.values(IMAGE_UPSCALE_MODEL_SPECS).map((spec) => ({
         id: spec.id, name: spec.name, maker: spec.maker,
-        files: [{ folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: spec.file, size: 0 }],
+        files: unionFiles(spec, [{}]),
       })),
     },
     {
@@ -367,12 +405,13 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
       })),
     },
     {
-      kind: "image_upscale",
-      labelKey: "settings.modelNodeImageUpscale",
-      models: Object.values(IMAGE_UPSCALE_MODEL_SPECS).map((spec) => ({
-        id: spec.id, name: spec.name, maker: spec.maker,
-        files: unionFiles(spec, [{}]),
-      })),
+      kind: "video_extend",
+      labelKey: "settings.modelNodeVideoExtend",
+      models: VIDEO_EXTEND_MODEL_ORDER.map((id) => {
+        const spec = VIDEO_EXTEND_MODEL_SPECS[id];
+        return { id: spec.id, name: spec.name, maker: spec.maker,
+          files: unionFiles(spec, [{}]) };
+      }),
     },
     {
       kind: "video_upscale",
@@ -382,7 +421,21 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
         files: unionFiles(spec, [{}]),
       })),
     },
+    {
+      kind: "video_interpolate",
+      labelKey: "settings.modelNodeVideoInterpolate",
+      models: Object.values(VIDEO_INTERPOLATE_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker,
+        files: unionFiles(spec, [{}]),
+      })),
+    },
   ];
+
+  /* 每个分组内的模型按模型名称排序（与节点库「字母排序」同一比较方式）。 */
+  const byModelName = (a, b) => String(a.name).localeCompare(String(b.name));
+  for (const group of NODE_MODEL_GROUPS) {
+    group.models = group.models.slice().sort(byModelName);
+  }
 
   /* ---- 下载状态核对：object_info 的加载器 combo 就是节点运行时真正可选
      的模型清单，名字可能带子目录（如 MiniMax-H3\xxx），按 basename 兜底。 */
@@ -458,14 +511,45 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
   /* ---- 模型管理页渲染（activeGroup === "models" 时替代普通设置行）---- */
   function modelCard(group, model) {
     const card = el("div", "mb-4 rounded-lg border");
-    const head = el("div", "flex min-h-8 items-center gap-2 px-3 pt-2");
+    const collapseKey = group.kind + ":" + model.id;
+    const head = el("div", "flex min-h-10 items-center gap-2 px-3 py-2");
+    const collapseBtn = el("button", "inline-flex size-5 shrink-0 cursor-pointer touch-manipulation "
+      + "appearance-none items-center justify-center rounded-md border-none bg-transparent p-0 "
+      + "text-muted-foreground transition-colors hover:bg-accent hover:text-foreground "
+      + "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none");
+    collapseBtn.type = "button";
+    const chevron = el("i", "size-4");
+    collapseBtn.appendChild(chevron);
+    bindTip(collapseBtn, () => (readExpandedModels()[collapseKey]
+      ? t("settings.modelCollapse") : t("settings.modelExpand")));
+    const filesBox = el("div", "");
+    const syncCollapse = () => {
+      const expanded = !!readExpandedModels()[collapseKey];
+      chevron.className = "size-4 " + (expanded
+        ? "icon-[lucide--chevron-down]" : "icon-[lucide--chevron-right]");
+      collapseBtn.setAttribute("aria-expanded", String(expanded));
+      collapseBtn.setAttribute("aria-label",
+        t(expanded ? "settings.modelCollapse" : "settings.modelExpand"));
+      filesBox.style.display = expanded ? "" : "none";
+    };
+    collapseBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const map = readExpandedModels();
+      if (map[collapseKey]) delete map[collapseKey];
+      else map[collapseKey] = true;
+      writeExpandedModels(map);
+      syncCollapse();
+    });
+    head.appendChild(collapseBtn);
     head.appendChild(el("span", "text-sm text-foreground", model.name));
     if (model.maker) head.appendChild(el("span", "text-xs text-muted-foreground", model.maker));
-    const spacer = el("div", "flex grow items-center");
+    const spacer = el("div", "flex grow items-center justify-end");
+    spacer.style.flex = "1 1 auto";
     const showTip = el("i", "icon-[lucide--info]");
     bindTip(showTip, () => t("settings.modelShowInNodeHint"));
     spacer.appendChild(showTip);
-    const controlBox = el("div", "flex justify-end");
+    head.appendChild(spacer);
+    const controlBox = el("div", "flex shrink-0 items-center");
     const hiddenKey = group.kind + ":" + model.id;
     controlBox.appendChild(makeSwitch({
       label: "settings.modelShowInNode",
@@ -506,40 +590,16 @@ import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
         status.appendChild(miss);
       }
       row.appendChild(status);
-      card.appendChild(row);
+      filesBox.appendChild(row);
     }
+    syncCollapse();
+    card.appendChild(filesBox);
     return card;
   }
 
   function renderModelManager(host) {
     const frag = document.createDocumentFragment();
-    let totalDone = 0;
-    let totalFiles = 0;
-    let totalBytes = 0;
     for (const group of NODE_MODEL_GROUPS) {
-      for (const model of group.models) {
-        for (const file of model.files) {
-          if (!file || !file.name) continue;
-          totalFiles += 1;
-          if (fileInstalled(file)) {
-            totalDone += 1;
-            totalBytes += Number(file.size) || 0;
-          }
-        }
-      }
-    }
-    const summary = el("div", "flex w-full items-center justify-between pt-5");
-    summary.appendChild(el("h3", "text-base", t("settings.modelManager")));
-    if (totalFiles > 0) {
-      summary.appendChild(el("span", "text-xs text-muted-foreground", t("settings.modelSummary", {
-        done: totalDone,
-        total: totalFiles,
-        size: humanSize(totalBytes) || "0 MB",
-      })));
-    }
-    frag.appendChild(summary);
-    for (const group of NODE_MODEL_GROUPS) {
-      if (frag.childNodes.length) frag.appendChild(el("div", "my-8 border-t"));
       const box = el("div", "setting-group");
       const title = el("h3", "text-base", t(group.labelKey));
       title.style.marginBottom = "calc(var(--spacing, 4px) * 5)";

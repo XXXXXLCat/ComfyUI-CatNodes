@@ -74,6 +74,10 @@ import {
   SAMPLERS as STUDIO_VIDEO_SAMPLERS,
   tuneOf as studioVideoTuneOf,
   schedulersOf as studioVideoSchedulersOf,
+  dmadVariantIdOf as studioVideoDmadVariantIdOf,
+  dmadVariantsOf as studioVideoDmadVariantsOf,
+  REF_IMAGE_SIZES as STUDIO_VIDEO_REF_IMAGE_SIZES,
+  refImageSizeOf as studioVideoRefImageSizeOf,
 } from "./studio-video.js";
 import {
   MODELS as STUDIO_EXTEND_MODELS,
@@ -90,6 +94,8 @@ import {
   pickRulesOf as studioExtendPickRules,
   tuneOf as studioExtendTuneOf,
   schedulersOf as studioExtendSchedulersOf,
+  dmadVariantIdOf as studioExtendDmadVariantIdOf,
+  dmadVariantsOf as studioExtendDmadVariantsOf,
 } from "./studio-video-extend.js";
 import {
   MODELS as STUDIO_IMAGE_EXTEND_MODELS,
@@ -160,6 +166,20 @@ import {
   specOf as studioVideoUpscaleSpecOf,
   pickRulesOf as studioVideoUpscalePickRules,
 } from "./studio-video-upscale.js";
+import {
+  MODELS as STUDIO_VIDEO_INTERPOLATE_MODELS,
+  MODEL_LIST as STUDIO_VIDEO_INTERPOLATE_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL,
+  SCALES as STUDIO_VIDEO_INTERPOLATE_SCALES,
+  isStudioVideoInterpolate,
+  scalesOf as studioVideoInterpolateScalesOf,
+  scaleOf as studioVideoInterpolateScaleOf,
+  modelOf as studioVideoInterpolateModelOf,
+  specOf as studioVideoInterpolateSpecOf,
+  pickRulesOf as studioVideoInterpolatePickRules,
+  variantsOf as studioVideoInterpolateVariantsOf,
+  variantIdOf as studioVideoInterpolateVariantIdOf,
+} from "./studio-video-interpolate.js";
 import {
   MODELS as STUDIO_AUDIO_MODELS,
   MODEL_LIST as STUDIO_AUDIO_MODEL_LIST,
@@ -238,6 +258,7 @@ const STUDIO_LOGO_FILES = {
   "Tongyi-MAI": "qwen.svg",
   BRIA: "bria.svg",
   ByteDance: "bytedance.svg",
+  Megvii: "megvii.svg",
 };
 const STUDIO_LOGOS = Object.fromEntries(
   Object.entries(STUDIO_LOGO_FILES).map(([maker, file]) => [maker, new URL("./logos/" + file, import.meta.url).href])
@@ -322,7 +343,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioRemoveBackground(data) || isStudioImageUpscale(data) || isStudioVideoUpscale(data) || isStudioAudio(data) || isStudioText(data));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioRemoveBackground(data) || isStudioImageUpscale(data) || isStudioVideoUpscale(data) || isStudioVideoInterpolate(data) || isStudioAudio(data) || isStudioText(data));
     /* Material nodes share the Studio card skin (badge title + dark surface),
        but stay output-only: no composer panel and no target handle. */
     const materialNode = computed(() => !!data.assetOnly);
@@ -557,17 +578,20 @@ const IcNode = {
     const studioRemoveBackground = computed(() => isStudioRemoveBackground(data));
     const studioImageUpscale = computed(() => isStudioImageUpscale(data));
     const studioVideoUpscale = computed(() => isStudioVideoUpscale(data));
+    const studioVideoInterpolate = computed(() => isStudioVideoInterpolate(data));
     const studioAudio = computed(() => isStudioAudio(data));
     const studioText = computed(() => isStudioText(data));
     const studioMode = computed(() => ((isGen.value || studioText.value)
-      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioAudio.value || studioText.value)));
+      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value || studioAudio.value || studioText.value)));
     const studioModels = computed(() => (studioRemoveBackground.value
       ? STUDIO_REMOVE_BACKGROUND_MODEL_LIST
       : studioImageUpscale.value
         ? STUDIO_IMAGE_UPSCALE_MODEL_LIST
         : studioVideoUpscale.value
           ? STUDIO_VIDEO_UPSCALE_MODEL_LIST
-          : studioImageExtend.value
+          : studioVideoInterpolate.value
+            ? STUDIO_VIDEO_INTERPOLATE_MODEL_LIST
+            : studioImageExtend.value
             ? STUDIO_IMAGE_EXTEND_MODEL_LIST
             : studioExtend.value
               ? STUDIO_EXTEND_MODEL_LIST
@@ -578,7 +602,7 @@ const IcNode = {
                   : studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST));
     const studioRatios = computed(() => (studioVideo.value
       ? STUDIO_VIDEO_RATIOS
-      : (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
+      : (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
     const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
       value,
       key: STUDIO_SEED_MODES[value][0],
@@ -591,7 +615,9 @@ const IcNode = {
           ? STUDIO_IMAGE_UPSCALE_MODELS
           : studioVideoUpscale.value
             ? STUDIO_VIDEO_UPSCALE_MODELS
-            : studioImageExtend.value
+            : studioVideoInterpolate.value
+              ? STUDIO_VIDEO_INTERPOLATE_MODELS
+              : studioImageExtend.value
               ? STUDIO_IMAGE_EXTEND_MODELS
               : studioExtend.value
                 ? STUDIO_EXTEND_MODELS
@@ -606,7 +632,9 @@ const IcNode = {
           ? STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL
           : studioVideoUpscale.value
             ? STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL
-            : studioImageExtend.value
+            : studioVideoInterpolate.value
+              ? STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL
+              : studioImageExtend.value
               ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
               : studioExtend.value
                 ? STUDIO_EXTEND_DEFAULT_MODEL
@@ -623,7 +651,9 @@ const IcNode = {
         ? studioImageUpscaleModelOf(studioModel.value)
         : studioVideoUpscale.value
           ? studioVideoUpscaleModelOf(studioModel.value)
-          : studioImageExtend.value
+          : studioVideoInterpolate.value
+            ? studioVideoInterpolateModelOf(studioModel.value)
+            : studioImageExtend.value
             ? studioImageExtendModelOf(studioModel.value)
             : studioExtend.value
               ? studioExtendModelOf(studioModel.value)
@@ -638,7 +668,9 @@ const IcNode = {
         ? studioImageUpscaleSpecOf(studioModel.value)
         : studioVideoUpscale.value
           ? studioVideoUpscaleSpecOf(studioModel.value)
-          : studioImageExtend.value
+          : studioVideoInterpolate.value
+            ? studioVideoInterpolateSpecOf(studioModel.value)
+            : studioImageExtend.value
             ? studioImageExtendSpecOf(studioModel.value)
             : studioExtend.value
               ? studioExtendSpecOf(studioModel.value)
@@ -658,7 +690,9 @@ const IcNode = {
         ? studioImageUpscalePickRules(studioModel.value)
         : studioVideoUpscale.value
           ? studioVideoUpscalePickRules(studioModel.value)
-          : studioImageExtend.value
+          : studioVideoInterpolate.value
+            ? studioVideoInterpolatePickRules(studioModel.value)
+            : studioImageExtend.value
             ? studioImageExtendPickRules(studioModel.value)
             : studioExtend.value
               ? studioExtendPickRules(studioModel.value)
@@ -732,7 +766,7 @@ const IcNode = {
       const total = m.files > 0 ? m.files : image + video + audio;
       return { image, video, audio, total };
     });
-    const studioSizes = computed(() => (studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value
+    const studioSizes = computed(() => (studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value
       ? []
       : (studioImageExtend.value
           ? studioSpec.value.sizes
@@ -742,7 +776,7 @@ const IcNode = {
                   ? studioSpec.value.sizes
                   : (studioAudio.value || studioText.value
                       ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value)))))));
-    const studioSize = computed(() => (studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value
+    const studioSize = computed(() => (studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value
       ? ""
       : (studioImageExtend.value
           ? studioImageExtendSizeNow(studioModel.value, data.studioSize)
@@ -755,7 +789,7 @@ const IcNode = {
                       : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value)))))));
     const studioSizeWord = computed(() => String(studioSize.value).toUpperCase());
     const studioRatio = computed(() => {
-      if (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value) return "";
+      if (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value) return "";
       if (studioAudio.value || studioText.value) return "1:1";
       const value = String(data.studioRatio || "");
       if (studioRatios.value.includes(value)) return value;
@@ -799,12 +833,25 @@ const IcNode = {
        VAE pair for the factor). */
     const studioUpscaleVariants = computed(() => (studioImageUpscale.value
       ? STUDIO_IMAGE_UPSCALE_VARIANT_ORDER.map((id) => STUDIO_IMAGE_UPSCALE_VARIANTS[id])
-      : studioVideoUpscale.value ? studioVideoUpscaleVariantsOf(studioModel.value) : []));
+      : studioVideoUpscale.value
+        ? studioVideoUpscaleVariantsOf(studioModel.value)
+        : studioVideoInterpolate.value
+          ? studioVideoInterpolateVariantsOf(studioModel.value)
+          : studioExtend.value && studioModel.value === "dmad"
+            ? studioExtendDmadVariantsOf(studioModel.value)
+            : (studioVideo.value && studioModel.value === "dmad")
+              ? studioVideoDmadVariantsOf(studioModel.value) : []));
     const studioUpscaleVariant = computed(() => (studioImageUpscale.value
       ? studioImageUpscaleVariantIdOf(data.studioUpscaleVariant)
       : studioVideoUpscale.value
         ? studioVideoUpscaleVariantIdOf(studioModel.value, data.studioUpscaleVariant)
-        : ""));
+        : studioVideoInterpolate.value
+          ? studioVideoInterpolateVariantIdOf(studioModel.value, data.studioUpscaleVariant)
+          : studioExtend.value && studioModel.value === "dmad"
+            ? studioExtendDmadVariantIdOf(studioModel.value, data.studioUpscaleVariant)
+            : (studioVideo.value && studioModel.value === "dmad")
+              ? studioVideoDmadVariantIdOf(studioModel.value, data.studioUpscaleVariant)
+              : ""));
     const studioUpscaleVariantWord = computed(() => {
       const found = studioUpscaleVariants.value.find((v) => v.id === studioUpscaleVariant.value);
       return found ? found.label : "";
@@ -816,15 +863,28 @@ const IcNode = {
       } else if (studioVideoUpscale.value) {
         const next = studioVideoUpscaleVariantIdOf(studioModel.value, id);
         if (next !== studioUpscaleVariant.value) patch({ studioUpscaleVariant: next });
+      } else if (studioVideoInterpolate.value) {
+        const next = studioVideoInterpolateVariantIdOf(studioModel.value, id);
+        if (next !== studioUpscaleVariant.value) patch({ studioUpscaleVariant: next });
+      } else if (studioExtend.value && studioModel.value === "dmad") {
+        const next = studioExtendDmadVariantIdOf(studioModel.value, id);
+        if (next !== studioUpscaleVariant.value) patch({ studioUpscaleVariant: next });
+      } else if (studioVideo.value && studioModel.value === "dmad") {
+        const next = studioVideoDmadVariantIdOf(studioModel.value, id);
+        if (next !== studioUpscaleVariant.value) patch({ studioUpscaleVariant: next });
       }
       closeStPop();
     };
     const studioScales = computed(() => (studioImageUpscale.value
       ? STUDIO_IMAGE_UPSCALE_SCALES
-      : studioVideoUpscale.value ? studioVideoUpscaleScalesOf(studioModel.value) : []));
+      : studioVideoUpscale.value
+        ? studioVideoUpscaleScalesOf(studioModel.value)
+        : studioVideoInterpolate.value ? studioVideoInterpolateScalesOf(studioModel.value) : []));
     const studioScale = computed(() => (studioImageUpscale.value
       ? studioImageUpscaleScaleOf(data.studioScale)
-      : studioVideoUpscale.value ? studioVideoUpscaleScaleOf(studioModel.value, data.studioScale) : 0));
+      : studioVideoUpscale.value
+        ? studioVideoUpscaleScaleOf(studioModel.value, data.studioScale)
+        : studioVideoInterpolate.value ? studioVideoInterpolateScaleOf(data.studioScale) : 0));
     const studioScaleWord = computed(() => (studioScale.value ? `${studioScale.value}x` : ""));
     const pickStudioScale = (value) => {
       const n = Number(value);
@@ -835,6 +895,8 @@ const IcNode = {
           studioScale: next,
           studioUpscaleVariant: studioVideoUpscaleVariantIdForScale(studioModel.value, next)
         });
+      } else if (studioVideoInterpolate.value) {
+        patch({ studioScale: studioVideoInterpolateScaleOf(n) });
       } else {
         patch({ studioScale: studioImageUpscaleScaleOf(n) });
       }
@@ -874,6 +936,28 @@ const IcNode = {
     };
     const studioSplitLatentAvailable = computed(() => studioVideoUpscale.value && studioModel.value === "seedvr2");
     const studioSplitLatent = computed(() => data.studioSplitLatent === true);
+    /* Frame-interpolation FPS switch: mirrors the template boolean that
+       multiplies the output fps by the interpolation factor (keeping the
+       clip duration) instead of retaining the source fps. */
+    const studioFpsMultiplierAvailable = computed(() => studioVideoInterpolate.value);
+    const studioVideoInterpolateVariantAvailable = computed(() => studioVideoInterpolate.value && studioModel.value === "rife");
+    const studioVideoDmadVariantAvailable = computed(() =>
+      (studioVideo.value || studioExtend.value) && studioModel.value === "dmad");
+    /* Reference-to-video (H3 family only) scales wired references into the
+       output frame; `match` fits, `max` keeps the whole reference. */
+    const studioRefImageSizeAvailable = computed(() => studioVideo.value && !!studioVideoSpecOf(studioModel.value).refs);
+    const studioRefImageSize = computed(() => studioVideoRefImageSizeOf(data.studioRefImageSize));
+    const pickStudioRefImageSize = (value) => {
+      const next = studioVideoRefImageSizeOf(value);
+      if (!STUDIO_VIDEO_REF_IMAGE_SIZES.includes(next) || next === studioRefImageSize.value) return;
+      patch({ studioRefImageSize: next });
+      closeStPop();
+    };
+    const studioFpsMultiplier = computed(() => data.studioFpsMultiplier !== false);
+    const toggleStudioFpsMultiplier = () => {
+      if (!studioFpsMultiplierAvailable.value) return;
+      patch({ studioFpsMultiplier: !studioFpsMultiplier.value });
+    };
     const toggleStudioSplitLatent = () => {
       if (!studioSplitLatentAvailable.value) return;
       patch({ studioSplitLatent: !studioSplitLatent.value });
@@ -1262,7 +1346,7 @@ const IcNode = {
       movable: stPads.value.l + stPads.value.r + stPads.value.t + stPads.value.b > 0,
     }));
     const studioDims = computed(() => {
-      if (studioAudio.value || studioText.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value) return [0, 0];
+      if (studioAudio.value || studioText.value || studioRemoveBackground.value || studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value) return [0, 0];
       if (studioImageExtend.value) return [stResult.value.w, stResult.value.h];
       if (studioExtend.value) {
         const clip = studioRefs.value.find((r) => r.kind === "video");
@@ -1585,7 +1669,9 @@ const IcNode = {
           ? STUDIO_IMAGE_UPSCALE_MODELS
           : studioVideoUpscale.value
             ? STUDIO_VIDEO_UPSCALE_MODELS
-            : studioImageExtend.value
+            : studioVideoInterpolate.value
+              ? STUDIO_VIDEO_INTERPOLATE_MODELS
+              : studioImageExtend.value
               ? STUDIO_IMAGE_EXTEND_MODELS
               : studioExtend.value
                 ? STUDIO_EXTEND_MODELS
@@ -1601,7 +1687,9 @@ const IcNode = {
           ? studioImageUpscaleModelOf(id)
           : studioVideoUpscale.value
             ? studioVideoUpscaleModelOf(id)
-            : studioImageExtend.value
+            : studioVideoInterpolate.value
+              ? studioVideoInterpolateModelOf(id)
+              : studioImageExtend.value
               ? studioImageExtendModelOf(id)
               : studioExtend.value
                 ? studioExtendModelOf(id)
@@ -1633,10 +1721,16 @@ const IcNode = {
         const nextScale = studioVideoUpscaleScaleOf(id, data.studioScale);
         fields.studioScale = nextScale;
         fields.studioUpscaleVariant = studioVideoUpscaleVariantIdForScale(id, nextScale);
+      } else if (studioVideoInterpolate.value) {
+        fields.studioSize = "";
+        fields.studioScale = studioVideoInterpolateScaleOf(data.studioScale);
+        fields.studioUpscaleVariant = studioVideoInterpolateVariantIdOf(id, "");
       } else if (studioImageExtend.value) {
         fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
       } else if (studioExtend.value) {
         fields.studioSeconds = studioExtendClampAdd(id, data.studioSeconds);
+        if (studioExtendSpecOf(id).dmad)
+          fields.studioUpscaleVariant = studioExtendDmadVariantIdOf(id, "");
         /* Official drawTune(): a model switch resets the tuned sampler plan
            to the newly picked model's shipped recipe. */
         fields.studioSampler = "";
@@ -1644,6 +1738,8 @@ const IcNode = {
         fields.studioSteps = 0;
       } else if (studioVideo.value) {
         fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
+        if (studioVideoSpecOf(id).dmad)
+          fields.studioUpscaleVariant = studioVideoDmadVariantIdOf(id, "");
         /* Like Extend, the open-video composer resets its tuned sampler plan
            when switching models so the new model's shipped recipe is used. */
         fields.studioSampler = "";
@@ -1675,7 +1771,9 @@ const IcNode = {
           ? studioImageUpscalePickRules(id)
           : studioVideoUpscale.value
             ? studioVideoUpscalePickRules(id)
-            : studioImageExtend.value
+            : studioVideoInterpolate.value
+              ? studioVideoInterpolatePickRules(id)
+              : studioImageExtend.value
               ? studioImageExtendPickRules(id)
               : studioExtend.value
                 ? studioExtendPickRules(id)
@@ -1761,6 +1859,7 @@ const IcNode = {
       if (studioVideo.value) {
         return studioVideoTuneOf(studioModel.value, {
           fast: studioTurbo.value,
+          variant: studioUpscaleVariant.value,
           sampler: data.studioSampler,
           scheduler: data.studioScheduler,
           steps: data.studioSteps,
@@ -1792,9 +1891,10 @@ const IcNode = {
           brightness: data.studioBrightness,
         }) || fallback;
       }
-      if (studioImageUpscale.value || studioVideoUpscale.value) return fallback;
+      if (studioImageUpscale.value || studioVideoUpscale.value || studioVideoInterpolate.value) return fallback;
       return studioExtendTuneOf(studioModel.value, {
         turbo: studioTurbo.value,
+        variant: studioUpscaleVariant.value,
         sampler: data.studioSampler,
         scheduler: data.studioScheduler,
         steps: data.studioSteps,
@@ -1837,13 +1937,15 @@ const IcNode = {
       const el = event && event.target ? event.target : null;
       const digits = String(el ? el.value : event).replace(/\D/g, "").slice(0, 3);
       let base;
-      if (studioVideo.value) base = studioVideoTuneOf(studioModel.value, { fast: studioTurbo.value });
+      if (studioVideo.value) base = studioVideoTuneOf(studioModel.value, {
+        fast: studioTurbo.value, variant: studioUpscaleVariant.value,
+      });
       else if (studioImage.value) base = studioImageTuneOf(studioModel.value, {
         turbo: studioTurbo.value, refs: studioHasRefs.value,
       });
       else if (studioImageExtend.value) base = studioImageExtendTuneOf(studioModel.value);
       else if (studioRemoveBackground.value) base = studioRemoveBackgroundTuneOf(studioModel.value);
-      else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value });
+      else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value, variant: studioUpscaleVariant.value });
       base = base || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));
       const fields = { studioSteps: digits === "" ? 0 : wanted };
@@ -1923,7 +2025,7 @@ const IcNode = {
       stUndo.value = studioPromptValue.value;
       setField("prompt", stPendingEnhanced.value);
       stPendingEnhanced.value = "";
-      stStatus.value = t("studio.enhancedNote");
+      stStatus.value = "";
       stStatusBad.value = false;
     };
     const undoStudioEnhance = () => {
@@ -1972,7 +2074,7 @@ const IcNode = {
         stUndo.value = "";
         stPendingEnhanced.value = "";
         setField("prompt", text);
-        stStatus.value = t("studio.imageExtendDescribed");
+        stStatus.value = "";
         stStatusBad.value = false;
       } catch (error) {
         setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
@@ -2001,7 +2103,7 @@ const IcNode = {
         setStudioRmbg3Note(String(text).trim());
         stUndo.value = "";
         stPendingEnhanced.value = "";
-        stStatus.value = t("studio.rmbg3Described");
+        stStatus.value = "";
         stStatusBad.value = false;
       } catch (error) {
         setStudioStatus(t("studio.rmbg3DescribeFailed") + "：" + String(error?.message || error), true);
@@ -2055,7 +2157,7 @@ const IcNode = {
         }
         stUndo.value = studioPromptValue.value;
         setField("prompt", text);
-        stStatus.value = t("studio.enhancedNote");
+        stStatus.value = "";
         stStatusBad.value = false;
       } catch (error) {
         setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
@@ -2070,7 +2172,7 @@ const IcNode = {
       /* Extend Video: an empty prompt means "carry on as is" (h3Prompt
          supplies the default sentence), exactly like the official page.
          Extend the Picture describes the picture automatically instead. */
-      if (!cover && !studioExtend.value && !studioImageExtend.value && !studioRemoveBackground.value && !studioImageUpscale.value && !studioVideoUpscale.value && !String(studioPromptValue.value || "").trim()) {
+      if (!cover && !studioExtend.value && !studioImageExtend.value && !studioRemoveBackground.value && !studioImageUpscale.value && !studioVideoUpscale.value && !studioVideoInterpolate.value && !String(studioPromptValue.value || "").trim()) {
         setStudioStatus(t("studio.writeFirst"), true);
         return;
       }
@@ -2865,7 +2967,7 @@ const IcNode = {
           if (built.size && !wireIssues.length) {
             const view = next.map((p, i) => normalizePick(p, i, m));
             const wrong = picturesIssue(m, view, studioSeconds.value);
-            setStudioStatus(wrong ? t(wrong.key, wrong.params) : t("studio.addedReference"), !!wrong);
+            setStudioStatus(wrong ? t(wrong.key, wrong.params) : "", !!wrong);
           }
         } while (wireSyncAgain);
       } finally {
@@ -3989,6 +4091,7 @@ const IcNode = {
       studio_remove_background: "core.studioRemoveBackground",
       studio_image_upscale: "core.studioImageUpscale",
       studio_video_upscale: "core.studioVideoUpscale",
+      studio_video_interpolate: "core.studioVideoInterpolate",
       studio_audio: "core.studioAudio", studio_text: "core.studioText",
       asset_image: "core.imageAsset", asset_video: "core.videoAsset",
       asset_audio: "core.audioAsset", asset_text: "core.textAsset",
@@ -4009,6 +4112,7 @@ const IcNode = {
       "core.studioRemoveBackground": "studio_remove_background", "Remove Background": "studio_remove_background", "移除背景": "studio_remove_background",
       "core.studioImageUpscale": "studio_image_upscale", "Image Upscale": "studio_image_upscale", "图像放大": "studio_image_upscale",
       "core.studioVideoUpscale": "studio_video_upscale", "Video Upscale": "studio_video_upscale", "视频放大": "studio_video_upscale",
+      "core.studioVideoInterpolate": "studio_video_interpolate", "Video Interpolation": "studio_video_interpolate", "视频补帧": "studio_video_interpolate",
       "core.studioAudio": "studio_audio", "Studio Audio": "studio_audio", "Studio 音频": "studio_audio",
       "core.studioText": "studio_text", "Studio Text": "studio_text", "Studio 文本": "studio_text",
       "core.imageAsset": "asset_image", "Image asset": "asset_image", "图像素材": "asset_image",
@@ -4244,7 +4348,7 @@ const IcNode = {
       onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
       imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
-      studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioImageUpscale, studioVideoUpscale, studioRmbg3,
+      studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioImageUpscale, studioVideoUpscale, studioVideoInterpolate, studioRmbg3,
       studioRmbg3Note, setStudioRmbg3Note, stRmbg3Describing, studioRmbg3Describe, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
       studioTune, studioAdvanced, studioTuneAvailable, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
@@ -4268,6 +4372,9 @@ const IcNode = {
       studioScale, studioScaleWord, studioScales, pickStudioScale,
       studioColorMethods, studioColorMethod, studioColorMethodLabel, pickStudioColorMethod,
       studioSplitLatent, studioSplitLatentAvailable, toggleStudioSplitLatent,
+      studioFpsMultiplier, studioFpsMultiplierAvailable, toggleStudioFpsMultiplier,
+      studioVideoInterpolateVariantAvailable, studioVideoDmadVariantAvailable,
+      studioRefImageSizeAvailable, studioRefImageSize, studioRefImageSizeOptions: STUDIO_VIDEO_REF_IMAGE_SIZES, pickStudioRefImageSize,
       stPop, stPopStyle, stPopEl, stPopHostEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, stLyricsH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,

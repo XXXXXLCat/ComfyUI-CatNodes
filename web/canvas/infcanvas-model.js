@@ -3,11 +3,18 @@
    helpers (toast/dialogs/storage/state/flow/backend) are injected explicitly;
    all symbols are returned so core can rebind them without changing callers. */
 import { DEFAULT_MODEL as STUDIO_DEFAULT_MODEL } from "./studio-image.js";
-import { DEFAULT_MODEL as STUDIO_VIDEO_DEFAULT_MODEL } from "./studio-video.js";
+import {
+  DEFAULT_MODEL as STUDIO_VIDEO_DEFAULT_MODEL,
+  DEFAULT_DMAD_VARIANT_ID as STUDIO_VIDEO_DMAD_DEFAULT_VARIANT,
+  dmadVariantIdOf as studioVideoDmadVariantIdOf,
+  DEFAULT_REF_IMAGE_SIZE as STUDIO_VIDEO_REF_IMAGE_SIZE_DEFAULT,
+  refImageSizeOf as studioVideoRefImageSizeOf,
+} from "./studio-video.js";
 import {
   DEFAULT_MODEL as STUDIO_VIDEO_EXTEND_DEFAULT_MODEL,
   ADD_DEFAULT as STUDIO_VIDEO_EXTEND_ADD_DEFAULT,
   clampAdd as studioVideoExtendClampAdd,
+  dmadVariantIdOf as studioVideoExtendDmadVariantIdOf,
 } from "./studio-video-extend.js";
 import {
   DEFAULT_MODEL as STUDIO_IMAGE_EXTEND_DEFAULT_MODEL,
@@ -36,6 +43,13 @@ import {
   scaleOf as studioVideoUpscaleScaleOf,
   colorMethodOf as studioVideoUpscaleColorMethodOf,
 } from "./studio-video-upscale.js";
+import {
+  DEFAULT_MODEL as STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL,
+  DEFAULT_SCALE as STUDIO_VIDEO_INTERPOLATE_DEFAULT_SCALE,
+  DEFAULT_VARIANT as STUDIO_VIDEO_INTERPOLATE_DEFAULT_VARIANT,
+  variantIdOf as studioVideoInterpolateVariantIdOf,
+  scaleOf as studioVideoInterpolateScaleOf,
+} from "./studio-video-interpolate.js";
 import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
   DEFAULT_FORMAT as STUDIO_AUDIO_DEFAULT_FORMAT,
@@ -82,6 +96,12 @@ const SPECS = [
      by studio-video-upscale.js. One wired clip goes in, a scaled video
      with the source fps / bit depth / audio comes out. */
   { type: "infcanvas/studio_video_upscale", role: "media", kind: "video", studio: true, studioKind: "video_upscale", extension: true, title: "core.studioVideoUpscale", desc: "core.studioVideoUpscaleHint", icon: "pi pi-window-maximize", workflow: "", size: [480, 270] },
+  /* Studio video-interpolate node: the six official frame-interpolation
+     templates (FILM Net + RIFE v4.25 / heavy / lite / v4.26 / heavy)
+     folded into one composer driven by studio-video-interpolate.js.
+     One wired clip goes in, a frame-multiplied video with its audio
+     comes out. */
+  { type: "infcanvas/studio_video_interpolate", role: "media", kind: "video", studio: true, studioKind: "video_interpolate", extension: true, title: "core.studioVideoInterpolate", desc: "core.studioVideoInterpolateHint", icon: "pi pi-fast-forward", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
   { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [480, 270] },
@@ -202,6 +222,7 @@ function nodeFromSpec(spec, position, asset = null) {
     const removeBackground = spec.studioKind === "remove_background";
     const imageUpscale = spec.studioKind === "image_upscale";
     const videoUpscale = spec.studioKind === "video_upscale";
+    const videoInterpolate = spec.studioKind === "video_interpolate";
     Object.assign(data, {
       studio: true,
       studioKind: spec.studioKind || "image",
@@ -215,12 +236,14 @@ function nodeFromSpec(spec, position, asset = null) {
                     ? STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL
                     : (videoUpscale
                         ? STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL
-                        : (spec.studioKind === "video"
+                        : (videoInterpolate
+                            ? STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL
+                            : (spec.studioKind === "video"
                             ? STUDIO_VIDEO_DEFAULT_MODEL
                             : (spec.studioKind === "audio"
                                 ? STUDIO_AUDIO_DEFAULT_MODEL
-                                : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))))))),
-      studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend || removeBackground || imageUpscale || videoUpscale ? "" : "1:1"),
+                                : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))))))),
+      studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend || removeBackground || imageUpscale || videoUpscale || videoInterpolate ? "" : "1:1"),
       studioSize: "",
       studioCount: 1,
       studioSeconds: extend
@@ -233,6 +256,8 @@ function nodeFromSpec(spec, position, asset = null) {
       studioSeed: "",
       studioSeedMode: "random",
       studioTurbo: null,
+      studioUpscaleVariant: STUDIO_VIDEO_DMAD_DEFAULT_VARIANT,
+      studioRefImageSize: STUDIO_VIDEO_REF_IMAGE_SIZE_DEFAULT,
       studioCleanup: false,
       /* MOSS Image only: base/SFT weights + manual SLG (edit is SFT-only). */
       studioMossBase: false,
@@ -283,6 +308,13 @@ function nodeFromSpec(spec, position, asset = null) {
             studioSplitLatent: false,
           }
         : {}),
+      ...(videoInterpolate
+        ? {
+            studioUpscaleVariant: STUDIO_VIDEO_INTERPOLATE_DEFAULT_VARIANT,
+            studioScale: STUDIO_VIDEO_INTERPOLATE_DEFAULT_SCALE,
+            studioFpsMultiplier: true,
+          }
+        : {}),
       ...(spec.studioKind === "text"
         ? {
             studioMaxLength: studioTextSpecOf(STUDIO_TEXT_DEFAULT_MODEL).defaultMaxLength,
@@ -321,8 +353,9 @@ function normalizeNodeData(data) {
                   : (data.studioKind === "remove_background" ? "infcanvas/studio_remove_background"
                       : (data.studioKind === "image_upscale" ? "infcanvas/studio_image_upscale"
                           : (data.studioKind === "video_upscale" ? "infcanvas/studio_video_upscale"
+                              : (data.studioKind === "video_interpolate" ? "infcanvas/studio_video_interpolate"
                               : (data.studioKind === "video" ? "infcanvas/studio_video"
-                                  : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image"))))))))
+                                  : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))))))))
       : (TYPE_BY_KIND[knownKind] || "infcanvas/material_image");
     const spec = SPEC_BY_TYPE[inferred];
     if (spec) {
@@ -355,10 +388,12 @@ function normalizeNodeData(data) {
                   ? "image_upscale"
                   : (data.studioKind === "video_upscale"
                       ? "video_upscale"
-                      : (data.studioKind === "video"
+                      : (data.studioKind === "video_interpolate"
+                          ? "video_interpolate"
+                          : (data.studioKind === "video"
                           ? "video"
                           : (data.studioKind === "audio"
-                              ? "audio" : (data.studioKind === "text" ? "text" : "image")))))));
+                              ? "audio" : (data.studioKind === "text" ? "text" : "image"))))))));
     const studioSpecType = studioKind === "video_extend"
       ? "infcanvas/studio_video_extend"
       : (studioKind === "image_extend"
@@ -369,11 +404,13 @@ function normalizeNodeData(data) {
                   ? "infcanvas/studio_image_upscale"
                   : (studioKind === "video_upscale"
                       ? "infcanvas/studio_video_upscale"
-                      : (studioKind === "video"
+                      : (studioKind === "video_interpolate"
+                          ? "infcanvas/studio_video_interpolate"
+                          : (studioKind === "video"
                           ? "infcanvas/studio_video"
                           : (studioKind === "audio"
                               ? "infcanvas/studio_audio"
-                              : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image")))))));
+                              : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image"))))))));
     const spec = data.studio
       ? SPEC_BY_TYPE[studioSpecType]
       : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
@@ -383,6 +420,7 @@ function normalizeNodeData(data) {
       const removeBackground = studioKind === "remove_background";
       const imageUpscale = studioKind === "image_upscale";
       const videoUpscale = studioKind === "video_upscale";
+      const videoInterpolate = studioKind === "video_interpolate";
       const studioModel = typeof data.studioModel === "string" && data.studioModel
         ? data.studioModel
         : (extend
@@ -395,17 +433,19 @@ function normalizeNodeData(data) {
                         ? STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL
                         : (videoUpscale
                             ? STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL
-                            : (studioKind === "video"
+                            : (videoInterpolate
+                                ? STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL
+                                : (studioKind === "video"
                                 ? STUDIO_VIDEO_DEFAULT_MODEL
                                 : (studioKind === "audio"
                                     ? STUDIO_AUDIO_DEFAULT_MODEL
-                                    : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))))))));
+                                    : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))))))));
       Object.assign(data, {
         studio: true,
         studioKind,
         studioModel,
         studioRatio: typeof data.studioRatio === "string" && data.studioRatio
-          ? data.studioRatio : (imageExtend || removeBackground || imageUpscale || videoUpscale ? "" : (studioKind === "video" || extend ? "16:9" : "1:1")),
+          ? data.studioRatio : (imageExtend || removeBackground || imageUpscale || videoUpscale || videoInterpolate ? "" : (studioKind === "video" || extend ? "16:9" : "1:1")),
         studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
         studioCount: imageExtend ? studioImageExtendClampCount(data.studioCount) : 1,
         studioSeconds: extend
@@ -423,6 +463,13 @@ function normalizeNodeData(data) {
         studioSeedMode: ["random", "fixed", "up", "down"].includes(data.studioSeedMode)
           ? data.studioSeedMode : "random",
         studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
+        studioUpscaleVariant: studioKind === "video"
+          ? studioVideoDmadVariantIdOf(data.studioModel, data.studioUpscaleVariant)
+          : (studioKind === "video_extend"
+              ? studioVideoExtendDmadVariantIdOf(data.studioModel, data.studioUpscaleVariant)
+              : data.studioUpscaleVariant),
+        studioRefImageSize: studioKind === "video"
+          ? studioVideoRefImageSizeOf(data.studioRefImageSize) : data.studioRefImageSize,
         studioCleanup: !!data.studioCleanup,
         studioMossBase: !!data.studioMossBase,
         studioMossSlg: !!data.studioMossSlg,
@@ -470,6 +517,12 @@ function normalizeNodeData(data) {
         data.studioUpscaleVariant = studioVideoUpscaleVariantIdForScale(studioModel, data.studioScale);
         data.studioColorCorrection = studioVideoUpscaleColorMethodOf(data.studioColorCorrection);
         data.studioSplitLatent = data.studioSplitLatent === true;
+      }
+      if (videoInterpolate) {
+        data.studioSize = "";
+        data.studioUpscaleVariant = studioVideoInterpolateVariantIdOf(studioModel, data.studioUpscaleVariant);
+        data.studioScale = studioVideoInterpolateScaleOf(data.studioScale);
+        data.studioFpsMultiplier = data.studioFpsMultiplier !== false;
       }
       /* One-time upgrade: all three text models now ship 4096. Nodes that
          still hold an old shipped default follow the new one; hand-set values

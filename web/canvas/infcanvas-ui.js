@@ -25,13 +25,30 @@
   const api = () => NS.api;
   const backend = () => NS.backend;
   /* One grouping definition for the whole node palette: the sidebar node
-     library and the add-node menu must show the same three sections in the
-     same SPECS order. Extensions include the two Extend composers and LoRA. */
+     library and the add-node menu share the same three sections (assets,
+     generators, extensions) and the same within-group order. Extensions
+     include the two Extend composers and LoRA. */
   const NODE_LIBRARY_GROUPS = [
-    { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && !spec.extension && ["text", "image", "video", "audio"].includes(spec.kind) },
-    { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension },
-    { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
+    { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly,
+      order: ["text", "image", "video", "audio"] },
+    { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && !spec.extension && ["text", "image", "video", "audio"].includes(spec.kind),
+      order: ["text", "image", "video", "audio"] },
+    { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension,
+      order: ["image_extend", "image_upscale", "remove_background", "video_extend", "video_upscale", "video_interpolate", "lora"] },
   ];
+  /* Stable sort by the group's declared node order; unknown kinds stay last
+     in their original SPECS order. */
+  const specOrderKey = (spec) => (spec.extension ? (spec.studioKind || spec.kind) : spec.kind);
+  const sortGroupSpecs = (group, specs) => {
+    const rank = (spec) => {
+      const index = group.order.indexOf(specOrderKey(spec));
+      return index < 0 ? group.order.length : index;
+    };
+    return specs
+      .map((spec, index) => ({ spec, index }))
+      .sort((a, b) => (rank(a.spec) - rank(b.spec)) || (a.index - b.index))
+      .map((entry) => entry.spec);
+  };
   const esc = (value) => api()?.esc ? api().esc(value) : String(value ?? "");
   /* Native ComfyUI class strings, copied verbatim from the frontend sources
      (searchInput.variants.ts + SearchInput.vue + button.variants.ts). The shell
@@ -1351,14 +1368,14 @@
     menu.setAttribute("aria-label", options.label || t("shortcuts.addNode"));
 
     const allowed = options.specs ? new Set(options.specs.map((spec) => spec.type)) : null;
-    /* Same three groups and SPECS order as the sidebar node library:
-       generators / extensions / materials. Divider only BETWEEN adjacent
+    /* Same three groups and within-group order as the sidebar node library:
+       materials / generators / extensions. Divider only BETWEEN adjacent
        non-empty groups — no per-group headings, no top or trailing divider. */
     const specs = (NS.SPECS || []).filter((entry) => !allowed || allowed.has(entry.type));
     menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
     let firstGroup = true;
     for (const group of NODE_LIBRARY_GROUPS) {
-      const inGroup = specs.filter(group.match);
+      const inGroup = sortGroupSpecs(group, specs.filter(group.match));
       if (!inGroup.length) continue;
       if (!firstGroup) menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       firstGroup = false;
@@ -3023,13 +3040,14 @@
       let shown = 0;
       for (const group of GROUPS) {
         if (groupFilter !== "all" && group.id !== groupFilter) continue;
-        let specs = allSpecs
+        let specs = sortGroupSpecs(group, allSpecs
           .filter((spec) => group.match(spec))
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
-            || String(spec.kind).toLowerCase().includes(q));
+            || String(spec.kind).toLowerCase().includes(q)));
         /* Native sort strategy `alphabetical` compares display_name with
-           localeCompare inside each group; `original` keeps SPECS order. */
+           localeCompare inside each group; `original` keeps the group's
+           declared node order. */
         if (sortMode === "alphabetical") {
           specs = specs.slice().sort((a, b) => t(a.title).localeCompare(t(b.title)));
         }
@@ -3141,9 +3159,9 @@
         event.stopPropagation();
         toggleDropdown(filterBtn, [
           { label: t("panel.all"), checked: groupFilter === "all", command: () => { groupFilter = "all"; draw(); } },
+          { label: t("panel.nodeGroupAssets"), checked: groupFilter === "assets", command: () => { groupFilter = "assets"; draw(); } },
           { label: t("panel.nodeGroupGenerate"), checked: groupFilter === "generate", command: () => { groupFilter = "generate"; draw(); } },
           { label: t("panel.nodeGroupExtensions"), checked: groupFilter === "extensions", command: () => { groupFilter = "extensions"; draw(); } },
-          { label: t("panel.nodeGroupAssets"), checked: groupFilter === "assets", command: () => { groupFilter = "assets"; draw(); } },
         ]);
       });
       const sortBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-node-sort-btn");

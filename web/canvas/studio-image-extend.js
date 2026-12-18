@@ -6,46 +6,29 @@
 
 import { SAMPLERS, SCHEDULERS } from "./studio-image.js";
 
-const HF = {
-  qwen: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main",
-  qwenLora: "https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA/resolve/main",
-  h3: "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main",
-  h3Lora: "https://huggingface.co/ausboss/MiniMax-H3-Image-Outpaint-LoRA/resolve/main",
-  moss: "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main"
-};
-
-function fileOf(folder, node, field, name, label, size, url) {
-  return { folder, node, field, name, label, size, url };
+function fileOf(folder, node, field, name, label, size) {
+  return { folder, node, field, name, label, size };
 }
 
 const FILES = {
   qwen: fileOf("diffusion_models", "UNETLoader", "unet_name",
-    "qwen_image_2.1_int8_convrot.safetensors", "Qwen Image 2.1", 7256783064,
-    `${HF.qwen}/diffusion_models/qwen_image_2.1_int8_convrot.safetensors`),
+    "qwen_image_2.1_int8_convrot.safetensors", "Qwen Image 2.1", 7256783064),
   qwenText: fileOf("text_encoders", "CLIPLoader", "clip_name",
-    "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360,
-    `${HF.qwen}/text_encoders/qwen3vl_8b_int8_convrot.safetensors`),
+    "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
   qwenVae: fileOf("vae", "VAELoader", "vae_name",
-    "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688,
-    `${HF.qwen}/vae/qwen_image_2.1_vae_bf16.safetensors`),
+    "qwen_image_2.1_vae_bf16.safetensors", "its VAE", 675509688),
   qwenLora: fileOf("loras", "LoraLoaderModelOnly", "lora_name",
-    "qwen-image-2.1-outpaint-v2.safetensors", "the outpaint LoRA", 159436576,
-    `${HF.qwenLora}/qwen-image-2.1-outpaint-v2.safetensors`),
+    "qwen-image-2.1-outpaint-v2.safetensors", "the outpaint LoRA", 159436576),
   h3: fileOf("diffusion_models", "UNETLoader", "unet_name",
-    "minimax_h3_image_pruned_int8_convrot.safetensors", "MiniMax H3 Image", 20979314802,
-    `${HF.h3}/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors`),
+    "minimax_h3_image_pruned_int8_convrot.safetensors", "MiniMax H3 Image", 20979314802),
   h3Text: fileOf("text_encoders", "CLIPLoader", "clip_name",
-    "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "its text encoder", 27141342152,
-    `${HF.h3}/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors`),
+    "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "its text encoder", 27141342152),
   h3Vae: fileOf("vae", "VAELoader", "vae_name",
-    "minimax_h3_image_vae_fp16.safetensors", "its VAE", 1168505312,
-    `${HF.h3}/vae/minimax_h3_image_vae_fp16.safetensors`),
+    "minimax_h3_image_vae_fp16.safetensors", "its VAE", 1168505312),
   h3Lora: fileOf("loras", "LoraLoaderModelOnly", "lora_name",
-    "minimax-h3-image-outpaint.safetensors", "the outpaint LoRA", 155110480,
-    `${HF.h3Lora}/minimax-h3-image-outpaint.safetensors`),
+    "minimax-h3-image-outpaint.safetensors", "the outpaint LoRA", 155110480),
   mossText: fileOf("text_encoders", "CLIPLoader", "clip_name",
-    "qwen3.5_9b_w4a8_gptq.safetensors", "the model that describes your picture", 7343591088,
-    `${HF.moss}/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors`)
+    "qwen3.5_9b_w4a8_gptq.safetensors", "the model that describes your picture", 7343591088)
 };
 
 const RECIPE = {
@@ -54,7 +37,7 @@ const RECIPE = {
   cloud: { name: "Qwen Image 2.1", pixels: 1248 * 1248, full: 2048 * 2048, steps: 25 }
 };
 
-const READER = { name: FILES.mossText.name, type: "moss_image", size: 7343591088, url: FILES.mossText.url };
+const READER = { name: FILES.mossText.name, type: "moss_image", size: 7343591088 };
 const READ_SAMPLING = {
   sampling_mode: "on",
   "sampling_mode.temperature": 0.3,
@@ -114,7 +97,8 @@ export const MODELS = {
     fast: false,
     local: true,
     writer: true,
-    needsImage: true
+    needsImage: true,
+    files: () => [FILES.qwen, FILES.qwenText, FILES.qwenVae, FILES.qwenLora]
   },
   h3: {
     id: "h3",
@@ -127,9 +111,14 @@ export const MODELS = {
     fast: false,
     local: true,
     writer: true,
-    needsImage: true
+    needsImage: true,
+    files: () => [FILES.h3, FILES.h3Text, FILES.h3Vae, FILES.h3Lora]
   }
 };
+
+/* Auto-describe reader: shared by both image-extend models, listed on each
+   model-manager card like the image node's Enhance reader. */
+export const READER_FILES = [FILES.mossText];
 
 export const OPEN_IMAGE_ORDER = ["qwen", "h3"];
 export const DEFAULT_MODEL = "qwen";
