@@ -900,11 +900,14 @@ var infcanvas_vueflow_default = `\r
    size. transform-origin is the bottom-centre anchor so the inverse scale\r
    never drags it off the node's top edge. The gap stays literal graph-space\r
    (calc(100% + 20px)), so it scales together with the node card on zoom. */\r
+/* Zoom must NOT transition transform on inverse-scaled chrome: --ic-iz\r
+   changes on every viewport tick, so a transform tween plays as a brief\r
+   size jump and snap-back. Only opacity/visibility animate on show/hide. */\r
 .icn__tools { position:absolute; left:50%; bottom:calc(100% + 20px); width:max-content; z-index:30;\r
   display:flex; align-items:center; gap:4px; height:calc(var(--studio-control-height, 32px) + 8px); padding:4px; box-sizing:border-box;\r
   white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden;\r
   transform-origin:bottom center; transform:translate(-50%, 4px) scale(var(--ic-iz, 1));\r
-  transition:opacity .12s ease, transform .12s ease, visibility 0s linear .12s;\r
+  transition:opacity .12s ease, visibility 0s linear .12s;\r
   border:0; border-radius:var(--studio-float-radius, var(--radius-xl, 12px));\r
   background:var(--studio-float-bg, var(--background, #171718));\r
   box-shadow:var(--studio-float-shadow, var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), 0 2px 16px 0 var(--shadow-color, #0006)); }\r
@@ -913,7 +916,7 @@ var infcanvas_vueflow_default = `\r
    itself (or a Ctrl box-select), so the row is still one click away. */\r
 .icn.is-selected .icn__tools {\r
   opacity:1; visibility:visible; transform:translate(-50%, 0) scale(var(--ic-iz, 1));\r
-  transition:opacity .12s ease, transform .12s ease, visibility 0s; }\r
+  transition:opacity .12s ease, visibility 0s; }\r
 .icn__tool { pointer-events:auto; display:inline-flex; align-items:center; gap:8px;\r
   height:var(--studio-control-height, 32px); padding:0 12px; border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
   color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1;\r
@@ -1222,6 +1225,8 @@ var infcanvas_vueflow_default = `\r
    the node. Chrome matches .ic-menu / .icn__tools \u2014 one floating-panel look. */\r
 /* 2026-11-24 \u7528\u6237\u5B9A\u7A3F\uFF1A\u6240\u6709\u8282\u70B9\u7684\u53C2\u6570\u9762\u677F\u56FA\u5B9A 840px\uFF0C\u5C4F\u5E55\u5C3A\u5BF8\u6052\u5B9A\uFF0C\r
    \u4E0D\u518D\u8DDF\u8282\u70B9\u5BBD\u5EA6\u6216\u8282\u70B9\u7C7B\u578B\u8D70\uFF08\u539F\u5148 420/600 \u4E24\u79CD\u8D77\u70B9\u5BFC\u81F4\u5BBD\u5EA6\u4E0D\u4E00\uFF09\u3002 */\r
+/* Same rule as .icn__tools: no transform tween, or zoom plays a 140ms\r
+   size tween on the panel while --ic-iz changes. */\r
 .icn__genpanel { position:absolute; left:50%; top:calc(100% + 20px); z-index:32;\r
   box-sizing:border-box; width:840px;\r
   display:flex; flex-direction:column; gap:0;\r
@@ -1229,10 +1234,10 @@ var infcanvas_vueflow_default = `\r
   background:var(--studio-surface, var(--background, #171718));\r
   box-shadow:var(--studio-shadow-popover, 0 2px 16px 0 var(--shadow-color, rgba(0,0,0,.4))); color:var(--studio-foreground, var(--foreground, #ffffff));\r
   opacity:0; visibility:hidden; transform-origin:top center; transform:translate(-50%, -6px) scale(var(--ic-iz, 1));\r
-  transition:opacity .14s ease, transform .14s ease, visibility 0s linear .14s; }\r
+  transition:opacity .14s ease, visibility 0s linear .14s; }\r
 .icn--media.is-selected .icn__genpanel,\r
 .icn--text.is-selected .icn__genpanel { opacity:1; visibility:visible; transform:translateX(-50%) scale(var(--ic-iz, 1));\r
-  transition:opacity .14s ease, transform .14s ease, visibility 0s; }\r
+  transition:opacity .14s ease, visibility 0s; }\r
 /* Ctrl/Shift multi-selection is a bulk gesture (move / delete), not an edit\r
    session: the per-node action row and parameter panel would overlap every\r
    other selected card, so both stay away until only one node remains. */\r
