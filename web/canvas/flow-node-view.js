@@ -1629,13 +1629,14 @@ const IcNode = {
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
     const studioCleanup = computed(() => !!data.studioCleanup);
     const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
-    /* ---- MOSS Image (plain generation only) extra controls. Base weights
-       are SFT-free and cannot serve edit/refs, so the B/S switch is hidden
-       in edit mode and the graph forces SFT there. SLG is a manual switch
-       for plain generation; with refs the graph forces it on (legacy recipe). */
+    /* ---- MOSS Image (plain generation only) extra controls. The icon switch
+       is ON for SFT (default) and OFF for Base; Base weights cannot serve
+       edit/refs, so the switch is hidden in edit mode and the graph forces
+       SFT there. SLG is a manual switch; with refs it is forced on (legacy recipe). */
     const studioMossPlain = computed(() => studioImage.value
       && studioModel.value === "moss" && !studioHasRefs.value);
     const studioMossBase = computed(() => !!data.studioMossBase);
+    const studioMossSft = computed(() => !studioMossBase.value);
     const toggleStudioMossBase = () => {
       if (!studioMossPlain.value) return;
       patch({ studioMossBase: !studioMossBase.value });
@@ -3973,7 +3974,7 @@ const IcNode = {
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioSeed, studioSeedMode, studioTurbo,
       studioFormat, studioAudioFormats: STUDIO_AUDIO_FORMATS, pickStudioFormat,
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
-      studioMossVariant: studioMossPlain, studioMossBase, toggleStudioMossBase,
+      studioMossVariant: studioMossPlain, studioMossBase, studioMossSft, toggleStudioMossBase,
       studioMossSlgAvailable, studioMossSlg, toggleStudioMossSlg,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,

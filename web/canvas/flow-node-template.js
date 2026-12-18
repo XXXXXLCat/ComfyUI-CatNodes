@@ -453,15 +453,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     @click.stop="toggleStudioTurbo()">
               <IcIcon :local="true" name="bolt" :size="14" />
             </button>
-            <!-- MOSS Image only: B/S weight switch (plain generation only;
-                 edit mode is forced to SFT) and the manual SLG switch. -->
-            <button v-if="studioMossVariant" class="icn__st-btn" type="button"
+            <!-- MOSS Image only: SFT/Base icon switch (ON = SFT by default;
+                 plain generation only, hidden and forced to SFT in edit mode)
+                 plus the manual SLG switch. -->
+            <button v-if="studioMossVariant" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioMossSft ? 'true' : 'false'"
+                    :data-variant="studioMossSft ? 'inverted' : null"
+                    data-size="icon"
                     :aria-label="$t('studio.mossVariant')"
                     v-tip="$t('studio.mossVariantTip')"
                     @click.stop="toggleStudioMossBase()">
-              <span class="model-face">
-                <span class="model-name">{{ studioMossBase ? 'B' : 'S' }}</span>
-              </span>
+              <IcIcon :local="true" name="image-sparkles" :size="14" />
             </button>
             <button v-if="studioMossSlgAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioMossSlg ? 'true' : 'false'"
