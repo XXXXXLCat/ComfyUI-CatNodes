@@ -234,7 +234,7 @@ export const MODELS = {
     /* One card with the node's Turbo switch: Dev is the default, Turbo swaps
        the unet / sampling / negative caption; both cap at 1.5k. */
     turbo: true,
-    turboDefault: false,
+    turboDefault: true,
     fastSizes: ["1k", "1.5k"],
     editOnly: true,
     refs: { max: 5, version: "2.0.0" },
@@ -303,7 +303,10 @@ export const LORA_FOR = {
 };
 
 export const OPEN_IMAGE_ORDER = ["h3", "ideogram", "krea", "moss", "qwen", "sensenova", "flux", "zimage", "fibo"];
-const OPEN_NEW = ["h3", "ideogram"];
+/* No model is flagged "new" in the picker — H3 Image / Ideogram launched
+   with one but the badge is gone now. Keep the list empty rather than
+   dropping the tag mechanism from the template. */
+const OPEN_NEW = [];
 
 /* Display catalog: one row per open-weight image model, in the native
    order, with the fields the composer reads (refs max, turbo support, ...). */
