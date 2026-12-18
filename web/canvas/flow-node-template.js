@@ -283,11 +283,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
               <button v-if="studioRefs.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon" :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')" @click.stop="clearStudioRefs()"><IcIcon :local="true" name="trash-2" :size="16" /></button>
             </div>
-            <div class="icn__st-prompt" :class="{ 'is-extend': studioImageExtend }">
-              <div v-if="studioImageExtend" class="icn__st-plabel">
-                <span class="icn__st-plabel-t">{{ $t('studio.imageExtendPrompt') }}</span>
-                <span class="icn__st-plabel-o">{{ $t('studio.imageExtendOptional') }}</span>
-              </div>
+            <div class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
                 :style="stPromptH ? { height: stPromptH + 'px' } : null"
