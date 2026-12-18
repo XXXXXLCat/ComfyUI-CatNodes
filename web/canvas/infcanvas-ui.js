@@ -1393,6 +1393,8 @@
         if (block) {
           button.dataset.disabled = "true";
           button.setAttribute("aria-disabled", "true");
+          button.style.opacity = "0.5";
+          button.style.cursor = "not-allowed";
           bindTip(button, block);
         }
         button.insertAdjacentHTML("beforeend", nodeIconHtml(spec.kind));

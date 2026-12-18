@@ -361,7 +361,7 @@ import { createKeys } from "./infcanvas-keys.js";
     /* One Studio extension node per canvas: the five extend / matting /
        upscale nodes share a single slot, so any other one (or a second copy)
        is refused before a node is made. */
-    const extensionBlock = studioExtensionBlock(spec, state.nodes.value);
+    const extensionBlock = studioExtensionBlock(spec, flow()?.state?.nodes?.value || []);
     if (extensionBlock) {
       toast("warning", tr("prompt.cannotConnect"), extensionBlock);
       return null;
@@ -591,7 +591,7 @@ import { createKeys } from "./infcanvas-keys.js";
     renameDoc, duplicateDoc, switchDoc, reorderDoc,
     renameCanvas, duplicateCanvas, isBookmarked, toggleBookmark,
     addNodeByType, removeNode, revealNode, freeSpot, pastePoint, activeDoc, kindFromFile, esc,
-    studioExtensionBlock: (spec) => studioExtensionBlock(spec, state.nodes.value),
+    studioExtensionBlock: (spec) => studioExtensionBlock(spec, flow()?.state?.nodes?.value || []),
     readTextFile, pickFiles,
     addToFavorites, loraNames, studioLoraNames, listPrompts, addPrompt, removePrompt, updatePrompt,
     docs: () => state.docs, activeId: () => state.activeId,
