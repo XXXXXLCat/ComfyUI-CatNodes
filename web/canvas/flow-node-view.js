@@ -290,10 +290,11 @@ const IcNode = {
        playback of a generated video/audio lives in the node's own body, which
        shows the result it keeps in data.result. */
     const hasMedia = computed(() => !!assetOf.value && (displayKind.value === "image" || displayKind.value === "video" || displayKind.value === "audio"));
-    /* Static waveform for material audio nodes: peaks are decoded and drawn,
-       but playback/seek stays with the native <audio controls> below it. */
+    /* Static waveform for audio nodes: peaks are decoded and drawn for both
+       material audio and Studio-generated audio results (data.result carries
+       a playable url). Playback/seek stays with the native <audio> below it. */
     const wave = useAudioWave(() => url.value, () => null,
-      () => !!data.assetOnly && displayKind.value === "audio",
+      () => hasMedia.value && displayKind.value === "audio",
       () => state.viewport.value.zoom, true);
     /* Every node shares the same card: data.size IS the whole frame, the
        header strip eats the top HEAD_H and the body gets the rest.
@@ -315,8 +316,9 @@ const IcNode = {
           ? Math.max(GEN_RUN_BODY_H, genPreviewH.value)
           : Math.max(GEN_RUN_BODY_H, size.value[1] - frameHead.value);
       }
-      /* Material audio shows a static waveform above native controls. */
-      const floor = data.assetOnly && data.kind === "audio" ? 180 : 80;
+      /* Audio (material or generated result) shows a static waveform above
+         native controls; both need the taller floor to fit it. */
+      const floor = displayKind.value === "audio" && hasMedia.value ? 180 : 80;
       return isLora
         ? Math.max(floor, size.value[1] - frameHead.value, loraFitBody.value)
         : Math.max(floor, size.value[1] - frameHead.value);

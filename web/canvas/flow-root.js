@@ -1608,21 +1608,21 @@ const Root = {
     };
     const selectedBoxes = () => boxesOfIds(state.selectedIds.value);
 
-    /* Bounds of a set of node boxes: 60px padding around the members (user
-       spec) plus a 40px title strip on top (matching --ic-group-title-h).
-       createGroup uses this one rule so the outline sits 60px outside every
-       node horizontally/bottom; the top also carries the title strip. */
+    /* Bounds of a set of node boxes: 30px padding on all four sides (user
+       spec). createGroup uses this one rule so the outline sits 30px outside
+       every member. The title is now an outside badge above the group's top
+       edge, so there is no longer a title strip reserved inside the box. */
     const groupBounds = (boxes) => {
-      const pad = 60, titleHeight = 40;
+      const pad = 30;
       const minX = Math.min(...boxes.map((box) => box.x));
       const minY = Math.min(...boxes.map((box) => box.y));
       const maxX = Math.max(...boxes.map((box) => box.x + box.w));
       const maxY = Math.max(...boxes.map((box) => box.y + box.h));
       return {
         x: minX - pad,
-        y: minY - pad - titleHeight,
+        y: minY - pad,
         w: maxX - minX + 2 * pad,
-        h: maxY - minY + 2 * pad + titleHeight,
+        h: maxY - minY + 2 * pad,
       };
     };
 
@@ -2238,12 +2238,12 @@ const Root = {
        group — never change membership, so the rectangle stays put. */
 
     /* Same three layouts as ComfyUI's useArrangeNodes.ts; users asked for a
-       60px node gap (up from the native 12px default). Our cards already
+       100px node gap (up from the native 12px default). Our cards already
        include their header in the measured size, so titleHeight is zero. */
     const arrangeNodes = (layout, ids) => {
       const boxes = boxesOfIds(ids);
       if (boxes.length < 2) return;
-      const gap = 60;
+      const gap = 100;
       const anchor = boxes.reduce((best, box) =>
         box.x + box.y < best.x + best.y ? box : best, boxes[0]);
       let updates;
@@ -2581,15 +2581,16 @@ const Root = {
                :style="groupTitleStyle(group)"
                @pointerdown="startGroupDrag($event, group)" @mousedown.stop
                @dblclick.stop.prevent="startGroupRename(group)"
-               @contextmenu.prevent.stop="openGroupMenu($event, group)"><button
+               @contextmenu.prevent.stop="openGroupMenu($event, group)"><span class="ic-group-name">{{ groupDisplayTitle(group.title) }}</span
+               ><button
                v-if="groupTagInfo(group)" class="icn__tag-chip ic-group-tag-chip nodrag nopan" type="button"
                :style="{ '--icn-tag-color': groupTagInfo(group).color }" v-tip="$t('core.changeTag')"
                @pointerdown.stop @click.stop="toggleGroupTag(group)"><span
                class="icn__tag-chip-dot"></span><span class="icn__tag-chip-name">{{ $t(groupTagInfo(group).name) }}</span></button
                ><button v-else class="icn__tag-add ic-group-tag-add nodrag nopan" type="button"
                v-tip="$t('core.addTag')" @pointerdown.stop @click.stop="toggleGroupTag(group)">
-                 <IcIcon name="tag" :size="17" />
-               </button>{{ groupDisplayTitle(group.title) }}</div>
+                 <IcIcon name="tag" :size="13" />
+               </button></div>
           <TagMenu v-if="groupTagOpen && groupTagTarget === group" class="ic-group-tagmenu"
                    :current="group.tag || ''" @pick="pickGroupTag" />
           <div v-for="corner in GROUP_CORNERS" :key="corner" class="ic-group__rz nopan nodrag"

@@ -645,33 +645,36 @@ var infcanvas_vueflow_default = `\r
    pointers. No z-index here on purpose: this must NOT be a stacking context,\r
    so the title can sit BELOW node cards (a group is a backdrop, not an overlay)\r
    while its tools/grips/palette stay above them via their own z-index. */\r
-.ic-group-ui { position:absolute; pointer-events:none; box-sizing:border-box;\r
-  font-size:var(--text-xl, 20px); }\r
-.ic-group-ui.is-selected .ic-group-title { color:var(--foreground, #fff); }\r
-.ic-group-title { position:relative; z-index:-1; display:flex; align-items:center; box-sizing:border-box;\r
-  width:100%; height:var(--ic-group-title-h, 40px); padding:0 10px;\r
-  border-radius:12px 12px 0 0; background:color-mix(in srgb, var(--foreground, #fff) 10%, transparent);\r
-  color:inherit; white-space:nowrap; pointer-events:auto; cursor:grab; user-select:none; }\r
+.ic-group-ui { position:absolute; pointer-events:none; box-sizing:border-box; }\r
+/* Group title follows the node badge-title pattern: no full-width band. The\r
+   name and tag are 20px accent badges parked at the group's top-right corner;\r
+   the whole cluster stays the drag / dblclick-rename / contextmenu handle. */\r
+.ic-group-title { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 4px); z-index:-1;\r
+  display:flex; align-items:center; justify-content:flex-end; gap:6px; box-sizing:border-box;\r
+  height:20px; white-space:nowrap; pointer-events:auto; cursor:grab; user-select:none; }\r
 /* Same dragging feedback as Vue Flow's .vue-flow__node.draggable.dragging. */\r
 .ic-group-ui.is-dragging .ic-group-title { cursor:grabbing; }\r
-/* Group tag reuses the node chip markup verbatim (.icn__tag-chip + dot/name)\r
-   and only scales it up for the 40px title band; the node header is 28px.\r
-   Two-class selectors win over the single-class node chip rules regardless\r
-   of where this block sits in the stylesheet. */\r
-.ic-group-title .ic-group-tag-chip { height:28px; max-width:190px; padding:0 13px;\r
-  gap:8px; border-radius:14px; font-size:var(--text-lg, 18px); letter-spacing:.02em; margin-right:10px; }\r
-.ic-group-title .ic-group-tag-chip .icn__tag-chip-dot { width:7px; height:7px; }\r
-.ic-group-title .ic-group-tag-add { width:24px; height:24px; border-radius:6px;\r
-  margin-right:8px; color:color-mix(in srgb, var(--foreground, #fff) 75%, transparent); }\r
-.ic-group-title .ic-group-tag-add:hover { color:var(--foreground, #fff); background:color-mix(in srgb, var(--foreground, #fff) 12%, transparent); }\r
-/* The palette is the very same .icn__tagmenu component; just anchor it under\r
-   the taller group title instead of the 28px node header. */\r
-.icn__tagmenu.ic-group-tagmenu { left:12px; right:auto; width:max-content;\r
-  top:calc(var(--ic-group-title-h,40px) + 4px); pointer-events:auto; }\r
-.ic-group-title-input { position:relative; z-index:-1; display:block; box-sizing:border-box; width:100%;\r
-  height:var(--ic-group-title-h, 40px); padding:0 10px; border:1px solid color-mix(in srgb, var(--foreground, #fff) 50%, transparent);\r
-  border-radius:12px 12px 0 0; outline:none; background:color-mix(in srgb, var(--color-charcoal-600) 92%, transparent);\r
-  color:var(--foreground, #fff); font:inherit; line-height:1; pointer-events:auto; }\r
+/* Same 20px badges as .icn--badge-title .icn__name / .icn__tag-add / .icn__tag-chip. */\r
+.ic-group-name { display:inline-block; box-sizing:border-box; max-width:200px; height:20px;\r
+  padding:0 6px; border-radius:5px; background:var(--accent, #313235); color:var(--ic-soft, #b1b1b1);\r
+  font-size:var(--text-xs, 12px); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }\r
+.ic-group-title .icn__tag-chip, .ic-group-title .icn__tag-add {\r
+  box-sizing:border-box; height:20px; padding:0 7px; border:1px solid var(--studio-border, var(--border, #494a50));\r
+  border-radius:5px; background:var(--accent, #313235); color:var(--ic-soft, #b1b1b1);\r
+  font-size:var(--text-xs, 12px); line-height:20px; }\r
+.ic-group-title .icn__tag-add { width:20px; padding:0; border-color:transparent; }\r
+.ic-group-title .icn__tag-chip { max-width:130px; gap:5px; border-color:transparent; }\r
+.ic-group-title .icn__tag-chip .icn__tag-chip-dot { width:6px; height:6px; }\r
+.ic-group-title .icn__tag-add:hover, .ic-group-title .icn__tag-chip:hover {\r
+  background:var(--studio-accent, var(--icnw-hover, #3c3d42)); color:var(--foreground, #fff); }\r
+/* The palette is the very same .icn__tagmenu component; anchor it just below\r
+   the badge, which now floats ABOVE the group's top edge. */\r
+.icn__tagmenu.ic-group-tagmenu { left:auto; right:6px; width:max-content;\r
+  top:0; pointer-events:auto; }\r
+.ic-group-title-input { position:absolute; right:0; top:auto; bottom:calc(100% + 4px); z-index:-1; box-sizing:border-box;\r
+  width:200px; max-width:100%; height:20px; padding:0 6px; border:0;\r
+  border-radius:5px; outline:none; background:var(--accent, #313235); color:var(--foreground, #fff);\r
+  font-size:var(--text-xs, 12px); line-height:20px; pointer-events:auto; }\r
 /* Corner grips: same 20px box / 8px glyph / upstream SVG path as node resize. */\r
 .ic-group__rz { position:absolute; width:20px; height:20px; z-index:2;\r
   opacity:0; transition:opacity .12s ease; pointer-events:auto; }\r
@@ -945,19 +948,23 @@ var infcanvas_vueflow_default = `\r
    lines; local p/h/ul/ol margins duplicated (and fought) the host rules. */\r
 .icn__text { position:absolute; inset:0; padding:30px 10px 8px;\r
   color:var(--ic-text, #ffffff); overflow:auto; word-break:break-word; }\r
-/* Corner copy button on text results: mirrors the header tag-add affordance\r
-   (native soft colour, hover to foreground). Anchored top-LEFT so it sits in the\r
-   reserved first line and never collides with the right-side scrollbar thumb. */\r
+/* Corner copy/translate controls on text results: square corner labels.\r
+   Rest = --accent plate (#313235) with --ic-soft glyph (#b1b1b1); hover\r
+   = --studio-accent plate with --foreground glyph \u2014 exactly the Studio\r
+   control tokens. Anchored top-LEFT in the reserved first line so neither\r
+   corner control collides with the right-side scrollbar thumb. */\r
 .icn__text-copy { position:absolute; left:6px; top:6px; z-index:6;\r
-  width:22px; height:22px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;\r
-  border:0; padding:0; border-radius:4px; cursor:pointer; color:var(--ic-soft, #8a8a8a);\r
-  background:var(--ic-node-bg, #262729); opacity:.72; transition:opacity .12s, color .12s, background .12s; }\r
-.icn__text-copy:hover { opacity:1; color:var(--foreground, #fff); background:var(--icnw-hover, #3c3d42); }\r
+  box-sizing:border-box; width:20px; height:20px; display:inline-flex;\r
+  align-items:center; justify-content:center; border:0; padding:0;\r
+  border-radius:5px; cursor:pointer;\r
+  color:var(--ic-soft, #b1b1b1); background:var(--accent, #313235);\r
+  transition:background-color .12s ease, color .12s ease; }\r
+.icn__text-copy:hover { color:var(--foreground, #fff);\r
+  background:var(--studio-accent, var(--ic-hover, #3c3d42)); }\r
 .icn__text-copy svg { display:block; }\r
-/* Translate button sits directly right of copy; both share the copy button's\r
-   visual (only the anchor differs). Active = showing a translation; busy =\r
-   generation in flight (dimmed, non-clickable via the handler guard). */\r
-.icn__text-translate { left:32px; }\r
+/* Translate label sits right of copy with a 4px gap. Active = showing a\r
+   translation; busy = generation in flight (dimmed, guarded in the handler). */\r
+.icn__text-translate { left:30px; }\r
 .icn__text-translate.is-active { opacity:1; color:var(--ic-brand, #0b8ce9); }\r
 .icn__text-translate.is-busy { opacity:.4; }\r
 .icn__text code { padding:0 3px; border-radius:3px; background:var(--ic-hover, #313235); }\r

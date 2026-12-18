@@ -168,7 +168,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                   :aria-label="translating ? $t('trans.translating') : (translated ? $t('trans.showOriginal') : $t('trans.toLanguage', { lang: targetLangName }))"
                   @pointerdown.stop @mousedown.stop @dblclick.stop @click.stop="toggleTranslate">
             <i v-if="translating" class="icon-[lucide--loader-circle] animate-spin motion-reduce:animate-none text-xs" aria-hidden="true"></i>
-            <IcIcon v-else name="translate" :size="14" />
+            <IcIcon v-else name="globe" :size="14" />
           </button>
           <div v-if="!editing && !hasDisplayText" class="icn__gen-empty icn__gen-empty--ghost">
             <IcIcon :name="emptyIcon" :size="emptyIconSize" />

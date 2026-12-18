@@ -269,8 +269,7 @@
   const NATIVE_COMFY_MENU_BTN =
     "relative cursor-pointer touch-manipulation appearance-none items-center " +
     "justify-center gap-2 border-none font-inter text-sm font-medium " +
-    "whitespace-nowrap transition-colors focus-visible:ring-1 " +
-    "focus-visible:ring-ring focus-visible:outline-none " +
+    "whitespace-nowrap transition-colors focus-visible:ring-inset " +
     "disabled:pointer-events-none disabled:opacity-50 " +
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 " +
     "[&_svg:not([width]):not([height])]:size-4 " +
@@ -573,10 +572,13 @@
     root.setAttribute("data-testid", "infcanvas-root");
 
     /* Native WorkflowTabs.vue / App.vue wrapper: .workflow-tabs-container with
-       the host's own height token, border, background and shadow classes. */
+       the host's own height token, border, background and shadow classes.
+       flex items-center is required: the topbar-comfy-menu-corner and the tab
+       strip are siblings that must sit on ONE row (GraphCanvas.vue), not
+       stack vertically. */
     const tabbar = node("header",
-      "workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full " +
-      "border-b border-border/50 shadow-md");
+      "workflow-tabs-container pointer-events-auto flex items-center " +
+      "h-(--workflow-tabs-height) w-full border-b border-border/50 shadow-md");
     tabbar.id = "infcanvas-tabbar";
     root.appendChild(tabbar);
 
@@ -597,8 +599,21 @@
     const topGroup = node("div", SIDEBAR_GROUP_BASE + " border border-transparent");
     sidebarInner.appendChild(topGroup);
 
-    /* ComfyMenuButton.vue: native top-of-rail ComfyUI logo button (chevron +
-       ComfyLogo mark, right-side tooltip, menu anchored under the trigger). */
+    /* ComfyUI 1.62.3 GraphCanvas.vue menuInTopbarCorner: the ComfyMenuButton
+       is no longer a top-of-rail item. It lives in a dedicated corner at the
+       left end of the workflow-tab topbar (data-testid=topbar-comfy-menu-corner),
+       sized to --sidebar-width with a right divider, and SideToolbar drops its
+       own copy via :hide-menu-button. The canvas rail mirrors that: the logo
+       is anchored here, before the tab strip, with a bottom tooltip. */
+    const menuCorner = node("div",
+      "flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 " +
+      "transition-[max-width,opacity] duration-300 ease-in-out [--sidebar-item-height:100%]");
+    menuCorner.id = "infcanvas-menu-corner";
+    menuCorner.setAttribute("data-testid", "topbar-comfy-menu-corner");
+    tabbar.appendChild(menuCorner);
+
+    /* ComfyMenuButton.vue: a bare ComfyLogo mark — 1.62.x dropped the
+       chevron + grid wrapper. In the topbar corner it uses a bottom tooltip. */
     const logoBtn = node("button", NATIVE_COMFY_MENU_BTN);
     logoBtn.type = "button";
     logoBtn.setAttribute("data-testid", "comfy-menu-button");
@@ -608,11 +623,9 @@
     logoBtn.setAttribute("aria-label", t("panel.menu"));
     logoBtn.setAttribute("data-state", "closed");
     logoBtn.innerHTML =
-      '<div class="grid place-items-center-safe gap-0.5">' +
-      '<i class="col-span-full row-span-full icon-[lucide--chevron-down] size-3 translate-x-4 text-muted-foreground"></i>' +
-      '<svg class="comfyui-logo col-span-full row-span-full size-4.5" width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" alt="ComfyUI Logo">' +
-      '<path d="' + COMFY_LOGO_PATH + '" fill="currentColor"></path></svg></div>';
-    bindTip(logoBtn, () => t("panel.menu"), "right");
+      '<svg class="comfyui-logo size-4.5" width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" alt="ComfyUI Logo">' +
+      '<path d="' + COMFY_LOGO_PATH + '" fill="currentColor"></path></svg>';
+    bindTip(logoBtn, () => t("panel.menu"), "bottom");
     logoBtn.addEventListener("click", (event) => {
       event.stopPropagation();
       const shellNow = st().shell;
@@ -620,7 +633,7 @@
       if (existing) { closeMenu(existing); if (shellNow) shellNow.comfyMenu = null; return; }
       showComfyMenu(logoBtn);
     });
-    topGroup.appendChild(logoBtn);
+    menuCorner.appendChild(logoBtn);
 
     const buttons = new Map();
     const sideRefs = new Map();   // key -> { label, content, item, button }
@@ -1330,23 +1343,29 @@
     menu.setAttribute("aria-label", options.label || t("shortcuts.addNode"));
 
     const allowed = options.specs ? new Set(options.specs.map((spec) => spec.type)) : null;
-    /* One flat list, no role subheadings and no description tooltips: caption
-       is 添加节点 (or the caller's own title on the wire-release menu), then
-       文本 / 图像 / 视频 / 音频 in that fixed order, with the matching
-       lucide glyphs. */
+    /* Two groups separated by a rule: material (asset-only) nodes first —
+       文本 / 图像 / 视频 / 音频 — then the Studio generators in the same order,
+       then the LoRA stack in its own group. No role subheadings and no
+       description tooltips; caption is 添加节点 (or the caller's title). */
     const ORDER = ["text", "image", "video", "audio", "lora"];
+    /* Group rank: 0 = material (assetOnly), 1 = Studio generator, 2 = LoRA.
+       Within a group keep the fixed text/image/video/audio order. */
+    const groupRank = (spec) => spec.assetOnly ? 0 : (spec.kind === "lora" ? 2 : 1);
     const specs = (NS.SPECS || [])
       .filter((entry) => !allowed || allowed.has(entry.type))
       .slice()
-      .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+      .sort((a, b) => groupRank(a) - groupRank(b)
+        || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
+    let lastGroup = null;
     for (const spec of specs) {
-      /* Media generators, then the LoRA stack in its own group: a separator
-         goes before the stack only when something precedes it (wire menus can
-         filter specs down). */
-      if (spec.kind === "lora" && menu.querySelector(".ic-menu-item")) {
+      /* A separator between adjacent groups only — never at the top, and
+         never for an empty group (wire menus can filter specs down). */
+      const group = groupRank(spec);
+      if (lastGroup !== null && group !== lastGroup) {
         menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       }
+      lastGroup = group;
       const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
       button.type = "button";
       button.setAttribute("role", "menuitem");

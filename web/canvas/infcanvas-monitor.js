@@ -23,7 +23,6 @@
     if (NS.tip?.bindTip) return NS.tip.bindTip(el, text, side);
     return el; // native-tip.js is always installed; no browser title fallback
   };
-  const CANVAS_LOGO_URL = new URL("./canvas-logo.svg", import.meta.url).href;
   /* Lucide brush-cleaning (official 24x24 paths), inlined for the same reason
      as the menu-bar status strip: the host only ships glyphs it references.
      Kept identical to web/monitor.js so the two strips look the same. */
@@ -40,7 +39,6 @@
   const REFRESH_MS = 500;
   /* All surface/type values come from host tokens/utilities so light and dark
      themes both follow; no hard-coded palette. */
-  const INK = "var(--foreground, #ffffff)";
 // Label text: originally 55% white (rgba(255,255,255,.55)); use 55% foreground here,
 // which reads more clearly than muted-foreground over a coloured fill.
 const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparent)";
@@ -192,24 +190,18 @@ const LABEL_INK = "color-mix(in srgb, var(--foreground, #ffffff) 55%, transparen
     return btn;
   }
 
-  /* Exit-canvas control: the canvas logo and its label live in ONE chip at the
-     far left of the plate, logo first / text after. Same native secondary
-     Button surface; mask + currentColor keeps the mark visible in both themes. */
+  /* Exit-canvas control: a text-only chip at the far left of the plate, using
+     the same native secondary Button surface as the other controls. */
   function mkExitButton() {
     const btn = mk("button");
     btn.type = "button";
     btn.className = "ic-monitor-exit " + BTN_EXIT;
-    const mark = mk("span");
-    mark.setAttribute("aria-hidden", "true");
-    mark.style.cssText =
-      "display:block;width:50px;height:30px;flex:none;color:" + INK + ";" +
-      "background-color:currentColor;" +
-      "-webkit-mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;" +
-      "mask:url('" + CANVAS_LOGO_URL + "') center/contain no-repeat;";
     exitLabel = mk("span");
-    exitLabel.className = "ic-monitor-exit-label";
+    /* Match the active-task capsule's label weight (font-normal / 400): its
+       span overrides the button's font-medium, so this one must too. */
+    exitLabel.className = "ic-monitor-exit-label font-normal";
     exitLabel.textContent = t("sidebar.exitCanvas");
-    btn.append(mark, exitLabel);
+    btn.append(exitLabel);
     btn.setAttribute("aria-label", t("sidebar.exitCanvasReturnComfyui"));
     bindTip(btn, () => t("sidebar.exitCanvasReturnComfyui"), "bottom");
     btn.addEventListener("click", () => NS.api?.exit?.());

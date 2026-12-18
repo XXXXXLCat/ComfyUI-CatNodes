@@ -1565,6 +1565,14 @@
          it above the canvas but below our teleported overlays. */
       pop.style.zIndex = "1300";
     }
+    /* This floating queue overlays the Vue Flow stage. Stop canvas-level
+       gestures in the bubble phase (same pattern as the monitor plate and
+       console overlays) so wheel scrolling stays local to the list body
+       instead of being consumed by canvas zoom. Capture stays open, so the
+       panel's own buttons and menus still receive their events. */
+    ["pointerdown", "mousedown", "dblclick", "wheel", "contextmenu"].forEach((type) => {
+      pop.addEventListener(type, (e) => e.stopPropagation());
+    });
     const host = side
       ? sideHost
       : (document.getElementById("infcanvas-root") || ui.stage || document.body);
@@ -1585,9 +1593,13 @@
 
     /* JobAssetsList.vue: h-full overflow-y-auto pb-4 (+ class
        scrollbar-custom min-h-0 flex-1 from JobHistorySidebarTab). */
+    /* JobAssetsList.vue: h-full overflow-y-auto pb-4. The floating overlay
+       gets its bounded height from pop(max-h-[60vh]) -> expanded(min-h-0
+       flex-1) -> listWrap(min-h-0 flex-1), NOT from a body max-height; an
+       explicit max-h here broke the flex chain and killed native scrolling. */
     const body = el("div", side
       ? "h-full min-h-0 flex-1 scrollbar-custom overflow-y-auto pb-4"
-      : "h-full max-h-[46vh] overflow-y-auto pb-4");
+      : "h-full overflow-y-auto pb-4");
     if (ui.taskTab !== "done") ui.taskTab = "all";
     if (side) {
       /* Native JobHistorySidebarTab.vue: #header (tabs + filters + summary)
@@ -1612,7 +1624,12 @@
       buildJobHistorySideHeader(tasks, headerHost, (opts && opts.toolSlot) || null);
     } else {
       /* QueueOverlayExpanded.vue wraps header + filters + list in gap-4. */
-      const expanded = el("div", "flex w-full flex-col gap-4");
+      /* QueueProgressOverlay.vue passes class="min-h-0 flex-1" to
+         QueueOverlayExpanded (whose root is `flex w-full flex-col gap-4`).
+         Both are required: flex-1 hands it the pop's bounded height and
+         min-h-0 lets it shrink below content size so the inner
+         overflow-y-auto list actually scrolls. */
+      const expanded = el("div", "flex min-h-0 w-full flex-1 flex-col gap-4");
       expanded.append(buildQueueHeader(tasks, side), buildQueueFilters(tasks, side));
       const listWrap = el("div", "min-h-0 flex-1");
       listWrap.appendChild(body);
