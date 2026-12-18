@@ -7,6 +7,12 @@ import { SAFE_INT_MAX, effectiveTextData } from "./infcanvas-prompt-compiler.js"
 import { isStudioImage, buildStudioPrompt, enhanceGraph, seedAfterRun, pickRulesOf as studioImagePickRules } from "./studio-image.js";
 import { isStudioVideo, buildStudioVideoPrompt, videoEnhanceGraph, pickRulesOf as studioVideoPickRules } from "./studio-video.js";
 import {
+  isStudioVideoExtend,
+  clipOf as studioExtendClip,
+  buildStudioVideoExtendPrompt,
+  pickRulesOf as studioExtendPickRules,
+} from "./studio-video-extend.js";
+import {
   isStudioAudio,
   planOf as planStudioAudio,
   buildStudioAudioPrompt,
@@ -73,7 +79,14 @@ function extractOutputs(outputs) {
            text answer off LLM / image-to-prompt nodes ("有反应但没输出").
            Generated media is always type "output"/"temp", so skip input echoes. */
         if (item.type === "input") continue;
-        const kind = key === "gifs" || key === "videos" ? "video" : key === "audio" ? "audio" : "image";
+        /* SaveVideo / PreviewVideo reply as {images:[...], animated:(True,)}
+           (PreviewVideo.as_dict): the "images" key carries mp4 files, so an
+           animated output must be read as video, not as a still image. */
+        const animated = Array.isArray(output?.animated)
+          ? output.animated.some(Boolean)
+          : !!output?.animated;
+        const kind = key === "gifs" || key === "videos" || animated
+          ? "video" : key === "audio" ? "audio" : "image";
         const asset = {
           kind, name: item.filename, filename: item.filename,
           subfolder: item.subfolder || "", type: item.type || "output",
@@ -805,18 +818,21 @@ NS.generate = {
        count/seed/turbo/lora/refs fields (see studio-image.js). */
     const studioAudio = isStudioAudio(data);
     const studioText = isStudioText(data);
-    const studio = isStudioImage(data) || isStudioVideo(data) || studioAudio || studioText;
+    const studioExtend = isStudioVideoExtend(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioAudio || studioText;
     /* Same gate as the Studio panel's Generate button: a node whose stored
        references do not fit the active model never reaches the queue (group
        runs bypass the disabled button). Rejected wired refs stay connected
        in the graph; the UI keeps Generate disabled while they are shown. */
     if (studio) {
-      const pickRules = studioAudio
-        ? studioAudioPickRules(data.studioModel)
-        : (studioText
-            ? studioTextPickRules(data.studioModel)
-            : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
-                : studioImagePickRules(data.studioModel)));
+      const pickRules = studioExtend
+        ? studioExtendPickRules(data.studioModel)
+        : (studioAudio
+            ? studioAudioPickRules(data.studioModel)
+            : (studioText
+                ? studioTextPickRules(data.studioModel)
+                : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
+                    : studioImagePickRules(data.studioModel))));
       const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
         .map((p, i) => normalizePick(p, i, pickRules));
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
@@ -837,9 +853,10 @@ NS.generate = {
     }
     if (studio) {
       /* YuE2 cover works from the wired audio clip alone: caption and lyrics
-         may both stay empty. Generate mode and every other audio model need
-         a caption. */
-      const optional = studioAudio && audioPlan?.cover;
+         may both stay empty. Video extend's prompt is optional too (the page
+         falls back to the carry-on sentence). Every other Studio run needs
+         its prompt. */
+      const optional = (studioAudio && audioPlan?.cover) || studioExtend;
       if (!optional && !String(effective.prompt || "").trim()) {
         note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
         return;
@@ -877,7 +894,13 @@ NS.generate = {
     let prompt;
     let studioResult = null;
     try {
-      if (isStudioVideo(data)) {
+      if (studioExtend) {
+        const clip = studioExtendClip(data);
+        if (!clip) { note("warning", tr("studio.extendNoClip")); return; }
+        const clipName = await ensureStudioRef(clip, "studio.clipUnreadable");
+        studioResult = buildStudioVideoExtendPrompt(data, effective.prompt, clipName, collectLoras(node));
+        prompt = studioResult.graph;
+      } else if (isStudioVideo(data)) {
         studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));
         prompt = studioResult.graph;
       } else if (isStudioImage(data)) {

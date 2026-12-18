@@ -5,6 +5,11 @@
 import { DEFAULT_MODEL as STUDIO_DEFAULT_MODEL } from "./studio-image.js";
 import { DEFAULT_MODEL as STUDIO_VIDEO_DEFAULT_MODEL } from "./studio-video.js";
 import {
+  DEFAULT_MODEL as STUDIO_VIDEO_EXTEND_DEFAULT_MODEL,
+  ADD_DEFAULT as STUDIO_VIDEO_EXTEND_ADD_DEFAULT,
+  clampAdd as studioVideoExtendClampAdd,
+} from "./studio-video-extend.js";
+import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
   DEFAULT_FORMAT as STUDIO_AUDIO_DEFAULT_FORMAT,
   clampSeconds as studioAudioClampSeconds,
@@ -27,6 +32,10 @@ const SPECS = [
   /* Studio video node: the same native composer and code-built graph,
      driven by studio-video.js (open-video model list and sampling graphs). */
   { type: "infcanvas/studio_video", role: "media", kind: "video", studio: true, studioKind: "video", title: "core.studioVideo", desc: "core.studioVideoHint", icon: "pi pi-video", workflow: "", size: [480, 270] },
+  /* Studio video-extend node: the official Extend Video app (local MiniMax H3
+     + Pika H3 Flex), driven by studio-video-extend.js. One wired clip is
+     trimmed on its timeline and continued by `studioSeconds` new seconds. */
+  { type: "infcanvas/studio_video_extend", role: "media", kind: "video", studio: true, studioKind: "video_extend", title: "core.studioVideoExtend", desc: "core.studioVideoExtendHint", icon: "pi pi-step-forward", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
   { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [480, 270] },
@@ -142,20 +151,25 @@ function nodeFromSpec(spec, position, asset = null) {
   if (spec.studio) {
     /* Studio composer state (see studio-image.js): the native app's
        image plan fields, kept on the node so the graph is reproducible. */
+    const extend = spec.studioKind === "video_extend";
     Object.assign(data, {
       studio: true,
       studioKind: spec.studioKind || "image",
-      studioModel: spec.studioKind === "video"
-        ? STUDIO_VIDEO_DEFAULT_MODEL
-        : (spec.studioKind === "audio"
-            ? STUDIO_AUDIO_DEFAULT_MODEL
-            : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)),
-      studioRatio: spec.studioKind === "video" ? "16:9" : "1:1",
+      studioModel: extend
+        ? STUDIO_VIDEO_EXTEND_DEFAULT_MODEL
+        : (spec.studioKind === "video"
+            ? STUDIO_VIDEO_DEFAULT_MODEL
+            : (spec.studioKind === "audio"
+                ? STUDIO_AUDIO_DEFAULT_MODEL
+                : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))),
+      studioRatio: spec.studioKind === "video" || extend ? "16:9" : "1:1",
       studioSize: "",
       studioCount: 1,
-      studioSeconds: spec.studioKind === "video"
-        ? 5
-        : (spec.studioKind === "audio" ? studioAudioSpecOf(STUDIO_AUDIO_DEFAULT_MODEL).defaultSeconds : 1),
+      studioSeconds: extend
+        ? STUDIO_VIDEO_EXTEND_ADD_DEFAULT
+        : (spec.studioKind === "video"
+            ? 5
+            : (spec.studioKind === "audio" ? studioAudioSpecOf(STUDIO_AUDIO_DEFAULT_MODEL).defaultSeconds : 1)),
       studioLyrics: "",
       studioFormat: spec.studioKind === "audio" ? STUDIO_AUDIO_DEFAULT_FORMAT : "",
       studioSeed: "",
@@ -163,6 +177,15 @@ function nodeFromSpec(spec, position, asset = null) {
       studioTurbo: null,
       studioCleanup: false,
       studioRefs: [],
+      ...(extend
+        ? {
+            studioExtendOut: "join",
+            studioExtendSound: true,
+            studioSampler: "",
+            studioScheduler: "",
+            studioSteps: 0,
+          }
+        : {}),
       ...(spec.studioKind === "text"
         ? {
             studioMaxLength: studioTextSpecOf(STUDIO_TEXT_DEFAULT_MODEL).defaultMaxLength,
@@ -196,8 +219,9 @@ function normalizeNodeData(data) {
     const knownKind = data.kind || data.asset?.kind || data.result?.kind || "";
     const inferred = data.studioKind
       ? (data.studioKind === "text" ? "infcanvas/studio_text"
-          : (data.studioKind === "video" ? "infcanvas/studio_video"
-              : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))
+          : (data.studioKind === "video_extend" ? "infcanvas/studio_video_extend"
+              : (data.studioKind === "video" ? "infcanvas/studio_video"
+                  : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image"))))
       : (TYPE_BY_KIND[knownKind] || "infcanvas/material_image");
     const spec = SPEC_BY_TYPE[inferred];
     if (spec) {
@@ -220,37 +244,46 @@ function normalizeNodeData(data) {
     }
     /* Studio nodes keep their own spec so reloaded canvases reopen with the
        right composer and model list. */
-    const studioKind = data.studioKind === "video"
-      ? "video"
-      : (data.studioKind === "audio"
-          ? "audio" : (data.studioKind === "text" ? "text" : "image"));
-    const studioSpecType = studioKind === "video"
-      ? "infcanvas/studio_video"
-      : (studioKind === "audio"
-          ? "infcanvas/studio_audio"
-          : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image"));
+    const studioKind = data.studioKind === "video_extend"
+      ? "video_extend"
+      : (data.studioKind === "video"
+          ? "video"
+          : (data.studioKind === "audio"
+              ? "audio" : (data.studioKind === "text" ? "text" : "image")));
+    const studioSpecType = studioKind === "video_extend"
+      ? "infcanvas/studio_video_extend"
+      : (studioKind === "video"
+          ? "infcanvas/studio_video"
+          : (studioKind === "audio"
+              ? "infcanvas/studio_audio"
+              : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image")));
     const spec = data.studio
       ? SPEC_BY_TYPE[studioSpecType]
       : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
     if (data.studio) {
+      const extend = studioKind === "video_extend";
       const studioModel = typeof data.studioModel === "string" && data.studioModel
         ? data.studioModel
-        : (studioKind === "video"
-            ? STUDIO_VIDEO_DEFAULT_MODEL
-            : (studioKind === "audio"
-                ? STUDIO_AUDIO_DEFAULT_MODEL
-                : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)));
+        : (extend
+            ? STUDIO_VIDEO_EXTEND_DEFAULT_MODEL
+            : (studioKind === "video"
+                ? STUDIO_VIDEO_DEFAULT_MODEL
+                : (studioKind === "audio"
+                    ? STUDIO_AUDIO_DEFAULT_MODEL
+                    : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))));
       Object.assign(data, {
         studio: true,
         studioKind,
         studioModel,
         studioRatio: typeof data.studioRatio === "string" && data.studioRatio
-          ? data.studioRatio : (studioKind === "video" ? "16:9" : "1:1"),
+          ? data.studioRatio : (studioKind === "video" || extend ? "16:9" : "1:1"),
         studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
         studioCount: 1,
-        studioSeconds: studioKind === "audio"
-          ? studioAudioClampSeconds(studioModel, data.studioSeconds)
-          : (studioKind === "text" ? 1 : Math.max(1, Math.min(20, Number(data.studioSeconds) || 5))),
+        studioSeconds: extend
+          ? studioVideoExtendClampAdd(studioModel, data.studioSeconds)
+          : (studioKind === "audio"
+              ? studioAudioClampSeconds(studioModel, data.studioSeconds)
+              : (studioKind === "text" ? 1 : Math.max(1, Math.min(20, Number(data.studioSeconds) || 5)))),
         studioLyrics: typeof data.studioLyrics === "string" ? data.studioLyrics : "",
         studioFormat: studioKind === "audio" ? studioAudioFormatOf(data.studioFormat) : undefined,
         studioMaxLength: studioKind === "text"
@@ -264,6 +297,13 @@ function normalizeNodeData(data) {
         studioCleanup: !!data.studioCleanup,
         studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
       });
+      if (extend) {
+        data.studioExtendOut = data.studioExtendOut === "new" ? "new" : "join";
+        data.studioExtendSound = data.studioExtendSound !== false;
+        data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
+        data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
+        data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));
+      }
       /* One-time upgrade: all three text models now ship 4096. Nodes that
          still hold an old shipped default follow the new one; hand-set values
          are left alone once the marker is written. */

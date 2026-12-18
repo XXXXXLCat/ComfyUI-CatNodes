@@ -357,8 +357,8 @@ export const shortName = (name) => String(name).replace(/\.safetensors$/i, "");
    their own panel. */
 export function isStudioImage(data) {
   return !!data && data.studio === true
-    && data.studioKind !== "video" && data.studioKind !== "audio"
-    && data.studioKind !== "text";
+    && data.studioKind !== "video" && data.studioKind !== "video_extend"
+    && data.studioKind !== "audio" && data.studioKind !== "text";
 }
 
 export function ratioOf(value) {

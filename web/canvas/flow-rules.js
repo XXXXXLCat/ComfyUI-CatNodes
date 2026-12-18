@@ -321,6 +321,9 @@ export function textSlotCount(data) {
   }
   /* Studio text composer owns one prompt box independent of any workflow. */
   if (data?.studio && data.studioKind === "text") return 1;
+  /* Extend Video owns one optional prompt box (the "what happens next"
+     textarea); one wired text source fills it, like every other Studio box. */
+  if (data?.studio && data.studioKind === "video_extend") return 1;
   const fields = textFieldsOf(data);
   if (fields.length) return fields.length;
   /* No field snapshot yet / legacy placeholder template: still one box. */

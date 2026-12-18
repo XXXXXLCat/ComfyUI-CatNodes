@@ -738,7 +738,7 @@ const Root = {
         if (fromSource) {
           const target = created;
           const srcKind = assetKindOf(state.nodes.value.find((n) => n.id === origin.nodeId));
-          if (isVideoGenData(target.data)) {
+          if (isVideoGenData(target.data) && target.data.studioKind !== "video_extend") {
             const counts = incomingKindCounts(target.id, state.edges.value, state.nodes.value);
             if (modeReasonFor(target.data.videoMode || "cat.textToVideo", counts)) {
               NS.flow?.updateNodeData?.(target.id, { videoMode: "cat.refToVideo" });
@@ -1034,7 +1034,7 @@ const Root = {
       }]);
       /* If this new wire makes the generator's ACTIVE mode invalid, fall back
          to a mode that fits instead of dropping the connection. */
-      if (isVideoGenData(targetNode?.data)) {
+      if (isVideoGenData(targetNode?.data) && targetNode.data.studioKind !== "video_extend") {
         const mode = targetNode.data.videoMode || "cat.textToVideo";
         const counts = incomingKindCounts(params.target, state.edges.value, nodes);
         if (modeReasonFor(mode, counts)) {

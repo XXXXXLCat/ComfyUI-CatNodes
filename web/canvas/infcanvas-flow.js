@@ -220,9 +220,9 @@ import { createFlowController } from "./flow-controller.js";
      old behaviour. */
   function workflowAcceptsText(data) {
     if (!data) return true;
-    /* Studio audio / text composers own caption/lyrics or prompt boxes
-       independent of any workflow field snapshot. */
-    if (data.studio && (data.studioKind === "audio" || data.studioKind === "text")) return true;
+    /* Studio audio / text / extend composers own caption/lyrics, prompt or
+       "what happens next" boxes independent of any workflow field snapshot. */
+    if (data.studio && (data.studioKind === "audio" || data.studioKind === "text" || data.studioKind === "video_extend")) return true;
     const snap = data.fieldSnapshot;
     const list = Array.isArray(snap?.list) ? snap.list : null;
     if ((snap ? Boolean(snap.promptSlot) : Boolean(data.promptSlot)) || data.promptMap) return true;

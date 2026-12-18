@@ -287,7 +287,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
                 :style="stPromptH ? { height: stPromptH + 'px' } : null"
-                :placeholder="studioPromptWired ? studioPromptValue : $t('core.describeWhatWantGenerate')"
+                :placeholder="studioPromptWired ? studioPromptValue : (studioExtend ? $t('studio.extendPromptHint') : $t('core.describeWhatWantGenerate'))"
                 :aria-label="$t('field.prompt')"
                 @input="setStudioPrompt($event.target.value)"
                 @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
@@ -349,7 +349,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioMaxLength }}</span>
               </span>
             </button>
-            <button v-if="!studioAudio && !studioText" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+            <button v-if="!studioAudio && !studioText && !studioExtend" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
                     v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
                     @click.stop="openStPop('ratio', $event)">
@@ -362,20 +362,20 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </button>
             <button v-if="studioSizes.length > 1" class="icn__st-btn" type="button" data-st-pop="size"
                     :aria-haspopup="'listbox'" :aria-expanded="stPop === 'size' ? 'true' : 'false'"
-                    v-tip="$t('studio.size')" :aria-label="$t('studio.size')"
+                    v-tip="studioExtend ? $t('studio.extendQuality') : $t('studio.size')" :aria-label="studioExtend ? $t('studio.extendQuality') : $t('studio.size')"
                     @click.stop="openStPop('size', $event)">
               <span class="model-face">
                 <IcIcon :local="true" name="gem" :size="14" />
                 <span class="model-name">{{ studioSizeWord }}</span>
               </span>
             </button>
-            <button v-if="studioVideo || studioAudio" class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
+            <button v-if="studioVideo || studioAudio || studioExtend" class="ds-button icn__st-btn icn__st-duration" type="button" data-st-pop="duration"
                     data-size="md" aria-haspopup="dialog" :aria-expanded="stPop === 'duration' ? 'true' : 'false'"
-                    v-tip="$t('studio.seconds')" :aria-label="$t('studio.seconds')"
+                    v-tip="studioExtend ? $t('studio.extendAddSeconds') : $t('studio.seconds')" :aria-label="studioExtend ? $t('studio.extendAddSeconds') : $t('studio.seconds')"
                     @click.stop="openStPop('duration', $event)">
               <span class="model-face">
                 <IcIcon :local="true" name="clock" :size="14" />
-                <span class="model-name">{{ studioSeconds }}s</span>
+                <span class="model-name">{{ studioExtend ? '+' : '' }}{{ studioSeconds }}s</span>
               </span>
             </button>
             <button class="icn__st-btn icn__st-seed" type="button" data-st-pop="seed" :aria-haspopup="'dialog'"
@@ -392,6 +392,30 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 </span>
                 <span class="model-name">{{ studioSeed === '' ? $t('field.seed') : studioSeed }}</span>
               </span>
+            </button>
+            <button v-if="studioExtend" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioExtendSound ? 'true' : 'false'"
+                    :data-variant="studioExtendSound ? 'inverted' : null"
+                    data-size="icon"
+                    :aria-label="$t('studio.extendSound')"
+                    v-tip="$t('studio.extendSoundTip')"
+                    @click.stop="toggleStudioExtendSound()">
+              <IcIcon :local="true" :name="studioExtendSound ? 'volume-2' : 'volume-x'" :size="14" />
+            </button>
+            <button v-if="studioExtend" class="icn__st-btn" type="button" data-st-pop="out" :aria-haspopup="'listbox'"
+                    :aria-expanded="stPop === 'out' ? 'true' : 'false'"
+                    v-tip="$t('studio.extendOut')" :aria-label="$t('studio.extendOut')"
+                    @click.stop="openStPop('out', $event)">
+              <span class="model-face">
+                <IcIcon :local="true" name="layers" :size="14" />
+                <span class="model-name">{{ studioExtendOut === 'new' ? $t('studio.extendNewClip') : $t('studio.extendWhole') }}</span>
+              </span>
+            </button>
+            <button v-if="studioExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
+                    :aria-expanded="stPop === 'tune' ? 'true' : 'false'"
+                    v-tip="$t('studio.extendTuneTip')" :aria-label="$t('studio.extendTune')"
+                    @click.stop="openStPop('tune', $event)">
+              <IcIcon :local="true" name="settings-2" :size="14" />
             </button>
             <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioThinking ? 'true' : 'false'"
@@ -416,7 +440,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     :data-variant="studioTurbo ? 'inverted' : null"
                     data-size="icon"
                     :aria-label="$t('studio.turbo')"
-                    v-tip="$t('studio.turboTip')"
+                    v-tip="studioExtend ? $t('studio.extendTurboTip') : $t('studio.turboTip')"
                     @click.stop="toggleStudioTurbo()">
               <IcIcon :local="true" name="bolt" :size="14" />
             </button>
@@ -772,11 +796,11 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'duration'">
             <div class="scrub-head">
-              <span class="pop-title">{{ $t('studio.seconds') }}</span>
+              <span class="pop-title">{{ studioExtend ? $t('studio.extendAddSeconds') : $t('studio.seconds') }}</span>
               <b class="scrub-now">{{ studioSeconds }}s</b>
             </div>
             <input class="ds-slider" type="range" :min="studioMinSeconds" :max="studioMaxSeconds" step="1"
-                   :value="studioSeconds" :aria-label="$t('studio.seconds')"
+                   :value="studioSeconds" :aria-label="studioExtend ? $t('studio.extendAddSeconds') : $t('studio.seconds')"
                    @input.stop="setStudioSeconds($event.target.value)"
                    @change.stop="setStudioSeconds($event.target.value)" />
             <div class="scrub-ends">
@@ -800,7 +824,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'size'">
-            <div class="pop-title">{{ $t('studio.size') }}</div>
+            <div class="pop-title">{{ studioExtend ? $t('studio.extendQuality') : $t('studio.size') }}</div>
             <button v-for="sz in studioSizes" :key="sz" class="model-item" type="button" role="option"
                     :aria-selected="sz === studioSize ? 'true' : 'false'"
                     @click.stop="pickStudioSize(sz)">
@@ -839,6 +863,53 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="m.value === studioSeedMode" name="st-check" :size="16" /></span>
               </button>
             </div>
+          </template>
+          <template v-else-if="stPop === 'out'">
+            <div class="pop-title">{{ $t('studio.extendOut') }}</div>
+            <div role="listbox" :aria-label="$t('studio.extendOut')">
+              <button class="model-item" type="button" role="option"
+                      :aria-selected="studioExtendOut === 'join' ? 'true' : 'false'"
+                      @click.stop="pickStudioExtendOut('join')">
+                <span class="model-text">
+                  <span class="model-line"><span class="model-name">{{ $t('studio.extendWhole') }}</span></span>
+                  <span class="model-note">{{ $t('studio.extendWholeNote') }}</span>
+                </span>
+                <span class="model-check"><IcIcon :local="true" v-if="studioExtendOut === 'join'" name="st-check" :size="16" /></span>
+              </button>
+              <button class="model-item" type="button" role="option"
+                      :aria-selected="studioExtendOut === 'new' ? 'true' : 'false'"
+                      @click.stop="pickStudioExtendOut('new')">
+                <span class="model-text">
+                  <span class="model-line"><span class="model-name">{{ $t('studio.extendNewClip') }}</span></span>
+                  <span class="model-note">{{ $t('studio.extendNewClipNote', { secs: studioSeconds }) }}</span>
+                </span>
+                <span class="model-check"><IcIcon :local="true" v-if="studioExtendOut === 'new'" name="st-check" :size="16" /></span>
+              </button>
+            </div>
+          </template>
+          <template v-else-if="stPop === 'tune'">
+            <div class="pop-title">{{ $t('studio.extendSampler') }}</div>
+            <div class="model-list" style="max-height: 180px" role="listbox" :aria-label="$t('studio.extendSampler')">
+              <button v-for="name in studioSamplerOptions" :key="name" class="model-item" type="button" role="option"
+                      :aria-selected="name === studioTune.sampler ? 'true' : 'false'"
+                      @click.stop="pickStudioSampler(name)">
+                <span class="ratio-value">{{ name }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.sampler" name="st-check" :size="16" /></span>
+              </button>
+            </div>
+            <div class="pop-title">{{ $t('studio.extendScheduler') }}</div>
+            <div class="model-list" style="max-height: 150px" role="listbox" :aria-label="$t('studio.extendScheduler')">
+              <button v-for="name in studioSchedulerOptions" :key="name" class="model-item" type="button" role="option"
+                      :aria-selected="name === studioTune.scheduler ? 'true' : 'false'"
+                      @click.stop="pickStudioScheduler(name)">
+                <span class="ratio-value">{{ studioSchedulerLabel(name) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="name === studioTune.scheduler" name="st-check" :size="16" /></span>
+              </button>
+            </div>
+            <div class="pop-title">{{ $t('studio.extendSteps') }}</div>
+            <input class="ds-input" type="text" inputmode="numeric" spellcheck="false"
+                   :value="studioTune.steps" :aria-label="$t('studio.extendSteps')"
+                   @input="onStudioStepsInput($event)" />
           </template>
           <template v-else-if="stPop === 'role'">
             <div v-if="studioRolePick && studioRolePick.w && studioRolePick.h" class="pop-title">{{ studioRolePick.w }} × {{ studioRolePick.h }}</div>
