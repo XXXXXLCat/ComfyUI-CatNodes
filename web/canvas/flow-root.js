@@ -623,14 +623,17 @@ const Root = {
          this same guard. */
       if (target?.data?.studioKind === "video_extend"
         || target?.data?.studioKind === "image_extend"
-        || target?.data?.studioKind === "remove_background") {
+        || target?.data?.studioKind === "remove_background"
+        || target?.data?.studioKind === "image_upscale") {
         const srcKind = assetKindOf(state.nodes.value.find((n) => n.id === sourceId));
         if (srcKind === "text" && !workflowAcceptsText(target.data)) {
           return t("prompt.workflowHasNoPromptInput");
         }
         if (acceptsSpecKind(target.data, srcKind)) return "";
         return t(target.data?.studioKind === "remove_background"
-          ? "prompt.removeBackgroundRejectsAsset" : "prompt.extendRejectsAsset");
+          ? "prompt.removeBackgroundRejectsAsset"
+          : (target.data?.studioKind === "image_upscale"
+            ? "prompt.imageUpscaleRejectsAsset" : "prompt.extendRejectsAsset"));
       }
       if (isAudioGenData(target?.data)) return audioWireReason(targetId, sourceId);
       if (isImageGenData(target?.data)) return imageWireReason(targetId, sourceId);

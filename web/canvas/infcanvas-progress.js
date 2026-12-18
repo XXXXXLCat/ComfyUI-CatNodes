@@ -27,6 +27,12 @@ import {
   pickRulesOf as studioRemoveBackgroundPickRules,
 } from "./studio-remove-background.js";
 import {
+  isStudioImageUpscale,
+  imageOf as studioImageUpscaleImage,
+  buildStudioImageUpscalePrompt,
+  pickRulesOf as studioImageUpscalePickRules,
+} from "./studio-image-upscale.js";
+import {
   isStudioAudio,
   planOf as planStudioAudio,
   buildStudioAudioPrompt,
@@ -835,7 +841,8 @@ NS.generate = {
     const studioExtend = isStudioVideoExtend(data);
     const studioImageExtend = isStudioImageExtend(data);
     const studioRemoveBackground = isStudioRemoveBackground(data);
-    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioImageExtend || studioRemoveBackground || studioAudio || studioText;
+    const studioImageUpscale = isStudioImageUpscale(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale || studioAudio || studioText;
     /* Same gate as the Studio panel's Generate button: a node whose stored
        references do not fit the active model never reaches the queue (group
        runs bypass the disabled button). Rejected wired refs stay connected
@@ -847,12 +854,14 @@ NS.generate = {
             ? studioImageExtendPickRules(data.studioModel)
             : (studioRemoveBackground
                 ? studioRemoveBackgroundPickRules(data.studioModel)
-                : (studioAudio
+                : (studioImageUpscale
+                    ? studioImageUpscalePickRules(data.studioModel)
+                    : (studioAudio
                     ? studioAudioPickRules(data.studioModel)
                     : (studioText
                         ? studioTextPickRules(data.studioModel)
                         : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
-                            : studioImagePickRules(data.studioModel))))));
+                            : studioImagePickRules(data.studioModel)))))));
       const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
         .map((p, i) => normalizePick(p, i, pickRules));
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
@@ -876,7 +885,7 @@ NS.generate = {
          may both stay empty. Video extend's prompt is optional too (the page
          falls back to the carry-on sentence). Every other Studio run needs
          its prompt. */
-      const optional = (studioAudio && audioPlan?.cover) || studioExtend || studioImageExtend || studioRemoveBackground;
+      const optional = (studioAudio && audioPlan?.cover) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale;
       if (!optional && !String(effective.prompt || "").trim()) {
         note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
         return;
@@ -937,6 +946,15 @@ NS.generate = {
         }
         const pictureName = await ensureStudioRef(picture, "studio.refUnreadable");
         studioResult = buildStudioRemoveBackgroundPrompt(data, pictureName);
+        prompt = studioResult.graph;
+      } else if (studioImageUpscale) {
+        const picture = studioImageUpscaleImage(data);
+        if (!picture) {
+          note("warning", tr("studio.needsImage", { model: studioImageUpscalePickRules(data.studioModel).name }));
+          return;
+        }
+        const pictureName = await ensureStudioRef(picture, "studio.refUnreadable");
+        studioResult = buildStudioImageUpscalePrompt(data, pictureName);
         prompt = studioResult.graph;
       } else if (isStudioVideo(data)) {
         studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));

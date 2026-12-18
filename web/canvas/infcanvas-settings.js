@@ -22,6 +22,7 @@ import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
 import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
 import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
 import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS } from "./studio-remove-background.js";
+import { MODELS as IMAGE_UPSCALE_MODEL_SPECS } from "./studio-image-upscale.js";
 
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
@@ -360,6 +361,14 @@ import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS } from "./studio-remove-backgro
       kind: "remove_background",
       labelKey: "settings.modelNodeRemoveBackground",
       models: Object.values(REMOVE_BACKGROUND_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker,
+        files: unionFiles(spec, [{}]),
+      })),
+    },
+    {
+      kind: "image_upscale",
+      labelKey: "settings.modelNodeImageUpscale",
+      models: Object.values(IMAGE_UPSCALE_MODEL_SPECS).map((spec) => ({
         id: spec.id, name: spec.name, maker: spec.maker,
         files: unionFiles(spec, [{}]),
       })),
