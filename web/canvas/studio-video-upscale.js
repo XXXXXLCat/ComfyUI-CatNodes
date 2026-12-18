@@ -127,8 +127,9 @@ export const variantIdForScale = (id, value) => (id === "relayvsr"
   ? variantOf(id, `x${scaleOf(id, value)}`).id
   : variantIdOf(id, ""));
 
-/* One whole wired video clip; upscaling covers the full clip (no duration
-   trim window, no length cap). */
+/* One wired video clip; upscaling always covers the full clip (the trim
+   card is only a preview aid, the graph never inserts a slice node). */
+const CLIP_LIMIT = 3600;
 export function pickRulesOf(id) {
   const m = modelOf(id);
   return {
@@ -137,7 +138,7 @@ export function pickRulesOf(id) {
     name: m.name,
     refs: 0,
     files: 1,
-    clips: { max: 1, each: [0, Infinity], total: Infinity },
+    clips: { max: 1, each: [0, CLIP_LIMIT], total: CLIP_LIMIT },
     audios: null,
     start: false,
     end: "no",
