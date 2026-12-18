@@ -1234,7 +1234,7 @@ import { langCode, rawLocale } from "../i18n.js";
     "core.saveDiscardHint": "OK = save, Cancel = don't save; closing window = cancel",
     "core.nodeNotAcceptAsset": "This node does not accept assets",
     "core.alreadyAssetNode": "This node is already an asset node; delete and recreate to replace",
-    "core.hasResultCannotConvert": "This node has a result and cannot become an asset node; create a new image/video/audio node",
+    "core.hasResultCannotConvert": "This node has a result and cannot take dropped assets; create a new image/video/audio asset node",
     "core.hasUpstreamDisconnect": "This node has an upstream asset; disconnect the wire first",
     "core.audioDurationUnreadable": "Cannot read audio duration",
 };
@@ -2447,7 +2447,7 @@ import { langCode, rawLocale } from "../i18n.js";
     "core.saveDiscardHint": "确定 = 保存，取消 = 不保存；直接关闭窗口 = 取消操作",
     "core.nodeNotAcceptAsset": "该节点不接受素材",
     "core.alreadyAssetNode": "该节点已经是素材节点，如需更换请删除后重建",
-    "core.hasResultCannotConvert": "该节点已生成结果，不能再转为素材节点，请新建一个图像 / 视频 / 音频节点",
+    "core.hasResultCannotConvert": "该节点已生成结果，不能拖入素材，请新建一个图像 / 视频 / 音频素材节点",
     "core.hasUpstreamDisconnect": "该节点已接入上游素材，请先断开连线",
     "core.audioDurationUnreadable": "无法读取音频时长",
 };
