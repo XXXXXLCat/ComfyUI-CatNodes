@@ -54,6 +54,22 @@ const flow = NS.flow = {
   },
 
   unmount() {
+    /* Tear down the whole Vue app on exit, not just the host element.
+       Studio node popovers use <Teleport to="#infcanvas-root">; unmountShell()
+       removes that root, so a surviving app would keep node components whose
+       Teleport targets still point at the detached root. On re-enter a fresh
+       root is created but those reused components never re-resolve their
+       target, so every bottom-bar popover silently renders into the old root.
+       Destroying the app here forces a full remount on the next init(), which
+       re-runs every Teleport against the live root (same recovery as opening
+       a brand-new canvas with fresh node ids). Node/graph data lives in
+       state.docs and is untouched by this teardown. */
+    try { state.app?.unmount?.(); } catch (error) { /* optional */ }
+    state.app = null;
+    /* Keep this.host: ensureSurface() wires document-level drag/drop listeners
+       behind a host.dataset.wired guard. A fresh host would re-register those
+       listeners on every re-enter. init() remounts a new app into this same
+       host, which is safe because app.unmount() already cleared it. */
     if (this.host?.parentElement) this.host.parentElement.removeChild(this.host);
   },
 

@@ -56,8 +56,14 @@ const FILES = {
   krea: fileOf("unet", HF.krea, "krea2_turbo_int8_convrot.safetensors", "Krea 2", 13492686496),
   kreaText: fileOf("text", HF.krea, "qwen3vl_4b_fp8_scaled.safetensors", "its text encoder", 5242467968),
   kreaVae: fileOf("vae", HF.krea, "qwen_image_vae.safetensors", "its VAE", 253806246),
-  /* Local installs keep the underscore spelling for the Klein weights. */
-  flux: fileOf("unet", HF.flux, "flux3_image_klein_int8_convrot.safetensors", "FLUX 3 Klein", 5807427339),
+  /* Klein weights use the local underscore spelling. Matches the official
+     Image and Video Studio templates: the regular build points at the *base*
+     weights (image_flux3_klein_t2i / _image_edit), the distilled/Turbo build
+     at the non-base weights (image_flux3_klein_distilled_*). Two distinct
+     files — giving both the same name collapsed the Turbo row in the
+     model manager's filename-keyed unionFiles() and loaded the wrong unet.
+     The model catalog lists both regardless of what is installed locally. */
+  flux: fileOf("unet", HF.flux, "flux3_image_klein_base_int8_convrot.safetensors", "FLUX 3 Klein", 5807427339),
   fluxTurbo: fileOf("unet", HF.flux, "flux3_image_klein_int8_convrot.safetensors", "FLUX 3 Klein Turbo", 5827874779),
   fluxText: fileOf("text", HF.flux, "qwen3vl_4b_int8_convrot.safetensors", "its text encoder", 4858559240),
   fluxVae: fileOf("vae", HF.flux, "flux2-vae.safetensors", "its VAE", 336211292),

@@ -16,6 +16,7 @@
 import {
   MODELS as IMAGE_MODEL_SPECS,
   OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
+  READER_FILES as IMAGE_READER_FILES,
 } from "./studio-image.js";
 import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
 import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
@@ -251,11 +252,25 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     audio_encoders: "icon-[lucide--audio-lines]",
   };
 
+  /* 清单内文件显示顺序：主模型(Diffusion/Checkpoint 同为权重档) →
+     Text Encoders → VAE → Loras → 其余附属(Audio Encoder / Upscaler)。
+     同档内保持原顺序（稳定排序），未知类型排末尾。 */
+  const FILE_SORT_RANK = {
+    diffusion_models: 0,
+    checkpoints: 0,
+    text_encoders: 1,
+    vae: 2,
+    loras: 3,
+    audio_encoders: 4,
+    latent_upscale_models: 5,
+  };
+  const fileSortRank = (folder) => (folder in FILE_SORT_RANK ? FILE_SORT_RANK[folder] : 99);
+
   /* files()/writerFiles() 的参数变体：把 turbo / 参考图 / 首尾帧 / Fast 各
      路径用到的文件并集成一份完整清单（与节点真实构图可能加载的一致）。 */
   const FILE_VARIANTS = {
     image: [{}, { turbo: true }, { refs: true }, { turbo: true, refs: true }],
-    video: [{}, { refs: true }, { fast: true }, { both: true }],
+    video: [{}, { refs: true }, { fast: true }, { refs: true, fast: true }, { both: true }],
     audio: [],
     text: [],
   };
@@ -283,7 +298,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     ],
   };
 
-  const unionFiles = (spec, variants) => {
+  const unionFiles = (spec, variants, extra = []) => {
     const byName = new Map();
     const lists = variants.map((variant) => {
       try {
@@ -293,6 +308,9 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     if (typeof spec.writerFiles === "function") {
       lists.push(spec.writerFiles() || [], spec.writerFiles({ both: true }) || []);
     }
+    /* 增强用的 reader/writer 是全局共享依赖：任何模型只要能点增强，就必须
+       把它的文件列出来，否则用户无从知道缺哪个模型。按 name 去重避免重复。 */
+    lists.push(extra);
     for (const list of lists) {
       for (const file of list) {
         if (file && file.name && !byName.has(file.name)) byName.set(file.name, file);
@@ -308,7 +326,8 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
       labelKey: "settings.modelNodeImage",
       models: IMAGE_MODEL_ORDER.map((id) => {
         const spec = IMAGE_MODEL_SPECS[id];
-        return { id: spec.id, name: spec.name, maker: spec.maker, files: unionFiles(spec, FILE_VARIANTS.image) };
+        return { id: spec.id, name: spec.name, maker: spec.maker,
+          files: unionFiles(spec, FILE_VARIANTS.image, IMAGE_READER_FILES) };
       }),
     },
     {
@@ -430,7 +449,11 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     }));
     head.appendChild(controlBox);
     card.appendChild(head);
-    for (const file of model.files) {
+    const orderedFiles = model.files
+      .map((file, i) => ({ file, i }))
+      .sort((a, b) => (fileSortRank(a.file.folder) - fileSortRank(b.file.folder)) || (a.i - b.i))
+      .map((entry) => entry.file);
+    for (const file of orderedFiles) {
       const row = el("div", "flex items-center gap-3 px-3 py-1.5");
       const glyph = el("i", (FILE_ICONS[file.folder] || "icon-[lucide--circle]")
         + " size-4 shrink-0 text-muted-foreground");

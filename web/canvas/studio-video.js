@@ -4,12 +4,10 @@
    local ComfyUI execution is targeted; file names are matched against the
    installed model folders. Nothing here touches the workflow store. */
 
-/* The native source keeps these long director guides in a sibling module.
-   The canvas only needs the shape of the rewritten caption, so the same
-   section names are kept in a compact form here. */
-const H3_BASE_GUIDE = "You are a video prompt writer. Return only an English video prompt with scene, camera, motion, sound and timing. Do not add headings or commentary.";
-const H3_REF_GUIDE = "You are a video prompt writer. Use the tagged pictures/videos/audio as visual and sound references, then return only an English video prompt describing the requested shot and motion. Do not add headings or commentary.";
-
+/* Official H3 director guides, kept verbatim in a sibling module (matching
+   the native source layout) so Enhance produces the same structured caption
+   as the shipped Image and Video Studio app. */
+import { H3_BASE_GUIDE, H3_REF_GUIDE } from "./h3-guides.js";
 
 const HF = {
   h3: 'https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main',
@@ -79,6 +77,12 @@ const FILES = {
     'lora',
     `${HF.h3}/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`,
     'the 8-step LoRA',
+    1956193000
+  ),
+  h3RefFast: fileOf(
+    'lora',
+    `${HF.h3}/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors`,
+    'the 4-step Turbo LoRA for references',
     1956193000
   ),
   pika: fileOf(
@@ -167,10 +171,6 @@ const FILES = {
   )
 }
 
-/* Local install adjustments: the 8-step H3 turbo LoRA is not present; the
-   4-step ConvRot build is installed under the MiniMax-H3 subfolder. */
-FILES.h3Fast.name = 'MiniMax-H3\\minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors';
-
 const H3_CLOUD_VAE = 'minimax_h3_video_vae_fp16.safetensors'
 const H3_FPS = 24
 const MAX_SEED = 2 ** 31
@@ -207,7 +207,7 @@ export const RATIOS = [
 
 const h3Files = ({ refs, fast } = {}) => [
   refs ? FILES.h3Refs : FILES.h3,
-  ...(fast && !refs ? [FILES.h3Fast] : []),
+  ...(fast ? [refs ? FILES.h3RefFast : FILES.h3Fast] : []),
   FILES.h3Text,
   FILES.h3Vae,
   FILES.h3Audio
@@ -683,7 +683,7 @@ function h3Graph(
       ? FILES.pikaRefs
       : FILES.pika
     : fast
-      ? FILES.h3Fast
+      ? byRefs ? FILES.h3RefFast : FILES.h3Fast
       : null
   if (lora)
     g.lora = {
