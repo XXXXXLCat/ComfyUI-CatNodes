@@ -1594,20 +1594,23 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__gp-send { height:32px; border-radius:var(--studio-radius-control); background:var(--studio-foreground); color:var(--studio-window); }\r
 .icn__gpv--studio .icn__gp-send:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground) 88%, var(--studio-card-hover)); }\r
 \r
-/* ---- Studio popovers (teleported to #infcanvas-root): native .model-pop /\r
-   .chip-pop cards: 6px padding, 12px radius, card surface, popover shadow. */\r
+/* ---- Studio popovers: real children of the Studio button row\r
+   (.icn__st-rowbox, position:relative), so they move with the node and\r
+   follow canvas zoom. Absolute in rowbox-local px; the generator panel\r
+   inverse-scales as a whole, so these px equal screen px. Native\r
+   .model-pop / .chip-pop cards: 6px padding, 12px radius, card surface,\r
+   popover shadow. */\r
 .icn__st-pop { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
   --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
   --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
-  position:fixed; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
+  position:absolute; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
   margin:0; padding:6px; border:1px solid var(--border); border-radius:var(--studio-radius-card);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
   box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
-/* Popovers are teleported outside .icn__gpv--studio, so the studio button\r
-   skin must be re-declared here \u2014 otherwise .icn__st-btn renders as a bare\r
-   native button (no surface, no radius) inside popovers. */\r
+/* Re-declare the studio button skin here so popovers keep it even if they\r
+   are ever mounted outside .icn__gpv--studio again. */\r
 .icn__st-pop .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
   box-sizing:border-box; height:var(--studio-control-height); padding:8px; border:0;\r
   border-radius:var(--studio-radius-control);\r

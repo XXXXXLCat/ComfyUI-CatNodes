@@ -1103,6 +1103,18 @@ const IcNode = {
     const stPop = ref("");
     const stPopStyle = ref(null);
     const stPopEl = ref(null);
+    /* The popover is a real child of the Studio button row (.icn__st-rowbox).
+       The generator panel inverse-scales as a whole, so panel CSS px are 1:1
+       with screen px: a viewport point becomes rowbox-local px by subtracting
+       the rowbox viewport rect. */
+    const stPopHostEl = ref(null);
+    const stPopLocal = (screenLeft, screenTop) => {
+      const box = stPopHostEl.value?.getBoundingClientRect?.();
+      return {
+        left: (screenLeft - (box?.left || 0)) + "px",
+        top: (screenTop - (box?.top || 0)) + "px",
+      };
+    };
     const stModelQuery = ref("");
     const stSearchEl = ref(null);
         const stRowEl = ref(null);
@@ -1242,8 +1254,7 @@ const IcNode = {
         const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
         if (id === "ratio" || id === "size") {
           stPopStyle.value = {
-            left: left + "px",
-            top: Math.max(8, at.top - rect.height - 6) + "px",
+            ...stPopLocal(left, Math.max(8, at.top - rect.height - 6)),
             width: width + "px",
             maxHeight: Math.max(160, at.top - 20) + "px",
           };
@@ -1253,15 +1264,13 @@ const IcNode = {
           const above = at.top - 12;
           const maxH = Math.max(200, Math.min(780, above, window.innerHeight - 24));
           stPopStyle.value = {
-            left: left + "px",
-            top: Math.max(8, at.top - Math.min(rect.height, maxH) - 6) + "px",
+            ...stPopLocal(left, Math.max(8, at.top - Math.min(rect.height, maxH) - 6)),
             width: width + "px",
             maxHeight: maxH + "px",
           };
         } else {
           stPopStyle.value = {
-            left: left + "px",
-            top: Math.max(8, at.top - rect.height - 6) + "px",
+            ...stPopLocal(left, Math.max(8, at.top - rect.height - 6)),
             width: width + "px",
             ...stPopExtent(id),
           };
@@ -1280,8 +1289,7 @@ const IcNode = {
       stScaleMenu.value = false;
       stPop.value = id;
       stPopStyle.value = {
-        left: Math.max(8, at.left) + "px",
-        top: Math.max(8, at.top - 8) + "px",
+        ...stPopLocal(Math.max(8, at.left), Math.max(8, at.top - 8)),
         width: stPopSize(id) + "px",
         ...stPopExtent(id),
         visibility: "hidden",
@@ -1756,8 +1764,7 @@ const IcNode = {
       stRoleId.value = pick.id;
       stPop.value = "role";
       stPopStyle.value = {
-        left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)) + "px",
-        top: "0px",
+        ...stPopLocal(Math.max(8, Math.min(at.left, window.innerWidth - width - 8)), 0),
         width: width + "px",
         visibility: "hidden",
       };
@@ -2148,8 +2155,7 @@ const IcNode = {
       stClipId.value = current.id;
       stPop.value = "clip";
       stPopStyle.value = {
-        left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)) + "px",
-        top: "0px",
+        ...stPopLocal(Math.max(8, Math.min(at.left, window.innerWidth - width - 8)), 0),
         width: width + "px",
         visibility: "hidden",
       };
@@ -2158,8 +2164,10 @@ const IcNode = {
         if (!el || stPop.value !== "clip") return;
         const rect = el.getBoundingClientRect();
         stPopStyle.value = {
-          left: Math.max(8, Math.min(at.left, window.innerWidth - (rect.width || width) - 8)) + "px",
-          top: Math.max(8, at.top - rect.height - 6) + "px",
+          ...stPopLocal(
+            Math.max(8, Math.min(at.left, window.innerWidth - (rect.width || width) - 8)),
+            Math.max(8, at.top - rect.height - 6),
+          ),
           width: width + "px",
         };
         const film = trimFilmEl.value;
@@ -3864,7 +3872,7 @@ const IcNode = {
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
-      stPop, stPopStyle, stPopEl, stModelQuery, stSearchEl,
+      stPop, stPopStyle, stPopEl, stPopHostEl, stModelQuery, stSearchEl,
       stRowEl, stRowLeftHidden, stRowRightHidden, syncStRowArrows, scrollStRow,
       stPromptH, stLyricsH, onStudioGripDown, onStudioGripMove, onStudioGripUp, resetStudioPromptH,
       stStatus, stStatusBad, stUndo,
