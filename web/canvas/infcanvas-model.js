@@ -17,6 +17,7 @@ import {
   shapeNowOf as studioImageExtendShapeNow,
   sizeNowOf as studioImageExtendSizeNow,
 } from "./studio-image-extend.js";
+import { DEFAULT_MODEL as STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL } from "./studio-remove-background.js";
 import {
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
   DEFAULT_FORMAT as STUDIO_AUDIO_DEFAULT_FORMAT,
@@ -49,6 +50,10 @@ const SPECS = [
      studio-image-extend.js. One wired picture is outpainted inside a
      `studioExtendPads` frame on a `studioExtendShape` canvas. */
   { type: "infcanvas/studio_image_extend", role: "media", kind: "image", studio: true, studioKind: "image_extend", extension: true, title: "core.studioImageExtend", desc: "core.studioImageExtendHint", icon: "pi pi-images", workflow: "", size: [480, 270] },
+  /* Studio remove-background node: six official matting templates folded
+     into one composer driven by studio-remove-background.js. One wired
+     picture goes in, a transparent PNG comes out. */
+  { type: "infcanvas/studio_remove_background", role: "media", kind: "image", studio: true, studioKind: "remove_background", extension: true, title: "core.studioRemoveBackground", desc: "core.studioRemoveBackgroundHint", icon: "pi pi-eraser", workflow: "", size: [480, 270] },
   /* Studio audio node: music / SFX composer driven by studio-audio.js
      (caption + lyrics / duration / seed, optional YuE2 cover reference). */
   { type: "infcanvas/studio_audio", role: "media", kind: "audio", studio: true, studioKind: "audio", title: "core.studioAudio", desc: "core.studioAudioHint", icon: "pi pi-volume-up", workflow: "", size: [480, 270] },
@@ -166,6 +171,7 @@ function nodeFromSpec(spec, position, asset = null) {
        image plan fields, kept on the node so the graph is reproducible. */
     const extend = spec.studioKind === "video_extend";
     const imageExtend = spec.studioKind === "image_extend";
+    const removeBackground = spec.studioKind === "remove_background";
     Object.assign(data, {
       studio: true,
       studioKind: spec.studioKind || "image",
@@ -173,12 +179,14 @@ function nodeFromSpec(spec, position, asset = null) {
         ? STUDIO_VIDEO_EXTEND_DEFAULT_MODEL
         : (imageExtend
             ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
-            : (spec.studioKind === "video"
-                ? STUDIO_VIDEO_DEFAULT_MODEL
-                : (spec.studioKind === "audio"
-                    ? STUDIO_AUDIO_DEFAULT_MODEL
-                    : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))),
-      studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend ? "" : "1:1"),
+            : (removeBackground
+                ? STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL
+                : (spec.studioKind === "video"
+                    ? STUDIO_VIDEO_DEFAULT_MODEL
+                    : (spec.studioKind === "audio"
+                        ? STUDIO_AUDIO_DEFAULT_MODEL
+                        : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))))),
+      studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend || removeBackground ? "" : "1:1"),
       studioSize: "",
       studioCount: 1,
       studioSeconds: extend
@@ -209,6 +217,13 @@ function nodeFromSpec(spec, position, asset = null) {
         ? {
             studioExtendShape: STUDIO_IMAGE_EXTEND_DEFAULT_SHAPE,
             studioExtendPads: null,
+            studioSampler: "",
+            studioScheduler: "",
+            studioSteps: 0,
+          }
+        : {}),
+      ...(removeBackground
+        ? {
             studioSampler: "",
             studioScheduler: "",
             studioSteps: 0,
@@ -249,8 +264,9 @@ function normalizeNodeData(data) {
       ? (data.studioKind === "text" ? "infcanvas/studio_text"
           : (data.studioKind === "video_extend" ? "infcanvas/studio_video_extend"
               : (data.studioKind === "image_extend" ? "infcanvas/studio_image_extend"
-                  : (data.studioKind === "video" ? "infcanvas/studio_video"
-                      : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))))
+                  : (data.studioKind === "remove_background" ? "infcanvas/studio_remove_background"
+                      : (data.studioKind === "video" ? "infcanvas/studio_video"
+                          : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image"))))))
       : (TYPE_BY_KIND[knownKind] || "infcanvas/material_image");
     const spec = SPEC_BY_TYPE[inferred];
     if (spec) {
@@ -277,42 +293,49 @@ function normalizeNodeData(data) {
       ? "video_extend"
       : (data.studioKind === "image_extend"
           ? "image_extend"
-          : (data.studioKind === "video"
-              ? "video"
-              : (data.studioKind === "audio"
-                  ? "audio" : (data.studioKind === "text" ? "text" : "image"))));
+          : (data.studioKind === "remove_background"
+              ? "remove_background"
+              : (data.studioKind === "video"
+                  ? "video"
+                  : (data.studioKind === "audio"
+                      ? "audio" : (data.studioKind === "text" ? "text" : "image")))));
     const studioSpecType = studioKind === "video_extend"
       ? "infcanvas/studio_video_extend"
       : (studioKind === "image_extend"
           ? "infcanvas/studio_image_extend"
-          : (studioKind === "video"
-              ? "infcanvas/studio_video"
-              : (studioKind === "audio"
-                  ? "infcanvas/studio_audio"
-                  : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image"))));
+          : (studioKind === "remove_background"
+              ? "infcanvas/studio_remove_background"
+              : (studioKind === "video"
+                  ? "infcanvas/studio_video"
+                  : (studioKind === "audio"
+                      ? "infcanvas/studio_audio"
+                      : (studioKind === "text" ? "infcanvas/studio_text" : "infcanvas/studio_image")))));
     const spec = data.studio
       ? SPEC_BY_TYPE[studioSpecType]
       : SPEC_BY_TYPE[TYPE_BY_KIND[data.kind || "image"]];
     if (data.studio) {
       const extend = studioKind === "video_extend";
       const imageExtend = studioKind === "image_extend";
+      const removeBackground = studioKind === "remove_background";
       const studioModel = typeof data.studioModel === "string" && data.studioModel
         ? data.studioModel
         : (extend
             ? STUDIO_VIDEO_EXTEND_DEFAULT_MODEL
             : (imageExtend
                 ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
-                : (studioKind === "video"
-                    ? STUDIO_VIDEO_DEFAULT_MODEL
-                    : (studioKind === "audio"
-                        ? STUDIO_AUDIO_DEFAULT_MODEL
-                        : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))));
+                : (removeBackground
+                    ? STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL
+                    : (studioKind === "video"
+                        ? STUDIO_VIDEO_DEFAULT_MODEL
+                        : (studioKind === "audio"
+                            ? STUDIO_AUDIO_DEFAULT_MODEL
+                            : (studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))))));
       Object.assign(data, {
         studio: true,
         studioKind,
         studioModel,
         studioRatio: typeof data.studioRatio === "string" && data.studioRatio
-          ? data.studioRatio : (imageExtend ? "" : (studioKind === "video" || extend ? "16:9" : "1:1")),
+          ? data.studioRatio : (imageExtend || removeBackground ? "" : (studioKind === "video" || extend ? "16:9" : "1:1")),
         studioSize: typeof data.studioSize === "string" ? data.studioSize : "",
         studioCount: imageExtend ? studioImageExtendClampCount(data.studioCount) : 1,
         studioSeconds: extend
@@ -351,6 +374,12 @@ function normalizeNodeData(data) {
         data.studioExtendPads = pic
           ? studioImageExtendNormalizePads(Number(pic.w), Number(pic.h), data.studioExtendPads)
           : null;
+        data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
+        data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
+        data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));
+      }
+      if (removeBackground) {
+        data.studioSize = "";
         data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
         data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
         data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));

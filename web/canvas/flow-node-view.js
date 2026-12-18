@@ -117,6 +117,16 @@ import {
   tuneOf as studioImageExtendTuneOf,
 } from "./studio-image-extend.js";
 import {
+  MODELS as STUDIO_REMOVE_BACKGROUND_MODELS,
+  MODEL_LIST as STUDIO_REMOVE_BACKGROUND_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL,
+  isStudioRemoveBackground,
+  modelOf as studioRemoveBackgroundModelOf,
+  specOf as studioRemoveBackgroundSpecOf,
+  pickRulesOf as studioRemoveBackgroundPickRules,
+  tuneOf as studioRemoveBackgroundTuneOf,
+} from "./studio-remove-background.js";
+import {
   MODELS as STUDIO_AUDIO_MODELS,
   MODEL_LIST as STUDIO_AUDIO_MODEL_LIST,
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
@@ -277,7 +287,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioAudio(data) || isStudioText(data));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioRemoveBackground(data) || isStudioAudio(data) || isStudioText(data));
     /* Material nodes share the Studio card skin (badge title + dark surface),
        but stay output-only: no composer panel and no target handle. */
     const materialNode = computed(() => !!data.assetOnly);
@@ -509,82 +519,95 @@ const IcNode = {
     const studioExtend = computed(() => isStudioVideoExtend(data));
     const studioImage = computed(() => isStudioImage(data));
     const studioImageExtend = computed(() => isStudioImageExtend(data));
+    const studioRemoveBackground = computed(() => isStudioRemoveBackground(data));
     const studioAudio = computed(() => isStudioAudio(data));
     const studioText = computed(() => isStudioText(data));
     const studioMode = computed(() => ((isGen.value || studioText.value)
-      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioImageExtend.value || studioAudio.value || studioText.value)));
-    const studioModels = computed(() => (studioImageExtend.value
-      ? STUDIO_IMAGE_EXTEND_MODEL_LIST
-      : (studioExtend.value
-          ? STUDIO_EXTEND_MODEL_LIST
-          : (studioVideo.value
-              ? STUDIO_VIDEO_MODEL_LIST
-              : (studioText.value
-                  ? STUDIO_TEXT_MODEL_LIST
-                  : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST))))));
+      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioAudio.value || studioText.value)));
+    const studioModels = computed(() => (studioRemoveBackground.value
+      ? STUDIO_REMOVE_BACKGROUND_MODEL_LIST
+      : (studioImageExtend.value
+          ? STUDIO_IMAGE_EXTEND_MODEL_LIST
+          : (studioExtend.value
+              ? STUDIO_EXTEND_MODEL_LIST
+              : (studioVideo.value
+                  ? STUDIO_VIDEO_MODEL_LIST
+                  : (studioText.value
+                      ? STUDIO_TEXT_MODEL_LIST
+                      : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST)))))));
     const studioRatios = computed(() => (studioVideo.value
       ? STUDIO_VIDEO_RATIOS
-      : (studioExtend.value || studioImageExtend.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
+      : (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
     const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
       value,
       key: STUDIO_SEED_MODES[value][0],
       fallback: STUDIO_SEED_MODES[value][1],
     }));
     const studioModel = computed(() => {
-      const map = studioImageExtend.value
-        ? STUDIO_IMAGE_EXTEND_MODELS
-        : (studioExtend.value
-            ? STUDIO_EXTEND_MODELS
-            : (studioVideo.value
-                ? STUDIO_VIDEO_MODELS
-                : (studioText.value
-                    ? STUDIO_TEXT_MODELS
-                    : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS))));
-      const fallback = studioImageExtend.value
-        ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
-        : (studioExtend.value
-            ? STUDIO_EXTEND_DEFAULT_MODEL
-            : (studioVideo.value
-                ? STUDIO_VIDEO_MODEL_LIST[0].id
-                : (studioText.value
-                    ? STUDIO_TEXT_DEFAULT_MODEL
-                    : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))));
+      const map = studioRemoveBackground.value
+        ? STUDIO_REMOVE_BACKGROUND_MODELS
+        : (studioImageExtend.value
+            ? STUDIO_IMAGE_EXTEND_MODELS
+            : (studioExtend.value
+                ? STUDIO_EXTEND_MODELS
+                : (studioVideo.value
+                    ? STUDIO_VIDEO_MODELS
+                    : (studioText.value
+                        ? STUDIO_TEXT_MODELS
+                        : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS)))));
+      const fallback = studioRemoveBackground.value
+        ? STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL
+        : (studioImageExtend.value
+            ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
+            : (studioExtend.value
+                ? STUDIO_EXTEND_DEFAULT_MODEL
+                : (studioVideo.value
+                    ? STUDIO_VIDEO_MODEL_LIST[0].id
+                    : (studioText.value
+                        ? STUDIO_TEXT_DEFAULT_MODEL
+                        : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))));
       return map[data.studioModel] ? data.studioModel : fallback;
     });
-    const studioInfo = computed(() => (studioImageExtend.value
-      ? studioImageExtendModelOf(studioModel.value)
-      : (studioExtend.value
-          ? studioExtendModelOf(studioModel.value)
-          : (studioVideo.value
-              ? studioVideoModelOf(studioModel.value)
-              : (studioAudio.value
-                  ? studioAudioModelOf(studioModel.value)
-                  : (studioText.value ? studioTextModelOf(studioModel.value) : studioModelOf(studioModel.value)))))));
-    const studioSpec = computed(() => (studioImageExtend.value
-      ? studioImageExtendSpecOf(studioModel.value)
-      : (studioExtend.value
-          ? studioExtendSpecOf(studioModel.value)
-          : (studioVideo.value
-              ? studioVideoSpecOf(studioModel.value)
-              : (studioAudio.value
-                  ? studioAudioSpecOf(studioModel.value)
-                  : (studioText.value ? studioTextSpecOf(studioModel.value) : studioSpecOf(studioModel.value)))))));
+    const studioInfo = computed(() => (studioRemoveBackground.value
+      ? studioRemoveBackgroundModelOf(studioModel.value)
+      : (studioImageExtend.value
+          ? studioImageExtendModelOf(studioModel.value)
+          : (studioExtend.value
+              ? studioExtendModelOf(studioModel.value)
+              : (studioVideo.value
+                  ? studioVideoModelOf(studioModel.value)
+                  : (studioAudio.value
+                      ? studioAudioModelOf(studioModel.value)
+                      : (studioText.value ? studioTextModelOf(studioModel.value) : studioModelOf(studioModel.value))))))));
+    const studioSpec = computed(() => (studioRemoveBackground.value
+      ? studioRemoveBackgroundSpecOf(studioModel.value)
+      : (studioImageExtend.value
+          ? studioImageExtendSpecOf(studioModel.value)
+          : (studioExtend.value
+              ? studioExtendSpecOf(studioModel.value)
+              : (studioVideo.value
+                  ? studioVideoSpecOf(studioModel.value)
+                  : (studioAudio.value
+                      ? studioAudioSpecOf(studioModel.value)
+                      : (studioText.value ? studioTextSpecOf(studioModel.value) : studioSpecOf(studioModel.value))))))));
     /* ---- Studio reference picks (official Image and Video Studio area) ----
        Picks live in data.studioRefs: reference images, video clips and audio
        clips with a role (ref / start / end) and a trim span (from/to, in
        seconds). Wired sources still feed the stack through the merge watcher
        below; local files come from the plus button and drag-and-drop. */
-    const studioPickRules = computed(() => (studioImageExtend.value
-      ? studioImageExtendPickRules(studioModel.value)
-      : (studioExtend.value
-          ? studioExtendPickRules(studioModel.value)
-          : (studioVideo.value
-              ? studioVideoPickRules(studioModel.value)
-              : (studioAudio.value
-                  ? studioAudioPickRules(studioModel.value)
-                  : (studioText.value
-                      ? studioTextPickRules(studioModel.value)
-                      : studioImagePickRules(studioModel.value)))))));
+    const studioPickRules = computed(() => (studioRemoveBackground.value
+      ? studioRemoveBackgroundPickRules(studioModel.value)
+      : (studioImageExtend.value
+          ? studioImageExtendPickRules(studioModel.value)
+          : (studioExtend.value
+              ? studioExtendPickRules(studioModel.value)
+              : (studioVideo.value
+                  ? studioVideoPickRules(studioModel.value)
+                  : (studioAudio.value
+                      ? studioAudioPickRules(studioModel.value)
+                      : (studioText.value
+                          ? studioTextPickRules(studioModel.value)
+                          : studioImagePickRules(studioModel.value))))))));
     const studioRoles = computed(() => rolesFor(studioPickRules.value));
     const studioRoleLabel = (role) => ({
       ref: t("studio.roleRef"),
@@ -648,26 +671,30 @@ const IcNode = {
       const total = m.files > 0 ? m.files : image + video + audio;
       return { image, video, audio, total };
     });
-    const studioSizes = computed(() => (studioImageExtend.value
-      ? studioSpec.value.sizes
-      : (studioExtend.value
+    const studioSizes = computed(() => (studioRemoveBackground.value
+      ? []
+      : (studioImageExtend.value
           ? studioSpec.value.sizes
-          : (studioVideo.value
+          : (studioExtend.value
               ? studioSpec.value.sizes
-              : (studioAudio.value || studioText.value
-                  ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value))))));
-    const studioSize = computed(() => (studioImageExtend.value
-      ? studioImageExtendSizeNow(studioModel.value, data.studioSize)
-      : (studioExtend.value
-          ? studioExtendQualityNow(studioModel.value, data.studioSize)
-          : (studioVideo.value
-              ? studioVideoSizeNow(studioModel.value, data.studioSize)
-              : (studioAudio.value || studioText.value
-                  ? ""
-                  : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value))))));
+              : (studioVideo.value
+                  ? studioSpec.value.sizes
+                  : (studioAudio.value || studioText.value
+                      ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value)))))));
+    const studioSize = computed(() => (studioRemoveBackground.value
+      ? ""
+      : (studioImageExtend.value
+          ? studioImageExtendSizeNow(studioModel.value, data.studioSize)
+          : (studioExtend.value
+              ? studioExtendQualityNow(studioModel.value, data.studioSize)
+              : (studioVideo.value
+                  ? studioVideoSizeNow(studioModel.value, data.studioSize)
+                  : (studioAudio.value || studioText.value
+                      ? ""
+                      : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value)))))));
     const studioSizeWord = computed(() => String(studioSize.value).toUpperCase());
     const studioRatio = computed(() => {
-      if (studioExtend.value || studioImageExtend.value) return "";
+      if (studioExtend.value || studioImageExtend.value || studioRemoveBackground.value) return "";
       if (studioAudio.value || studioText.value) return "1:1";
       const value = String(data.studioRatio || "");
       if (studioRatios.value.includes(value)) return value;
@@ -732,7 +759,7 @@ const IcNode = {
     const studioTurboAvailable = computed(() => (studioImageExtend.value
       ? false
       : (studioVideo.value || studioExtend.value
-          ? !!studioSpec.value.fast : (studioAudio.value || studioText.value ? false : !!studioSpec.value.turbo))));
+          ? !!studioSpec.value.fast : (studioAudio.value || studioText.value || studioRemoveBackground.value ? false : !!studioSpec.value.turbo))));
     const studioTurbo = computed(() => {
       if (!studioTurboAvailable.value) return false;
       return data.studioTurbo == null
@@ -1089,7 +1116,7 @@ const IcNode = {
       movable: stPads.value.l + stPads.value.r + stPads.value.t + stPads.value.b > 0,
     }));
     const studioDims = computed(() => {
-      if (studioAudio.value || studioText.value) return [0, 0];
+      if (studioAudio.value || studioText.value || studioRemoveBackground.value) return [0, 0];
       if (studioImageExtend.value) return [stResult.value.w, stResult.value.h];
       if (studioExtend.value) {
         const clip = studioRefs.value.find((r) => r.kind === "video");
@@ -1399,31 +1426,42 @@ const IcNode = {
       () => { syncStRowArrows(); },
     );
     const pickStudioModel = (id) => {
-      const map = studioImageExtend.value
-        ? STUDIO_IMAGE_EXTEND_MODELS
-        : (studioExtend.value
-            ? STUDIO_EXTEND_MODELS
-            : (studioVideo.value
-                ? STUDIO_VIDEO_MODELS
-                : (studioAudio.value
-                    ? STUDIO_AUDIO_MODELS
-                    : (studioText.value ? STUDIO_TEXT_MODELS : STUDIO_MODELS))));
+      const map = studioRemoveBackground.value
+        ? STUDIO_REMOVE_BACKGROUND_MODELS
+        : (studioImageExtend.value
+            ? STUDIO_IMAGE_EXTEND_MODELS
+            : (studioExtend.value
+                ? STUDIO_EXTEND_MODELS
+                : (studioVideo.value
+                    ? STUDIO_VIDEO_MODELS
+                    : (studioAudio.value
+                        ? STUDIO_AUDIO_MODELS
+                        : (studioText.value ? STUDIO_TEXT_MODELS : STUDIO_MODELS)))));
       if (!map[id]) return;
-      const next = studioImageExtend.value
-        ? studioImageExtendModelOf(id)
-        : (studioExtend.value
-            ? studioExtendModelOf(id)
-            : (studioVideo.value
-                ? studioVideoModelOf(id)
-                : (studioAudio.value
-                    ? studioAudioModelOf(id)
-                    : (studioText.value ? studioTextModelOf(id) : studioModelOf(id)))));
+      const next = studioRemoveBackground.value
+        ? studioRemoveBackgroundModelOf(id)
+        : (studioImageExtend.value
+            ? studioImageExtendModelOf(id)
+            : (studioExtend.value
+                ? studioExtendModelOf(id)
+                : (studioVideo.value
+                    ? studioVideoModelOf(id)
+                    : (studioAudio.value
+                        ? studioAudioModelOf(id)
+                        : (studioText.value ? studioTextModelOf(id) : studioModelOf(id))))));
       const fields = {
         studioModel: id,
         studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
         studioTurbo: null,
       };
-      if (studioImageExtend.value) {
+      if (studioRemoveBackground.value) {
+        fields.studioSize = "";
+        /* Switching engines resets the tuned sampler plan to the new
+           engine's shipped recipe (the native matte engines have none). */
+        fields.studioSampler = "";
+        fields.studioScheduler = "";
+        fields.studioSteps = 0;
+      } else if (studioImageExtend.value) {
         fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
       } else if (studioExtend.value) {
         fields.studioSeconds = studioExtendClampAdd(id, data.studioSeconds);
@@ -1459,15 +1497,17 @@ const IcNode = {
       }
       /* Official fitPicks(): drop picks that no longer fit the model and
          re-role the rest (e.g. H3 references become LTX start/end frames). */
-      const rules = studioImageExtend.value
-        ? studioImageExtendPickRules(id)
-        : (studioExtend.value
-            ? studioExtendPickRules(id)
-            : (studioVideo.value
-                ? studioVideoPickRules(id)
-                : (studioAudio.value
-                    ? studioAudioPickRules(id)
-                    : (studioText.value ? studioTextPickRules(id) : studioImagePickRules(id)))));
+      const rules = studioRemoveBackground.value
+        ? studioRemoveBackgroundPickRules(id)
+        : (studioImageExtend.value
+            ? studioImageExtendPickRules(id)
+            : (studioExtend.value
+                ? studioExtendPickRules(id)
+                : (studioVideo.value
+                    ? studioVideoPickRules(id)
+                    : (studioAudio.value
+                        ? studioAudioPickRules(id)
+                        : (studioText.value ? studioTextPickRules(id) : studioImagePickRules(id))))));
       const before = studioRefs.value.map((p) => ({ ...p }));
       const kept = fitPicks(before, rules).map(cleanPick);
       if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
@@ -1567,6 +1607,13 @@ const IcNode = {
           steps: data.studioSteps,
         }) || fallback;
       }
+      if (studioRemoveBackground.value) {
+        return studioRemoveBackgroundTuneOf(studioModel.value, {
+          sampler: data.studioSampler,
+          scheduler: data.studioScheduler,
+          steps: data.studioSteps,
+        }) || fallback;
+      }
       return studioExtendTuneOf(studioModel.value, {
         turbo: studioTurbo.value,
         sampler: data.studioSampler,
@@ -1577,16 +1624,20 @@ const IcNode = {
     /* Which fields the Advanced card shows. Video/Extend/Image-extend always
        show sampler/scheduler/steps; image follows the model whitelist and
        adds CFG where supported. */
-    const studioAdvanced = computed(() => studioImage.value
-      ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
-      : ["sampler", "scheduler", "steps"]);
+    const studioAdvanced = computed(() => (studioRemoveBackground.value
+      ? (studioSpec.value.sampled ? ["sampler", "scheduler", "steps"] : [])
+      : (studioImage.value
+          ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
+          : ["sampler", "scheduler", "steps"])));
+    const studioTuneAvailable = computed(() => studioImage.value || studioVideo.value || studioExtend.value
+      || studioImageExtend.value || (studioRemoveBackground.value && !!studioSpec.value.sampled));
     const studioSamplerOptions = computed(() => studioVideo.value
       ? STUDIO_VIDEO_SAMPLERS
-      : (studioImage.value || studioImageExtend.value) ? STUDIO_IMAGE_SAMPLERS
+      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value) ? STUDIO_IMAGE_SAMPLERS
         : STUDIO_EXTEND_SAMPLERS);
     const studioSchedulerOptions = computed(() => studioVideo.value
       ? studioVideoSchedulersOf(studioModel.value)
-      : (studioImage.value || studioImageExtend.value) ? STUDIO_IMAGE_SCHEDULERS
+      : (studioImage.value || studioImageExtend.value || studioRemoveBackground.value) ? STUDIO_IMAGE_SCHEDULERS
         : studioExtendSchedulersOf(studioModel.value));
     const studioSchedulerLabel = (name) => ((name === "pika" || name === "default")
       ? t("studio.extendSchedulerDefault") : name);
@@ -1612,6 +1663,7 @@ const IcNode = {
         turbo: studioTurbo.value, refs: studioHasRefs.value,
       });
       else if (studioImageExtend.value) base = studioImageExtendTuneOf(studioModel.value);
+      else if (studioRemoveBackground.value) base = studioRemoveBackgroundTuneOf(studioModel.value);
       else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value });
       base = base || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));
@@ -1802,7 +1854,7 @@ const IcNode = {
       /* Extend Video: an empty prompt means "carry on as is" (h3Prompt
          supplies the default sentence), exactly like the official page.
          Extend the Picture describes the picture automatically instead. */
-      if (!cover && !studioExtend.value && !studioImageExtend.value && !String(studioPromptValue.value || "").trim()) {
+      if (!cover && !studioExtend.value && !studioImageExtend.value && !studioRemoveBackground.value && !String(studioPromptValue.value || "").trim()) {
         setStudioStatus(t("studio.writeFirst"), true);
         return;
       }
@@ -3718,6 +3770,7 @@ const IcNode = {
       studio_image: "core.studioImage", studio_video: "core.studioVideo",
       studio_video_extend: "core.studioVideoExtend",
       studio_image_extend: "core.studioImageExtend",
+      studio_remove_background: "core.studioRemoveBackground",
       studio_audio: "core.studioAudio", studio_text: "core.studioText",
       asset_image: "core.imageAsset", asset_video: "core.videoAsset",
       asset_audio: "core.audioAsset", asset_text: "core.textAsset",
@@ -3735,6 +3788,7 @@ const IcNode = {
       "core.studioVideo": "studio_video", "Studio Video": "studio_video", "Studio 视频": "studio_video",
       "core.studioVideoExtend": "studio_video_extend", "Extend Video": "studio_video_extend", "视频延长": "studio_video_extend",
       "core.studioImageExtend": "studio_image_extend", "Extend the Picture": "studio_image_extend", "图像扩展": "studio_image_extend",
+      "core.studioRemoveBackground": "studio_remove_background", "Remove Background": "studio_remove_background", "移除背景": "studio_remove_background",
       "core.studioAudio": "studio_audio", "Studio Audio": "studio_audio", "Studio 音频": "studio_audio",
       "core.studioText": "studio_text", "Studio Text": "studio_text", "Studio 文本": "studio_text",
       "core.imageAsset": "asset_image", "Image asset": "asset_image", "图像素材": "asset_image",
@@ -3970,9 +4024,9 @@ const IcNode = {
       onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
       imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
-      studioImage, studioExtend, studioAudio, studioText, studioHasSecondBox,
+      studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
-      studioTune, studioAdvanced, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
+      studioTune, studioAdvanced, studioTuneAvailable, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
       pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
       studioThinking, studioThinkingAvailable, toggleStudioThinking,

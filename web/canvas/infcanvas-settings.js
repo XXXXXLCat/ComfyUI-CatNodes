@@ -21,6 +21,7 @@ import {
 import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
 import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
 import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
+import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS } from "./studio-remove-background.js";
 
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
@@ -241,6 +242,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     checkpoints: "Checkpoint",
     audio_encoders: "Audio Encoder",
     latent_upscale_models: "Upscaler",
+    background_removal: "Background Removal",
   };
   const FILE_ICONS = {
     diffusion_models: "icon-[lucide--layers]",
@@ -250,6 +252,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
     latent_upscale_models: "icon-[lucide--image]",
     loras: "icon-[lucide--settings-2]",
     audio_encoders: "icon-[lucide--audio-lines]",
+    background_removal: "icon-[lucide--image]",
   };
 
   /* 清单内文件显示顺序：主模型(Diffusion/Checkpoint 同为权重档) →
@@ -258,6 +261,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
   const FILE_SORT_RANK = {
     diffusion_models: 0,
     checkpoints: 0,
+    background_removal: 0,
     text_encoders: 1,
     vae: 2,
     loras: 3,
@@ -350,6 +354,14 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
       models: Object.values(TEXT_MODEL_SPECS).map((spec) => ({
         id: spec.id, name: spec.name, maker: spec.maker,
         files: [{ folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: spec.file, size: 0 }],
+      })),
+    },
+    {
+      kind: "remove_background",
+      labelKey: "settings.modelNodeRemoveBackground",
+      models: Object.values(REMOVE_BACKGROUND_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker,
+        files: unionFiles(spec, [{}]),
       })),
     },
   ];

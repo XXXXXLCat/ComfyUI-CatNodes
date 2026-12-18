@@ -622,12 +622,15 @@ const Root = {
          image wire into Extend Video. Both the drag gate and onConnect use
          this same guard. */
       if (target?.data?.studioKind === "video_extend"
-        || target?.data?.studioKind === "image_extend") {
+        || target?.data?.studioKind === "image_extend"
+        || target?.data?.studioKind === "remove_background") {
         const srcKind = assetKindOf(state.nodes.value.find((n) => n.id === sourceId));
         if (srcKind === "text" && !workflowAcceptsText(target.data)) {
           return t("prompt.workflowHasNoPromptInput");
         }
-        return acceptsSpecKind(target.data, srcKind) ? "" : t("prompt.extendRejectsAsset");
+        if (acceptsSpecKind(target.data, srcKind)) return "";
+        return t(target.data?.studioKind === "remove_background"
+          ? "prompt.removeBackgroundRejectsAsset" : "prompt.extendRejectsAsset");
       }
       if (isAudioGenData(target?.data)) return audioWireReason(targetId, sourceId);
       if (isImageGenData(target?.data)) return imageWireReason(targetId, sourceId);

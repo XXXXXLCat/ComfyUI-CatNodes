@@ -283,7 +283,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
               <button v-if="studioRefs.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon" :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')" @click.stop="clearStudioRefs()"><IcIcon :local="true" name="trash-2" :size="16" /></button>
             </div>
-            <div class="icn__st-prompt">
+            <div v-if="!studioRemoveBackground" class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
                 :style="stPromptH ? { height: stPromptH + 'px' } : null"
@@ -349,7 +349,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioMaxLength }}</span>
               </span>
             </button>
-            <button v-if="!studioAudio && !studioText && !studioExtend && !studioImageExtend" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+            <button v-if="!studioAudio && !studioText && !studioExtend && !studioImageExtend && !studioRemoveBackground" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
                     v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
                     @click.stop="openStPop('ratio', $event)">
@@ -420,7 +420,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioExtendOut === 'new' ? $t('studio.extendNewClip') : $t('studio.extendWhole') }}</span>
               </span>
             </button>
-            <button v-if="studioImage || studioVideo || studioExtend || studioImageExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
+            <button v-if="studioTuneAvailable" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'tune' ? 'true' : 'false'"
                     v-tip="$t('studio.extendTuneTip')" :aria-label="$t('studio.extendTune')"
                     @click.stop="openStPop('tune', $event)">
