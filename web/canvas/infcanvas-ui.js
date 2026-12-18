@@ -1343,19 +1343,25 @@
     menu.setAttribute("aria-label", options.label || t("shortcuts.addNode"));
 
     const allowed = options.specs ? new Set(options.specs.map((spec) => spec.type)) : null;
-    /* Two groups separated by a rule: material (asset-only) nodes first —
-       文本 / 图像 / 视频 / 音频 — then the Studio generators in the same order,
-       then the LoRA stack in its own group. No role subheadings and no
-       description tooltips; caption is 添加节点 (or the caller's title). */
+    /* One group per node KIND: 文本 / 图像 / 视频 / 音频, each with its material
+       node first and its Studio generator(s) after; LoRA is its own group.
+       Separators appear only between adjacent kinds. No role subheadings and
+       no description tooltips; caption is 添加节点 (or the caller's title). */
     const ORDER = ["text", "image", "video", "audio", "lora"];
-    /* Group rank: 0 = material (assetOnly), 1 = Studio generator, 2 = LoRA.
-       Within a group keep the fixed text/image/video/audio order. */
-    const groupRank = (spec) => spec.assetOnly ? 0 : (spec.kind === "lora" ? 2 : 1);
+    /* Group rank is the node kind, not the material/generator role, so 文本
+       sits with 文本生成, 图像 with 图像生成/图像扩展, and so on. Unknown kinds
+       fall after LoRA; inside a kind, material comes first, then the base
+       generator, then its extension (图像扩展 / 视频延长). */
+    const groupRank = (spec) => {
+      const rank = ORDER.indexOf(spec.kind);
+      return rank < 0 ? ORDER.length : rank;
+    };
+    const inKindRank = (spec) => spec.assetOnly ? 0 : (spec.extension ? 2 : 1);
     const specs = (NS.SPECS || [])
       .filter((entry) => !allowed || allowed.has(entry.type))
       .slice()
       .sort((a, b) => groupRank(a) - groupRank(b)
-        || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+        || inKindRank(a) - inKindRank(b));
     menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
     let lastGroup = null;
     for (const spec of specs) {
