@@ -2,24 +2,25 @@
 
 <p align="center"><a href="README_CN.md">中文</a> · <strong>English</strong></p>
 
-ComfyUI-CatNodes is a ComfyUI extension that adds seven workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
+ComfyUI-CatNodes is a ComfyUI extension that adds eight workflow nodes and four interface features: a live system status bar in the menu bar, an infinite canvas you can open inside ComfyUI, a Media Assets browser for files on disk, and optional per-user file isolation.
 
-The interface follows ComfyUI's language (Chinese or English). No extra Python packages are needed, and everything the canvas needs is included.
+The interface follows ComfyUI's language (Chinese or English). The only Python dependency is `compressed-tensors` (used by FP8 translation models, see **Installation**); everything the canvas needs is included.
 
 ## Getting started
 
 ### Installation
 
 1. Copy the `ComfyUI-CatNodes` folder into `ComfyUI/custom_nodes/`.
-2. Restart ComfyUI.
+2. Install dependencies: `pip install -r ComfyUI/custom_nodes/ComfyUI-CatNodes/requirements.txt` (ComfyUI Manager does this automatically).
+3. Restart ComfyUI.
 
-The status bar and canvas become available as soon as ComfyUI starts. You do not need to add any node to a workflow to use them. To open the canvas, press `Ctrl+Shift+I`, choose **View → Open / Exit Infinite Canvas**, or click the canvas button at the left end of the status bar.
+The status bar and canvas become available as soon as ComfyUI starts. You do not need to add any node to a workflow to use them. To open the canvas, press `Ctrl+Shift+I`, choose **View → Toggle Infinite Canvas**, or click the canvas button in the menu-bar status area.
 
 ### Requirements
 
 - A ComfyUI version that includes `comfy_api` (the nodes use the V3 node interface).
-- Windows is needed for the GPU, VRAM and temperature readings and for the file-cache reset; on other systems those readings show `N/A` or the step is skipped.
-- No extra Python dependencies.
+- The CPU and RAM readings and the file-cache / working-set parts of RAM reclamation need Windows; on other systems those two readings are unavailable and RAM reclamation only runs the Linux heap trim. GPU, VRAM and temperature readings come from `nvidia-smi` and show `N/A` without an NVIDIA card.
+- Requires `compressed-tensors>=0.15.0` (listed in `requirements.txt` and installed automatically by ComfyUI Manager) for FP8 translation models; nothing else needs extra Python packages.
 
 ### Uninstall
 
@@ -37,36 +38,40 @@ Once ComfyUI starts, a status area appears in the menu bar showing five readings
 | RAM | load percentage | percentage, used / total |
 | GPU | load percentage | percentage, graphics card name |
 | VRAM | used VRAM (GB) | percentage, used / total, peak usage this session |
-| Temperature | current temperature (°C) | temperature, card name, position in the 40–85 °C range |
+| Temperature | current temperature (°C) | temperature, graphics card name |
 
-Without an NVIDIA card, GPU, VRAM and temperature show `N/A`; CPU and RAM are unaffected. The temperature bar changes from green to red between 40 °C and 85 °C.
+Without an NVIDIA card, GPU, VRAM and temperature show `N/A`; CPU and RAM are unaffected. Every reading's fill colour moves from cool tones to red as usage or temperature rises (temperature maps across 40–85 °C).
 
-To the left of the readings, from left to right, are the **canvas button**, **Import to Canvas**, a separator, then the **RAM cleanup** and **VRAM cleanup** buttons.
+From left to right, the status area holds the canvas button, the cleanup button and the five readings.
 
-- **Import to Canvas** brings the currently active workflow into the canvas.
-- **RAM cleanup** and **VRAM cleanup** queue the matching cleanup node immediately. You do not need to add a node to the graph yourself.
+- Canvas button: enter or leave the infinite canvas.
+- Cleanup button (brush icon): queues **Clear VRAM** and then **Reclaim RAM** in a single prompt, so you do not need to add either node yourself. Hover for the full description.
 
 ### Infinite canvas
 
-The canvas is a mode alongside your workflows. Enter or leave it at any time with `Ctrl+Shift+I`, from **View → Open / Exit Infinite Canvas**, or via the canvas button in the status bar. Canvas content is stored per user and is restored when you come back. Nodes and media live on the canvas itself, so your workflows are left untouched. Images, videos and audio play directly on the canvas.
+The canvas is a mode alongside your workflows. Enter or leave it at any time with `Ctrl+Shift+I`, from **View → Toggle Infinite Canvas**, or via the canvas button in the menu-bar status area. Canvas content is stored per user and is restored when you come back. Nodes and media live on the canvas itself, so your workflows are left untouched. Images, videos and audio play directly on the canvas.
 
 The canvas follows the language selected in ComfyUI; there is no separate language switch.
 
+The canvas sidebar offers Job History, Assets, Node, LoRA, Canvas, Prompt and Favorites panels; settings are at the bottom of the rail.
+
+The **Canvas Mode** button at the bottom-right switches between Select and Pan. In Select mode nodes can be selected, moved and edited; in Pan mode nodes, wires and node buttons ignore clicks, so dragging only pans the canvas, while the mouse wheel still zooms. Switching to Pan mode clears the current selection.
+
 ### Media Assets
 
-Media Assets is available **inside the infinite canvas** — there is no separate tab in ComfyUI's main interface. Enter the canvas, then open **Media Assets** from the canvas rail; the panel opens in the canvas drawer. It lists all files currently on disk in your account's `output/` and `input/` folders, not just files from the current session. In a single-user setup it reads the global `input/` and `output/` folders.
+Media Assets is available **inside the infinite canvas** — there is no separate tab in ComfyUI's main interface. Enter the canvas, then open **Assets** from the canvas rail (the panel is titled Media Assets); it opens in the canvas drawer. It reads the files actually on disk in your account's `output/` and `input/` folders, not just files from the current session. In a single-user setup it reads the global `input/` and `output/` folders.
 
 | Area | Content |
 | --- | --- |
 | Tabs | Generated (output), Imported (input) |
-| Type filter | All, Text, Image, Video, Audio, Other |
-| Toolbar | Storage-folder picker, filename search, refresh, view switch (list, small grid, large grid) |
-| Card details | Filename, size, modified time |
+| Type filter | All, Image, Video, Audio, Other (text and other types fall under Other) |
+| Toolbar | Filename search, refresh, view switch (list, small grid, large grid) |
+| Card details | Filename, format (dimensions for images, size for video/audio), modified time |
 
 - Click to select, Ctrl-click to add, Shift-click to select a range, or drag across empty space to select a rectangle.
-- When files are selected, a floating bar shows the count and offers **Download all**, **Delete all** and **Deselect all**.
-- Right-click a card for **Inspect asset**, **Download** or **Delete**; double-clicking a card also opens Inspect. In the preview, video and audio play, text files show their beginning, and you can open the original file or download it.
-- **Delete** moves files to the system Recycle Bin, so they can be restored from File Explorer. On volumes without a Recycle Bin they are deleted directly. Locked files stay in place with a delete-failed notice.
+- When files are selected, a floating bar at the bottom shows the count and offers Deselect all, Download and Delete buttons (they act on every selected file).
+- Right-click a card for **Inspect asset**, **Insert as node**, **Download** or **Delete**; with several files selected the menu offers **Insert all as nodes**, **Download all** and **Delete all**. Double-clicking an image or video card (or any non-Other row in list view) also opens the preview. In the preview, video and audio play, text files show their beginning, and you can open the original file or download it.
+- **Delete** moves files to the system Recycle Bin, so they can be restored from File Explorer (Windows only). If the Recycle Bin is unavailable or deletion fails, the files stay in place and a delete-failed notice appears.
 
 ### Multi-user file isolation
 
@@ -103,16 +108,16 @@ The same panel at node granularity. Notes, reroutes, primitive nodes and the con
 
 #### Panel settings (Group Control and Node Control)
 
-Open with the **⚙ Settings** button at the bottom of the node.
+These settings are the node's advanced inputs: turn on **Show Advanced** in the node menu, or expand **Advanced Inputs** in the right-side panel, to reveal and edit them.
 
 | Setting | Options | Description |
 | --- | --- | --- |
-| Close method | Bypass (default), Mute | What happens to a node when its row is turned off |
-| Mode | Free (default), Always one on, At most one on, At least one on | How the toggles interact |
-| Sort | By name (default), By position, By state, By color | Row ordering |
+| Close method | `bypass` Bypass (default), `mute` Mute | What happens to a node when its row is turned off |
+| Mode | `free` Free (default), `always_one` Always one on, `at_most_one` At most one on, `at_least_one` At least one on | How the toggles interact |
+| Sort | `name` By name (default), `position` By position, `state` By state, `color` By color | Row ordering |
 | Reverse order | Off (default), On | Reverse the ordering |
 | Name keywords | empty | Semicolon-separated; a row is listed when any word matches. Empty lists no rows and shows only a hint |
-| Color filter | none | Multi-select; only objects of the chosen colors are kept. An uncolored node inherits its group's color |
+| Color filter | `any` Any (default), or `red`, `brown`, `green`, `blue`, `pale_blue`, `cyan`, `purple`, `yellow`, `black` | Shows only objects of the chosen color, picked from the nine preset canvas colors; an uncolored node counts as its group's color |
 
 The panel refreshes automatically when the canvas changes (nodes added, removed, renamed or recolored). You can drag the node wider; the width is saved in the node properties and travels with the workflow.
 
@@ -124,14 +129,51 @@ Computes a target size from an aspect ratio and a megapixel target, then scales 
 | --- | --- | --- |
 | Image | — | Image to fit |
 | Aspect Ratio | Auto (from image) | Auto plus eight fixed ratios: 1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9 |
-| Megapixels | 1.0 | Target total megapixels, step 0.01 |
-| Multiple | 32 | Round the computed size to this multiple; 1 keeps the raw result |
+| Megapixels | 1.0 | Target total pixels (1.0 means 1024×1024), range 0.01–16, step 0.01 |
+| Multiple (advanced input) | 32 | Round the computed size to this multiple, range 1–256; 1 keeps the raw result |
 
-A live resolution preview appears below the inputs. Outputs are the fitted image, the actual width and height produced, and `resolution` — the side length of a square with the same pixel count, which is 1024 for a 1 MP square.
+A live resolution preview is built into the node and follows the options. Outputs are the fitted image, the actual width and height produced, and `resolution` — the side length of a square with the same pixel count, which is 1024 for a 1 MP square.
 
 ### Infinite Canvas Asset
 
 Found as **Infinite Canvas Asset** in the `infinite_canvas` category. Brings a canvas asset into a workflow.
+
+### Hunyuan MT3 Translator 🐈‍⬛
+
+Translates text into a target language, in the `🐈‍⬛CatNodes/Text` category. It supports 102 languages, and the translate button on canvas text nodes uses the same models.
+
+| Input | Default | Notes |
+| --- | --- | --- |
+| Text | empty | Text to translate |
+| Model | `Hy-MT3-1.8B-FP8` | Choices: `Hy-MT3-1.8B` (BF16), `Hy-MT3-1.8B-FP8`, `Hy-MT3-7B` (BF16), `Hy-MT3-7B-FP8`. The chosen model must be downloaded under `ComfyUI/models/Translate/` |
+| Target Language | English | Language to translate into, 102 choices, searchable |
+| Device | auto | auto uses the GPU when available and falls back to CPU; FP8 models always need a GPU |
+| Translation Task | default | One of the seven official Hy-MT3 instruction templates: default, terminology, style, personalization, delimiters, structured, background. Choosing a task that needs extra input shows the matching field on the node (Terminology, Translation Style, Requirements, Data Format, Background); other tasks show no extra input |
+| Unload After | off | Frees VRAM after each translation; turn it off for faster repeated translations |
+| Download if Missing | off | When on, if the selected model is not present it is downloaded from Hugging Face into `ComfyUI/models/Translate/` before translating. Needs internet access |
+
+The **Translated Text** output holds the translation. Prompts follow the English column of the official Hy-MT3 translation task instruction examples (full English language names); generation uses the model card's recommended values (1.8B / 7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, up to 4096 tokens).
+
+#### Downloading translation models
+
+Download any model below from Hugging Face and put it in a folder under `ComfyUI/models/Translate/` (for example `ComfyUI/models/Translate/Hy-MT3-7B-FP8/`); `config.json` should sit directly in that folder. **Translation → Translation model** in canvas settings lists only the models already present in that folder, and is empty when the folder has none.
+
+| Model | Format | Size | Notes |
+| --- | --- | --- | --- |
+| [Hy-MT3-1.8B-FP8](https://huggingface.co/tencent/Hy-MT3-1.8B-FP8) | FP8 | 2.05 GB | Smallest and fastest, weights about 2 GB |
+| [Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) | BF16 | 3.59 GB | No special requirements, also runs on CPU |
+| [Hy-MT3-7B-FP8](https://huggingface.co/tencent/Hy-MT3-7B-FP8) | FP8 | 8.05 GB | Better translations, weights about 8 GB, recommended |
+| [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B) | BF16 | 15.03 GB | Better translations, also runs on CPU (slower) |
+
+- FP8 models need an NVIDIA GPU; `compressed-tensors>=0.15.0` is already installed with `requirements.txt`.
+- You can also download straight into the model folder from the command line:
+
+  ```bash
+  hf download tencent/Hy-MT3-7B-FP8 --local-dir ComfyUI/models/Translate/Hy-MT3-7B-FP8
+  ```
+
+- Restart ComfyUI after adding the folder, then pick the model in the node or in canvas settings.
+- Or skip manual downloads: turn on **Download if Missing** on the node and the model is downloaded into that folder automatically when the node runs.
 
 ## License
 
@@ -141,7 +183,6 @@ This is a strong copyleft license: if you distribute a modified or derivative ve
 
 Vendored third-party code keeps its own license and is not re-licensed:
 
-- `canvas/ui_workflow_converter.py` — Unlicense, see `licenses/UI_CONVERTER_LICENSE.txt`.
-- `web/canvas/vendor/vueflow.bundle.mjs` — Vue Flow, MIT License.
+- `web/canvas/vendor/vueflow.bundle.mjs` — bundled Vue and Vue Flow runtime, MIT License (license notices are kept at the top of the file).
 
 Version 1.0.0 and earlier were distributed under the MIT License; that grant remains valid for those releases. The GPL-3.0-only terms apply from the version in which `LICENSE` was replaced.

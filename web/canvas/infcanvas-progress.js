@@ -49,7 +49,7 @@ export function missingRequiredTexts(data, tr = (s) => s) {
   return missing;
 }
 
-export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras, buildPrompt }) {
+export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras }) {
 function extractOutputs(outputs) {
   const result = [];
   for (const output of Object.values(outputs || {})) {
@@ -822,17 +822,7 @@ NS.generate = {
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
       if (wrong) { note("warning", tr(wrong.key, wrong.params || {})); return; }
     }
-    let template = null;
     let audioPlan = null;
-    if (!studio) {
-      const templateName = data.workflow || kind;
-      try { template = await backend.workflow(templateName); }
-      catch (error) { note("error", tr("core.failedReadWorkflowTemplate"), String(error)); return; }
-      if (template?._requires_config) {
-        note("warning", tr("core.configureWorkflowTemplateFirst"), template.hint || `workflows/${templateName}.json`);
-        return;
-      }
-    }
     /* collectInputs walks edges by NODE id, so it needs the node, not its
        data object (data has no id — passing it silently yielded zero
        wired inputs, so {{image}}/{{text}}/{{audio}} were always empty). */
@@ -844,15 +834,6 @@ NS.generate = {
     const effective = effectiveTextData(data, inputs, kind);
     if (studioAudio) {
       audioPlan = planStudioAudio(data, effective.prompt, effective.lyrics);
-      try { template = await backend.workflow(audioPlan.workflow); }
-      catch (error) {
-        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
-        return;
-      }
-      if (!template || template._requires_config) {
-        note("warning", tr("studio.audioWorkflowMissing"), audioPlan.workflow);
-        return;
-      }
     }
     if (studio) {
       /* YuE2 cover works from the wired audio clip alone: caption and lyrics
@@ -905,7 +886,6 @@ NS.generate = {
       } else if (studioAudio) {
         studioResult = await buildStudioAudioPrompt(data, effective.prompt, {
           lyrics: effective.lyrics,
-          template,
           ensureAudio: (pick) => ensureStudioRef(pick, "studio.soundUnreadable"),
         });
         prompt = studioResult.graph;
@@ -914,8 +894,6 @@ NS.generate = {
           ensureRef: (pick) => ensureStudioRef(pick, "studio.refUnreadable"),
         });
         prompt = studioResult.graph;
-      } else {
-        prompt = await buildPrompt(kind, template, data, inputs, collectLoras(node));
       }
     }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
@@ -1016,19 +994,15 @@ NS.generate = {
 };
 
 /* ------------------------------------------------------------------ *
- * Text-node translation (local LLM, via ComfyUI's own generation queue).
+ * Text-node translation (Hunyuan MT3, via CatNodes' built-in engine).
  *
- * No new backend endpoint: build a one-shot prompt with the same node trio the
- * built-in "Qwen3.8 LLM Chat" workflow uses (CLIPLoader -> TextGenerateV2 ->
- * PreviewAny), submit it through the native api.queuePrompt, and poll /history
- * for the generated text. This is the same submit+poll path NS.generate.run
- * already uses, so it inherits the host's queue, cancellation and error handling.
- *
- * The model is a localStorage-overridable constant (the smallest local LLM that
- * can chat). Sampling is off/deterministic: translation must be reproducible.
+ * The canvas ships one translator only: POST /api/infcanvas/translate runs
+ * a local Hunyuan MT3 snapshot from ComfyUI's models/Translate folder
+ * in-process with transformers (no ComfyUI queue round-trip, no third-party
+ * runtime). The snapshot is a per-user pref; empty/auto picks the first one
+ * the backend finds. Sampling is off, so translation is reproducible.
  * ------------------------------------------------------------------ */
-const TRANSLATE_MODEL_KEY = "InfCanvas.TranslateModel";
-const TRANSLATE_MODEL_DEFAULT = "qwen3.5_2b_bf16.safetensors";
+const TRANSLATE_BUILTIN_MODEL_KEY = "InfCanvas.TranslateBuiltinModel";
 
 /* ComfyUI's Comfy.Locale values (the raw setting, NOT our zh/en bucket) mapped
    to full natural-language names. Qwen understands 201 languages, but a plain
@@ -1067,46 +1041,33 @@ function translateLangName(locale) {
   return TRANSLATE_LANG_NAMES.en;
 }
 
-function translateModel() {
-  /* 设置面板把选择写进 per-user prefs；localStorage 仅作为迁移前旧值的兜底。 */
-  const saved = NS.prefs?.get?.(TRANSLATE_MODEL_KEY, null);
-  if (typeof saved === "string" && saved.trim()) return saved.trim();
-  try { return localStorage.getItem(TRANSLATE_MODEL_KEY) || TRANSLATE_MODEL_DEFAULT; }
-  catch (error) { return TRANSLATE_MODEL_DEFAULT; }
+/* Built-in engine: POST to the backend's in-process transformers route.
+   Errors surface through the status line on the node. */
+async function translateViaBuiltin(source, langName) {
+  const api = window.comfyAPI?.api?.api;
+  if (!api?.fetchApi) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
+  const model = NS.prefs?.get?.(TRANSLATE_BUILTIN_MODEL_KEY, "");
+  const response = await api.fetchApi("/api/infcanvas/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: source, lang: langName, model: model || undefined }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(String(data?.error || `HTTP ${response.status}`));
+  const text = String(data.text || "").trim();
+  if (!text) throw new Error(window.InfCanvas.i18n.t("trans.translateEmpty"));
+  return text;
 }
 
 async function translateText(text, targetLang) {
   const source = String(text ?? "").trim();
   if (!source) return "";
   const langName = translateLangName(targetLang);
-  const instruction =
-    "You are a professional translator. Translate the text between the markers into " + langName + ".\n" +
-    "Preserve line breaks and markdown. Output ONLY the translation - no explanation, no quotes, no notes.\n\n" +
-    "<<<\n" + source + "\n>>>";
-  const maxLength = Math.min(4096, Math.max(512, Math.ceil(source.length * 3)));
-  const output = {
-    "1": { inputs: { clip_name: translateModel(), type: "stable_diffusion", device: "default" }, class_type: "CLIPLoader" },
-    "7": {
-      inputs: {
-        prompt: instruction, max_length: maxLength, sampling_mode: "off",
-        thinking: false, use_default_template: true, mtp: "auto", clip: ["1", 0],
-      },
-      class_type: "TextGenerateV2",
-    },
-    "4": { inputs: { source: ["7", 0] }, class_type: "PreviewAny" },
-  };
-  const queued = await API().queuePrompt(0, { output, workflow: {} });
-  const promptId = queued?.prompt_id;
-  if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
-  const outputs = await pollHistory(promptId);
-  const hit = (outputs || []).find((a) => a && a.kind === "text" && String(a.text || "").trim());
-  if (!hit) throw new Error(window.InfCanvas.i18n.t("trans.translateEmpty"));
-  return String(hit.text).trim();
+  return translateViaBuiltin(source, langName);
 }
 
 NS.translate = {
-  text: translateText, model: translateModel, langName: translateLangName,
-  defaultModel: TRANSLATE_MODEL_DEFAULT,
+  text: translateText, langName: translateLangName,
 };
 
 /* Studio Enhance: rewrite the prompt with the shared MOSS text reader

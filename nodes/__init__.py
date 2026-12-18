@@ -8,6 +8,7 @@ from .group_control import CatGroupControl
 from .node_control import CatNodeControl
 from .fit_image_to_size import CatFitImageToSize
 from .infcanvas_asset_loader import InfCanvasAssetLoader
+from .hunyuan_translate import CatHunyuanTranslate
 
 __all__ = [
     "CatVRAMSweep",
@@ -17,4 +18,5 @@ __all__ = [
     "CatNodeControl",
     "CatFitImageToSize",
     "InfCanvasAssetLoader",
+    "CatHunyuanTranslate",
 ]

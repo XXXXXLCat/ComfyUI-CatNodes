@@ -10,7 +10,7 @@
 */
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { t, langCode, loadTranslations } from "./i18n.js";
+import { t, loadTranslations } from "./i18n.js";
 // Native-style tooltip engine already shipped with the canvas: it reuses the
 // host's own theme classes, so the bubble looks identical to ComfyUI's native
 // tooltip. getText runs on every hover, keeping live readings and locale fresh.
@@ -24,10 +24,6 @@ const NATIVE_TIP_DELAY_MS = 700;
 const BAR_H = 32;
 const BAR_RADIUS = 8;
 
-// The canvas entry uses the SVG shipped with the canvas front end. Relative to
-// this module (web/monitor.js), the mark lives in web/canvas/.
-const CANVAS_LOGO_URL = new URL("./canvas/canvas-logo.svg", import.meta.url).href;
-
 // Lucide brush-cleaning (official 24x24 paths). Inlined because the host front
 // end only ships the icon-[lucide--*] glyphs it actually references, and this
 // one is not among them. currentColor keeps the mark theme-aware; no icon font
@@ -40,12 +36,13 @@ const BRUSH_CLEANING_PATHS = [
     "M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z",
     "m8 22 1-4",
 ];
-// Lucide square-arrow-down-left-enter (official 24x24 paths) for the
-// import-to-canvas button. Same inline approach and rationale as above.
-const IMPORT_ICON_PATHS = [
-    "M11 7v6h6",
-    "m20 4-9 9",
-    "M21 8.67V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.33",
+
+// lucide `infinity` (official 24x24 path) for the embedded-canvas entry.
+// Same inlining rationale as the brush icon: the host only ships glyphs it
+// references, so this one is provided verbatim from lucide. currentColor
+// keeps it theme-aware; no icon font, no new dependency.
+const INFINITY_PATHS = [
+    "M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8",
 ];
 
 // Same surface / type scale as ComfyUI's native h-8 action-bar buttons.
@@ -95,9 +92,7 @@ function cleanupPrompt(kind) {
 let root = null;
 let segs = {};
 let cleanupParts = null;
-let importParts = null;
 let maxVRAM = 0;
-let lastLang = null;
 
 function mk(tag) {
     return document.createElement(tag);
@@ -228,7 +223,6 @@ function render(data) {
 }
 
 async function tick() {
-    refreshLabels();
     try {
         const response = await api.fetchApi("/catnodes-monitor", { cache: "no-store" });
         if (!response.ok) return;
@@ -295,10 +289,6 @@ function cleanupTip(kind) {
                 : "Clear VRAM then reclaim RAM in one queue");
 }
 
-/* Save the active ComfyUI workflow into the embedded canvas' workflow library.
-   The implementation lives in web/canvas/infcanvas.js, which exposes it as
-   InfCanvas.importActiveWorkflow. Extensions load in parallel, so poll briefly
-   instead of assuming the canvas module is already evaluated. */
 /* Toggle the embedded canvas from the status-bar logo. ComfyUI evaluates
    extensions in parallel, so poll briefly if the canvas API is not ready yet. */
 function toggleInfCanvas(tries) {
@@ -312,28 +302,16 @@ function toggleInfCanvas(tries) {
     if (left > 0) window.setTimeout(() => toggleInfCanvas(left - 1), 100);
 }
 
-/* Logo entry for the embedded canvas: same geometry as the cleanup buttons,
-   showing only the canvas mark. Uses the reference package's own SVG and
-   currentColor mask technique, with no new custom styling. */
+/* Icon entry for the embedded canvas: the lucide `infinity` glyph on the same
+   size-8 square button as the cleanup control. The localized label lives only
+   in the tooltip (a function-form text source re-read on hover), so there is
+   no visible text to repaint when the locale changes. */
 function mkCanvasButton() {
-    const parts = mkBarButton(
-        "", "",
-        () => t("catnodes.monitor.canvasEntry", null, "Infinite Canvas"),
-        { logo: CANVAS_LOGO_URL }
-    );
+    const label = () => t("catnodes.monitor.canvasEntry", null, "Infinite Canvas");
+    const parts = mkBarButton("", "", label, { icon: INFINITY_PATHS });
     parts.button.id = "catnodes-infinite-canvas-entry";
     parts.button.addEventListener("click", () => toggleInfCanvas());
     return parts.button;
-}
-
-function importWorkflowWithWait(tries) {
-    const fn = window.InfCanvas && window.InfCanvas.importActiveWorkflow;
-    if (typeof fn === "function") {
-        fn();
-        return;
-    }
-    const left = tries == null ? 30 : tries;
-    if (left > 0) window.setTimeout(() => importWorkflowWithWait(left - 1), 100);
 }
 
 function mkBarButton(top, bottom, tipGetter, palette) {
@@ -427,15 +405,6 @@ function mkBarButton(top, bottom, tipGetter, palette) {
     return { button, line1, line2 };
 }
 
-function refreshLabels() {
-    const lang = langCode();
-    if (lang === lastLang) return;
-    lastLang = lang;
-    // Both the cleanup and import buttons are icon-only now; their tooltips are
-    // function-form text sources re-read on every hover, so there are no labels
-    // to repaint here.
-}
-
 function build() {
     document.getElementById(ROOT_ID)?.remove();
     root = mk("div");
@@ -447,24 +416,10 @@ function build() {
         "display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:center;" +
         "user-select:none;cursor:default;";
 
-    // Canvas entry (logo) and its import button sit together on the left,
-    // matching the reference layout. Spacing alone separates the three icons
-    // and the metrics, as in the native menu bar (no custom dividers).
+    // Canvas entry (logo) on the left, matching the reference layout. Spacing
+    // alone separates the icons and the metrics, as in the native menu bar
+    // (no custom dividers).
     root.append(mkCanvasButton());
-
-    /* Import-to-canvas: inline square-arrow-down-left-enter icon at native
-       size-4 on a square size-8 button, replacing the old "Import / Canvas"
-       text. Calls the canvas module's shared upload implementation; the
-       function-form tooltip carries the localized description. */
-    importParts = mkBarButton(
-        "", "",
-        () => t("catnodes.monitor.tip.importCanvas", null,
-            "Save the current workflow to the canvas workflow library"),
-        { icon: IMPORT_ICON_PATHS }
-    );
-    importParts.button.id = "catnodes-import-canvas-entry";
-    importParts.button.addEventListener("click", () => importWorkflowWithWait());
-    root.append(importParts.button);
 
     // Single combined cleanup button: an inline brush-cleaning icon at native
     // size-4 on a square size-8 button, replacing the old "ALL / Cleanup" text.
@@ -536,18 +491,11 @@ app.registerExtension({
             icon: "pi pi-bolt",
             function: () => queueCleanup("ram"),
         },
-        {
-            id: "catnodes.import-canvas",
-            label: "CatNodes: Import to Canvas",
-            icon: "pi pi-upload",
-            function: () => importWorkflowWithWait(),
-        },
     ],
     async setup() {
         await loadTranslations();
         build();
         attach();
-        refreshLabels();
         window.setInterval(tick, REFRESH_MS);
         tick();
     },

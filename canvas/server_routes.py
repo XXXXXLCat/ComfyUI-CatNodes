@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.parse
 import uuid
@@ -22,23 +23,22 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
+try:
+    from . import agent_bridge as _agent_bridge
+except ImportError:  # pragma: no cover - direct module import fallback
+    import agent_bridge as _agent_bridge
+
 PACK_ROOT = os.path.dirname(os.path.realpath(__file__))
 PLUGIN_ROOT = os.path.dirname(PACK_ROOT)
 
 # Namespace folder for this plugin's data inside ``user/<user>/``. Canvas
-# documents (in canvases/), api_settings.json and the user's workflow templates
-# (in api/) all live under it. The plugin also ships read-only default templates
-# in <plugin root>/workflows/; a user file with the same stem always wins.
+# documents (in canvases/) live under it.
 PLUGIN_DATA_DIR = "Cat-Nodes"
-BUILTIN_WORKFLOW_DIR = os.path.join(PLUGIN_ROOT, "workflows")
-# Non-workflow JSON shipped next to the templates (model download-link
-# manifest). Never enumerate these as built-in workflows.
-BUILTIN_MANIFEST_FILES = frozenset({"model_links.json"})
 
 # Canvas names come from unconflictedName()/duplicateDoc() as e.g.
 # "Unsaved Canvas (3)" and "Foo (Copy)", and users may type Chinese names.
 # Reject only characters that are illegal in a file name (plus the ".."
-# traversal check in _safe_name); this mirrors WF_NAME_RE used by workflows.
+# traversal check in _safe_name).
 NAME_RE = re.compile(r"^[^/\\:*?\"<>|]{1,120}$")
 STEM_RE = re.compile(r"[^A-Za-z0-9_\- ]")
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -60,7 +60,7 @@ _registered = False
 def _current_user() -> str:
     """当前用户 id；未开启多用户或无用户上下文时返回 ``default``。
 
-    画布数据与 api_settings 都按这个身份分目录：多用户下每个账号独立，单用户
+    画布数据与 prefs 都按这个身份分目录：多用户下每个账号独立，单用户
     下统一落到 ``default``。与 input/output 的素材隔离共用同一个 contextvar。
     """
     try:
@@ -105,16 +105,6 @@ def _canvas_dir() -> str:
     return path
 
 
-def _workflow_dir() -> str:
-    """Per-user workflow templates, under user/<用户>/Cat-Nodes/api/.
-
-    Bundled templates live in <plugin root>/workflows/ and are never copied
-    here: the user directory stays writable and shadows built-ins by name.
-    The directory is created empty on first access so the dialog can save.
-    """
-    path = os.path.join(_user_root(), PLUGIN_DATA_DIR, "api")
-    os.makedirs(path, exist_ok=True)
-    return path
 
 
 def _upload_dir() -> str:
@@ -318,46 +308,13 @@ async def list_assets(request: web.Request) -> web.Response:
     return web.json_response({"assets": items[:MAX_ASSETS]})
 
 
-# ------------------------------------------------------- API config dialog -----
-# Mirrors the reference project's "workflow config" backend contract
-# (the original infinite-canvas reference project __init__.py):
-#   GET /settings (readiness probe), GET/POST /workflows, PUT /workflows/order,
-#   GET/DELETE /workflows/{name}, GET/PUT /workflows/{name}/fields
-# The older read-only /workflows + /workflow?name= pair above is kept for the
-# generate node's workflow selector; these new routes do not change it.
+# ------------------------------------------------------- per-user prefs -----
 
-API_SETTINGS_FILE = "api_settings.json"
 # All canvas UI parameters (tabs, drafts, view flags, sidebar width, language,
 # gallery view mode, ...) live in one per-user JSON file. Saved canvas documents
 # stay as separate files in canvases/; this file is the single home for the
 # small preferences that used to live in the browser's localStorage.
 PREFS_FILE = "prefs.json"
-WF_NAME_RE = re.compile(r"^[^/\\:*?\"<>|]{1,120}$")
-# The bundled templates carry manifest keys that are not ComfyUI API nodes.
-WF_META_KEYS = {"kind", "name", "hint"}
-
-
-def _api_settings_path() -> str:
-    return os.path.join(_user_root(), PLUGIN_DATA_DIR, API_SETTINGS_FILE)
-
-
-def _load_api_settings() -> dict:
-    try:
-        with open(_api_settings_path(), "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
-
-
-def _save_api_settings(**patch: Any) -> dict:
-    path = _api_settings_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    settings = _load_api_settings()
-    settings.update(patch)
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(settings, handle, ensure_ascii=False, indent=2)
-    return settings
 
 
 def _prefs_path() -> str:
@@ -427,1445 +384,58 @@ async def patch_prefs(request: web.Request) -> web.Response:
     return web.json_response({"prefs": _save_prefs(patch)})
 
 
-def _safe_workflow_name(name: Any) -> str:
-    if not isinstance(name, str):
-        raise web.HTTPBadRequest(reason="Invalid workflow name")
-    value = name.strip()
-    if (not WF_NAME_RE.fullmatch(value) or value in (".", "..") or ".." in value
-            or value.lower().endswith(".fields")):
-        raise web.HTTPBadRequest(reason="Invalid workflow name")
-    return value
-
-
-def _workflow_path(name: str) -> str:
-    return os.path.join(_workflow_dir(), name + ".json")
-
-
-def _builtin_workflow_path(name: str) -> str:
-    return os.path.join(BUILTIN_WORKFLOW_DIR, name + ".json")
-
-
-def _builtin_fields_path(name: str) -> str:
-    return os.path.join(BUILTIN_WORKFLOW_DIR, name + ".fields.json")
-
-
-def _is_builtin_only(name: str) -> bool:
-    """True when this stem resolves to a shipped template, not a user file.
-
-    A user file with the same stem wins everywhere, so read-only guards must
-    check BOTH paths before rejecting an edit.
-    """
-    return (not os.path.isfile(_workflow_path(name))
-            and os.path.isfile(_builtin_workflow_path(name)))
-
-
-# Top-level workflow categories (7 "big" groups). Stored in `category` and
-# shown in the API dialog's list + category picker. Generated nodes use the
-# finer `subCategory` (below) for their mode tabs and input rules.
-WORKFLOW_CATEGORIES = [
-    "group.image",
-    "group.imageTools",
-    "group.video",
-    "group.videoTools",
-    "group.music",
-    "group.audio",
-    "group.llm",
-]
-
-# Fine-grained sub-categories (27), stored in `subCategory`. These are the
-# former category values; the 4 medium generators keep using them as mode keys
-# so their mode tabs and input-rule tables need no changes.
-WORKFLOW_SUBCATEGORIES = [
-    "cat.textToImage", "cat.imageEdit", "cat.imageUpscale", "cat.removeBackground",
-    "cat.refToVideo", "cat.textToVideo", "cat.imageToVideo", "cat.firstLastFrame",
-    "cat.textToMusic", "cat.musicCover", "cat.textToSfx", "cat.textToSpeech",
-    "cat.voiceClone", "cat.llmChat", "cat.speechToText", "cat.videoToPrompt",
-    "cat.imageToPrompt", "cat.videoInterpolation", "cat.videoEdit", "cat.videoUpscale",
-    "cat.imageRelight", "cat.multiAngle", "cat.inpaint", "cat.panorama",
-    "cat.outpaint", "cat.removeWatermark", "cat.cutout",
-]
-
-# sub-category -> owning top category. Same mapping as flow-rules.js TOP_OF_MODE.
-SUBCATEGORY_TOP = {
-    **{k: "group.image" for k in ("cat.textToImage", "cat.imageEdit", "cat.inpaint", "cat.panorama", "cat.outpaint")},
-    **{k: "group.imageTools" for k in ("cat.imageUpscale", "cat.removeBackground", "cat.imageRelight", "cat.multiAngle", "cat.removeWatermark", "cat.cutout")},
-    **{k: "group.video" for k in ("cat.refToVideo", "cat.textToVideo", "cat.imageToVideo", "cat.firstLastFrame")},
-    **{k: "group.videoTools" for k in ("cat.videoInterpolation", "cat.videoEdit", "cat.videoUpscale")},
-    **{k: "group.music" for k in ("cat.textToMusic", "cat.musicCover", "cat.textToSfx")},
-    **{k: "group.audio" for k in ("cat.textToSpeech", "cat.voiceClone")},
-    **{k: "group.llm" for k in ("cat.llmChat", "cat.imageToPrompt", "cat.videoToPrompt", "cat.speechToText")},
-}
 
-# Legacy aliases: old Chinese names AND every former cat.* value map to the
-# owning TOP category, so old fields.json / saved category_defaults keys that
-# still carry a fine-grained value keep working after the 7-category migration.
-CATEGORY_RENAMES = {
-    "图片生成": "group.image", "图片编辑": "group.image", "图片放大": "group.imageTools",
-    "移除背景": "group.imageTools", "全能参考": "group.video", "参考视频": "group.video",
-    "首帧": "group.video", "首尾帧": "group.video", "音乐设计": "group.music",
-    "音乐翻唱": "group.music", "语音设计": "group.audio", "TTS": "group.audio",
-    "语音克隆": "group.audio", "LLM": "group.llm", "LLM对话": "group.llm",
-    **{sub: top for sub, top in SUBCATEGORY_TOP.items()},
-}
 
-
-def _normalize_category(value: Any) -> str:
-    text = str(value or "").strip()
-    return CATEGORY_RENAMES.get(text, text)
 
 
-def _normalize_default_key(value: Any) -> str:
-    """Normalise a `category_defaults` pin key WITHOUT folding fine cat.* keys.
 
-    Built-ins are pinned and read by their fine subCategory (cat.*), while user
-    workflows are pinned/read by their top category (group.*). Both canonical
-    forms must survive verbatim: reusing `_normalize_category` here would turn
-    every cat.* pin into a group.* key, silently breaking "set as default" for
-    all built-in workflows in the four generators. Only legacy Chinese aliases
-    are folded to a top group for backwards compatibility.
-    """
-    text = str(value or "").strip()
-    if text in WORKFLOW_CATEGORIES or text in WORKFLOW_SUBCATEGORIES:
-        return text
-    return CATEGORY_RENAMES.get(text, text)
 
 
-def _fields_path(name: str) -> str:
-    return os.path.join(_workflow_dir(), name + ".fields.json")
 
 
-def _read_fields_file(path: str) -> dict:
-    """Raw fields sidecar as a dict; {} when absent/invalid."""
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            raw = json.load(handle)
-    except Exception:
-        return {}
-    return raw if isinstance(raw, dict) else {}
 
 
-def _load_raw_fields(name: str) -> dict:
-    """Raw user fields.json ({fields, category}); {} when absent/invalid."""
-    return _read_fields_file(_fields_path(name))
 
 
-def _load_builtin_raw_fields(name: str) -> dict:
-    """Shipped fields sidecar; `is_default: true` pins a category default."""
-    return _read_fields_file(_builtin_fields_path(name))
 
 
-def _subcategory_of(raw: dict) -> str:
-    """Fine-grained category (27) from `subCategory`; legacy `category=cat.*`
-    values are accepted too so old sidecars keep their mode key."""
-    sub = str(raw.get("subCategory", "") or "").strip()
-    if sub in WORKFLOW_SUBCATEGORIES:
-        return sub
-    legacy = _normalize_category(raw.get("category", ""))
-    return legacy if legacy in WORKFLOW_SUBCATEGORIES else ""
 
 
-def _category_of(raw: dict) -> str:
-    """Top category (7) from `category`; derives it from a valid subCategory or
-    from a legacy `category=cat.*` value when the top field is absent/invalid."""
-    category = _normalize_category(raw.get("category", ""))
-    if category in WORKFLOW_CATEGORIES:
-        return category
-    sub = _subcategory_of(raw)
-    return SUBCATEGORY_TOP.get(sub, "")
 
 
-def _load_category(name: str) -> str:
-    """User category only — build/edit endpoints must not see built-in data."""
-    return _category_of(_load_raw_fields(name))
 
 
-def _load_builtin_category(name: str) -> str:
-    return _category_of(_load_builtin_raw_fields(name))
 
 
-def _load_subcategory(name: str) -> str:
-    return _subcategory_of(_load_raw_fields(name))
-
-
-def _load_builtin_subcategory(name: str) -> str:
-    return _subcategory_of(_load_builtin_raw_fields(name))
-
-
-def _workflow_subcategory(name: str) -> str:
-    """Sub-category for read paths: user first, shipped sidecar as fallback."""
-    return _load_subcategory(name) or _load_builtin_subcategory(name)
-
-
-def _workflow_category(name: str) -> str:
-    """Category for read paths: user first, shipped sidecar as fallback."""
-    return _load_category(name) or _load_builtin_category(name)
-
-
-def _read_json_object(path: str) -> dict | None:
-    if not os.path.isfile(path):
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except Exception:
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _read_workflow_data(name: str) -> dict | None:
-    """Read a user workflow. Built-ins are a separate read-only overlay."""
-    return _read_json_object(_workflow_path(name))
-
-
-def _read_effective_workflow(name: str) -> dict | None:
-    """User file wins; shipped template is the fallback.
-
-    For a built-in-only workflow the user's saved field-default overrides are
-    applied on top of the shipped template in memory. The template itself is
-    never written, and a user file with the same stem shadows it completely —
-    those overrides are for built-ins only and never touch user workflows.
-    """
-    data = _read_workflow_data(name) or _read_json_object(_builtin_workflow_path(name))
-    if data is not None and _is_builtin_only(name):
-        _apply_builtin_defaults(name, data)
-    return data
-
-
-def _api_nodes(data: Any) -> dict:
-    if not isinstance(data, dict):
-        return {}
-    return {
-        key: value for key, value in data.items()
-        if not str(key).startswith("_") and str(key) not in WF_META_KEYS
-        and isinstance(value, dict) and "class_type" in value
-    }
-
-
-def _is_api_workflow(data: Any) -> bool:
-    return bool(_api_nodes(data))
-
-
-# ---- Built-in workflow management (per-user visibility + models) -----------
-# Bundled templates are read-only, so a user's "hide this builtin" choice is
-# stored in api_settings.json as a list of stems (not in the shipped files).
-VISIBILITY_KEY = "hidden_builtins"
-
-# Per-user edited defaults for exposed fields of read-only bundled workflows.
-# api_settings.json -> {"builtin_field_defaults": {"<stem>": {"<nodeId>:<key>": value}}}
-# The shipped JSON is never written: overrides are applied on top of it at read
-# time (_read_effective_workflow), so every consumer — the generator node, the
-# fields panel and the run itself — sees the same effective value.
-BUILTIN_DEFAULTS_KEY = "builtin_field_defaults"
-
-# Node class -> ComfyUI model folder (folder_paths key). Derived from the actual
-# loader nodes in the bundled workflows and verified against extra_model_paths.yaml:
-#   UNETLoader                -> diffusion_models  (NOT "unet": legacy alias)
-#   CLIPLoader                -> text_encoders     (NOT "clip": legacy alias)
-#   LoadBackgroundRemovalModel-> background_removal
-#   CheckpointLoaderSimple    -> checkpoints
-#   VAELoader                 -> vae
-#   AudioEncoderLoader        -> audio_encoders
-#   FrameInterpolationModelLoader -> frame_interpolation
-# Using the class (not the input key) avoids guessing: "unet_name" would suggest
-# "unet", but the real folder is "diffusion_models".
-MODEL_FOLDER_BY_NODE = {
-    "UNETLoader": "diffusion_models",
-    "CLIPLoader": "text_encoders",
-    "CLIPLoaderGGUF": "text_encoders",
-    "VAELoader": "vae",
-    "CheckpointLoaderSimple": "checkpoints",
-    "CheckpointLoader": "checkpoints",
-    "LoraLoader": "loras",
-    "LoraLoaderModelOnly": "loras",
-    "ControlNetLoader": "controlnet",
-    "LoadBackgroundRemovalModel": "background_removal",
-    "AudioEncoderLoader": "audio_encoders",
-    "FrameInterpolationModelLoader": "frame_interpolation",
-}
-# Fallback for unrecognised custom nodes: input key -> folder. Only keys whose
-# meaning is unambiguous are listed; unknown keys fall back to "other".
-MODEL_FOLDER_BY_KEY = {
-    "ckpt_name": "checkpoints",
-    "unet_name": "diffusion_models",
-    "clip_name": "text_encoders",
-    "clip_name1": "text_encoders",
-    "clip_name2": "text_encoders",
-    "vae_name": "vae",
-    "lora_name": "loras",
-    "control_net_name": "controlnet",
-    "bg_removal_name": "background_removal",
-    "audio_encoder_name": "audio_encoders",
-    # KJ preview node's tiny VAE decoder: its own options come from
-    # folder_paths.get_filename_list("vae_approx"). Keyed by input name (not
-    # node class) so other model inputs on that node keep their own folders.
-    "tiny_vae": "vae_approx",
-}
-_MODEL_FILE_SUFFIXES = (".safetensors", ".gguf", ".bin", ".pt", ".onnx", ".ckpt")
-
-
-def _model_install_path(folder: str, name: str) -> str:
-    """Absolute path of an actually-installed model, or "" when not found.
-    Uses folder_paths' resolved search paths, so it honours extra_model_paths.yaml
-    on whatever machine the plugin runs on."""
-    try:
-        folders = folder_paths.get_folder_paths(folder) or []
-    except Exception:
-        return ""
-    for base in folders:
-        candidate = os.path.join(base, name)
-        if os.path.isfile(candidate):
-            return os.path.normpath(candidate)
-    return ""
-
-
-def _model_download_links() -> dict[str, str]:
-    """Bundled manifest of model filename -> direct download URL.
-
-    Download links cannot be derived from a workflow JSON, so they ship as a
-    separate file next to the bundled workflows. A missing/invalid manifest
-    simply yields no links (never breaks the manager view).
-    """
-    data = _read_json_object(os.path.join(BUILTIN_WORKFLOW_DIR, "model_links.json"))
-    if not data:
-        return {}
-    return {str(k): str(v) for k, v in data.items()
-            if k != "_comment" and isinstance(v, str) and v}
-
-
-def _hidden_builtins() -> set[str]:
-    """Stems of bundled workflows the user hid, from per-user api_settings."""
-    raw = _load_api_settings().get(VISIBILITY_KEY)
-    return {str(x) for x in raw} if isinstance(raw, list) else set()
-
-
-def _builtin_names() -> list[str]:
-    """All bundled stems (user-shadowed ones included), sorted."""
-    if not os.path.isdir(BUILTIN_WORKFLOW_DIR):
-        return []
-    return sorted(
-        name[:-5] for name in os.listdir(BUILTIN_WORKFLOW_DIR)
-        if name.endswith(".json") and not name.endswith(".fields.json")
-        and name not in BUILTIN_MANIFEST_FILES
-        and WF_NAME_RE.fullmatch(name[:-5])
-    )
-
-
-def _builtin_models(data: dict, fields: dict | None = None) -> list[dict]:
-    """Model files referenced by a bundled workflow.
-
-    Each entry carries the canonical ComfyUI folder (derived from the loader
-    node's class), whether the file actually exists on this machine, its
-    resolved absolute path when installed, and a direct download URL from the
-    bundled model_links.json manifest (empty when no link is shipped).
-
-    Besides the API graph, select fields may offer alternative model files
-    (e.g. BiRefNet's birefnet/lucida). Their options are included so the
-    management view lists every model the user can pick. Only values with a
-    model-file suffix qualify — sampler/schedule/ratio options are ignored.
-    """
-    found: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    links = _model_download_links()
-    nodes = _api_nodes(data)
-
-    def add(key: str, value: str, class_type: str = "") -> None:
-        if (key, value) in seen:
-            return
-        seen.add((key, value))
-        folder = (MODEL_FOLDER_BY_NODE.get(class_type)
-                  or MODEL_FOLDER_BY_KEY.get(key, "other"))
-        installed_path = _model_install_path(folder, value)
-        # ComfyUI models may live in a subfolder (e.g. "MiniMax-H3\xxx.safetensors").
-        # Install probing keeps the full relative path; the link manifest is keyed
-        # by bare filename, so fall back to the basename when resolving a URL.
-        url = links.get(value) or links.get(os.path.basename(value.replace("\\", "/")), "")
-        found.append({
-            "name": value,
-            "key": key,
-            "folder": folder,
-            "installed": bool(installed_path),
-            "path": installed_path,
-            "url": url,
-        })
-
-    for node in nodes.values():
-        inputs = node.get("inputs")
-        if not isinstance(inputs, dict):
-            continue
-        class_type = str(node.get("class_type") or "")
-        for key, value in inputs.items():
-            if isinstance(value, str) and value.lower().endswith(_MODEL_FILE_SUFFIXES):
-                add(key, value, class_type)
-    if isinstance(fields, dict):
-        for field in fields.get("fields") or []:
-            if not isinstance(field, dict):
-                continue
-            key = str(field.get("key") or "")
-            options = field.get("options")
-            if not isinstance(options, list):
-                continue
-            parent = nodes.get(str(field.get("nodeId") or "")) or {}
-            class_type = str(parent.get("class_type") or "")
-            for value in options:
-                if isinstance(value, str) and value.lower().endswith(_MODEL_FILE_SUFFIXES):
-                    add(key, value, class_type)
-    return found
-
-
-def _category_available_count(category: str, hidden: set[str]) -> int:
-    """How many workflows of a FINE category (subCategory) remain usable.
-
-    Guards the built-in manager's 'at least one per sub-category' rule: the
-    manager groups built-ins by subCategory and the four generators expose one
-    mode tab per subCategory, so a user workflow (which only carries a top
-    category and never appears in those tabs) must not count here. A builtin
-    shadowed by a same-named user file still counts once — that file is what
-    the tabs actually run.
-    """
-    count = 0
-    for name in _builtin_names():
-        if name in hidden:
-            continue
-        # A user file with the same stem shadows the builtin; count it once.
-        if os.path.isfile(_workflow_path(name)):
-            count += 1
-            continue
-        if _subcategory_of(_load_builtin_raw_fields(name)) == category:
-            count += 1
-    # User-only workflows are deliberately NOT counted: they carry only a top
-    # category, never appear in the four generators' sub-category mode tabs,
-    # and are not managed on this page. Only built-ins (and files shadowing a
-    # builtin stem, counted above) can fill a sub-category's mode tab.
-    return count
-
-
-# Media input-slot keys exposed by autogrow nodes (MiniMax H3 image editing /
-# reference-to-video). ORDER matters: video_audio must be checked before video
-# and audio, since its key contains both words. Mirrors the frontend regex in
-# infcanvas-core.js so the declared caps match what buildPrompt actually scans.
-_MEDIA_SLOT_RES = (
-    re.compile(r"^(.*?)video_audio_?(\d+)$"),
-    re.compile(r"^(.*?)image_?(\d+)$"),
-    re.compile(r"^(.*?)video_?(\d+)$"),
-    re.compile(r"^(.*?)audio_?(\d+)$"),
-)
-_LOAD_KIND = {"LoadImage": "image", "LoadVideo": "video", "LoadAudio": "audio"}
-
-
-def _compute_media_caps(workflow: dict) -> dict:
-    """Derive each media kind's slot capacity from the workflow's own graph.
-
-    Walks every autogrow-style input key, traces upstream through resize /
-    extract / scale nodes to a LOAD source, groups by that source, and records
-    the highest slot number per kind. video_N and video_audio_N share the same
-    LoadVideo, so they count as one video (paired audio is not a separate cap).
-    The result is stored as ``_mediaCaps`` on the workflow so the canvas can
-    grow/trim wired media and (later) block connections without re-scanning.
-    """
-    nodes = _api_nodes(workflow)
-    max_num = {"image": -1, "video": -1, "audio": -1}
-    seen_sources: set = set()
-
-    def source_of(start: Any) -> str | None:
-        cur = str(start)
-        seen: set[str] = set()
-        while cur in nodes and cur not in seen:
-            seen.add(cur)
-            node = nodes[cur]
-            if node.get("class_type") in _LOAD_KIND:
-                return cur
-            nxt = None
-            for value in (node.get("inputs") or {}).values():
-                if isinstance(value, (list, tuple)) and value and str(value[0]) in nodes:
-                    nxt = str(value[0])
-                    break
-            if not nxt:
-                return None
-            cur = nxt
-        return None
-
-    for node in nodes.values():
-        for key, value in (node.get("inputs") or {}).items():
-            if not isinstance(value, (list, tuple)) or not value:
-                continue
-            num = None
-            for regex in _MEDIA_SLOT_RES:
-                match = regex.match(str(key))
-                if match:
-                    num = int(match.group(2))
-                    break
-            if num is None:
-                continue
-            src = source_of(value[0])
-            if not src or src in seen_sources:
-                continue
-            src_node = nodes[src]
-            kind = _LOAD_KIND.get(src_node.get("class_type"))
-            if not kind:
-                continue
-            # Every slot of a shared source maps to the same cap; mark it once
-            # so a video's paired audio port does not inflate counts.
-            seen_sources.add(src)
-            if num > max_num[kind]:
-                max_num[kind] = num
-
-    caps = {kind: (count + 1 if count >= 0 else None) for kind, count in max_num.items()}
-    return caps
-
-
-# Original UI-format uploads are kept beside the converted API template under
-# a non-.json extension so list_workflows() never mistakes the backup for a
-# second workflow. The title is still the file stem, so rename/delete handle
-# both files together.
-_UI_BACKUP_SUFFIX = ".uibackup"
-_WF_META_COPY_KEYS = ("kind", "name", "hint", "_kind", "_name", "_requires_config")
-# Canvas-only controls: they pass a signal through but have no backend effect.
-# When nobody wires to them, keeping them only pollutes the API prompt and its
-# parameter panel. Wired instances are kept so the pass-through chain stays valid.
-_UI_CONTROL_TYPES = frozenset({"🐈‍⬛GroupControl", "🐈‍⬛NodeControl"})
-
-
-def _ui_backup_path(name: str) -> str:
-    return os.path.join(_workflow_dir(), name + _UI_BACKUP_SUFFIX)
-
-
-def _conversion_module():
-    """The vendored Unlicense converter; import works both as package and flat."""
-    try:
-        from . import ui_workflow_converter
-    except ImportError:
-        import ui_workflow_converter  # type: ignore[no-redef]
-    return ui_workflow_converter
-
-
-def _strip_unreferenced_controls(workflow: dict) -> list[str]:
-    """Drop unwired canvas-control nodes from both converted and API uploads."""
-    nodes = _api_nodes(workflow)
-    referenced: set[str] = set()
-    for info in nodes.values():
-        for value in (info.get("inputs") or {}).values():
-            if (isinstance(value, (list, tuple)) and len(value) >= 2
-                    and isinstance(value[1], int)):
-                referenced.add(str(value[0]))
-    removed = [
-        key for key, info in nodes.items()
-        if info.get("class_type") in _UI_CONTROL_TYPES and key not in referenced
-    ]
-    for key in removed:
-        workflow.pop(key, None)
-    return removed
-
-
-def _prepare_workflow(workflow: Any) -> tuple[dict, bool, list[str]]:
-    """Return (api workflow, converted?, warnings); raise ValueError on bad input."""
-    if not isinstance(workflow, dict):
-        raise ValueError(_err("不是 ComfyUI 工作流 JSON（需为普通工作流或 API 格式）", "Not a ComfyUI workflow JSON (expected a normal or API-format workflow)"))
-    converter = _conversion_module()
-    api_test = converter.WorkflowConverter
-    if api_test.is_api_format(workflow):
-        return workflow, False, []
-
-    if not isinstance(workflow.get("nodes"), list) or not isinstance(workflow.get("links"), list):
-        raise ValueError(_err("不是 ComfyUI 工作流 JSON（需为普通工作流或 API 格式）", "Not a ComfyUI workflow JSON (expected a normal or API-format workflow)"))
-
-    api = api_test.convert_to_api(workflow)
-    if not _api_nodes(api):
-        raise ValueError(_err("普通工作流转换后没有可执行节点，请检查原工作流", "No executable nodes after conversion; check the source workflow"))
-
-    warnings: list[str] = []
-    # The converter reads the live node registry, so an unknown class_type here
-    # means a node definition is missing (or a UI-only note slipped through).
-    # Surface it instead of silently saving a prompt ComfyUI will reject.
-    try:
-        import nodes as comfy_nodes
-        known = set(getattr(comfy_nodes, "NODE_CLASS_MAPPINGS", {}) or {})
-    except Exception:
-        known = set()
-    if known:
-        unknown = sorted({
-            str(info.get("class_type"))
-            for info in _api_nodes(api).values()
-            if info.get("class_type") not in known
-        })
-        if unknown:
-            warnings.append("当前 ComfyUI 未注册这些节点：" + "、".join(unknown[:8]))
-
-    for key in _WF_META_COPY_KEYS:
-        if key in workflow:
-            api[key] = workflow[key]
-    return api, True, warnings
-
-
-def _load_fields(name: str) -> list[dict]:
-    """Exposed fields for read paths; a built-in sidecar is used only when no
-    user workflow shadows that name (see _is_builtin_only)."""
-    raw = _load_raw_fields(name)
-    if _is_builtin_only(name):
-        raw = _load_builtin_raw_fields(name)
-    fields = raw.get("fields") if isinstance(raw, dict) else None
-    return [item for item in fields if isinstance(item, dict)] if isinstance(fields, list) else []
-
-
-def _clean_fields(raw: Any, workflow: dict) -> list[dict]:
-    """Only keep fields that really exist and whose input is a literal value
-    (links / nested objects cannot be edited through a form)."""
-    nodes = _api_nodes(workflow)
-    cleaned: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    for item in raw if isinstance(raw, list) else []:
-        if not isinstance(item, dict):
-            continue
-        node_id = str(item.get("nodeId") or "")
-        key = str(item.get("key") or "")
-        node = nodes.get(node_id)
-        if not node or not key or (node_id, key) in seen:
-            continue
-        inputs = node.get("inputs") or {}
-        if key not in inputs or isinstance(inputs[key], (list, dict)):
-            continue
-        seen.add((node_id, key))
-        field = {
-            "nodeId": node_id, "key": key,
-            "type": str(item.get("type") or "text"),
-            "label": str(item.get("label") or key),
-        }
-        # Advanced flag: set by the checkbox in the API config dialog; the node panel
-        # uses it to decide whether to fold these into "Show advanced inputs". Older
-        # fields.json has no key — omit it so the frontend's label whitelist takes over.
-        if isinstance(item.get("advanced"), bool):
-            field["advanced"] = item["advanced"]
-        if item.get("options") is not None:
-            field["options"] = [str(v) for v in item["options"]] if isinstance(item["options"], list) else []
-        for numeric in ("min", "max", "step"):
-            value = item.get(numeric)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                field[numeric] = value
-        cleaned.append(field)
-    return cleaned
-
-
-def _coerce_default(text: Any, current: Any) -> Any:
-    """Parse the inspector's text back into the type the template already holds.
-
-    The dialog can only give us strings, while an input may be an int seed, a
-    float CFG, a bool switch or a string prompt. Casting everything to str would
-    make ComfyUI reject the prompt ("expected INT, got '20'"), so the current
-    value decides the type. Returns None when the text does not fit.
-    """
-    if isinstance(current, bool):
-        if isinstance(text, bool):
-            return text
-        low = str(text).strip().lower()
-        if low in ("true", "1", "yes", "on"):
-            return True
-        if low in ("false", "0", "no", "off"):
-            return False
-        return None
-    if isinstance(current, int):
-        raw = str(text).strip()
-        try:
-            return int(raw)
-        except ValueError:
-            pass
-        try:
-            return int(float(raw))
-        except ValueError:
-            return None
-    if isinstance(current, float):
-        try:
-            return float(str(text).strip())
-        except ValueError:
-            return None
-    return str(text)
-
-
-def _apply_field_defaults(workflow: dict, raw: Any, fields: list[dict]) -> int:
-    """Write edited defaults back into the workflow file, return how many changed.
-
-    The default of an exposed parameter IS the value stored in the template --
-    that is the single source of truth every consumer reads (the node panel's
-    untouched row, the run that never touches the field, the value-control
-    baseline). Keeping a second copy in fields.json would only drift.
-    """
-    nodes = _api_nodes(workflow)
-    allowed = {(f["nodeId"], f["key"]): f for f in fields}
-    changed = 0
-    for item in raw if isinstance(raw, list) else []:
-        if not isinstance(item, dict) or "default" not in item:
-            continue
-        node_id = str(item.get("nodeId") or "")
-        key = str(item.get("key") or "")
-        spec = allowed.get((node_id, key))
-        if spec is None:
-            continue
-        inputs = (nodes.get(node_id) or {}).get("inputs")
-        if not isinstance(inputs, dict) or key not in inputs:
-            continue
-        current = inputs[key]
-        # Links and nested groups cannot be exposed at all; a placeholder is
-        # filled at run time and must keep its {{token}}.
-        if isinstance(current, (list, dict)):
-            continue
-        if isinstance(current, str) and "{{" in current:
-            continue
-        value = _coerce_default(item.get("default"), current)
-        if value is None and current is not None:
-            continue
-        if isinstance(value, str) and "{{" in value:
-            continue
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            low, high = spec.get("min"), spec.get("max")
-            if isinstance(low, (int, float)) and not isinstance(low, bool) and value < low:
-                value = int(low) if isinstance(current, int) else low
-            if isinstance(high, (int, float)) and not isinstance(high, bool) and value > high:
-                value = int(high) if isinstance(current, int) else high
-        if value == current and isinstance(value, bool) == isinstance(current, bool):
-            continue
-        inputs[key] = value
-        changed += 1
-    return changed
-
-
-def _builtin_defaults_key(node_id: str, key: str) -> str:
-    """Composite key stored in api_settings for one exposed built-in field."""
-    return str(node_id) + ":" + str(key)
-
-
-def _load_builtin_defaults() -> dict:
-    """Raw builtin_field_defaults map from per-user api_settings."""
-    raw = _load_api_settings().get(BUILTIN_DEFAULTS_KEY)
-    return raw if isinstance(raw, dict) else {}
-
-
-def _apply_builtin_defaults(name: str, workflow: dict) -> int:
-    """Overlay saved per-user defaults onto an in-memory built-in workflow.
-
-    Only fields still exposed in the shipped sidecar are honoured; values are
-    coerced to the template's own types and clamped to its min/max exactly like
-    the user-workflow editor. Returns how many inputs were changed.
-    """
-    saved = _load_builtin_defaults().get(name)
-    if not isinstance(saved, dict) or not saved:
-        return 0
-    fields = _clean_fields(_load_fields(name), workflow)
-    allowed = {(field["nodeId"], field["key"]): field for field in fields}
-    # Reuse the editor's coercion/clamp routine by feeding it field-shaped items.
-    raw: list[dict] = []
-    for key, value in saved.items():
-        # ComfyUI UI-format node ids contain a colon themselves (e.g. "30:24"),
-        # so split from the RIGHT: the input key never has a colon.
-        parts = str(key).rsplit(":", 1)
-        if len(parts) != 2 or (parts[0], parts[1]) not in allowed:
-            continue
-        raw.append({"nodeId": parts[0], "key": parts[1], "default": value})
-    return _apply_field_defaults(workflow, raw, fields)
-
-
-def _node_input_options(class_type: str, key: str) -> dict:
-    """Live options (min / max / step) for one input, straight from the node class.
-
-    A seed ceiling belongs to the node, not to the workflow file: on one install
-    KSampler reports 2^64-1, SeedNode 2^63-1 and several Flux nodes 2^32-1. A
-    fields.json keeps whatever was current when the field was ticked, so the
-    range is refreshed from INPUT_TYPES on every read instead of drifting.
-    """
-    if not class_type:
-        return {}
-    try:
-        # Local import: ComfyUI registers custom nodes after this module loads.
-        import nodes as comfy_nodes
-        cls = comfy_nodes.NODE_CLASS_MAPPINGS.get(class_type)
-        if cls is None:
-            return {}
-        spec = cls.INPUT_TYPES()
-    except Exception:
-        return {}
-    for section in ("required", "optional"):
-        entry = (spec.get(section) or {}).get(key)
-        if isinstance(entry, (list, tuple)) and len(entry) > 1 and isinstance(entry[1], dict):
-            return entry[1]
-    return {}
-
-
-def _public_fields(name: str, workflow: dict) -> list[dict]:
-    """Field list with the workflow's current value attached as `default`."""
-    fields = _clean_fields(_load_fields(name), workflow)
-    nodes = _api_nodes(workflow)
-    for field in fields:
-        node = nodes.get(field["nodeId"]) or {}
-        if field.get("type") == "random":
-            options = _node_input_options(str(node.get("class_type") or ""), field["key"])
-            for numeric in ("min", "max", "step"):
-                value = options.get(numeric)
-                if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    field[numeric] = value
-        value = (node.get("inputs") or {}).get(field["key"])
-        field["default"] = value if isinstance(value, (str, int, float, bool)) else ""
-    return fields
-
-
-def _has_prompt_placeholder(workflow: dict) -> bool:
-    """模板里有没有接提示词的占位符（`{{prompt}}` / `{{text}}`）。
-
-    老式模板靠占位符收提示词，不在 fields.json 里暴露参数；新式模板反过来。
-    两者都没有时，节点上那个提示词框填了也送不进工作流，前端据此不画它。
-    """
-    try:
-        text = json.dumps(workflow, ensure_ascii=False)
-    except Exception:
-        return False
-    return "{{prompt}}" in text or "{{text}}" in text
-
-
-def _save_fields(name: str, fields: list[dict]) -> None:
-    path = _fields_path(name)
-    category = _load_category(name)
-    if not fields and not category:
-        if os.path.isfile(path):
-            os.remove(path)
-        return
-    os.makedirs(_workflow_dir(), exist_ok=True)
-    payload = {}
-    if fields:
-        payload["fields"] = fields
-    if category:
-        payload["category"] = category
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-
-
-async def api_config_ready(request: web.Request) -> web.Response:
-    """探针：让前端确认新增路由是否已加载（未完全重启 ComfyUI 时 404）。
-
-    本扩展是 ComfyUI 插件，本来就跑在 ComfyUI 进程里，所有请求天然指向当前
-    服务，不存在可配置的「后端地址」。参考项目的地址输入只在 vite dev 下出现，
-    这里不提供，也不持久化任何地址字段。
-    """
-    return web.json_response({"ok": True})
-
-
-async def api_reorder_workflows(request: web.Request) -> web.Response:
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    names = payload.get("names")
-    if not isinstance(names, list):
-        return web.json_response({"error": _err("缺少 names 顺序列表", "Missing ordered names list")}, status=400)
-    _save_api_settings(workflow_order=[str(name) for name in names])
-    return await list_workflows(request)
-
-
-async def api_save_workflow(request: web.Request) -> web.Response:
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    try:
-        name = _safe_workflow_name(str(payload.get("name", "") or ""))
-    except web.HTTPBadRequest:
-        return web.json_response({"error": _err("工作流名称不合法", "Invalid workflow name")}, status=400)
-    workflow = payload.get("workflow")
-    try:
-        workflow, converted, warnings = _prepare_workflow(workflow)
-    except ValueError as error:
-        return web.json_response({"error": str(error)}, status=400)
-    except Exception as error:
-        logging.exception("[infcanvas] 工作流转换失败: %s", name)
-        return web.json_response({"error": _err(f"工作流转换失败：{error}", f"Workflow conversion failed: {error}")}, status=400)
-    removed_controls = _strip_unreferenced_controls(workflow)
-    # Declare how many media inputs this workflow exposes so the canvas can
-    # grow/trim wired media deterministically. ``_mediaCaps`` is an underscore
-    # meta key: every node-enumeration layer already ignores it, so it never
-    # leaks into the submitted ComfyUI prompt.
-    workflow["_mediaCaps"] = _compute_media_caps(workflow)
-    os.makedirs(_workflow_dir(), exist_ok=True)
-    if converted:
-        with open(_ui_backup_path(name), "w", encoding="utf-8") as handle:
-            json.dump(payload.get("workflow"), handle, ensure_ascii=False, indent=2)
-    with open(_workflow_path(name), "w", encoding="utf-8") as handle:
-        json.dump(workflow, handle, ensure_ascii=False, indent=2)
-    return web.json_response({
-        "name": name,
-        "mediaCaps": workflow["_mediaCaps"],
-        "converted": converted,
-        "warnings": warnings,
-        "removed_controls": removed_controls,
-        "nodes": len(_api_nodes(workflow)),
-    })
-
-
-async def api_get_workflow(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    data = _read_effective_workflow(name)
-    if data is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    return web.json_response({"name": name, "workflow": data})
-
-
-async def api_delete_workflow(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if _is_builtin_only(name):
-        return web.json_response({"error": _err("内置工作流只读", "Built-in workflow is read-only")}, status=409)
-    if _read_workflow_data(name) is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    os.remove(_workflow_path(name))
-    if os.path.isfile(_ui_backup_path(name)):
-        os.remove(_ui_backup_path(name))
-    if os.path.isfile(_fields_path(name)):
-        os.remove(_fields_path(name))
-    # Keep the saved drag order and the category default map free of dangling
-    # references; the list falls back to the category's first entry on its own.
-    settings = _load_api_settings()
-    patch: dict[str, Any] = {}
-    order = settings.get("workflow_order")
-    if isinstance(order, list) and name in [str(item) for item in order]:
-        patch["workflow_order"] = [item for item in order if str(item) != name]
-    defaults = settings.get("category_defaults")
-    if isinstance(defaults, dict) and name in [str(v) for v in defaults.values()]:
-        patch["category_defaults"] = {
-            key: value for key, value in defaults.items() if str(value) != name
-        }
-    if patch:
-        _save_api_settings(**patch)
-    return web.json_response({"ok": True})
-
-
-async def api_set_default(request: web.Request) -> web.Response:
-    """Mark a workflow as the default one of its category.
-
-    One default per category, stored in api_settings.json as
-    {"category_defaults": {category: workflow}}. A workflow must already carry a
-    category -- there is no "default of nothing" slot -- and the list response
-    falls back to the first workflow of the category (in saved drag order) when
-    nothing has been pinned yet.
-    """
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if _read_effective_workflow(name) is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    # Built-ins are classified by FINE subCategory everywhere they are shown
-    # (generator mode tabs + the built-in manager); user workflows are grouped
-    # by the 7 top categories (API dialog + omni node). Pin with the same key
-    # each side reads, so "set as default" actually takes effect.
-    category = (_workflow_subcategory(name) if _is_builtin_only(name)
-                else _workflow_category(name))
-    if not category:
-        return web.json_response({"error": _err("请先给这个工作流设置分类", "Set a category for this workflow first")}, status=400)
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    if isinstance(payload, dict) and payload.get("clear"):
-        defaults = _load_api_settings().get("category_defaults") or {}
-        if isinstance(defaults, dict) and defaults.get(category) == name:
-            defaults.pop(category, None)
-            _save_api_settings(category_defaults=defaults)
-        return await list_workflows(request)
-    defaults = _load_api_settings().get("category_defaults") or {}
-    if not isinstance(defaults, dict):
-        defaults = {}
-    defaults[category] = name
-    _save_api_settings(category_defaults=defaults)
-    return await list_workflows(request)
-
-
-async def api_builtin_manage(request: web.Request) -> web.Response:
-    """Management view of the shipped templates: display name, category,
-    per-user visibility, default pin and the model files each one references.
-
-    Read-only files are never modified here; visibility/default live in the
-    per-user api_settings.json. Hidden built-ins are still listed (marked
-    hidden) so the dialog can toggle them back on.
-    """
-    hidden = _hidden_builtins()
-    settings = _load_api_settings()
-    pinned = settings.get("category_defaults") or {}
-    pinned = pinned if isinstance(pinned, dict) else {}
-    pinned = {_normalize_default_key(key): value for key, value in pinned.items()}
-    # Resolve the effective default per FINE category (subCategory / cat.*)
-    # the same way list_workflows does for built-ins: user pin > bundled
-    # is_default > first visible entry. The management dialog groups built-ins
-    # by their 27 fine sub-categories (not the 7 top groups used by the API
-    # dialog / omni node), so it must key defaults by subCategory too — else
-    # the pin shown here would not match what the four generators actually use.
-    first_of: dict[str, str] = {}
-    sidecar_default: dict[str, str] = {}
-    pool: dict[str, set[str]] = {}
-    for name in _builtin_names():
-        if name in hidden or os.path.isfile(_workflow_path(name)):
-            continue
-        raw = _load_builtin_raw_fields(name)
-        category = _subcategory_of(raw)
-        if not category:
-            continue
-        pool.setdefault(category, set()).add(name)
-        first_of.setdefault(category, name)
-        if raw.get("is_default") is True:
-            sidecar_default.setdefault(category, name)
-    effective: dict[str, str] = {}
-    for category, fallback in first_of.items():
-        candidate = pinned.get(category)
-        # A pin is valid iff it names a workflow in THIS category's pool.
-        # Checking against first_of.values() (one entry per category) wrongly
-        # rejected any pin that wasn't its category's first item, silently
-        # reverting the default to the bundled one on the next render.
-        if candidate not in pool.get(category, set()):
-            candidate = sidecar_default.get(category) or fallback
-        effective[category] = candidate
-    items: list[dict] = []
-    for name in _builtin_names():
-        path = _builtin_workflow_path(name)
-        # A user file with the same stem fully shadows this builtin.
-        shadowed = os.path.isfile(_workflow_path(name))
-        data = _read_json_object(path)
-        if data is None:
-            continue
-        raw = _load_builtin_raw_fields(name)
-        subcategory = _subcategory_of(raw)
-        items.append({
-            "id": name,
-            "name": data.get("name") or data.get("_name") or name,
-            "category": _category_of(raw),
-            "subCategory": subcategory,
-            "hidden": name in hidden,
-            "shadowed": shadowed,
-            "is_default": bool(subcategory) and effective.get(subcategory) == name,
-            "models": _builtin_models(data, raw),
-        })
-    # Management view groups built-ins by their FINE category (27 subCategories,
-    # not the 7 top groups). Order by the official sub-category order, then by
-    # display name inside each sub-category. The client groups by first
-    # appearance, so sorting here is enough — no per-view sort logic to sync.
-    cat_rank = {cat: index for index, cat in enumerate(WORKFLOW_SUBCATEGORIES)}
-    items.sort(key=lambda item: (
-        cat_rank.get(item.get("subCategory"), len(cat_rank)),
-        (item.get("name") or item["id"]).lower(),
-    ))
-    return web.json_response({
-        "workflows": items,
-        "categories": WORKFLOW_CATEGORIES,
-        "subCategories": WORKFLOW_SUBCATEGORIES,
-        "hidden": sorted(hidden),
-    })
-
-
-async def api_builtin_visibility(request: web.Request) -> web.Response:
-    """Show/hide a bundled workflow for this user. Hiding removes it from the
-    generate-node selectors. The last usable workflow of a category cannot be
-    hidden (409) so every category keeps at least one choice."""
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if name not in _builtin_names():
-        return web.json_response({"error": _err("内置工作流不存在", "Built-in workflow not found")}, status=404)
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    hide = payload.get("hidden") is True
-    hidden = _hidden_builtins()
-    if hide:
-        # Guard at FINE granularity: the manager groups built-ins by subCategory
-        # and the four generators expose one mode tab per subCategory, so hiding
-        # the last workflow of a fine category must be refused.
-        category = _subcategory_of(_load_builtin_raw_fields(name))
-        if category and _category_available_count(category, hidden | {name}) < 1:
-            return web.json_response({
-                "error": _err("该分类至少要保留一个可用工作流", "Each category must keep at least one workflow"),
-            }, status=409)
-        hidden.add(name)
-    else:
-        hidden.discard(name)
-    _save_api_settings(**{VISIBILITY_KEY: sorted(hidden)})
-    return await api_builtin_manage(request)
-
-
-# Folders the "copy folder path" endpoint is allowed to reveal. Derived from
-# the two model maps so it can never be tricked into returning an arbitrary
-# path by a crafted request: only a known ComfyUI model folder key is accepted.
-OPENABLE_MODEL_FOLDERS = frozenset(
-    set(MODEL_FOLDER_BY_NODE.values()) | set(MODEL_FOLDER_BY_KEY.values())
-) - {"other"}
-
-
-def _public_builtin_fields(name: str, template: dict) -> list[dict]:
-    """Effective fields with the shipped original + override flag attached.
-
-    `default` is what runs today (saved override applied); `original` is the
-    value baked into the read-only template, so the UI can offer "restore"
-    without touching the shipped file.
-    """
-    fields = _public_fields(name, _read_effective_workflow(name) or template)
-    nodes = _api_nodes(template)
-    saved = _load_builtin_defaults().get(name) or {}
-    if not isinstance(saved, dict):
-        saved = {}
-    for field in fields:
-        original = ((nodes.get(field["nodeId"]) or {}).get("inputs") or {}).get(field["key"])
-        field["original"] = original if isinstance(original, (str, int, float, bool)) else ""
-        field["overridden"] = _builtin_defaults_key(field["nodeId"], field["key"]) in saved
-    return fields
-
-
-async def api_get_builtin_defaults(request: web.Request) -> web.Response:
-    """Exposed fields of a built-in with their effective (saved-overlaid) values.
-
-    Read-only template; overrides live in per-user api_settings. A user file
-    with the same stem shadows the built-in, so there is nothing to edit there.
-    """
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if not _is_builtin_only(name):
-        return web.json_response({"error": _err(
-            "内置工作流不存在", "Built-in workflow not found")}, status=404)
-    template = _read_json_object(_builtin_workflow_path(name))
-    if template is None:
-        return web.json_response({"error": _err(
-            "工作流不存在", "Workflow not found")}, status=404)
-    return web.json_response({
-        "name": name,
-        "fields": _public_builtin_fields(name, template),
-    })
-
-
-async def api_save_builtin_defaults(request: web.Request) -> web.Response:
-    """Save per-user overrides for exposed fields of a read-only built-in.
-
-    Only fields declared in the shipped sidecar can be changed; values are
-    coerced/clamped by the same routine used for user workflows. The template
-    JSON on disk is never touched.
-    """
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if not _is_builtin_only(name):
-        return web.json_response({"error": _err(
-            "内置工作流不存在", "Built-in workflow not found")}, status=404)
-    workflow = _read_json_object(_builtin_workflow_path(name))
-    if workflow is None:
-        return web.json_response({"error": _err(
-            "工作流不存在", "Workflow not found")}, status=404)
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err(
-            "请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    raw = payload.get("fields") if isinstance(payload, dict) else None
-    if not isinstance(raw, list):
-        return web.json_response({"error": _err(
-            "请求字段格式不正确", "Invalid fields payload")}, status=400)
-    fields = _clean_fields(_load_fields(name), workflow)
-    allowed = {(field["nodeId"], field["key"]): field for field in fields}
-    nodes = _api_nodes(workflow)
-    saved = dict(_load_builtin_defaults().get(name) or {})
-    if not isinstance(saved, dict):
-        saved = {}
-    for item in raw:
-        if not isinstance(item, dict) or "default" not in item:
-            continue
-        node_id = str(item.get("nodeId") or "")
-        key = str(item.get("key") or "")
-        spec = allowed.get((node_id, key))
-        if spec is None:
-            continue
-        current = ((nodes.get(node_id) or {}).get("inputs") or {}).get(key)
-        # A throwaway single-input workflow lets _apply_field_defaults do the
-        # coercion + min/max clamp; we then copy back only this one value.
-        probe: dict[str, Any] = {"n": {"class_type": "", "inputs": {key: current}}}
-        _apply_field_defaults(probe, [{
-            "nodeId": "n", "key": key, "default": item.get("default"),
-        }], [{
-            **spec, "nodeId": "n", "key": key,
-        }])
-        composite = _builtin_defaults_key(node_id, key)
-        value = probe["n"]["inputs"][key]
-        if value == current and isinstance(value, bool) == isinstance(current, bool):
-            # Back to the shipped value: drop the override so the template is
-            # the single source of truth again.
-            saved.pop(composite, None)
-        else:
-            saved[composite] = value
-    all_defaults = _load_builtin_defaults()
-    all_defaults[name] = saved
-    _save_api_settings(**{BUILTIN_DEFAULTS_KEY: all_defaults})
-    return web.json_response({
-        "name": name,
-        "fields": _public_builtin_fields(name, workflow),
-    })
-
-
-async def api_model_folder_path(request: web.Request) -> web.Response:
-    """Return the real directory containing a built-in workflow's model, for
-    the client to copy to the clipboard. Accepts only a whitelisted folder key
-    + a bare filename; resolves through folder_paths so extra_model_paths.yaml
-    is honoured on whatever machine the plugin runs on."""
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    folder = str(payload.get("folder", "") or "")
-    name = str(payload.get("name", "") or "")
-    if folder not in OPENABLE_MODEL_FOLDERS:
-        return web.json_response({"error": _err("模型目录不合法", "Invalid model folder")}, status=400)
-    # Reject path traversal and separators: name must be a bare filename.
-    if (not name or name in (".", "..") or "/" in name or "\\" in name
-            or os.path.basename(name) != name):
-        return web.json_response({"error": _err("模型文件名不合法", "Invalid model filename")}, status=400)
-    try:
-        search_paths = folder_paths.get_folder_paths(folder) or []
-    except Exception:
-        search_paths = []
-    # Prefer the directory where the file actually exists; otherwise fall back
-    # to the first configured folder so the user still gets a usable path.
-    target_dir = ""
-    for base in search_paths:
-        candidate = os.path.join(base, name)
-        if os.path.isfile(candidate):
-            target_dir = os.path.dirname(candidate)
-            break
-    if not target_dir:
-        existing = [p for p in search_paths if os.path.isdir(p)]
-        target_dir = existing[0] if existing else ""
-    if not target_dir:
-        return web.json_response({"error": _err("未找到对应的模型目录", "Model folder not found")}, status=404)
-    return web.json_response({"path": os.path.normpath(target_dir)})
-
-
-async def api_rename_workflow(request: web.Request) -> web.Response:
-    """Rename a workflow: the title IS the file stem, so this moves
-    <name>.json and <name>.fields.json and rewrites the saved drag order.
-    Nodes reference the same stem, so the client retargets them afterwards."""
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if _is_builtin_only(name):
-        return web.json_response({"error": _err("内置工作流只读", "Built-in workflow is read-only")}, status=409)
-    if not os.path.isfile(_workflow_path(name)):
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    try:
-        target = _safe_workflow_name(str(payload.get("to", "") or ""))
-    except web.HTTPBadRequest:
-        return web.json_response({"error": _err("工作流名称不合法", "Invalid workflow name")}, status=400)
-    if target == name:
-        return web.json_response({"name": target, "previous": name, "unchanged": True})
-    if (os.path.isfile(_workflow_path(target)) or os.path.isfile(_fields_path(target))
-            or os.path.isfile(_ui_backup_path(target))):
-        return web.json_response({"error": _err("已存在同名工作流", "A workflow with this name already exists")}, status=409)
-    try:
-        os.replace(_workflow_path(name), _workflow_path(target))
-        if os.path.isfile(_ui_backup_path(name)):
-            os.replace(_ui_backup_path(name), _ui_backup_path(target))
-        if os.path.isfile(_fields_path(name)):
-            os.replace(_fields_path(name), _fields_path(target))
-    except OSError as error:
-        return web.json_response({"error": _err(f"重命名失败：{error}", f"Rename failed: {error}")}, status=500)
-    order = _load_api_settings().get("workflow_order")
-    if isinstance(order, list) and name in order:
-        _save_api_settings(workflow_order=[
-            target if str(item) == name else item for item in order
-        ])
-    defaults = _load_api_settings().get("category_defaults")
-    if isinstance(defaults, dict) and name in [str(v) for v in defaults.values()]:
-        _save_api_settings(category_defaults={
-            key: (target if str(value) == name else value)
-            for key, value in defaults.items()
-        })
-    return web.json_response({"name": target, "previous": name})
-
-
-async def api_get_fields(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    workflow = _read_effective_workflow(name)
-    if workflow is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    return web.json_response({
-        "fields": _public_fields(name, workflow),
-        "category": _workflow_category(name),
-        "subCategory": _workflow_subcategory(name),
-        "categories": WORKFLOW_CATEGORIES,
-        "subCategories": WORKFLOW_SUBCATEGORIES,
-        "prompt_placeholder": _has_prompt_placeholder(workflow),
-    })
-
-
-async def api_save_category(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if _is_builtin_only(name):
-        return web.json_response({"error": _err("内置工作流只读", "Built-in workflow is read-only")}, status=409)
-    if not os.path.isfile(_workflow_path(name)):
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    category = str(payload.get("category", "") or "")
-    if category and category not in WORKFLOW_CATEGORIES:
-        return web.json_response({"error": _err("未知分类", "Unknown category")}, status=400)
-    os.makedirs(_workflow_dir(), exist_ok=True)
-    raw = _load_raw_fields(name)
-    fields = raw.get("fields") or []
-    if not fields and not category:
-        if os.path.isfile(_fields_path(name)):
-            os.remove(_fields_path(name))
-    else:
-        payload_out = {}
-        if fields:
-            payload_out["fields"] = _clean_fields(fields, _read_workflow_data(name) or {})
-        if category:
-            payload_out["category"] = category
-        # Preserve a fine subCategory if a legacy user sidecar carried one.
-        inherited_sub = _subcategory_of(raw)
-        if inherited_sub:
-            payload_out["subCategory"] = inherited_sub
-        with open(_fields_path(name), "w", encoding="utf-8") as handle:
-            json.dump(payload_out, handle, ensure_ascii=False, indent=2)
-    return web.json_response({"category": category})
-
-
-async def api_save_fields(request: web.Request) -> web.Response:
-    name = _safe_workflow_name(request.match_info.get("name", ""))
-    if _is_builtin_only(name):
-        return web.json_response({"error": _err("内置工作流只读", "Built-in workflow is read-only")}, status=409)
-    workflow = _read_workflow_data(name)
-    if workflow is None:
-        return web.json_response({"error": _err("工作流不存在", "Workflow not found")}, status=404)
-    try:
-        payload = await request.json()
-    except Exception:
-        return web.json_response({"error": _err("请求体不是合法 JSON", "Invalid JSON body")}, status=400)
-    raw = payload.get("fields")
-    fields = _clean_fields(raw, workflow)
-    changed = _apply_field_defaults(workflow, raw, fields)
-    if changed:
-        os.makedirs(_workflow_dir(), exist_ok=True)
-        with open(_workflow_path(name), "w", encoding="utf-8") as handle:
-            json.dump(workflow, handle, ensure_ascii=False, indent=2)
-        # Re-read so the returned defaults are exactly what is on disk now.
-        workflow = _read_workflow_data(name) or workflow
-    _save_fields(name, fields)
-    return web.json_response({
-        "fields": _public_fields(name, workflow),
-        "defaults_changed": changed,
-    })
-
-
-async def list_workflows(request: web.Request) -> web.Response:
-    """Workflow list for both the generate-node selector and the API dialog.
-
-    Keeps the id/kind/name/requires_config/hint shape, adds `nodes`, `filename`,
-    `updated`, `builtin` and `builtin_default`, and applies the dialog's drag
-    order. Bundled templates are a read-only overlay: a user file with the same
-    stem shadows its built-in counterpart completely.
-    """
-    order = _load_api_settings().get("workflow_order") or []
-    ranked = {str(name): index for index, name in enumerate(order)}
-    workflows = []
-    wf_dir = _workflow_dir()
-    hidden = _hidden_builtins()
-    user_names: set[str] = set()
-    if os.path.isdir(wf_dir):
-        for filename in sorted(os.listdir(wf_dir)):
-            if not filename.endswith(".json") or filename.endswith(".fields.json"):
-                continue
-            path = os.path.join(wf_dir, filename)
-            try:
-                with open(path, "r", encoding="utf-8") as handle:
-                    data = json.load(handle)
-            except Exception:
-                continue
-            if not isinstance(data, dict):
-                continue
-            name = filename[:-5]
-            user_names.add(name)
-            workflows.append({
-                "id": name,
-                "filename": name,
-                "kind": data.get("kind") or data.get("_kind") or name,
-                "name": data.get("name") or data.get("_name") or name,
-                "requires_config": bool(data.get("_requires_config")),
-                "hint": data.get("hint", ""),
-                "nodes": len(_api_nodes(data)),
-                "updated": int(os.path.getmtime(path)),
-                "category": _load_category(name),
-                "subCategory": _load_subcategory(name),
-                "builtin": False,
-                "builtin_default": False,
-            })
-    if os.path.isdir(BUILTIN_WORKFLOW_DIR):
-        for filename in sorted(os.listdir(BUILTIN_WORKFLOW_DIR)):
-            if (not filename.endswith(".json") or filename.endswith(".fields.json")
-                    or filename in BUILTIN_MANIFEST_FILES):
-                continue
-            name = filename[:-5]
-            if (name in user_names or name in hidden or not WF_NAME_RE.fullmatch(name)
-                    or name in (".", "..") or ".." in name):
-                continue
-            path = os.path.join(BUILTIN_WORKFLOW_DIR, filename)
-            data = _read_json_object(path)
-            if data is None:
-                continue
-            raw = _load_builtin_raw_fields(name)
-            workflows.append({
-                "id": name,
-                "filename": name,
-                "kind": data.get("kind") or data.get("_kind") or name,
-                "name": data.get("name") or data.get("_name") or name,
-                "requires_config": bool(data.get("_requires_config")),
-                "hint": data.get("hint", ""),
-                "nodes": len(_api_nodes(data)),
-                "updated": int(os.path.getmtime(path)),
-                "category": _category_of(raw),
-                "subCategory": _subcategory_of(raw),
-                "builtin": True,
-                "builtin_default": raw.get("is_default") is True,
-            })
-    # User files first; bundled read-only templates follow. Saved drag order
-    # still wins inside each side of that split.
-    workflows.sort(key=lambda item: (
-        ranked.get(item["id"], len(ranked)), 1 if item["builtin"] else 0, item["id"],
-    ))
-    # Default workflow is per "effective category": built-ins are keyed by their
-    # fine subCategory (the 4 generators pick a default per mode tab), while user
-    # workflows are keyed by the top category (the universal node picks per big
-    # group). User pins from api_settings.json win, then a bundled is_default,
-    # then the category's first workflow in saved drag order.
-    pinned = _load_api_settings().get("category_defaults")
-    pinned = pinned if isinstance(pinned, dict) else {}
-    # Keep canonical cat.* / group.* pin keys verbatim; fold only legacy Chinese
-    # aliases. Built-ins are read by subCategory here, so folding cat.* to a
-    # group.* key would make every built-in default pin unreadable.
-    pinned = {_normalize_default_key(key): value for key, value in pinned.items()}
-    eff_key = lambda w: (w.get("subCategory") or "") if w.get("builtin") else (w.get("category") or "")
-    first_of: dict[str, str] = {}
-    builtin_default_of: dict[str, str] = {}
-    for item in workflows:
-        key = eff_key(item)
-        if not key:
-            continue
-        if key not in first_of:
-            first_of[key] = item["id"]
-        if item.get("builtin") and item.get("builtin_default") and key not in builtin_default_of:
-            builtin_default_of[key] = item["id"]
-    effective: dict[str, str] = {}
-    for key, fallback in first_of.items():
-        pool = {entry["id"] for entry in workflows if eff_key(entry) == key}
-        chosen = pinned.get(key)
-        if chosen not in pool:
-            chosen = builtin_default_of.get(key) or fallback
-        effective[key] = chosen
-    for item in workflows:
-        key = eff_key(item)
-        item["is_default"] = bool(key) and effective.get(key) == item["id"]
-        item["default_pinned"] = bool(key) and pinned.get(key) == item["id"]
-    return web.json_response({
-        "workflows": workflows, "defaults": effective,
-        "categories": WORKFLOW_CATEGORIES, "subCategories": WORKFLOW_SUBCATEGORIES,
-    })
-
-
-async def get_workflow(request: web.Request) -> web.Response:
-    name = _safe_name(request.query.get("name", ""))
-    data = _read_effective_workflow(name)
-    if data is None:
-        raise web.HTTPNotFound(reason="Workflow template not found")
-    return web.json_response(data)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 # ---------------------------------------------------------------- FFmpeg -----
@@ -3026,6 +1596,360 @@ async def lora_preview(request) -> web.Response:
     return web.FileResponse(path)
 
 
+# ---- Built-in Hunyuan MT3 translation engine --------------------------------
+# Canvas text-node translation and the Hunyuan MT3 Translator node both call
+# the routes below, which run a Hunyuan MT3 model in THIS process:
+# models/Translate/<name> is a model folder (config.json + *.safetensors +
+# tokenizer). No third-party servers, no separate runtimes - transformers/torch
+# come from the ComfyUI environment. The default device is CPU so a small
+# translator never competes with ComfyUI's VRAM manager; pass device=cuda in
+# the request to pin it to the GPU.
+TRANSLATE_MODELS_DIR = "Translate"
+# Official model card (tencent/Hunyuan/Hy-MT3) lists seven instruction templates;
+# these are the English-prompt variants, matching the full English language
+# names in the node's target_language list.
+TRANSLATE_TASKS = (
+    "default", "terminology", "style", "personalization",
+    "delimiters", "structured", "background",
+)
+TRANSLATE_DEFAULT_REPO = "tencent/Hy-MT3-1.8B-FP8"
+# Weights + tokenizer/config only: skip README, sample images and repo metadata.
+_TRANSLATE_SNAPSHOT_PATTERNS = ("*.json", "*.safetensors", "*.txt", "*.model", "*.jinja")
+
+_translate_lock = threading.Lock()
+_loaded_translate: dict = {"key": None, "tokenizer": None, "model": None}
+
+
+def _translate_root() -> str:
+    path = os.path.join(folder_paths.models_dir, TRANSLATE_MODELS_DIR)
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
+def _scan_translate_models() -> list[dict]:
+    """Model folders under models/Translate: any directory holding config.json."""
+    root = _translate_root()
+    found: list[dict] = []
+    try:
+        for name in sorted(os.listdir(root)):
+            model_dir = os.path.join(root, name)
+            if name.startswith(".") or not os.path.isdir(model_dir):
+                continue
+            if not os.path.isfile(os.path.join(model_dir, "config.json")):
+                continue
+            found.append({"name": name, "path": model_dir})
+    except OSError:
+        pass
+    return found
+
+
+def _find_translate_path(name: str) -> str | None:
+    """Exact lookup only; returns None when that model folder is absent."""
+    for item in _scan_translate_models():
+        if item["name"] == name:
+            return item["path"]
+    return None
+
+
+def _pick_translate_path(requested: str) -> str | None:
+    models = _scan_translate_models()
+    if not models:
+        return None
+    for item in models:
+        if item["name"] == requested:
+            return item["path"]
+    return models[0]["path"]  # fall back to the first snapshot
+
+
+def _download_translate_model(repo_id: str = TRANSLATE_DEFAULT_REPO) -> str:
+    """Download a Hy-MT3 snapshot from Hugging Face into models/Translate/<name>.
+
+    Used by the node's ``download_if_missing`` switch. ``HF_ENDPOINT`` (mirror)
+    is honoured by huggingface_hub. Returns the local model folder path.
+    """
+    repo_id = str(repo_id or TRANSLATE_DEFAULT_REPO).strip().strip("/")
+    if "/" not in repo_id:
+        repo_id = "tencent/" + repo_id
+    try:
+        from huggingface_hub import snapshot_download  # noqa: PLC0415 - only when downloading
+    except Exception as exc:  # noqa: BLE001 - optional runtime dependency
+        raise RuntimeError(_err(
+            "自动下载需要 huggingface_hub，请确认 ComfyUI 环境里已安装该包",
+            "Automatic download needs huggingface_hub; make sure it is installed in the ComfyUI environment",
+        )) from exc
+    dest = os.path.join(_translate_root(), repo_id.rsplit("/", 1)[-1])
+    os.makedirs(dest, exist_ok=True)
+    logging.info("[CatNodes] Downloading translation model %s -> %s", repo_id, dest)
+    try:
+        snapshot_download(
+            repo_id=repo_id, local_dir=dest,
+            allow_patterns=list(_TRANSLATE_SNAPSHOT_PATTERNS),
+        )
+    except Exception as exc:  # noqa: BLE001 - network/auth/disk errors surface to the node
+        raise RuntimeError(_err(
+            "自动下载翻译模型失败（" + repo_id + "）：" + str(exc),
+            "Could not download translation model " + repo_id + ": " + str(exc),
+        )) from exc
+    if not os.path.isfile(os.path.join(dest, "config.json")):
+        raise RuntimeError(_err(
+            "自动下载的模型目录里没有 config.json：" + dest,
+            "The downloaded model folder has no config.json: " + dest,
+        ))
+    return dest
+
+
+def _translate_prefers_cuda(path: str) -> bool:
+    """FP8 (compressed-tensors) checkpoints keep weights in float8; CPU has no
+    float8 matmul, so these snapshots must run on the GPU."""
+    try:
+        with open(os.path.join(path, "config.json"), encoding="utf-8") as fp:
+            cfg = json.load(fp)
+    except Exception:  # noqa: BLE001 - missing/invalid config falls back to CPU
+        return False
+    quant = cfg.get("quantization_config") or {}
+    return "compressed-tensors" in str(quant.get("quant_method", "")).lower() or (
+        "fp8" in json.dumps(quant).lower())
+
+
+def _load_translate_model(path: str, device_pref: str = "cpu") -> dict:
+    """Lazy single-slot cache: loading another model frees the previous one."""
+    key = os.path.realpath(path) + "@" + device_pref
+    if _loaded_translate["key"] == key:
+        return _loaded_translate
+    import torch  # noqa: PLC0415 - heavy import, only paid when engine is used
+    from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
+
+    device_pref = str(device_pref)
+    if device_pref == "auto":
+        device_pref = "cuda" if torch.cuda.is_available() else "cpu"
+    device = "cuda" if device_pref == "cuda" else "cpu"
+    if device == "cpu" and _translate_prefers_cuda(path):
+        if not torch.cuda.is_available():
+            raise RuntimeError(_err(
+                "该模型是 FP8 量化版，只能跑在 CUDA 显卡上",
+                "This model is FP8-quantized and requires a CUDA GPU"))
+        device = "cuda"
+    old = _loaded_translate
+    if old["model"] is not None:
+        try:
+            old["model"].to("meta")  # drop the previous snapshot's weights
+        except Exception:  # noqa: BLE001 - GC is best-effort
+            pass
+    tokenizer = AutoTokenizer.from_pretrained(key.split("@")[0], trust_remote_code=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        key.split("@")[0], dtype="auto", trust_remote_code=True,
+    ).to(device)
+    model.eval()
+    _loaded_translate.update(key=key, tokenizer=tokenizer, model=model)
+    return _loaded_translate
+
+
+def _unload_translate_model() -> None:
+    """Drop the cached model slot and release CUDA memory (node unload switch)."""
+    import gc  # noqa: PLC0415
+
+    model = _loaded_translate["model"]
+    _loaded_translate.update(key=None, tokenizer=None, model=None)
+    if model is not None:
+        try:
+            model.to("meta")  # drop the weights like the slot-swap path does
+        except Exception:  # noqa: BLE001 - quantized models may refuse .to()
+            pass
+        del model
+    gc.collect()  # break any lingering quantizer/tokenizer references
+    try:
+        import torch  # noqa: PLC0415
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:  # noqa: BLE001 - CPU-only environments
+        pass
+
+
+def _build_translate_instruction(
+    text: str, lang: str, task: str = "default", *,
+    terminology: str = "", style: str = "", preferences: str = "",
+    format_type: str = "JSON", background: str = "",
+) -> str:
+    """Build the user prompt following the official Hy-MT3 instruction table.
+
+    Templates (English column of the model card's "Translation task instruction
+    examples"): default, terminology, style, personalization, delimiters,
+    structured data and background-aware. ``lang`` must be the language's full
+    name (the card requires full names for source_lang / target_lang).
+    """
+    task = str(task or "default").strip().lower()
+    lang = str(lang or "English").strip()
+    text = str(text or "")
+
+    def _required(value: str, what: str) -> str:
+        value = str(value or "").strip()
+        if not value:
+            raise ValueError(_err(
+                "翻译任务 " + task + " 需要填写 " + what,
+                "Task '" + task + "' needs " + what + " in the advanced inputs",
+            ))
+        return value
+
+    if task == "terminology":
+        pairs: list[str] = []
+        for line in str(terminology or "").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            sep = "->" if "->" in line and "=" not in line else "="
+            if sep not in line:
+                continue
+            src, tgt = (part.strip() for part in line.split(sep, 1))
+            if src and tgt:
+                pairs.append("`" + src + "` translates to `" + tgt + "`")
+        if not pairs:
+            raise ValueError(_err(
+                "术语参考任务需要在「术语表」里填写术语，每行一条：原文=译文",
+                "Task 'terminology' needs the terminology list: one 'source=target' pair per line",
+            ))
+        return (
+            "*Reference the following translations:*\n" + "\n".join(pairs) +
+            "\n\nTranslate the following text into `" + lang + "`. Note that you must "
+            "**ONLY output the translated result without any additional explanation**:\n\n`"
+            + text + "`"
+        )
+    if task == "style":
+        target_style = _required(style, "翻译风格 / translation style")
+        return (
+            "Please translate the following text into `" + lang + "`. Note that the "
+            "translation style must strictly conform to [**`" + target_style + "`**]:\n\n`"
+            + text + "`"
+        )
+    if task == "personalization":
+        prefs = [line.strip() for line in str(preferences or "").splitlines() if line.strip()]
+        if not prefs:
+            raise ValueError(_err(
+                "个性化翻译任务需要在「个性化要求」里填写要求，每行一条",
+                "Task 'personalization' needs at least one preference, one per line",
+            ))
+        numbered = "\n".join(f"{idx}. **`{pref}`**" for idx, pref in enumerate(prefs, 1))
+        return (
+            "*[Source Text]*\n`" + text + "`\n\n*[Translation Tasks]*\n" + numbered +
+            "\n" + str(len(prefs) + 1) + ". Translate the [Source Text] into `" + lang + "`."
+        )
+    if task == "delimiters":
+        return (
+            "Please accurately translate the following text into `" + lang + "`. You must "
+            "**retain the exact same number of delimiters in the translation. Strictly do "
+            "not omit, escape, or translate these symbols, and pay close attention to their "
+            "placement**.\n\n`" + text + "`"
+        )
+    if task == "structured":
+        fmt = str(format_type or "JSON").strip() or "JSON"
+        return (
+            "*### Task*\nTranslate the user-facing text within the following `" + fmt +
+            "` data into `" + lang + "`.\n\n*### Strict Rules*\n"
+            "1. **Structure Preservation:** You MUST preserve the original `" + fmt +
+            "` data structure, nesting, hierarchy, and indentation exactly as they are.\n"
+            "2. **Selective Translation:** Translate ONLY the visible, user-facing text "
+            "content/values.\n"
+            "3. **Strict Non-Translation:** NEVER translate or alter code tags, keys, "
+            "properties, object names, or variable placeholders. Leave them exactly in "
+            "their original English/code form.\n\n*### Source Data*\n`" + text + "`"
+        )
+    if task == "background":
+        clue = _required(background, "背景信息 / background information")
+        return (
+            "*[Background Information]*\n`" + clue + "`\n\nPlease translate the following "
+            "text into `" + lang + "`, taking the provided background information into "
+            "consideration.\n\n*[Source Text]*\n`" + text + "`"
+        )
+    # Default translation (also the canvas text-node translate button path).
+    return (
+        "Translate the following text into `" + lang + "`. Note that you should **only "
+        "output the translated result without any additional explanation**:\n\n`" + text + "`"
+    )
+
+
+def _translate_generation_params(path: str) -> dict:
+    """Sampling parameters recommended by the official Hy-MT3 model card.
+
+    1.8B / 7B: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05.
+    30B-A3B:   temperature 0.7, top_p 1.0, top_k -1 (disabled), penalty 1.0.
+    max_tokens is 4096 for both tiers. The tier is read from the folder name;
+    top_k -1 is passed to transformers as 0 (warper off).
+    """
+    name = os.path.basename(os.path.normpath(path)).lower()
+    if "30b" in name:
+        return {"temperature": 0.7, "top_p": 1.0, "top_k": 0,
+                "repetition_penalty": 1.0, "max_new_tokens": 4096}
+    return {"temperature": 0.7, "top_p": 0.6, "top_k": 20,
+            "repetition_penalty": 1.05, "max_new_tokens": 4096}
+
+
+def _translate_with_model(
+    path: str, text: str, lang: str, device_pref: str,
+    task: str = "default", options: dict | None = None,
+) -> str:
+    instruction = _build_translate_instruction(text, lang, task, **(options or {}))
+    params = _translate_generation_params(path)
+    with _translate_lock:
+        state = _load_translate_model(path, device_pref)
+        tokenizer, model = state["tokenizer"], state["model"]
+        import torch  # noqa: PLC0415
+
+        messages = [{"role": "user", "content": instruction}]
+        prompt = tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        with torch.inference_mode():
+            output = model.generate(
+                **inputs, do_sample=True,
+                temperature=params["temperature"], top_p=params["top_p"],
+                top_k=params["top_k"],
+                repetition_penalty=params["repetition_penalty"],
+                max_new_tokens=params["max_new_tokens"],
+            )
+        new_tokens = output[0][inputs["input_ids"].shape[1]:]
+        translated = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        # The official template wraps the source in backticks; the model often
+        # mirrors that wrapper around the translation. Drop it.
+        if len(translated) >= 2 and translated.startswith("`") and translated.endswith("`"):
+            translated = translated[1:-1].strip()
+        return translated
+
+
+async def translate_models(request: web.Request) -> web.Response:
+    return web.json_response({"models": _scan_translate_models(), "translateDir": _translate_root()})
+
+
+async def translate_text(request: web.Request) -> web.Response:
+    try:
+        payload = await _read_payload(request)
+    except Exception:  # noqa: BLE001 - invalid body
+        payload = {}
+    text = str(payload.get("text") or "")
+    lang = str(payload.get("lang") or "English")
+    device_pref = str(payload.get("device") or "cpu")
+    if not text.strip():
+        return web.json_response(
+            {"error": _err("翻译文本为空", "Nothing to translate")}, status=400)
+    path = _pick_translate_path(str(payload.get("model") or ""))
+    if path is None:
+        return web.json_response({"error": _err(
+            "未找到内置翻译模型：请把 Hunyuan MT3 模型（含 config.json）放到 " + _translate_root(),
+            "No built-in translation model: put a Hunyuan MT3 model (with config.json) under " + _translate_root(),
+        )}, status=404)
+    try:
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(
+            None, _translate_with_model, path, text, lang, device_pref)
+    except Exception as exc:  # noqa: BLE001 - surface the load/generate error
+        return web.json_response({"error": _err(
+            "内置翻译失败: " + str(exc), "Built-in translation failed: " + str(exc),
+        )}, status=500)
+    return web.json_response({"text": result, "model": os.path.basename(path)})
+
+
 def register_routes() -> None:
     """Idempotently attach routes to the running PromptServer application."""
     global _registered
@@ -3055,25 +1979,14 @@ def register_routes() -> None:
         ("GET", "/api/infcanvas/loras", list_loras),
         ("GET", "/api/infcanvas/lora/preview", lora_preview),
         ("GET", "/api/infcanvas/lora/meta", lora_meta),
-        # API config dialog: register static /order and /fields before the dynamic /{name}.
-        ("GET", "/api/infcanvas/settings", api_config_ready),
-        # Built-in workflow management (visibility + model manifest).
-        ("GET", "/api/infcanvas/builtins/manage", api_builtin_manage),
-        ("POST", "/api/infcanvas/builtins/folder-path", api_model_folder_path),
-        ("POST", "/api/infcanvas/builtins/{name}/visibility", api_builtin_visibility),
-        ("GET", "/api/infcanvas/builtins/{name}/defaults", api_get_builtin_defaults),
-        ("POST", "/api/infcanvas/builtins/{name}/defaults", api_save_builtin_defaults),
-        ("PUT", "/api/infcanvas/workflows/order", api_reorder_workflows),
-        ("POST", "/api/infcanvas/workflows", api_save_workflow),
-        ("GET", "/api/infcanvas/workflows/{name}/fields", api_get_fields),
-        ("PUT", "/api/infcanvas/workflows/{name}/fields", api_save_fields),
-        ("PUT", "/api/infcanvas/workflows/{name}/category", api_save_category),
-        ("POST", "/api/infcanvas/workflows/{name}/rename", api_rename_workflow),
-        ("POST", "/api/infcanvas/workflows/{name}/default", api_set_default),
-        ("GET", "/api/infcanvas/workflows/{name}", api_get_workflow),
-        ("DELETE", "/api/infcanvas/workflows/{name}", api_delete_workflow),
-        ("GET", "/api/infcanvas/workflows", list_workflows),
-        ("GET", "/api/infcanvas/workflow", get_workflow),
+        ("GET", "/api/infcanvas/translate/models", translate_models),
+        ("POST", "/api/infcanvas/translate", translate_text),
+        # Agent bridge: external MCP drives the open canvas page (in-memory queue).
+        ("POST", "/api/infcanvas/agent/poll", _agent_bridge.poll),
+        ("POST", "/api/infcanvas/agent/result", _agent_bridge.result),
+        ("POST", "/api/infcanvas/agent/command", _agent_bridge.command),
+        ("GET", "/api/infcanvas/agent/status", _agent_bridge.status),
+        # Workflow template reads (studio audio fetches its graph templates here).
     )
     try:
         for method, path, handler in routes:

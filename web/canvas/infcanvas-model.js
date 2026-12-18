@@ -41,17 +41,10 @@ const SPECS = [
   { type: "infcanvas/material_video", role: "media", kind: "video", assetOnly: true, title: "core.videoAsset", desc: "core.videoAssetHint", icon: "pi pi-video", size: [480, 270] },
   { type: "infcanvas/material_audio", role: "media", kind: "audio", assetOnly: true, title: "core.audioAsset", desc: "core.audioAssetHint", icon: "pi pi-volume-up", size: [480, 270] },
   { type: "infcanvas/material_text", role: "text", kind: "text", assetOnly: true, title: "core.textAsset", desc: "core.textAssetHint", icon: "pi pi-align-left", size: [480, 270] },
-  /* Universal generator: accepts a wire from ANY node and can run ANY
-     workflow. Unlike the medium-specific generators it has no fixed input
-     vocabulary and no mode tabs, so the workflow picker is deliberately left
-     unfiltered (activeCategory === ""). role "media" keeps it a generator
-     (input handle + run panel); kind "omni" keeps it out of the per-kind
-     gates. Self-links are rejected by the global guard. */
-  { type: "infcanvas/universal_gen", role: "media", kind: "omni", title: "core.universal", desc: "core.acceptsAnyNodeRunsAny", icon: "pi pi-sparkles", workflow: "", size: [480, 270] },
   /* LoRA stack: a pure configuration node. It is wired INTO a generator as a
      MODEL modifier — never carries media, never produces an output file. Its
-     loras ride along in data.loras and are injected into the workflow by
-     buildPrompt() at run time (LoraLoaderModelOnly chain on the MODEL input). */
+     loras ride along in data.loras and are injected into the graph at run
+     time (LoraLoaderModelOnly chain on the MODEL input). */
   { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
 ];
 const TYPE_BY_KIND = {
@@ -59,7 +52,6 @@ const TYPE_BY_KIND = {
   video: "infcanvas/material_video",
   audio: "infcanvas/material_audio",
   text: "infcanvas/material_text",
-  omni: "infcanvas/universal_gen",
   lora: "infcanvas/lora_stack",
 };
 const SPEC_BY_TYPE = Object.fromEntries(SPECS.map((spec) => [spec.type, spec]));
@@ -206,9 +198,7 @@ function normalizeNodeData(data) {
       ? (data.studioKind === "text" ? "infcanvas/studio_text"
           : (data.studioKind === "video" ? "infcanvas/studio_video"
               : (data.studioKind === "audio" ? "infcanvas/studio_audio" : "infcanvas/studio_image")))
-      : (data.assetOnly
-          ? (TYPE_BY_KIND[knownKind] || "infcanvas/material_image")
-          : (knownKind ? TYPE_BY_KIND[knownKind] : "infcanvas/universal_gen"));
+      : (TYPE_BY_KIND[knownKind] || "infcanvas/material_image");
     const spec = SPEC_BY_TYPE[inferred];
     if (spec) {
       if (!data.role) data.role = spec.role;
@@ -297,11 +287,37 @@ function normalizeNodeData(data) {
   }
 }
 
+/* Legacy node retirement: the workflow-driven generators (omni universal_gen
+   and the earlier image/video/audio/text_gen) were removed from SPECS. Old
+   canvases may still carry them — drop on load, together with edges and
+   group memberships that referenced a dropped node. */
+function isLegacyNodeData(node) {
+  const d = node && node.data;
+  if (!d) return false;
+  if (d.kind === "omni") return true;
+  /* Generator shape: a media node that is neither a Studio composer nor a
+     material card (assetOnly / dropped asset). Covers omni and every earlier
+     generator kind regardless of its type string. */
+  if (d.role === "media" && !d.studio && !d.assetOnly && !d.asset) return true;
+  /* Legacy text generator: role "text" without the material-card flag
+     (current text nodes are always assetOnly materials). */
+  if (d.role === "text" && !d.assetOnly) return true;
+  return false;
+}
+
 function hydrate(doc, data) {
   if (!data || !Array.isArray(data.nodes)) return;
-  doc.nodes = data.nodes;
-  doc.edges = Array.isArray(data.edges) ? data.edges : [];
+  const nodes = data.nodes.filter((node) => !isLegacyNodeData(node));
+  const ids = new Set(nodes.map((node) => node && node.id));
+  doc.nodes = nodes;
+  doc.edges = (Array.isArray(data.edges) ? data.edges : [])
+    .filter((edge) => edge && ids.has(edge.source) && ids.has(edge.target));
   doc.groups = Array.isArray(data.groups) ? data.groups : [];
+  for (const group of doc.groups) {
+    if (group && Array.isArray(group.nodes)) {
+      group.nodes = group.nodes.filter((id) => ids.has(id));
+    }
+  }
   for (const node of doc.nodes) normalizeNodeData(node?.data);
   doc.viewport = normalizeViewport(data.viewport);
 }
@@ -664,13 +680,11 @@ async function closeDoc(id) {
 /* ---- ComfyUI-style keyboard commands (canvas-local) ------------------ */
 
 /* R — refresh node definitions, exactly like ComfyUI's RefreshNodeDefinitions
-   command. Two layers hold stale data: our api-config object_info promise and
-   the workflow-name list cached in flow.js. Clear both and ask the host to
-   re-register its node defs. */
+   command. Clears the workflow-name list cached in flow.js and asks the host
+   to re-register its node defs. */
 async function refreshNodeDefinitions() {
   try { await API()?.execute?.("Comfy.RefreshNodeDefinitions"); }
   catch (error) { /* host command may be unavailable — local caches still clear */ }
-  try { NS.apiConfig?.refreshDefs?.(); } catch (error) { /* optional module */ }
   try { window.dispatchEvent(new CustomEvent("infcanvas:workflows-changed")); }
   catch (error) { /* no listeners yet */ }
   toast("success", tr("core.nodeDefinitionsRefreshed"));

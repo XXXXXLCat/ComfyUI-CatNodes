@@ -13,6 +13,14 @@
  * 外壳与控件逐字复用宿主 class，不引入自定义配色。设置值由 NS.prefs 写入
  * user/<用户>/Cat-Nodes/prefs.json，键名即设置项 id，core 侧走同一份缓存。
  */
+import {
+  MODELS as IMAGE_MODEL_SPECS,
+  OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
+} from "./studio-image.js";
+import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
+import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
+import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
+
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
   const t = (key, params) => (NS.i18n ? NS.i18n.t(key, params) : key);
@@ -113,52 +121,41 @@
   const readVal = (id, def) => (NS.prefs ? NS.prefs.get(id, def) : def);
   const writeVal = (id, value) => NS.prefs?.set(id, value);
 
-  /* 翻译模型下拉：选项来自 ComfyUI 自己的 text_encoders 目录（CLIPLoader 的
-     clip_name combo）。复用宿主 object_info 缓存，不加后端接口；模型名是文件
-     名不是 i18n key，故 options 用 label 原样承载。 */
-  const TRANSLATE_MODEL_ID = "InfCanvas.TranslateModel";
-  const translateDefault = () => (NS.translate?.defaultModel || "qwen3.5_2b_bf16.safetensors");
-  let translateOptionsReady = false;
-  let translateOptionsPromise = null;
+  /* ---- 画布翻译模型（Hunyuan MT3，models/Translate）---- */
+  const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
+  let builtinModelsReady = false;
+  let builtinModelsPromise = null;
 
-  async function loadTranslateOptions() {
-    const item = SETTINGS.find((s) => s.id === TRANSLATE_MODEL_ID);
+  async function loadBuiltinModels() {
+    const item = SETTINGS.find((s) => s.id === TRANSLATE_BUILTIN_MODEL_ID);
     if (!item) return;
     let names = [];
     try {
       const api = window.comfyAPI?.api?.api;
-      let defs = null;
-      if (api?.getNodeDefs) defs = await api.getNodeDefs();
-      else if (api?.fetchApi) {
-        const response = await api.fetchApi("/object_info/CLIPLoader");
-        if (response.ok) defs = await response.json();
+      if (api?.fetchApi) {
+        const response = await api.fetchApi("/api/infcanvas/translate/models");
+        if (response.ok) {
+          const data = await response.json();
+          names = (Array.isArray(data?.models) ? data.models : [])
+            .map((m) => String(m?.name || "")).filter(Boolean);
+        }
       }
-      const raw = defs?.CLIPLoader?.input?.required?.clip_name;
-      if (Array.isArray(raw?.[0])) names = raw[0];
-      else if (Array.isArray(raw?.[1]?.options)) names = raw[1].options;
-    } catch (error) { /* object_info 不可用时保留当前值作为唯一选项 */ }
-    const unique = [...new Set(names.filter((n) => typeof n === "string" && n.trim()))];
-    unique.sort((a, b) => a.localeCompare(b));
+    } catch { /* backend unavailable: leave the list empty */ }
     const current = item.get();
-    if (typeof current === "string" && current && !unique.includes(current)) unique.unshift(current);
-    item.options = unique.map((name) => ({ value: name, label: name }));
-    translateOptionsReady = true;
-  }
-
-  function ensureTranslateOptions() {
-    if (!translateOptionsPromise) translateOptionsPromise = loadTranslateOptions();
-    return translateOptionsPromise;
-  }
-
-  /* prefs 是异步加载的：首次拉列表时它可能还没回来。打开面板时再确认一次
-     已保存的模型仍在选项里，避免下拉显示空白。 */
-  function syncCurrentTranslateOption() {
-    const item = SETTINGS.find((s) => s.id === TRANSLATE_MODEL_ID);
-    const current = item?.get();
-    if (!item || typeof current !== "string" || !current.trim()) return;
-    if (!(item.options || []).some((o) => String(o.value) === current)) {
-      item.options = [{ value: current, label: current }].concat(item.options || []);
+    if (names.length && (!current || !names.includes(current))) {
+      item.set(names[0]);
+    } else if (!names.length && current) {
+      item.set("");
     }
+    /* Only models that are actually installed under models/Translate; an empty
+       folder yields an empty dropdown. */
+    item.options = names.map((name) => ({ value: name, label: name }));
+    builtinModelsReady = true;
+  }
+
+  function ensureBuiltinModels() {
+    if (!builtinModelsPromise) builtinModelsPromise = loadBuiltinModels();
+    return builtinModelsPromise;
   }
 
   /* ---- 设置注册表：新增设置往这里加一项即可 ----
@@ -185,22 +182,22 @@
       set: (value) => writeVal("InfCanvas.Setting.WriteLoraTriggers", value),
     },
     {
-      id: TRANSLATE_MODEL_ID,
+      id: TRANSLATE_BUILTIN_MODEL_ID,
       type: "select",
       group: "canvas",
       section: "translation",
       sectionLabel: "settings.translationSection",
-      label: "settings.translateModel",
-      desc: "settings.translateModelDesc",
-      hint: "settings.translateModelHint",
-      def: translateDefault(),
-      options: [{ value: translateDefault(), label: translateDefault() }],
-      get: () => readVal(TRANSLATE_MODEL_ID, translateDefault()),
-      set: (value) => writeVal(TRANSLATE_MODEL_ID, value),
+      label: "settings.builtinTranslateModel",
+      desc: "settings.builtinTranslateModelDesc",
+      hint: "settings.builtinTranslateModelHint",
+      def: "",
+      options: [{ value: "", label: "" }],
+      get: () => readVal(TRANSLATE_BUILTIN_MODEL_ID, ""),
+      set: (value) => writeVal(TRANSLATE_BUILTIN_MODEL_ID, value),
     },
   ];
   /* 提前拉取模型列表；面板打开时若还没回来，open() 会等它并补一次重绘。 */
-  void ensureTranslateOptions();
+  void ensureBuiltinModels();
 
   /* 左侧导航分组（useSettingUI.ts navGroups 的简化版）。每一项 id 对应一个
      分类；点击后右侧只渲染 group===id 的设置。 */
@@ -209,10 +206,298 @@
       title: "sidebar.canvas",
       items: [
         { id: "canvas", label: "shortcuts.canvasSettings", icon: "icon-[lucide--settings]" },
-        { id: "builtinWorkflows", label: "builtinMgr.title", icon: "icon-[lucide--workflow]" },
+        { id: "models", label: "settings.modelManager", icon: "icon-[lucide--layers]" },
       ],
     },
   ];
+
+  /* ---- 模型管理（按节点分组的模型目录 + 下载状态 + 节点列表显隐）----
+     目录直接来自四个 Studio 节点的模型表：主模型一张卡片，附属文件（文本
+     编码器 / VAE / LoRA / 上采样器 / 提示词改写器）逐行列出，右侧勾号表示
+     该文件已在本地模型目录（用宿主 object_info 各加载器节点的 combo 实时
+     核对，与节点运行时的可选列表同一来源）。每张卡片一个开关控制该主模型
+     是否出现在节点的模型列表：写入 prefs「InfCanvas.Models.Hidden」并广播
+     infcanvas:models-changed，节点视图监听同一事件即时过滤。 */
+
+  const MODELS_HIDDEN_KEY = "InfCanvas.Models.Hidden";
+  const MODELS_CHANGED_EVENT = "infcanvas:models-changed";
+
+  const readHiddenModels = () => {
+    const value = NS.prefs ? NS.prefs.get(MODELS_HIDDEN_KEY, {}) : {};
+    return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+  };
+  const writeHiddenModels = (map) => {
+    NS.prefs?.set(MODELS_HIDDEN_KEY, map);
+    window.dispatchEvent(new CustomEvent(MODELS_CHANGED_EVENT));
+  };
+
+  /* 文件类型标签与图标（图标只用画布已打包的 lucide 子集）。 */
+  const FILE_LABELS = {
+    diffusion_models: "Diffusion",
+    text_encoders: "Text Encoders",
+    vae: "VAE",
+    loras: "Loras",
+    checkpoints: "Checkpoint",
+    audio_encoders: "Audio Encoder",
+    latent_upscale_models: "Upscaler",
+  };
+  const FILE_ICONS = {
+    diffusion_models: "icon-[lucide--layers]",
+    checkpoints: "icon-[lucide--layers]",
+    text_encoders: "icon-[lucide--text]",
+    vae: "icon-[lucide--image]",
+    latent_upscale_models: "icon-[lucide--image]",
+    loras: "icon-[lucide--settings-2]",
+    audio_encoders: "icon-[lucide--audio-lines]",
+  };
+
+  /* files()/writerFiles() 的参数变体：把 turbo / 参考图 / 首尾帧 / Fast 各
+     路径用到的文件并集成一份完整清单（与节点真实构图可能加载的一致）。 */
+  const FILE_VARIANTS = {
+    image: [{}, { turbo: true }, { refs: true }, { turbo: true, refs: true }],
+    video: [{}, { refs: true }, { fast: true }, { both: true }],
+    audio: [],
+    text: [],
+  };
+
+  /* audio 的权重表：studio-audio.js 的文件名内嵌在 GRAPH_* 代码构图常量里
+     （CheckpointLoaderSimple / AudioEncoderLoader / UNETLoader / CLIPLoader /
+     VAELoader），这里按构图 1:1 抄成同一份清单；size 未知时为 0。 */
+  const AUDIO_FILE_TABLE = {
+    ace_music_flash: [
+      { folder: "checkpoints", node: "CheckpointLoaderSimple", field: "ckpt_name", name: "ace_music_v1_flash_int8_convrot.safetensors", size: 0 },
+    ],
+    yue2: [
+      { folder: "checkpoints", node: "CheckpointLoaderSimple", field: "ckpt_name", name: "yue2_3b_int8_convrot.safetensors", size: 0 },
+      { folder: "audio_encoders", node: "AudioEncoderLoader", field: "audio_encoder_name", name: "sheetsage2_bf16.safetensors", size: 0 },
+    ],
+    minimax_music_3: [
+      { folder: "diffusion_models", node: "UNETLoader", field: "unet_name", name: "minimax_music3_dit_fp16.safetensors", size: 0 },
+      { folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: "minimax_music3_text_encoder_pruned_int8_convrot.safetensors", size: 0 },
+      { folder: "vae", node: "VAELoader", field: "vae_name", name: "minimax_music3_dav.safetensors", size: 0 },
+    ],
+    stable_audio_3_small_sfx: [
+      { folder: "checkpoints", node: "CheckpointLoaderSimple", field: "ckpt_name", name: "stable_audio_3_small_sfx.safetensors", size: 0 },
+      { folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: "t5gemma_b_b_ul2.safetensors", size: 0 },
+      { folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: "qwen3.5_2b_bf16.safetensors", size: 0 },
+    ],
+  };
+
+  const unionFiles = (spec, variants) => {
+    const byName = new Map();
+    const lists = variants.map((variant) => {
+      try {
+        return typeof spec.files === "function" ? (spec.files(variant) || []) : [];
+      } catch { return []; }
+    });
+    if (typeof spec.writerFiles === "function") {
+      lists.push(spec.writerFiles() || [], spec.writerFiles({ both: true }) || []);
+    }
+    for (const list of lists) {
+      for (const file of list) {
+        if (file && file.name && !byName.has(file.name)) byName.set(file.name, file);
+      }
+    }
+    return [...byName.values()];
+  };
+
+  /* 每个节点一份主模型目录，顺序与节点模型列表一致。 */
+  const NODE_MODEL_GROUPS = [
+    {
+      kind: "image",
+      labelKey: "settings.modelNodeImage",
+      models: IMAGE_MODEL_ORDER.map((id) => {
+        const spec = IMAGE_MODEL_SPECS[id];
+        return { id: spec.id, name: spec.name, maker: spec.maker, files: unionFiles(spec, FILE_VARIANTS.image) };
+      }),
+    },
+    {
+      kind: "video",
+      labelKey: "settings.modelNodeVideo",
+      models: Object.values(VIDEO_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker, files: unionFiles(spec, FILE_VARIANTS.video),
+      })),
+    },
+    {
+      kind: "audio",
+      labelKey: "settings.modelNodeAudio",
+      models: Object.values(AUDIO_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker, files: (AUDIO_FILE_TABLE[spec.id] || []).slice(),
+      })),
+    },
+    {
+      kind: "text",
+      labelKey: "settings.modelNodeText",
+      models: Object.values(TEXT_MODEL_SPECS).map((spec) => ({
+        id: spec.id, name: spec.name, maker: spec.maker,
+        files: [{ folder: "text_encoders", node: "CLIPLoader", field: "clip_name", name: spec.file, size: 0 }],
+      })),
+    },
+  ];
+
+  /* ---- 下载状态核对：object_info 的加载器 combo 就是节点运行时真正可选
+     的模型清单，名字可能带子目录（如 MiniMax-H3\xxx），按 basename 兜底。 */
+  let installOptions = new Map();
+  let installStatusPromise = null;
+
+  const basenameOf = (path) => String(path || "").split(/[\\/]/).pop().trim();
+
+  async function fetchLoaderCombos() {
+    const wanted = new Map();
+    for (const group of NODE_MODEL_GROUPS) {
+      for (const model of group.models) {
+        for (const file of model.files) {
+          if (!wanted.has(file.node)) wanted.set(file.node, new Set());
+          wanted.get(file.node).add(file.field);
+        }
+      }
+    }
+    const options = new Map();
+    const api = window.comfyAPI?.api?.api;
+    for (const [cls, fields] of wanted) {
+      const set = new Set();
+      try {
+        let defs = null;
+        if (api?.fetchApi) {
+          const response = await api.fetchApi("/object_info/" + encodeURIComponent(cls));
+          if (response.ok) defs = await response.json();
+        }
+        const required = defs?.[cls]?.input?.required || {};
+        for (const field of fields) {
+          const raw = required[field];
+          const list = Array.isArray(raw?.[0]) ? raw[0]
+            : (Array.isArray(raw?.[1]?.options) ? raw[1].options : []);
+          for (const item of list) {
+            if (typeof item === "string" && item.trim()) set.add(item.trim());
+          }
+        }
+      } catch { /* object_info 不可用时全部按未安装显示 */ }
+      options.set(cls, set);
+    }
+    return options;
+  }
+
+  const fileInstalled = (file) => {
+    const set = installOptions.get(file.node);
+    if (!set || set.size === 0) return false;
+    if (set.has(file.name)) return true;
+    const base = basenameOf(file.name);
+    for (const item of set) {
+      if (basenameOf(item) === base) return true;
+    }
+    return false;
+  };
+
+  const humanSize = (bytes) => {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const gb = n / 1024 ** 3;
+    if (gb >= 1) return gb.toFixed(2) + " GB";
+    return (n / 1024 ** 2).toFixed(2) + " MB";
+  };
+
+  function ensureInstallStatus() {
+    if (!installStatusPromise) {
+      installStatusPromise = fetchLoaderCombos().then((options) => {
+        installOptions = options;
+        if (ui && activeGroup === "models") renderGroups(ui.content);
+      }).catch(() => {});
+    }
+    return installStatusPromise;
+  }
+
+  /* ---- 模型管理页渲染（activeGroup === "models" 时替代普通设置行）---- */
+  function modelCard(group, model) {
+    const card = el("div", "mb-4 rounded-lg border");
+    const head = el("div", "flex min-h-8 items-center gap-2 px-3 pt-2");
+    head.appendChild(el("span", "text-sm text-foreground", model.name));
+    if (model.maker) head.appendChild(el("span", "text-xs text-muted-foreground", model.maker));
+    const spacer = el("div", "flex grow items-center");
+    const showTip = el("i", "icon-[lucide--info]");
+    bindTip(showTip, () => t("settings.modelShowInNodeHint"));
+    spacer.appendChild(showTip);
+    const controlBox = el("div", "flex justify-end");
+    const hiddenKey = group.kind + ":" + model.id;
+    controlBox.appendChild(makeSwitch({
+      label: "settings.modelShowInNode",
+      get: () => !readHiddenModels()[hiddenKey],
+      set: (value) => {
+        const map = readHiddenModels();
+        if (value) delete map[hiddenKey];
+        else map[hiddenKey] = true;
+        writeHiddenModels(map);
+      },
+    }));
+    head.appendChild(controlBox);
+    card.appendChild(head);
+    for (const file of model.files) {
+      const row = el("div", "flex items-center gap-3 px-3 py-1.5");
+      const glyph = el("i", (FILE_ICONS[file.folder] || "icon-[lucide--circle]")
+        + " size-4 shrink-0 text-muted-foreground");
+      const textBox = el("div", "flex min-w-0 flex-col");
+      textBox.appendChild(el("span", "truncate text-sm", file.name));
+      const bits = [FILE_LABELS[file.folder] || file.folder];
+      const size = humanSize(file.size);
+      if (size) bits.push(size);
+      bits.push(t("settings.modelUsedBy", { loader: file.node }));
+      textBox.appendChild(el("span", "truncate text-xs text-muted-foreground", bits.join(" · ")));
+      row.append(glyph, textBox);
+      const status = el("div", "flex size-5 shrink-0 items-center justify-center");
+      if (installOptions.size === 0) {
+        status.appendChild(el("i", "icon-[lucide--loader-circle] size-4 text-muted-foreground"));
+      } else if (fileInstalled(file)) {
+        status.appendChild(el("i", "icon-[lucide--circle-check] size-4 text-success"));
+      } else {
+        const miss = el("i", "icon-[lucide--circle-slash-2] size-4 text-muted-foreground");
+        bindTip(miss, () => t("settings.modelNotDownloaded"));
+        status.appendChild(miss);
+      }
+      row.appendChild(status);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function renderModelManager(host) {
+    const frag = document.createDocumentFragment();
+    let totalDone = 0;
+    let totalFiles = 0;
+    let totalBytes = 0;
+    for (const group of NODE_MODEL_GROUPS) {
+      for (const model of group.models) {
+        for (const file of model.files) {
+          if (!file || !file.name) continue;
+          totalFiles += 1;
+          if (fileInstalled(file)) {
+            totalDone += 1;
+            totalBytes += Number(file.size) || 0;
+          }
+        }
+      }
+    }
+    const summary = el("div", "flex w-full items-center justify-between pt-5");
+    summary.appendChild(el("h3", "text-base", t("settings.modelManager")));
+    if (totalFiles > 0) {
+      summary.appendChild(el("span", "text-xs text-muted-foreground", t("settings.modelSummary", {
+        done: totalDone,
+        total: totalFiles,
+        size: humanSize(totalBytes) || "0 MB",
+      })));
+    }
+    frag.appendChild(summary);
+    for (const group of NODE_MODEL_GROUPS) {
+      if (frag.childNodes.length) frag.appendChild(el("div", "my-8 border-t"));
+      const box = el("div", "setting-group");
+      const title = el("h3", "text-base", t(group.labelKey));
+      title.style.marginBottom = "calc(var(--spacing, 4px) * 5)";
+      box.appendChild(title);
+      for (const model of group.models) {
+        if (model.files.length > 0) box.appendChild(modelCard(group, model));
+      }
+      frag.appendChild(box);
+    }
+    host.replaceChildren(frag);
+  }
 
   let ui = null;
   let activeGroup = NAV_GROUPS[0].items[0].id;
@@ -356,9 +641,18 @@
     document.body.appendChild(node);
     const place = () => {
       const r = trigger.getBoundingClientRect();
-      node.style.left = Math.round(r.left) + "px";
-      node.style.top = Math.round(r.bottom + 8) + "px";
       node.style.minWidth = Math.round(r.width) + "px";
+      /* 下拉与触发器的右边缘对齐：内容比触发器宽时向左展开，避免越过设置
+         面板右边界被裁掉。同时夹在视口内，窄屏也不会跑出屏幕。 */
+      const margin = 8;
+      const width = node.offsetWidth || r.width;
+      let left = r.right - width;
+      if (left < margin) left = margin;
+      if (left + width > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - margin - width);
+      }
+      node.style.left = Math.round(left) + "px";
+      node.style.top = Math.round(r.bottom + 8) + "px";
     };
     place();
     trigger.setAttribute("data-state", "open");
@@ -408,7 +702,7 @@
     const toggle = (event) => {
       event.stopPropagation();
       if (selectMenu) closeSelectMenu();
-      else openSelectMenu(item, trigger);
+      else if ((item.options || []).length) openSelectMenu(item, trigger);
     };
     trigger.addEventListener("click", toggle);
     trigger.addEventListener("keydown", (event) => {
@@ -458,14 +752,12 @@
      分组内多个 setting 之间只有 mb-3，没有横线（截图「错误系统」下 4 个开关
      中间就没有线）。每组一个 <h3 class="text-base"> 粗体标题。 */
   function renderGroups(host) {
-    const query = searchQuery.trim().toLowerCase();
-    /* 内置工作流管理是复合视图，不是单值设置项：它有自己的导航分组，直接把
-       视图挂进右栏 content。搜索态下让普通设置项照常跨分类匹配，不显示本视图。 */
-    if (activeGroup === "builtinWorkflows" && !query) {
-      NS.builtinMgr?.mount?.(host);
+    /* 模型管理页：自定义目录渲染（非 SETTINGS 注册表行）。 */
+    if (activeGroup === "models" && !searchQuery.trim()) {
+      renderModelManager(host);
       return;
     }
-    NS.builtinMgr?.unmount?.();
+    const query = searchQuery.trim().toLowerCase();
     const frag = document.createDocumentFragment();
     /* 搜索态：跨分类显示所有匹配项（ComfyUI 的 searchResults）。 */
     const matched = SETTINGS.filter((s) => {
@@ -668,11 +960,12 @@
     host.appendChild(mask);
 
     ui = { mask, nav, content, searchInput, clearBtn, searchIcon, syncClear };
-    syncCurrentTranslateOption();
     repaint();
-    /* 首开时 object_info 可能还没回来；回来后重绘一次让下拉拿到完整列表。 */
-    if (!translateOptionsReady) {
-      void ensureTranslateOptions().then(() => { if (ui) repaint(); });
+    /* 模型管理页首开即核对下载状态；回来后 renderGroups 会重绘一次。 */
+    void ensureInstallStatus();
+    /* 首开时后端模型列表可能还没回来；回来后重绘一次。 */
+    if (!builtinModelsReady) {
+      void ensureBuiltinModels().then(() => { if (ui) repaint(); });
     }
 
     const onKey = (event) => {
@@ -691,7 +984,6 @@
 
   function close() {
     closeSelectMenu();
-    NS.builtinMgr?.unmount?.();
     if (!ui) return;
     document.removeEventListener("keydown", ui.onKey, true);
     ui.mask.remove();

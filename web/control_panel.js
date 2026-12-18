@@ -4,15 +4,19 @@
    canvas things, one switch each, plus filters, ordering and an interaction
    mode. The subject-specific half (what counts as a row, what "off" does to
    it) is passed in by the caller; everything else — persistence, node sizing,
-   the settings dialog, the graph watch — lives here so the two panels can
-   never drift out of sync.
+   the graph watch — lives here so the two panels can never drift out of sync.
+
+   Settings live in the node's advanced inputs (a keyword box / colour dropdown /
+   sort / reverse / mode / close flavour — the widgets behind the ⋮ show-advanced
+   toggle), so they are edited in place and travel with the workflow. This
+   engine only reads those widget values; the on/off state stays in properties.
 
    Nothing here is executed by the sampler. The panel writes `node.mode`
    directly, which is exactly what muting or bypassing a node by hand does.
 */
 
 import { app } from "../../scripts/app.js";
-import { t, textOf, langCode, loadTranslations } from "./i18n.js";
+import { textOf, langCode, loadTranslations } from "./i18n.js";
 
 /* Panel chrome comes from locales/<lang>/main.json. Subject-specific copy is
    passed in by the caller as a catalogue-backed accessor; textOf() resolves it
@@ -28,29 +32,30 @@ export const MODE_BYPASS = 4; // LiteGraph.BYPASS — node bypassed (row closed)
 export const NODE_W = 288;
 export const MIN_W = 170; // 手动拖拽时允许的最小宽度
 export const ROW_H = 26;
-export const FOOT_H = 32;
 export const LIST_PAD = 6;
 
-export const MODES = [
-  ["free", "catnodes.control.modes.free", "Free"],
-  ["always_one", "catnodes.control.modes.always_one", "Always one on"],
-  ["at_most_one", "catnodes.control.modes.at_most_one", "At most one on"],
-  ["at_least_one", "catnodes.control.modes.at_least_one", "At least one on"],
-];
-export const SORTS = [
-  ["name", "catnodes.control.sorts.name", "By name"],
-  ["position", "catnodes.control.sorts.position", "By position"],
-  ["state", "catnodes.control.sorts.state", "By state"],
-  ["color", "catnodes.control.sorts.color", "By color"],
-];
-export const CLOSES = [
-  ["bypass", "catnodes.control.closes.bypass", "Bypass"],
-  ["mute", "catnodes.control.closes.mute", "Mute"],
-];
+/* 设置项的合法取值，与后端 schema 的 combo options 一一对应。 */
+export const MODES = ["free", "always_one", "at_most_one", "at_least_one"];
+export const SORTS = ["name", "position", "state", "color"];
+
+/* 画布颜色菜单（LGraphCanvas.node_colors）的九个预设：名字 → 该预设可能涂在
+   node.color / node.bgcolor / group.color 上的归一化 hex。颜色筛选用名字，
+   匹配时展开成这些 hex（面板里的 tint 都经过 normColor）。 */
+export const CANVAS_COLORS = {
+  red: ["#332222", "#553333", "#aa8888"],
+  brown: ["#332922", "#593930", "#b06634"],
+  green: ["#223322", "#335533", "#88aa88"],
+  blue: ["#222233", "#333355", "#8888aa"],
+  pale_blue: ["#2a363b", "#3f5159", "#3f789e"],
+  cyan: ["#222333", "#335555", "#88aaaa"],
+  purple: ["#332233", "#553355", "#a1309b"],
+  yellow: ["#443322", "#665533", "#b58b2a"],
+  black: ["#222222", "#000000", "#444444"],
+};
 
 const DEFAULTS = {
   keyword: "",
-  colors: [],
+  colors: "any",
   sort: "name",
   sortReverse: false,
   mode: "free",
@@ -151,66 +156,7 @@ function cssFor(p) {
 .${p}-sw.on { background: var(--p-primary-color, #6d9dc5);
   border-color: var(--p-primary-color, #6d9dc5); }
 .${p}-sw.on i { transform: translateX(14px); background: var(--color-white); }
-.${p}-foot { display: flex; justify-content: center; align-items: center;
-  height: ${FOOT_H}px; margin-top: 4px; padding-top: 6px;
-  border-top: 1px solid var(--node-divider, #303030); }
-.${p}-gear { width: 100%; height: 26px; display: flex; align-items: center;
-  justify-content: center; gap: 6px; border-radius: 6px; cursor: pointer;
-  font-family: inherit; font-size:var(--text-xs, 12px);
-  background: var(--button-surface, #262626);
-  color: var(--button-surface-contrast, #ccc);
-  border: 1px solid var(--border-default, #3f3f3f);
-  transition: background .12s ease, border-color .12s ease; }
-.${p}-gear:hover { background: var(--button-hover-surface, #303030); }
-.${p}-gear:active { background: var(--button-active-surface, #3a3a3a); }
 .${p}-empty { padding: 10px; text-align: center; color: var(--p-text-muted-color, #777); }
-.${p}-hint { margin: -6px 0 10px; font-size:var(--text-xs, 12px);
-  color: var(--p-text-muted-color, #8a8a8a); }
-.${p}-mask { position: fixed; inset: 0; z-index: 100000; backdrop-filter: blur(2px);
-  background: color-mix(in srgb, var(--color-black) 55%, transparent); }
-.${p}-panel { position: fixed; z-index: 100001; left: 50%; top: 50%;
-  transform: translate(-50%, -50%); width: 340px; max-height: 86vh; overflow-y: auto;
-  padding: 16px; border-radius: 12px; background: var(--dialog-surface, #1f1f1f);
-  border: 1px solid var(--border-default, #3d3d3d);
-  box-shadow: 0 16px 48px color-mix(in srgb, var(--color-black) 50%, transparent); color: var(--p-text-color, #ddd);
-  font-family: inherit; font-size:var(--text-xs, 12px); line-height: 1.5; }
-.${p}-panel h3 { margin: 0 0 12px; font-size:var(--text-sm, 14px); font-weight: 600;
-  color: var(--p-text-color, #fff); }
-.${p}-field { margin-bottom: 12px; }
-.${p}-field > span { display: block; margin-bottom: 6px; font-size:var(--text-xs, 12px);
-  color: var(--p-text-muted-color, #9a9a9a); }
-.${p}-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.${p}-segbtn { padding: 5px 0; border-radius: 6px; cursor: pointer;
-  font-family: inherit; font-size:var(--text-xs, 12px);
-  background: var(--button-surface, #262626);
-  color: var(--button-surface-contrast, #bbb);
-  border: 1px solid var(--border-default, #3f3f3f);
-  transition: background .12s ease, color .12s ease, border-color .12s ease; }
-.${p}-segbtn:hover { background: var(--button-hover-surface, #303030); }
-.${p}-segbtn.sel { background: var(--p-primary-color, #3b5a75);
-  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }
-.${p}-input { width: 100%; padding: 6px 8px; border-radius: 6px; outline: none;
-  font-family: inherit; font-size:var(--text-xs, 12px);
-  background: var(--node-component-widget-input-surface, #141414);
-  color: var(--p-text-color, #ddd);
-  border: 1px solid var(--p-form-field-border-color, #3f3f3f); }
-.${p}-input:focus { border-color: var(--p-primary-color, #4d7ea1);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--p-primary-color, #4d7ea1) 30%, transparent); }
-.${p}-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.${p}-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
-  border: 1px solid var(--border-default, #3f3f3f); transition: transform .1s ease; }
-.${p}-swatch:hover { transform: scale(1.08); }
-.${p}-swatch.sel { outline: 2px solid var(--p-primary-color, #6d9dc5); outline-offset: 2px; }
-.${p}-none { color: var(--p-text-muted-color, #777); }
-.${p}-actions { display: flex; gap: 8px; margin-top: 16px; }
-.${p}-actions button { flex: 1 1 0; padding: 7px 0; border-radius: 6px; cursor: pointer;
-  font-family: inherit; font-size:var(--text-xs, 12px);
-  border: 1px solid var(--border-default, #3f3f3f);
-  background: var(--button-surface, #262626);
-  color: var(--button-surface-contrast, #ccc); }
-.${p}-actions button:hover { background: var(--button-hover-surface, #303030); }
-.${p}-actions button.primary { background: var(--p-primary-color, #3b5a75);
-  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }
 `;
 }
 
@@ -227,7 +173,7 @@ function injectCss(prefix) {
 
 /* Wires one backend node id to a panel built by `build`. Kept here so both
    control nodes share exactly the same lifecycle hooks. */
-export function registerControl({ nodeId, name, settingsLabel, build }) {
+export function registerControl({ nodeId, name, build }) {
   app.registerExtension({
     name,
 
@@ -254,20 +200,6 @@ export function registerControl({ nodeId, name, settingsLabel, build }) {
         if (this._ctl) this._ctl.dispose();
         return baseRemoved ? baseRemoved.apply(this, arguments) : undefined;
       };
-
-      const baseMenu = nodeType.prototype.getExtraMenuOptions;
-      nodeType.prototype.getExtraMenuOptions = function (canvas, options) {
-        const out = baseMenu ? baseMenu.apply(this, arguments) : undefined;
-        options.unshift({
-          // Resolved here, not at module load: extensions may be imported before
-          // the settings store is ready, and the menu is built on demand.
-          content: typeof settingsLabel === "function" ? settingsLabel() : settingsLabel,
-          callback: () => {
-            if (this._ctl) this._ctl.openSettings();
-          },
-        });
-        return out;
-      };
     },
   });
 }
@@ -278,18 +210,12 @@ export function registerControl({ nodeId, name, settingsLabel, build }) {
    string still works and is shown as-is):
      store             — properties 键前缀，如 "gc" / "nc"
      prefix            — CSS class prefix, e.g. "catgc" / "catnc"
-     settingsTitle     — 设置弹窗标题
      emptyIdle         — 画布上还没有可控制对象时的文案
      emptyFiltered     — 有对象但被筛选条件挡完时的文案
-     emptyNoKeyword    — Name keywords 为空时的文案（不列出任何对象）
-     unitHint          — (shown, total) => 弹窗提示文案
-     keywordLabel      — 关键词字段标题
-     keywordPlaceholder
-     colorLabel        — 颜色筛选字段标题
-     palette           — () => 可选颜色数组
-     paletteEmpty      — 无颜色可筛选时的文案
+     emptyNoKeyword    — keyword 高级输入为空时的文案（不列出任何对象）
      readAll           — () => items，item = { key, label, match?, tint, state, pos }
-     applyItem         — (item, open, closeFlavor) => 写回画布            */
+     applyItem         — (item, open, closeFlavor) => 写回画布
+   其余设置项（关键词/颜色/排序/倒序/模式/关闭方式）来自节点的高级输入 widget。 */
 export function createControlPanel(node, opts) {
   const p = opts.prefix;
   injectCss(p);
@@ -309,10 +235,7 @@ export function createControlPanel(node, opts) {
   root.className = p;
   const listEl = document.createElement("div");
   listEl.className = `${p}-list`;
-  const footEl = document.createElement("div");
-  footEl.className = `${p}-foot`;
   root.appendChild(listEl);
-  root.appendChild(footEl);
 
   /* ---- persistence ---- */
 
@@ -320,33 +243,61 @@ export function createControlPanel(node, opts) {
     return `${opts.store}_${key}`;
   }
 
+  /* 设置内容住在「显示高级输入」的 widget 里（后端 schema advanced=True）；
+     旧工作流的 properties 里可能还留着弹窗时代的设置，作为兜底读一次。 */
   function loadCfg(target) {
     const st = target.properties || (target.properties = {});
     const next = { ...DEFAULTS };
-    if (typeof st[prop("keyword")] === "string") next.keyword = st[prop("keyword")];
-    if (Array.isArray(st[prop("colors")])) next.colors = st[prop("colors")].map(normColor).filter(Boolean);
-    if (SORTS.some((s) => s[0] === st[prop("sort")])) next.sort = st[prop("sort")];
-    if (typeof st[prop("sortReverse")] === "boolean") next.sortReverse = st[prop("sortReverse")];
-    if (MODES.some((m) => m[0] === st[prop("mode")])) next.mode = st[prop("mode")];
-    if (st[prop("close")] === "bypass" || st[prop("close")] === "mute") next.close = st[prop("close")];
+    const wv = (name) => {
+      const w = (target.widgets || []).find((w) => w.name === name);
+      return w ? w.value : undefined;
+    };
+    const legacy = (key) => st[prop(key)];
+
+    const kw = wv("keyword") ?? legacy("keyword");
+    if (typeof kw === "string") next.keyword = kw;
+
+    /* colors 是普通 Combo，值为预设名或 "any"（不过滤）。旧工作流里可能是
+       预设名数组或 hex 数组，取第一个能认出的预设迁到新语义。 */
+    const colorW = (target.widgets || []).find((w) => w.name === "colors");
+    const rawColors = wv("colors") ?? legacy("colors");
+    if (typeof rawColors === "string" && (rawColors === "any" || CANVAS_COLORS[rawColors])) {
+      next.colors = rawColors;
+    } else if (Array.isArray(rawColors)) {
+      const fromNames = rawColors.find((c) => typeof c === "string" && CANVAS_COLORS[c]);
+      if (fromNames) {
+        next.colors = fromNames;
+      } else {
+        const hexes = rawColors.map(normColor).filter(Boolean);
+        next.colors =
+          Object.keys(CANVAS_COLORS).find((name) =>
+            hexes.some((h) => CANVAS_COLORS[name].includes(h))
+          ) || "any";
+      }
+      /* 把迁移后的单值写回 widget，避免下拉框里还显示着旧数组。 */
+      if (colorW) colorW.value = next.colors;
+    }
+
+    const sort = wv("sort") ?? legacy("sort");
+    if (SORTS.includes(sort)) next.sort = sort;
+    const rev = wv("sort_reverse") ?? legacy("sortReverse");
+    if (typeof rev === "boolean") next.sortReverse = rev;
+    const mode = wv("mode") ?? legacy("mode");
+    if (MODES.includes(mode)) next.mode = mode;
+    const close = wv("close") ?? legacy("close");
+    if (close === "bypass" || close === "mute") next.close = close;
     if (Array.isArray(st[prop("on")])) next.on = st[prop("on")].slice();
     return next;
   }
 
+  /* 只有面板自己维护的开合状态需要写回；设置项由高级输入 widget 序列化。 */
   function save() {
     const st = node.properties || (node.properties = {});
-    st[prop("keyword")] = cfg.keyword;
-    st[prop("colors")] = cfg.colors.slice();
-    st[prop("sort")] = cfg.sort;
-    st[prop("sortReverse")] = cfg.sortReverse;
-    st[prop("mode")] = cfg.mode;
-    st[prop("close")] = cfg.close;
     st[prop("on")] = (cfg.on || []).slice();
   }
 
   function reload() {
     cfg = loadCfg(node);
-    dirty = true;
   }
 
   /* ---- filtering ---- */
@@ -368,9 +319,9 @@ export function createControlPanel(node, opts) {
         return kws.some((k) => hay.includes(k));
       });
     }
-    if (cfg.colors.length) {
-      const picked = new Set(cfg.colors.map((c) => c.toLowerCase()));
-      list = list.filter((it) => it.tint && picked.has(it.tint.toLowerCase()));
+    if (cfg.colors !== "any" && CANVAS_COLORS[cfg.colors]) {
+      const allowed = new Set(CANVAS_COLORS[cfg.colors]);
+      list = list.filter((it) => it.tint && allowed.has(it.tint.toLowerCase()));
     }
     const byName = (a, b) =>
       (a.label || "").localeCompare(b.label || "", undefined, { sensitivity: "base", numeric: true });
@@ -511,7 +462,6 @@ export function createControlPanel(node, opts) {
   function render() {
     renderedLang = langCode();
     listEl.textContent = "";
-    footEl.textContent = "";
 
     if (!keywordList().length) {
       /* Name keywords 为空：不列出任何对象，只给一行提示。 */
@@ -552,23 +502,6 @@ export function createControlPanel(node, opts) {
       }
     }
 
-    const gear = document.createElement("button");
-    gear.className = `${p}-gear`;
-    gear.type = "button";
-    gear.replaceChildren(
-      Object.assign(document.createElement("i"), {
-        className: "icon-[lucide--settings] size-3.5",
-      }),
-      document.createTextNode(t("catnodes.control.settings", null, "Settings")),
-    );
-    gear.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openSettings();
-    });
-    gear.addEventListener("pointerdown", (e) => e.stopPropagation());
-    footEl.appendChild(gear);
-
     resize();
   }
 
@@ -605,179 +538,24 @@ export function createControlPanel(node, opts) {
     render();
   }
 
-  /* ---- settings dialog ---- */
+  /* ---- advanced-input watch ----
+     设置内容（keyword / colours / sort / reverse / mode / close）是节点的高级
+     输入 widget。包一层 callback 让改动立刻生效；widget 没暴露 callback 时，
+     现有的轮询 + pointerup 兜底会在半秒内追上。 */
 
-  // Styled like the front end's own segmented button. The selected option is
-  // re-marked in place, so a change never has to rebuild the dialog.
-  function segmented(options, getVal, onPick) {
-    const wrap = document.createElement("div");
-    wrap.className = `${p}-seg`;
-    const items = options.map(([val, key, fallback]) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `${p}-segbtn`;
-      btn.textContent = t(key, null, fallback);
-      btn.addEventListener("click", () => {
-        onPick(val);
-        sync();
-      });
-      wrap.appendChild(btn);
-      return { val, btn };
-    });
-    const sync = () => {
-      for (const { val, btn } of items) btn.classList.toggle("sel", val === getVal());
-    };
-    sync();
-    return wrap;
-  }
-
-  function field(label, control) {
-    const row = document.createElement("div");
-    row.className = `${p}-field`;
-    const cap = document.createElement("span");
-    cap.textContent = label;
-    row.appendChild(cap);
-    row.appendChild(control);
-    return row;
-  }
-
-  function swatchRow() {
-    const wrap = document.createElement("div");
-    wrap.className = `${p}-swatches`;
-    const palette = [...new Set(opts.palette().map(normColor).filter(Boolean))];
-    if (!palette.length) {
-      const none = document.createElement("span");
-      none.className = `${p}-none`;
-      none.textContent = textOf(opts.paletteEmpty);
-      wrap.appendChild(none);
-      return { el: wrap, sync: () => {} };
+  const SETTING_WIDGETS = ["keyword", "colors", "sort", "sort_reverse", "mode", "close"];
+  function watchSettingWidgets() {
+    for (const w of node.widgets || []) {
+      if (!SETTING_WIDGETS.includes(w.name)) continue;
+      const base = w.callback;
+      w.callback = function (...args) {
+        const out = typeof base === "function" ? base.apply(this, args) : undefined;
+        dirty = true;
+        return out;
+      };
     }
-    const chips = palette.map((color) => {
-      const chip = document.createElement("div");
-      chip.className = `${p}-swatch`;
-      chip.style.background = color;
-      chip.addEventListener("click", () => {
-        cfg.colors = cfg.colors.includes(color)
-          ? cfg.colors.filter((c) => c !== color)
-          : cfg.colors.concat([color]);
-        sync();
-        commit();
-      });
-      wrap.appendChild(chip);
-      return { color, chip };
-    });
-    function sync() {
-      for (const { color, chip } of chips) chip.classList.toggle("sel", cfg.colors.includes(color));
-    }
-    sync();
-    return { el: wrap, sync };
   }
-
-  function openSettings() {
-    if (document.querySelector(`.${p}-panel`)) return;
-
-    const mask = document.createElement("div");
-    mask.className = `${p}-mask`;
-    const panel = document.createElement("div");
-    panel.className = `${p}-panel`;
-
-    const title = document.createElement("h3");
-    title.textContent = textOf(opts.settingsTitle);
-    panel.appendChild(title);
-
-    const hint = document.createElement("div");
-    hint.className = `${p}-hint`;
-    panel.appendChild(hint);
-
-    // Changes take effect at once: the node behind the dialog is refreshed while
-    // the dialog stays open, so nothing steals focus mid-edit.
-    const commit = () => {
-      save();
-      refresh(true);
-      updateHint();
-    };
-    const updateHint = () => {
-      hint.textContent = textOf(opts.unitHint, shown.length, all.length);
-    };
-
-    panel.appendChild(
-      field(t("catnodes.control.closeMethod", null, "Close method"), segmented(CLOSES, () => cfg.close, (v) => { cfg.close = v; commit(); }))
-    );
-    panel.appendChild(
-      field(t("catnodes.control.mode", null, "Mode"), segmented(MODES, () => cfg.mode, (v) => { cfg.mode = v; commit(); }))
-    );
-    panel.appendChild(
-      field(t("catnodes.control.sort", null, "Sort"), segmented(SORTS, () => cfg.sort, (v) => { cfg.sort = v; commit(); }))
-    );
-    panel.appendChild(
-      field(
-        t("catnodes.control.reverse", null, "Reverse order"),
-        segmented(
-          [
-            ["off", "catnodes.control.off", "Off"],
-            ["on", "catnodes.control.on", "On"],
-          ],
-          () => (cfg.sortReverse ? "on" : "off"),
-          (v) => { cfg.sortReverse = v === "on"; commit(); }
-        )
-      )
-    );
-
-    const kw = document.createElement("input");
-    kw.className = `${p}-input`;
-    kw.type = "text";
-    kw.placeholder = textOf(opts.keywordPlaceholder);
-    kw.value = cfg.keyword;
-    kw.addEventListener("input", () => {
-      cfg.keyword = kw.value;
-      commit();
-    });
-    // Keep ComfyUI's global shortcuts (b / m / delete …) out of the text field.
-    kw.addEventListener("keydown", (e) => e.stopPropagation());
-    panel.appendChild(field(textOf(opts.keywordLabel), kw));
-
-    const swatches = swatchRow();
-    const colorField = field(textOf(opts.colorLabel), swatches.el);
-    const clear = document.createElement("button");
-    clear.type = "button";
-    clear.className = `${p}-segbtn`;
-    clear.style.marginTop = "8px";
-    clear.textContent = t("catnodes.control.clearColors", null, "Clear color filter");
-    clear.addEventListener("click", () => {
-      cfg.colors = [];
-      swatches.sync();
-      commit();
-    });
-    colorField.appendChild(clear);
-    panel.appendChild(colorField);
-
-    const actions = document.createElement("div");
-    actions.className = `${p}-actions`;
-    const done = document.createElement("button");
-    done.type = "button";
-    done.className = "primary";
-    done.textContent = t("catnodes.control.done", null, "Done");
-    done.addEventListener("click", close);
-    actions.appendChild(done);
-    panel.appendChild(actions);
-
-    function onEsc(e) {
-      if (e.key === "Escape") close();
-    }
-    function close() {
-      document.removeEventListener("keydown", onEsc, true);
-      mask.remove();
-      panel.remove();
-    }
-    mask.addEventListener("mousedown", (e) => {
-      if (e.target === mask) close();
-    });
-    document.addEventListener("keydown", onEsc, true);
-    document.body.appendChild(mask);
-    document.body.appendChild(panel);
-    updateHint();
-    kw.focus();
-  }
+  watchSettingWidgets();
 
   /* ---- graph change watch ----
      ComfyUI dispatches these events on the graph instance. Subscribing per
@@ -855,6 +633,9 @@ export function createControlPanel(node, opts) {
     if (document.hidden || !dirty) return;
     dirty = false;
     try {
+      /* 设置内容住在高级输入 widget 里：每次刷新先重读一遍，用户在 ⋮ 面板里
+         改关键词/排序/模式才会生效（widget callback 只是提前标记 dirty）。 */
+      reload();
       refresh(false);
     } catch (err) {
       console.error(`[${p}] refresh failed`, err);
@@ -920,6 +701,7 @@ export function createControlPanel(node, opts) {
       node.properties[prop("w")] = Math.round(restored);
       appliedW = 0;
     }
+    watchSettingWidgets(); // 载入工作流可能重建 widget，重新包一层
     reload();
     dirty = true;
   };
@@ -939,7 +721,6 @@ export function createControlPanel(node, opts) {
   const api = {
     dispose,
     reload,
-    openSettings,
     refresh,
     get cfg() {
       return cfg;

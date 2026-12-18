@@ -1,16 +1,17 @@
 /* Studio audio generator: native open-weight audio model table and the
-   built-in workflow parameter mapping.
+   code-built API graphs (same architecture as studio-image/-video/-text).
 
    Four models share one composer (caption / lyrics / duration / seed):
-     - ACE Music V1 Flash  -> workflows/ace_music_flash_catnodes_builtin
+     - ACE Music V1 Flash  -> GRAPH_ACE_MUSIC_FLASH
      - YuE2                -> yue2_text2music (generate) or yue2_music_cover
                               (when one audio reference is wired in)
-     - MiniMax Music 3     -> minimax_music_3_catnodes_builtin
-     - Stable Audio 3 Small SFX -> stable_audio_3_small_sfx_catnodes_builtin
-   Graphs are taken from the bundled workflow JSON at run time and only the
-   documented inputs are written; sampling / mode switches keep the bundled
-   defaults. The Stable Audio prompt rewriter lives in audioEnhanceGraph
-   (independent preview graph), mirroring the Studio image/video Enhance. */
+     - MiniMax Music 3     -> minimax_music_3
+     - Stable Audio 3 Small SFX -> stable_audio_3_small_sfx
+   Graphs are built in code below (ported verbatim from the workflow JSONs
+   that used to ship in workflows/) and only the documented UI inputs are
+   written on top; sampling / mode switches keep the bundled defaults. The
+   Stable Audio prompt rewriter lives in audioEnhanceGraph (independent
+   preview graph), mirroring the Studio image/video Enhance. */
 
 export const AUDIO_ORDER = [
   "ace_music_flash",
@@ -34,6 +35,791 @@ const SAVE_NODE = {
   minimax_music_3: "35",
   stable_audio_3_small_sfx: "57",
 };
+
+/* Code-built API graphs, ported verbatim from the workflow JSONs that used to
+   ship in workflows/ (retired). Node ids, class_types and every bundled
+   input value reproduce the shipped template content; writeParams()
+   still writes only the documented UI fields on top. */
+const GRAPH_ACE_MUSIC_FLASH = {
+  "1": {
+    "inputs": {
+      "ckpt_name": "ace_music_v1_flash_int8_convrot.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Checkpoint加载器（简易）"
+    }
+  },
+  "2": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Caption"
+    }
+  },
+  "3": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Lyrics"
+    }
+  },
+  "4": {
+    "inputs": {
+      "value": 600
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Maximum duration (seconds)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "seed": 42
+    },
+    "class_type": "SeedNode",
+    "_meta": {
+      "title": "种子"
+    }
+  },
+  "6": {
+    "inputs": {
+      "caption": ["2", 0],
+      "lyrics": ["3", 0],
+      "duration": ["4", 0],
+      "seed": ["5", 0],
+      "max_abc_tokens": 8192,
+      "plan_mode": "generate",
+      "plan_mode.plan_temperature": 1,
+      "plan_mode.plan_top_k": 30,
+      "plan_mode.plan_top_p": 0.9,
+      "plan_mode.plan_repetition_penalty": 1,
+      "plan_mode.plan_penalty_window": 0,
+      "abc_temperature": 0.7,
+      "abc_top_k": 30,
+      "abc_top_p": 0.9,
+      "abc_repetition_penalty": 1.005,
+      "abc_penalty_window": 100,
+      "loop_depth": 2,
+      "clip": ["1", 1]
+    },
+    "class_type": "AceMusicFlashGenerateABC",
+    "_meta": {
+      "title": "ACE Music Flash 生成 ABC"
+    }
+  },
+  "7": {
+    "inputs": {
+      "caption": ["2", 0],
+      "lyrics": ["3", 0],
+      "duration": ["4", 0],
+      "seed": ["5", 0],
+      "use_abc": false,
+      "plan_mode": "use supplied plan",
+      "plan_mode.plan": ["6", 1],
+      "abc": ["6", 0],
+      "music_temperature": 1,
+      "music_top_k": 100,
+      "music_top_p": 0.95,
+      "music_repetition_penalty": 1.2,
+      "music_penalty_window": 50,
+      "abc_temperature": 0.7,
+      "abc_top_k": 30,
+      "abc_top_p": 0.9,
+      "abc_repetition_penalty": 1.005,
+      "abc_penalty_window": 100,
+      "loop_depth": 2,
+      "clip": ["1", 1]
+    },
+    "class_type": "TextEncodeAceMusicFlash",
+    "_meta": {
+      "title": "ACE Music Flash 生成音乐"
+    }
+  },
+  "8": {
+    "inputs": {
+      "seconds": ["7", 1],
+      "batch_size": 1
+    },
+    "class_type": "EmptyAceMusicFlashLatentAudio",
+    "_meta": {
+      "title": "空 ACE Music Flash latent 音频"
+    }
+  },
+  "9": {
+    "inputs": {
+      "conditioning": ["7", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "条件零化"
+    }
+  },
+  "10": {
+    "inputs": {
+      "seed": ["5", 0],
+      "steps": 15,
+      "cfg": 1,
+      "sampler_name": "ab3",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": ["1", 0],
+      "positive": ["7", 0],
+      "negative": ["9", 0],
+      "latent_image": ["8", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "K采样器"
+    }
+  },
+  "11": {
+    "inputs": {
+      "samples": ["10", 0],
+      "vae": ["1", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE解码（音频）"
+    }
+  },
+  "13": {
+    "inputs": {
+      "filename_prefix": "audio/ace_music_flash",
+      "format": "mp3",
+      "format.quality": "V0",
+      "audio": ["11", 0]
+    },
+    "class_type": "SaveAudioAdvanced",
+    "_meta": {
+      "title": "保存音频（高级）"
+    }
+  }
+};
+
+const GRAPH_YUE2_TEXT2MUSIC = {
+  "10": {
+    "inputs": {
+      "filename_prefix": "audio/YuE2",
+      "format": "flac",
+      "audio": ["33:9", 0]
+    },
+    "class_type": "SaveAudioAdvanced",
+    "_meta": {
+      "title": "Save Audio (Advanced)"
+    }
+  },
+  "33:15": {
+    "inputs": {
+      "ckpt_name": "yue2_3b_int8_convrot.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  },
+  "33:24": {
+    "inputs": {
+      "mode": "full",
+      "max_abc_tokens": 8192,
+      "temperature": 0.7,
+      "top_p": 0.9,
+      "top_k": 30,
+      "repetition_penalty": 1.005,
+      "penalty_window": 100,
+      "clip": ["33:15", 1],
+      "style": ["33:36", 0],
+      "lyrics": ["33:37", 0],
+      "seed": ["33:34", 0]
+    },
+    "class_type": "YuE2GenerateABC",
+    "_meta": {
+      "title": "YuE2 Generate ABC"
+    }
+  },
+  "33:14": {
+    "inputs": {
+      "source": ["33:30", 0]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text"
+    }
+  },
+  "33:30": {
+    "inputs": {
+      "switch": ["33:31", 0],
+      "on_false": ["33:32", 0],
+      "on_true": ["33:24", 0]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "If/Else Switch"
+    }
+  },
+  "33:32": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveString",
+    "_meta": {
+      "title": "Text (Empty ABC)"
+    }
+  },
+  "33:25": {
+    "inputs": {
+      "mode": "full",
+      "max_duration": 360,
+      "temperature": 1,
+      "top_p": 0.95,
+      "top_k": 100,
+      "repetition_penalty": 1.2,
+      "cfg_scale": 1,
+      "clip": ["33:15", 1],
+      "style": ["33:36", 0],
+      "lyrics": ["33:37", 0],
+      "abc": ["33:14", 0],
+      "seed": ["33:34", 0]
+    },
+    "class_type": "YuE2GenerateMusic",
+    "_meta": {
+      "title": "YuE2 Generate Music"
+    }
+  },
+  "33:31": {
+    "inputs": {
+      "value": true
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Boolean (ABC planning)",
+      "sourceLabels": {
+        "value": "ABC_planning"
+      }
+    }
+  },
+  "33:18": {
+    "inputs": {
+      "conditioning": ["33:25", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out"
+    }
+  },
+  "33:23": {
+    "inputs": {
+      "source": ["33:25", 1]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text"
+    }
+  },
+  "33:8": {
+    "inputs": {
+      "steps": 32,
+      "cfg": 1,
+      "sampler_name": "dpm_2",
+      "scheduler": "sgm_uniform",
+      "denoise": 1,
+      "model": ["33:15", 0],
+      "seed": ["33:34", 0],
+      "positive": ["33:25", 0],
+      "negative": ["33:18", 0],
+      "latent_image": ["33:5", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "33:5": {
+    "inputs": {
+      "batch_size": 1,
+      "seconds": ["33:25", 1]
+    },
+    "class_type": "EmptyYuE2LatentAudio",
+    "_meta": {
+      "title": "Empty YuE2 Latent Audio"
+    }
+  },
+  "33:9": {
+    "inputs": {
+      "samples": ["33:8", 0],
+      "vae": ["33:15", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "33:34": {
+    "inputs": {
+      "seed": 42
+    },
+    "class_type": "SeedNode",
+    "_meta": {
+      "title": "Seed"
+    }
+  },
+  "33:36": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (Style)",
+      "sourceLabels": {
+        "value": "Style"
+      }
+    }
+  },
+  "33:37": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (Lyrics)",
+      "sourceLabels": {
+        "value": "Lyrics"
+      }
+    }
+  }
+};
+
+const GRAPH_YUE2_MUSIC_COVER = {
+  "10": {
+    "inputs": {
+      "filename_prefix": "audio/YuE2_cover",
+      "format": "flac",
+      "audio": ["33:9", 0]
+    },
+    "class_type": "SaveAudioAdvanced",
+    "_meta": {
+      "title": "Save Audio (Advanced)"
+    }
+  },
+  "33:15": {
+    "inputs": {
+      "ckpt_name": "yue2_3b_int8_convrot.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  },
+  "33:25": {
+    "inputs": {
+      "style": "",
+      "lyrics": "",
+      "mode": "melody",
+      "max_duration": 360,
+      "temperature": 1,
+      "top_p": 0.95,
+      "top_k": 100,
+      "repetition_penalty": 1.2,
+      "cfg_scale": 1,
+      "clip": ["33:15", 1],
+      "abc": ["33:44", 0],
+      "seed": ["33:34", 0]
+    },
+    "class_type": "YuE2GenerateMusic",
+    "_meta": {
+      "title": "YuE2 Generate Music",
+      "sourceLabels": {
+        "style": "Style",
+        "lyrics": "Lyrics"
+      }
+    }
+  },
+  "33:18": {
+    "inputs": {
+      "conditioning": ["33:25", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out"
+    }
+  },
+  "33:23": {
+    "inputs": {
+      "source": ["33:25", 1]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text"
+    }
+  },
+  "33:8": {
+    "inputs": {
+      "steps": 32,
+      "cfg": 1,
+      "sampler_name": "dpm_2",
+      "scheduler": "sgm_uniform",
+      "denoise": 1,
+      "model": ["33:15", 0],
+      "seed": ["33:34", 0],
+      "positive": ["33:25", 0],
+      "negative": ["33:18", 0],
+      "latent_image": ["33:5", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "33:5": {
+    "inputs": {
+      "batch_size": 1,
+      "seconds": ["33:25", 1]
+    },
+    "class_type": "EmptyYuE2LatentAudio",
+    "_meta": {
+      "title": "Empty YuE2 Latent Audio"
+    }
+  },
+  "33:9": {
+    "inputs": {
+      "samples": ["33:8", 0],
+      "vae": ["33:15", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "33:34": {
+    "inputs": {
+      "seed": 42
+    },
+    "class_type": "SeedNode",
+    "_meta": {
+      "title": "Seed"
+    }
+  },
+  "33:41": {
+    "inputs": {
+      "mode": "melody",
+      "audio_encoder": ["33:43", 0],
+      "audio": ["45", 0]
+    },
+    "class_type": "SheetSage2AudioToABC",
+    "_meta": {
+      "title": "SheetSage2 Audio to ABC"
+    }
+  },
+  "33:43": {
+    "inputs": {
+      "audio_encoder_name": "sheetsage2_bf16.safetensors"
+    },
+    "class_type": "AudioEncoderLoader",
+    "_meta": {
+      "title": "Load Audio Encoder"
+    }
+  },
+  "33:44": {
+    "inputs": {
+      "source": ["33:41", 0]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text"
+    }
+  },
+  "45": {
+    "inputs": {
+      "audio": "yue2_reference_song.flac"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "Load Audio"
+    }
+  }
+};
+
+const GRAPH_MINIMAX_MUSIC_3 = {
+  "35": {
+    "inputs": {
+      "filename_prefix": "audio/audio_minimax_music3",
+      "format": "mp3",
+      "audio": ["37:43", 0],
+      "format.quality": "V0"
+    },
+    "class_type": "SaveAudioAdvanced",
+    "_meta": {
+      "title": "Save Audio (Advanced)"
+    }
+  },
+  "37:6": {
+    "inputs": {
+      "unet_name": "minimax_music3_dit_fp16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "37:13": {
+    "inputs": {
+      "caption": "",
+      "lyrics": "",
+      "max_duration": 300,
+      "cfg_scale": 1.7,
+      "top_k": 50,
+      "clip": ["37:3", 0],
+      "seed": ["37:38", 0]
+    },
+    "class_type": "MiniMaxMusic3TextEncode",
+    "_meta": {
+      "title": "MiniMax Music3 Text Encode"
+    }
+  },
+  "37:3": {
+    "inputs": {
+      "clip_name": "minimax_music3_text_encoder_pruned_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "37:7": {
+    "inputs": {
+      "vae_name": "minimax_music3_dav.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "37:10": {
+    "inputs": {
+      "conditioning": ["37:13", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out"
+    }
+  },
+  "37:15": {
+    "inputs": {
+      "batch_size": 1,
+      "seconds": ["37:13", 1]
+    },
+    "class_type": "EmptyMiniMaxMusic3LatentAudio",
+    "_meta": {
+      "title": "Empty MiniMax Music3 Latent Audio"
+    }
+  },
+  "37:9": {
+    "inputs": {
+      "steps": 30,
+      "cfg": 1.7,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": ["37:6", 0],
+      "seed": ["37:38", 0],
+      "positive": ["37:13", 0],
+      "negative": ["37:10", 0],
+      "latent_image": ["37:15", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "37:12": {
+    "inputs": {
+      "samples": ["37:9", 0],
+      "vae": ["37:7", 0]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "37:38": {
+    "inputs": {
+      "seed": 42
+    },
+    "class_type": "SeedNode",
+    "_meta": {
+      "title": "Seed"
+    }
+  },
+  "37:42": {
+    "inputs": {
+      "tile_size": 1536,
+      "overlap": 64,
+      "samples": ["37:9", 0],
+      "vae": ["37:7", 0]
+    },
+    "class_type": "VAEDecodeAudioTiled",
+    "_meta": {
+      "title": "VAE Decode Audio (Tiled)"
+    }
+  },
+  "37:43": {
+    "inputs": {
+      "switch": true,
+      "on_false": ["37:12", 0],
+      "on_true": ["37:42", 0]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "If/Else Switch",
+      "sourceLabels": {
+        "switch": "tiled_decode"
+      }
+    }
+  }
+};
+
+const GRAPH_STABLE_AUDIO_3_SMALL_SFX = {
+  "57": {
+    "inputs": {
+      "filename_prefix": "audio/stable_audio_3",
+      "format": "mp3",
+      "format.quality": "V0",
+      "audio": ["52:12", 0]
+    },
+    "class_type": "SaveAudioAdvanced",
+    "_meta": {
+      "title": "保存音频（高级）"
+    }
+  },
+  "52:7": {
+    "inputs": {
+      "text": "",
+      "clip": ["52:26", 0]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP文本编码",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:12": {
+    "inputs": {
+      "samples": ["52:3", 0],
+      "vae": ["52:25", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE解码（音频）",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:11": {
+    "inputs": {
+      "seconds": ["52:36", 0],
+      "batch_size": 1
+    },
+    "class_type": "EmptyLatentAudio",
+    "_meta": {
+      "title": "空Latent音频",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:3": {
+    "inputs": {
+      "seed": 42,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": ["52:25", 0],
+      "positive": ["52:6", 0],
+      "negative": ["52:7", 0],
+      "latent_image": ["52:11", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "K采样器",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:6": {
+    "inputs": {
+      "text": ["52:31", 0],
+      "clip": ["52:26", 0]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP文本编码",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:31": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "User: short description (USER_INPUT in template)"
+    }
+  },
+  "52:36": {
+    "inputs": {
+      "value": 120
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Float (Duration)"
+    }
+  },
+  "52:25": {
+    "inputs": {
+      "ckpt_name": "stable_audio_3_small_sfx.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Checkpoint加载器（简易）",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  },
+  "52:26": {
+    "inputs": {
+      "clip_name": "t5gemma_b_b_ul2.safetensors",
+      "type": "stable_audio",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "加载CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.21.1"
+    }
+  }
+};
+
+const GRAPHS = {
+  "ace_music_flash": GRAPH_ACE_MUSIC_FLASH,
+  "yue2_text2music": GRAPH_YUE2_TEXT2MUSIC,
+  "yue2_music_cover": GRAPH_YUE2_MUSIC_COVER,
+  "minimax_music_3": GRAPH_MINIMAX_MUSIC_3,
+  "stable_audio_3_small_sfx": GRAPH_STABLE_AUDIO_3_SMALL_SFX,
+};
+
+/* Bundled graph for a workflow stem; unknown stems have no fallback. */
+export const templateOf = (workflow) => GRAPHS[workflow] || null;
 
 /* Engine specs: workflow stem, duration limits, prompt boxes and reference
    capacities. `audios` is only set on YuE2 (one audio reference turns the run
@@ -293,15 +1079,16 @@ export function injectAudioRef(graph, plan, filename) {
   return graph;
 }
 
-/* Run-loop entry: node data + caption (+ lyrics) + bundled template ->
-   API prompt. `ensureAudio(pick)` resolves the reference file inside
+/* Run-loop entry: node data + caption (+ lyrics) -> API prompt, from the
+   code-built graph. `ensureAudio(pick)` resolves the reference file inside
    ComfyUI's input/ folder (copying from output/ when needed). */
 export async function buildStudioAudioPrompt(data, promptText, options = {}) {
   const plan = planOf(data, promptText, options.lyrics);
-  if (!options.template) {
-    throw new Error(`missing audio workflow template: ${plan.workflow}`);
+  const template = templateOf(plan.workflow);
+  if (!template) {
+    throw new Error(`missing code-built audio graph: ${plan.workflow}`);
   }
-  const graph = writeParams(options.template, plan);
+  const graph = writeParams(template, plan);
   if (plan.cover) {
     const pick = plan.audio;
     const fallback = (pick.subfolder ? pick.subfolder + "/" : "") + (pick.filename || pick.name);

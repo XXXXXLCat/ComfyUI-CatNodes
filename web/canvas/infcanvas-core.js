@@ -512,7 +512,6 @@ import { createKeys } from "./infcanvas-keys.js";
   const assetPath = _compiler.assetPath;
   const applyNodeInputs = _compiler.applyNodeInputs;
   const seedOrRandom = _compiler.seedOrRandom;
-  const buildPrompt = _compiler.buildPrompt;
   /* generation progress (infcanvas-progress.js): result extraction, field
      control, native-WebSocket progress bridge and NS.generate. Injected with
      document/schema and compiler symbols; rebound below for core callers. */
@@ -520,7 +519,7 @@ import { createKeys } from "./infcanvas-keys.js";
     NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE,
     toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc,
     markDirty, addNodeByType, removeNode,
-    collectInputs, collectLoras, buildPrompt,
+    collectInputs, collectLoras,
   });
   const { extractOutputs, CANCEL_SENTINEL, pollHistory, attachResults,
     nextControlledValue, genProgress, cancelledJobs } = _progress;

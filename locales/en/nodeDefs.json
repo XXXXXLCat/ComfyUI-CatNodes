@@ -1,174 +1,282 @@
 {
-  "🐈‍⬛CatVRAMSweep": {
-    "display_name": "Clear VRAM 🐈‍⬛",
-    "description": "Extreme VRAM release: unload all loaded models, run garbage collection, soft-empty the cache, and set ComfyUI's free-memory queue flag. The single switch is on by default. The node re-runs on every queue, so the release is never skipped by result caching. An optional input is passed through unchanged; release details are written to the ComfyUI log.",
-    "inputs": {
-      "extreme_release": {
-        "name": "Extreme VRAM release",
-        "tooltip": "On (default): unload models, collect garbage, soft-empty the cache and flag the queue to free memory. Off: no release; the optional input is passed through unchanged."
-      },
-      "anything": {
-        "name": "anything",
-        "tooltip": "Optional pass-through. Any value wired here is returned unchanged, so the node can sit inside an execution chain."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "anything",
-        "tooltip": "The pass-through value, returned unchanged."
-      }
-    }
+ "🐈‍⬛CatVRAMSweep": {
+  "display_name": "Clear VRAM 🐈‍⬛",
+  "description": "Extreme VRAM release: unload all loaded models, run garbage collection, soft-empty the cache, and set ComfyUI's free-memory queue flag. The single switch is on by default. The node re-runs on every queue, so the release is never skipped by result caching. An optional input is passed through unchanged; release details are written to the ComfyUI log.",
+  "inputs": {
+   "extreme_release": {
+    "name": "Extreme VRAM release",
+    "tooltip": "On (default): unload models, collect garbage, soft-empty the cache and flag the queue to free memory. Off: no release; the optional input is passed through unchanged."
+   },
+   "anything": {
+    "name": "anything",
+    "tooltip": "Optional pass-through. Any value wired here is returned unchanged, so the node can sit inside an execution chain."
+   }
   },
-  "🐈‍⬛CatRAMReclaim": {
-    "display_name": "Reclaim RAM 🐈‍⬛",
-    "description": "Extreme RAM cleanup: reset the system file cache, trim accessible process working sets, shrink ComfyUI's own working set, and repeat for three passes. The single switch is on by default. Trimming other processes can briefly slow the whole system and needs elevated privileges for some processes. The node re-runs on every queue, so cleanup is never skipped by result caching. An optional input is passed through unchanged; details are written to the ComfyUI log.",
-    "inputs": {
-      "extreme_cleanup": {
-        "name": "Extreme RAM cleanup",
-        "tooltip": "On (default): full cleanup, three passes. Off: no cleanup; the optional input is passed through unchanged."
-      },
-      "anything": {
-        "name": "anything",
-        "tooltip": "Optional pass-through. Any value wired here is returned unchanged, so the node can sit inside an execution chain."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "anything",
-        "tooltip": "The pass-through value, returned unchanged."
-      }
-    }
-  },
-  "🐈‍⬛CatAnySwitch": {
-    "display_name": "Any Switch 🐈‍⬛",
-    "description": "Generic single-active-input switch for ANY data type. Wire several branch outputs in at once; at runtime forward the single one that carries data and raise an error if none or more than one is populated. The first connection decides the node's type: the front end then locks every port to that same type and labels every port as <type>_<index> and the output with the type name, so the node visibly shows what it switches. Ports grow automatically as you connect (two by default, one extra empty slot each time, up to nine). Flip the active branch upstream — no rewiring, no toggle.",
-    "inputs": {
-      "input_1": {
-        "name": "input 1",
-        "tooltip": "Candidate #1. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_2": {
-        "name": "input 2",
-        "tooltip": "Candidate #2. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_3": {
-        "name": "input 3",
-        "tooltip": "Candidate #3. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_4": {
-        "name": "input 4",
-        "tooltip": "Candidate #4. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_5": {
-        "name": "input 5",
-        "tooltip": "Candidate #5. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_6": {
-        "name": "input 6",
-        "tooltip": "Candidate #6. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_7": {
-        "name": "input 7",
-        "tooltip": "Candidate #7. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_8": {
-        "name": "input 8",
-        "tooltip": "Candidate #8. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      },
-      "input_9": {
-        "name": "input 9",
-        "tooltip": "Candidate #9. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "output",
-        "tooltip": "The single branch that actually carries data."
-      }
-    }
-  },
-  "🐈‍⬛CatGroupControl": {
-    "display_name": "Group Control 🐈‍⬛",
-    "description": "Open or close canvas groups from a single panel. Each group on the canvas (including subgraphs) becomes a row with its name and one toggle; the list can be filtered by group colour and name keyword and ordered by name or canvas position. A mode decides how toggles interact: free control, always exactly one open, or at most one open. Closing a group either bypasses or mutes every node inside it, which is chosen in the panel settings. The signal input is a pass-through so the node can live inside an execution chain without changing the data that flows through it; all group switching happens in the front end.",
-    "inputs": {
-      "signal": {
-        "name": "signal",
-        "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in group switching."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "signal",
-        "tooltip": "The pass-through signal, returned unchanged."
-      }
-    }
-  },
-  "🐈‍⬛CatNodeControl": {
-    "display_name": "Node Control 🐈‍⬛",
-    "description": "Open or close individual canvas nodes from a single panel. Each node on the canvas becomes a row with its title and one toggle; the list can be filtered by node colour (an uncoloured node inherits its group's colour) and by name / type keyword, and ordered by name or canvas position. A mode decides how toggles interact: free control, always exactly one open, or at most one open. Closing a node either bypasses or mutes it, which is chosen in the panel settings. Notes, reroutes, primitives and the control node itself are never listed. The signal input is a pass-through so the node can live inside an execution chain without changing the data that flows through it; all switching happens in the front end.",
-    "inputs": {
-      "signal": {
-        "name": "signal",
-        "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in node switching."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "signal",
-        "tooltip": "The pass-through signal, returned unchanged."
-      }
-    }
-  },
-  "🐈‍⬛CatFitImageToSize": {
-    "display_name": "Fit Image to Size 🐈‍⬛",
-    "description": "Work out a target size from aspect ratio + megapixels and scale the image onto it with one uniform factor, so nothing is stretched. 'Auto' takes the ratio from the image itself, and the result tracks it as closely as the multiple grid allows — 1365x768 becomes 1376x768 at a multiple of 32, 0.8% wide, exact if the multiple is set to 1. A target that already follows the image is centre-cropped by those few pixels; a target ratio further away is padded with black instead. Outputs the image, the width and height actually produced, and resolution — the equivalent square edge round(sqrt(width×height)), 1024 for a 1 MP square.",
-    "inputs": {
-      "image": {
-        "name": "Image",
-        "tooltip": "Image to fit."
-      },
-      "aspect_ratio": {
-        "name": "Aspect Ratio",
-        "tooltip": "Ratio used to derive the target size. 'Auto' uses the input image's own ratio."
-      },
-      "megapixels": {
-        "name": "Megapixels",
-        "tooltip": "Target total megapixels, 0.01 step. 1.0 MP gives 1024x1024 for a square ratio."
-      },
-      "preview": {
-        "name": "Preview",
-        "tooltip": "Live preview of the target size and megapixel count; shows a dash while nothing is connected."
-      },
-      "multiple": {
-        "name": "Multiple",
-        "tooltip": "Snap the computed size to this grid. Default 32 matches the grid Qwen-Image aligns to internally; 1 disables snapping."
-      },
-      "preview_ratio": {
-        "name": "Preview Ratio",
-        "tooltip": "Internal: the ratio the preview reads. Hidden, kept in step with the aspect ratio and the upstream image."
-      },
-      "preview_megapixels": {
-        "name": "Preview Megapixels",
-        "tooltip": "Internal: the megapixel value the preview reads. Hidden, kept in step by the node itself."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "Image",
-        "tooltip": "The image scaled onto the computed canvas."
-      },
-      "1": {
-        "name": "Width",
-        "tooltip": "Width actually produced, after rounding to the multiple."
-      },
-      "2": {
-        "name": "Height",
-        "tooltip": "Height actually produced, after rounding to the multiple."
-      },
-      "3": {
-        "name": "Resolution",
-        "tooltip": "Equivalent square edge of the result, round(sqrt(width*height)). 1024 for a 1 MP square."
-      }
-    }
+  "outputs": {
+   "0": {
+    "name": "anything",
+    "tooltip": "The pass-through value, returned unchanged."
+   }
   }
+ },
+ "🐈‍⬛CatRAMReclaim": {
+  "display_name": "Reclaim RAM 🐈‍⬛",
+  "description": "Extreme RAM cleanup: reset the system file cache, trim accessible process working sets, shrink ComfyUI's own working set, and repeat for three passes. The single switch is on by default. Trimming other processes can briefly slow the whole system and needs elevated privileges for some processes. The node re-runs on every queue, so cleanup is never skipped by result caching. An optional input is passed through unchanged; details are written to the ComfyUI log.",
+  "inputs": {
+   "extreme_cleanup": {
+    "name": "Extreme RAM cleanup",
+    "tooltip": "On (default): full cleanup, three passes. Off: no cleanup; the optional input is passed through unchanged."
+   },
+   "anything": {
+    "name": "anything",
+    "tooltip": "Optional pass-through. Any value wired here is returned unchanged, so the node can sit inside an execution chain."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "anything",
+    "tooltip": "The pass-through value, returned unchanged."
+   }
+  }
+ },
+ "🐈‍⬛CatAnySwitch": {
+  "display_name": "Any Switch 🐈‍⬛",
+  "description": "Generic single-active-input switch for ANY data type. Wire several branch outputs in at once; at runtime forward the single one that carries data and raise an error if none or more than one is populated. The first connection decides the node's type: the front end then locks every port to that same type and labels every port as <type>_<index> and the output with the type name, so the node visibly shows what it switches. Ports grow automatically as you connect (two by default, one extra empty slot each time, up to nine). Flip the active branch upstream — no rewiring, no toggle.",
+  "inputs": {
+   "input_1": {
+    "name": "input 1",
+    "tooltip": "Candidate #1. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_2": {
+    "name": "input 2",
+    "tooltip": "Candidate #2. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_3": {
+    "name": "input 3",
+    "tooltip": "Candidate #3. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_4": {
+    "name": "input 4",
+    "tooltip": "Candidate #4. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_5": {
+    "name": "input 5",
+    "tooltip": "Candidate #5. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_6": {
+    "name": "input 6",
+    "tooltip": "Candidate #6. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_7": {
+    "name": "input 7",
+    "tooltip": "Candidate #7. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_8": {
+    "name": "input 8",
+    "tooltip": "Candidate #8. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   },
+   "input_9": {
+    "name": "input 9",
+    "tooltip": "Candidate #9. The first connection decides the node type; every other port is then locked to that same type and each port (and the output) is labeled with that type name and slot index. Only the input that actually carries data is forwarded."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "output",
+    "tooltip": "The single branch that actually carries data."
+   }
+  }
+ },
+ "🐈‍⬛CatGroupControl": {
+  "display_name": "Group Control 🐈‍⬛",
+  "description": "Open or close canvas groups from one panel. Each group becomes a row with a toggle; filter by colour and name, order by name or position, and choose free / always-one / at-most-one / at-least-one interaction. Closing a group bypasses or mutes its members. All settings live in the advanced inputs (the node bottom-right ⋮ show-advanced toggle). The signal input is a pass-through; all switching happens in the front end.",
+  "inputs": {
+   "signal": {
+    "name": "signal",
+    "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in group switching."
+   },
+   "keyword": {
+    "name": "Name keywords",
+    "tooltip": "Name keywords, semicolon separated; any match shows the row. Empty hides every row."
+   },
+   "colors": {
+    "name": "Colour filter",
+    "tooltip": "Filter by colour: pick one of the nine canvas colour-menu presets (red / brown / green / blue / pale_blue / cyan / purple / yellow / black), or any to show every colour."
+   },
+   "sort": {
+    "name": "Sort",
+    "tooltip": "Row order: by name, canvas position, open state, or colour."
+   },
+   "sort_reverse": {
+    "name": "Reverse",
+    "tooltip": "Reverse the chosen order."
+   },
+   "mode": {
+    "name": "Mode",
+    "tooltip": "Toggle interaction: free, always exactly one on, at most one on, or at least one on."
+   },
+   "close": {
+    "name": "Close method",
+    "tooltip": "What closing a row does to its members: bypass or mute."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "signal",
+    "tooltip": "The pass-through signal, returned unchanged."
+   }
+  }
+ },
+ "🐈‍⬛CatNodeControl": {
+  "display_name": "Node Control 🐈‍⬛",
+  "description": "Open or close individual canvas nodes from one panel. Filter by colour (uncoloured nodes inherit their group colour) and by name/type keywords; order by name or position; choose how toggles interact. Closing a node bypasses or mutes it. All settings live in the advanced inputs (the node bottom-right ⋮ show-advanced toggle). The signal input is a pass-through; all switching happens in the front end.",
+  "inputs": {
+   "signal": {
+    "name": "signal",
+    "tooltip": "Optional pass-through. Whatever is wired here is returned unchanged so the node can sit inside a chain; it is not involved in node switching."
+   },
+   "keyword": {
+    "name": "Name keywords",
+    "tooltip": "Name keywords, semicolon separated; any match shows the row. Empty hides every row."
+   },
+   "colors": {
+    "name": "Colour filter",
+    "tooltip": "Filter by colour: pick one of the nine canvas colour-menu presets (red / brown / green / blue / pale_blue / cyan / purple / yellow / black), or any to show every colour."
+   },
+   "sort": {
+    "name": "Sort",
+    "tooltip": "Row order: by name, canvas position, open state, or colour."
+   },
+   "sort_reverse": {
+    "name": "Reverse",
+    "tooltip": "Reverse the chosen order."
+   },
+   "mode": {
+    "name": "Mode",
+    "tooltip": "Toggle interaction: free, always exactly one on, at most one on, or at least one on."
+   },
+   "close": {
+    "name": "Close method",
+    "tooltip": "What closing a row does to its members: bypass or mute."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "signal",
+    "tooltip": "The pass-through signal, returned unchanged."
+   }
+  }
+ },
+ "🐈‍⬛CatFitImageToSize": {
+  "display_name": "Fit Image to Size 🐈‍⬛",
+  "description": "Work out a target size from aspect ratio + megapixels and scale the image onto it with one uniform factor, so nothing is stretched. 'Auto' takes the ratio from the image itself, and the result tracks it as closely as the multiple grid allows — 1365x768 becomes 1376x768 at a multiple of 32, 0.8% wide, exact if the multiple is set to 1. A target that already follows the image is centre-cropped by those few pixels; a target ratio further away is padded with black instead. Outputs the image, the width and height actually produced, and resolution — the equivalent square edge round(sqrt(width×height)), 1024 for a 1 MP square.",
+  "inputs": {
+   "image": {
+    "name": "Image",
+    "tooltip": "Image to fit."
+   },
+   "aspect_ratio": {
+    "name": "Aspect Ratio",
+    "tooltip": "Ratio used to derive the target size. 'Auto' uses the input image's own ratio."
+   },
+   "megapixels": {
+    "name": "Megapixels",
+    "tooltip": "Target total megapixels, 0.01 step. 1.0 MP gives 1024x1024 for a square ratio."
+   },
+   "preview": {
+    "name": "Preview",
+    "tooltip": "Live preview of the target size and megapixel count; shows a dash while nothing is connected."
+   },
+   "multiple": {
+    "name": "Multiple",
+    "tooltip": "Snap the computed size to this grid. Default 32 matches the grid Qwen-Image aligns to internally; 1 disables snapping."
+   },
+   "preview_ratio": {
+    "name": "Preview Ratio",
+    "tooltip": "Internal: the ratio the preview reads. Hidden, kept in step with the aspect ratio and the upstream image."
+   },
+   "preview_megapixels": {
+    "name": "Preview Megapixels",
+    "tooltip": "Internal: the megapixel value the preview reads. Hidden, kept in step by the node itself."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "Image",
+    "tooltip": "The image scaled onto the computed canvas."
+   },
+   "1": {
+    "name": "Width",
+    "tooltip": "Width actually produced, after rounding to the multiple."
+   },
+   "2": {
+    "name": "Height",
+    "tooltip": "Height actually produced, after rounding to the multiple."
+   },
+   "3": {
+    "name": "Resolution",
+    "tooltip": "Equivalent square edge of the result, round(sqrt(width*height)). 1024 for a 1 MP square."
+   }
+  }
+ },
+ "🐈‍⬛CatHunyuanTranslate": {
+  "display_name": "Hunyuan MT3 Translator 🐈‍⬛",
+  "description": "Translates text into a target language using a Hunyuan MT3 model from ComfyUI's models/Translate folder, following the official Hy-MT3 task instruction templates. Supports 102 languages; FP8 models need an NVIDIA GPU. Restart ComfyUI after adding a model folder.",
+  "inputs": {
+   "text": {
+    "name": "Text",
+    "tooltip": "The text to translate."
+   },
+   "model": {
+    "name": "Model",
+    "tooltip": "Translation model: 1.8B or 7B, each in BF16 or FP8. Put the chosen model under models/Translate, or turn on Download if Missing below. FP8 models need an NVIDIA GPU."
+   },
+   "target_language": {
+    "name": "Target Language",
+    "tooltip": "Language to translate into: all 102 languages supported by Hy-MT3 (full names), searchable dropdown."
+   },
+   "device": {
+    "name": "Device",
+    "tooltip": "Where to run: auto uses the GPU when available and falls back to CPU; FP8 models always use the GPU."
+   },
+   "unload_after": {
+    "name": "Unload After",
+    "tooltip": "Release model VRAM after each translation; turn off for faster repeated runs."
+   },
+   "task": {
+    "name": "Translation Task",
+    "tooltip": "One of the official Hy-MT3 instruction examples. Only the input needed by the chosen task is shown: default; terminology (shows 'Terminology'); style (shows 'Translation Style'); personalization (shows 'Requirements'); delimiters; structured (shows 'Data Format'); background (shows 'Background')."
+   },
+   "download_if_missing": {
+    "name": "Download if Missing",
+    "tooltip": "When on, if the selected model is not in models/Translate it is downloaded from Hugging Face into that folder before translating. Needs internet access."
+   },
+   "task_terminology": {
+    "name": "Terminology",
+    "tooltip": "Shown when task is terminology: one 'source=target' pair per line, e.g. API=interface."
+   },
+   "task_style": {
+    "name": "Translation Style",
+    "tooltip": "Shown when task is style, e.g. formal, casual, poetic."
+   },
+   "task_preferences": {
+    "name": "Requirements",
+    "tooltip": "Shown when task is personalization: one requirement per line, e.g. do not translate names."
+   },
+   "task_format_type": {
+    "name": "Data Format",
+    "tooltip": "Shown when task is structured, e.g. JSON, XML, YAML, HTML."
+   },
+   "task_background": {
+    "name": "Background",
+    "tooltip": "Shown when task is background: background information to consider, e.g. lines from a fantasy game aimed at young players."
+   }
+  },
+  "outputs": {
+   "0": {
+    "name": "Translated Text",
+    "tooltip": "The translated text."
+   }
+  }
+ }
 }

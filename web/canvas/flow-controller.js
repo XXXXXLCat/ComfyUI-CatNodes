@@ -14,8 +14,8 @@ import { injectStyles } from "./flow-styles.js";
    slots (onReady/onViewport/onSelection replaced by core) are unchanged. */
 const { createApp, reactive, ref } = VueNS;
 export function createFlowController({ NS, applyTip, t, MIN_ZOOM, MAX_ZOOM, HEAD_H, clamp, state, groupForNewNode, workflowAcceptsText, Root, injectStyles, dedupeEdges, nextTick, syncLivePositions, historySchedule, historyCommit, historyReset, historyUndo, historyRedo, historyAbsorb, copySelection, pasteGraph }) {
-  /* Mute flag for the category-default adoption watcher; written by setRenaming,
-     read by api-config during a workflow rename. Kept internal to the facade. */
+  /* Mute flag for the category-default adoption watcher; written by setRenaming.
+     Kept internal to the facade. */
   let renamingWorkflows = false;
 
 const flow = NS.flow = {
@@ -259,7 +259,20 @@ const flow = NS.flow = {
     if (!(p.width > 0)) return 0;
     return Math.max(0, Math.min(box.width, p.right - box.left));
   },
-  setMode(mode) { state.mode.value = mode === "drag" ? "drag" : "select"; },
+  setMode(mode) {
+    const next = mode === "drag" ? "drag" : "select";
+    if (state.mode.value === next) return;
+    state.mode.value = next;
+    /* Hand/read-only mode only pans the canvas: drop every selection and any
+       open edit state so no node chrome (toolbar, parameter panel, group
+       handles) stays active while nodes are non-interactive. */
+    if (next === "drag") {
+      this.selectNodes([]);
+      state.selectedGroupIds.value = [];
+      state.groupEditing.value = null;
+      NS.tools?.closeMenu?.();
+    }
+  },
   /* ---- grid snap (10px cells) ---- */
   snap: {
     enabled() { return !!state.snap.value; },

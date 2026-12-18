@@ -57,8 +57,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     NATIVE_BTN_BASE + " bg-primary text-foreground hover:bg-primary/90 h-10 rounded-lg px-4 py-2 text-sm";
   const NATIVE_BTN_LG_MUTED =
     NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent h-10 rounded-lg px-4 py-2 text-sm";
-  const NATIVE_BTN_ICON_MUTED =
-    NATIVE_BTN_BASE + " bg-transparent text-muted-foreground hover:bg-accent size-8 rounded-lg";
 
 
   function injectStyles() {
@@ -75,6 +73,17 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   };
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const clamp01 = (v) => clamp(v, 0, 1);
+  /* Content box of an element excluding its border/padding: preview cards
+     carry their own padding, so the crop / grid stage must fit inside it. */
+  const contentSize = (el) => {
+    if (!el) return { w: 0, h: 0 };
+    const cs = getComputedStyle(el);
+    const px = (v) => parseFloat(v) || 0;
+    return {
+      w: Math.max(0, el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)),
+      h: Math.max(0, el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)),
+    };
+  };
   /* Nodes 2.0 sliders draw a filled track; a bare range input cannot, so the
      current value is written into --ict-p and the track gradient uses it. */
   const paintRange = (input) => {
@@ -92,12 +101,12 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      拖动按 10px 一格改值，单击不拖则全选文本。这里把普通 number 输入
      就地包装成同样的结构，模板不必重复写三件套。 */
   const STEP_ICONS = {
-    minus: '<i class="icon-[lucide--minus] size-4" aria-hidden="true"></i>',
-    plus: '<i class="icon-[lucide--plus] size-4" aria-hidden="true"></i>',
+    minus: '<i class="icon-[lucide--minus]" aria-hidden="true"></i>',
+    plus: '<i class="icon-[lucide--plus]" aria-hidden="true"></i>',
   };
   function decorateNumberFields(root) {
     root?.querySelectorAll?.('input[type="number"]').forEach((input) => {
-      if (input.closest(".ict-num")) return;
+      if (input.closest(".ict-num") || input.hasAttribute("data-plain")) return;
       const width = Math.round(input.getBoundingClientRect().width);
       const step = () => Number(input.step) || 1;
       const precision = () => String(input.step || "1").split(".")[1]?.length || 0;
@@ -120,7 +129,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
       const wrap = document.createElement("span");
       wrap.className = "ict-num";
-      wrap.style.width = (width > 0 ? width : 112) + "px";
+      if (width > 0) wrap.style.setProperty("--ict-num-w", width + "px");
 
       const makeButton = (dir, label, icon) => {
         const btn = document.createElement("button");
@@ -322,14 +331,15 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   function closeModal() {
     closeMenu();
     if (!modal) return;
-    const { mask, onClose } = modal;
+    const { mask, onClose, cleanup } = modal;
     modal = null;
+    try { cleanup?.(); } catch (error) { /* optional */ }
     if (mask?.parentElement) mask.parentElement.removeChild(mask);
     try { onClose?.(); } catch (error) { /* optional */ }
   }
 
   /* options:
-       title/sub/width, warn (HTML), progress (spinner dialog),
+       title/size (sm|md|lg|xl|2xl), warn (HTML), progress (spinner dialog),
        applyLabel (null = no apply button), cancelLabel, extraFoot[],
        build(body, ui), onApply(ui), run(ui) (start immediately), onClose().
      ui: setStatus / setBusy / setApplyEnabled / setWarn / apply / close / signal.
@@ -341,17 +351,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const mask = document.createElement("div");
     mask.className = "ict-mask";
     const panel = document.createElement("div");
-    panel.className = "ict-panel";
-    panel.style.width = (options.width || 760) + "px";
+    panel.className = "ict-panel" + (options.size ? " ict-panel--" + options.size : " ict-panel--lg");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", options.title || t("image.tools"));
-
-    const head = document.createElement("div");
-    head.className = "ict-head";
-    head.innerHTML = `<h3></h3><span class="ict-sub"></span><button class="${NATIVE_BTN_ICON_MUTED} ict-x" type="button"><i class="icon-[lucide--x] size-4" aria-hidden="true"></i></button>`;
-    bindTip(head.querySelector(".ict-x"), () => t("settings.close"));
-    head.querySelector("h3").textContent = options.title || t("image.tools");
-    head.querySelector(".ict-sub").textContent = options.sub || "";
 
     let warnEl = null;
     if (options.warn) {
@@ -400,7 +402,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       actions.appendChild(apply);
     }
     foot.append(status, actions);
-    panel.append(head, ...(warnEl ? [warnEl] : []), body, foot);
+    panel.append(...(warnEl ? [warnEl] : []), body);
     mask.appendChild(panel);
     host.appendChild(mask);
 
@@ -448,10 +450,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     modal = { mask, onClose: options.onClose };
 
-    head.querySelector(".ict-x").addEventListener("click", () => {
-      if (busy) controller.abort();
-      closeModal();
-    });
     cancel.addEventListener("click", () => {
       if (busy) controller.abort();
       closeModal();
@@ -487,6 +485,42 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       if (event.key === "Escape") { event.preventDefault(); closeModal(); }
     });
     try { options.build?.(body, ui); } catch (error) { console.error("[InfCanvas tools] build", error); }
+    /* Footer actions are part of the card body (no separate bar) and always
+       dock to the dialog's bottom-right corner. If leaf controls would sit
+       under the docked row, fall back below the content instead. */
+    body.appendChild(foot);
+    let dockRaf = 0;
+    const DOCK_LEAF_TAGS = new Set(["BUTTON", "INPUT", "IMG", "CANVAS", "VIDEO", "SELECT", "TEXTAREA", "OUTPUT", "TIME", "P", "SMALL", "B", "SPAN"]);
+    const dockFoot = () => {
+      dockRaf = 0;
+      if (!foot.isConnected) return;
+      foot.classList.remove("is-clear");
+      const fr = foot.getBoundingClientRect();
+      let hit = false;
+      if (fr.width && fr.height) {
+        for (const el of body.querySelectorAll("*")) {
+          if (el === foot || foot.contains(el) || el.contains(foot)) continue;
+          const leaf = el.children.length === 0 || DOCK_LEAF_TAGS.has(el.tagName);
+          if (!leaf || !el.getClientRects().length) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 &&
+              r.left < fr.right && r.right > fr.left &&
+              r.top < fr.bottom && r.bottom > fr.top) { hit = true; break; }
+        }
+      }
+      foot.classList.toggle("is-clear", hit);
+    };
+    const scheduleDock = () => { if (!dockRaf) dockRaf = requestAnimationFrame(dockFoot); };
+    const dockObserver = new MutationObserver(scheduleDock);
+    dockObserver.observe(body, { childList: true, subtree: true, characterData: true });
+    const dockResize = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleDock) : null;
+    dockResize?.observe(body);
+    scheduleDock();
+    if (modal) modal.cleanup = () => {
+      if (dockRaf) cancelAnimationFrame(dockRaf);
+      dockObserver.disconnect();
+      dockResize?.disconnect();
+    };
     /* ComfyUI's Slider paints its fill with a range element, we have no
        SliderRange node, so the value is mirrored into --ict-p for the track
        gradient. Sliders are created by build(), hence the paint here. */
@@ -635,17 +669,17 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      Float32Array and encoded back; 8-bit in-place maths loses dark detail. */
 
   const ADJUST_FIELDS = [
-    { key: "brightness", label: t("image.brightness"), min: -1, max: 1 },
-    { key: "exposure", label: t("image.exposure"), min: -1, max: 1 },
-    { key: "contrast", label: t("image.contrast"), min: -1, max: 1 },
-    { key: "highlights", label: t("image.highlights"), min: -1, max: 1 },
-    { key: "shadows", label: t("image.shadows"), min: -1, max: 1 },
-    { key: "saturation", label: t("image.saturation"), min: -1, max: 1 },
-    { key: "vibrance", label: t("image.vibrance"), min: -1, max: 1 },
-    { key: "temperature", label: t("image.warmth"), min: -1, max: 1 },
-    { key: "tint", label: t("image.fade"), min: -1, max: 1 },
-    { key: "clarity", label: t("image.clarity"), min: -1, max: 1 },
-    { key: "vignette", label: t("image.vignette"), min: 0, max: 1 },
+    { key: "brightness", get label() { return t("image.brightness"); }, min: -1, max: 1 },
+    { key: "exposure", get label() { return t("image.exposure"); }, min: -1, max: 1 },
+    { key: "contrast", get label() { return t("image.contrast"); }, min: -1, max: 1 },
+    { key: "highlights", get label() { return t("image.highlights"); }, min: -1, max: 1 },
+    { key: "shadows", get label() { return t("image.shadows"); }, min: -1, max: 1 },
+    { key: "saturation", get label() { return t("image.saturation"); }, min: -1, max: 1 },
+    { key: "vibrance", get label() { return t("image.vibrance"); }, min: -1, max: 1 },
+    { key: "temperature", get label() { return t("image.warmth"); }, min: -1, max: 1 },
+    { key: "tint", get label() { return t("image.fade"); }, min: -1, max: 1 },
+    { key: "clarity", get label() { return t("image.clarity"); }, min: -1, max: 1 },
+    { key: "vignette", get label() { return t("image.vignette"); }, min: 0, max: 1 },
   ];
   const defaultParams = () => Object.fromEntries(ADJUST_FIELDS.map((f) => [f.key, 0]));
   const srgbToLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -875,7 +909,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   /* ------------------------------ image tools ---------------------------- */
 
   const RATIOS = [
-    { key: "origin", label: t("image.original"), value: 0 },
+    { key: "origin", get label() { return t("image.original"); }, value: 0 },
     { key: "1:1", label: "1:1", value: 1 },
     { key: "2:3", label: "2:3", value: 2 / 3 },
     { key: "3:2", label: "3:2", value: 3 / 2 },
@@ -884,7 +918,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     { key: "9:16", label: "9:16", value: 9 / 16 },
     { key: "16:9", label: "16:9", value: 16 / 9 },
     { key: "21:9", label: "21:9", value: 21 / 9 },
-    { key: "free", label: t("image.free"), value: null },
+    { key: "free", get label() { return t("image.free"); }, value: null },
   ];
 
   /* ---------------------------------------------------------------- crop ----
@@ -915,8 +949,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
     function layout() {
       if (!S.ready || !stage || !preview) return;
-      const availW = Math.max(40, preview.clientWidth);
-      const availH = Math.max(40, preview.clientHeight);
+      const box = contentSize(preview);
+      const availW = Math.max(40, box.w);
+      const availH = Math.max(40, box.h);
       const scale = Math.min(availW / W, availH / H);
       if (!Number.isFinite(scale) || scale <= 0) return;
       S.scale = scale;
@@ -1022,7 +1057,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     }
 
     openModal({
-      title: t("image.crop"), width: 860,
+      title: t("image.crop"), size: "split",
       applyLabel: t("image.cropCreateNode"), applyDisabled: true,
       extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
         const r = ratioValue();
@@ -1044,12 +1079,16 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               </div>
             </div>
             <aside class="ict-side">
-              <div><p class="ict-label">${t('core.ratio')}</p><div class="ict-chips ict-ratios"></div></div>
-              <div class="ict-4">
-                <label>${t('core.width')} <input class="ict-input" type="number" data-f="w" /></label>
-                <label>${t('core.height')} <input class="ict-input" type="number" data-f="h" /></label>
-              </div>
-              <p class="ict-summary ict-crop-size">${t('image.readingImage')}</p>
+              <section class="ict-card">
+                <div class="ict-chips ict-ratios"></div>
+              </section>
+              <section class="ict-card">
+                <div class="ict-4">
+                  <label>${t('core.width')} <input class="ict-input" type="number" data-f="w" /></label>
+                  <label>${t('core.height')} <input class="ict-input" type="number" data-f="h" /></label>
+                </div>
+                <p class="ict-summary ict-crop-size">${t('image.readingImage')}</p>
+              </section>
             </aside>
           </div>`;
         preview = body.querySelector(".ict-preview");
@@ -1207,7 +1246,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     let uiRef = null;
     openModal({
-      title: t("image.gridCrop"), width: 860,
+      title: t("image.gridCrop"), size: "split",
       applyLabel: t("image.splitIntoImageNodes"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
@@ -1217,17 +1256,19 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               <img alt="${t('image.original')}" /><div class="ict-grid-overlay"></div>
             </div></div>
             <aside class="ict-side">
-              <div><p class="ict-label">${t('core.preset')}</p><div class="ict-grid-presets"></div></div>
-              <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
-              <div class="ict-grid-custom" hidden>
-                <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
-                  <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
-                  <output data-o="rows">3</output></label>
-                <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
-                  <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
-                  <output data-o="cols">3</output></label>
-              </div>
-              <p class="ict-summary"></p>
+              <section class="ict-card">
+                <div class="ict-grid-presets"></div>
+                <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
+                <div class="ict-grid-custom" hidden>
+                  <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
+                    <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
+                    <output data-o="rows">3</output></label>
+                  <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
+                    <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
+                    <output data-o="cols">3</output></label>
+                </div>
+                <p class="ict-summary"></p>
+              </section>
             </aside>
           </div>`;
         body.querySelector("img").src = ctx.url;
@@ -1236,8 +1277,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         const gridPreview = body.querySelector(".ict-preview");
         const layoutGrid = () => {
           if (!gridImg.naturalWidth || !gridPreview) return;
-          const s = Math.min(gridPreview.clientWidth / gridImg.naturalWidth,
-                             gridPreview.clientHeight / gridImg.naturalHeight);
+          const box = contentSize(gridPreview);
+          const s = Math.min(box.w / gridImg.naturalWidth, box.h / gridImg.naturalHeight);
           gridStage.style.width = Math.round(gridImg.naturalWidth * s) + "px";
           gridStage.style.height = Math.round(gridImg.naturalHeight * s) + "px";
           gridImg.style.width = "100%"; gridImg.style.height = "100%";
@@ -1306,10 +1347,10 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   };
 
   const MIRRORS = [
-    { key: "flipX", label: t("image.flipHorizontal"), css: "scaleX(-1)", swap: false },
-    { key: "flipY", label: t("image.flipVertical"), css: "scaleY(-1)", swap: false },
-    { key: "rotate90", label: t("image.rotate90Cw"), css: "rotate(90deg)", swap: true },
-    { key: "rotate270", label: t("image.rotate90Ccw"), css: "rotate(-90deg)", swap: true },
+    { key: "flipX", get label() { return t("image.flipHorizontal"); }, css: "scaleX(-1)", swap: false },
+    { key: "flipY", get label() { return t("image.flipVertical"); }, css: "scaleY(-1)", swap: false },
+    { key: "rotate90", get label() { return t("image.rotate90Cw"); }, css: "rotate(90deg)", swap: true },
+    { key: "rotate270", get label() { return t("image.rotate90Ccw"); }, css: "rotate(-90deg)", swap: true },
     { key: "rotate180", label: "180°", css: "rotate(180deg)", swap: false },
   ];
   /* rotate-*-square glyphs (lucide): a framed square whose top corner opens
@@ -1331,8 +1372,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     rotate180: "rotate-ccw",
   };
   const mirrorIcon = (key) => MIRROR_GLYPH[key]
-    ? '<i class="icon-[lucide--' + MIRROR_GLYPH[key] + '] size-5" aria-hidden="true"></i>'
-    : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" ' +
+    ? '<i class="icon-[lucide--' + MIRROR_GLYPH[key] + ']" aria-hidden="true"></i>'
+    : '<svg viewBox="0 0 24 24" fill="none" ' +
       'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       (MIRROR_PATHS[key] || "") + "</svg>";
 
@@ -1342,28 +1383,36 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const img = await loadImage(ctx.url);
     let current = MIRRORS[0];
     openModal({
-      title: t("image.mirrorRotate"), width: 860,
+      title: t("image.mirrorRotate"), size: "split",
       applyLabel: null, cancelLabel: t("settings.close"),
       build(body, ui) {
         body.innerHTML = `
           <div class="ict-split">
             <div class="ict-preview ict-mirror-preview"><img alt="${t('core.mirrorPreview')}" /></div>
             <aside class="ict-side">
-              <p class="ict-label">${t('core.transform')}</p>
-              <div class="ict-mirror-grid"></div>
+              <section class="ict-card">
+                <div class="ict-mirror-grid"></div>
+              </section>
             </aside>
           </div>`;
         const preview = body.querySelector("img");
         preview.src = ctx.url;
         const grid = body.querySelector(".ict-mirror-grid");
+        /* A 90° turn swaps the image's visible bounds; cap its layout width to
+           the preview's content height so the rotated picture stays inside the
+           card shelf instead of being clipped by its overflow:hidden. */
+        const shelfH = contentSize(body.querySelector(".ict-preview")).h;
         for (const item of MIRRORS) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "ict-mirror-btn" + (item.key === "rotate180" ? " is-wide" : "");
+          button.className = "ict-mirror-btn";
           button.innerHTML = `<span class="ict-mirror-icon">${mirrorIcon(item.key)}</span>` +
             `<span class="ict-mirror-label">${item.label}</span>`;
-          const show = () => { preview.style.transform = item.css; };
-          const hide = () => { preview.style.transform = ""; };
+          const show = () => {
+            preview.style.transform = item.css;
+            if (item.swap) preview.style.maxWidth = shelfH + "px";
+          };
+          const hide = () => { preview.style.transform = ""; preview.style.maxWidth = ""; };
           button.addEventListener("mouseenter", show);
           button.addEventListener("mouseleave", hide);
           button.addEventListener("focus", show);
@@ -1467,7 +1516,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), sub: t("image.parametersCustomLutFilter"), width: 860,
+      title: t("image.colorAdjust"), size: "split",
       applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
         Object.assign(params, defaultParams());
@@ -1490,9 +1539,10 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           <div class="ict-adjust">
             <div class="ict-preview"><canvas></canvas></div>
             <aside class="ict-side">
-              <div class="ict-sliders"></div>
-              <div class="ict-lut-block">
-                <p class="ict-label">${t('core.filterLut')}</p>
+              <section class="ict-card">
+                <div class="ict-sliders"></div>
+              </section>
+              <section class="ict-card ict-lut-block">
                 <div class="ict-lut-file">
                   <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
                   <input type="file" accept=".cube,.3dl,.txt,text/plain" />
@@ -1504,7 +1554,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
                     <output>100%</output></label>
                   <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-remove">${t('core.removeFilter')}</button>
                 </div>
-              </div>
+              </section>
             </aside>
           </div>`;
         previewCanvas = body.querySelector("canvas");
@@ -1698,7 +1748,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   NS.tools = {
     actionsFor, run, renderText, spawn, spawnRefs, refOf, resultPosition,
-    openModal, closeModal, openMenu, closeMenu, paintRanges,
+    openModal, closeModal, openMenu, closeMenu, paintRanges, contentSize,
     MIRROR_PATHS, mirrorIcon,
     createProbe, request, API_AUDIO, API_VIDEO, API_HEALTH, NOT_READY, WARN_HTML, warnHtml, fmtPrecise,
     isOpen: () => !!modal?.mask?.isConnected || !!menu,

@@ -4,10 +4,10 @@
    groups it lists individual canvas nodes, one switch each, so a handful of
    scattered nodes can be opened or closed without hunting them down one by one.
 
-   Only the "what is a node" half lives here — panel mechanics, sizing and the
-   settings dialog come from ./control_panel.js. Nothing here is executed by the
-   sampler: the panel writes `node.mode` directly, which is exactly what muting
-   or bypassing a node by hand does.
+   Only the "what is a node" half lives here — panel mechanics and sizing come
+   from ./control_panel.js (settings live in the node's advanced inputs).
+   Nothing here is executed by the sampler: the panel writes `node.mode`
+   directly, which is exactly what muting or bypassing a node by hand does.
 */
 
 import { app } from "../../scripts/app.js";
@@ -71,30 +71,13 @@ function groupTint(n, groups) {
 registerControl({
   nodeId: NODE_ID,
   name: "CatNodes.NodeControl",
-  settingsLabel: () => t("catnodes.node.settingsLabel", null, `${BRAND} Node Control Settings`),
   build(node) {
     return createControlPanel(node, {
       store: STORE,
       prefix: P,
-      settingsTitle: () => t("catnodes.node.settingsTitle", null, "Node Control Settings"),
       emptyIdle: () => t("catnodes.node.emptyIdle", null, "No controllable nodes on the canvas"),
       emptyFiltered: () => t("catnodes.node.emptyFiltered", null, "No matching nodes"),
       emptyNoKeyword: () => t("catnodes.node.emptyNoKeyword", null, "Type a name keyword to list nodes"),
-      unitHint: (shown, total) => t("catnodes.node.unitHint",
-        { shown, total }, `Showing ${shown} / ${total} nodes`),
-      keywordLabel: () => t("catnodes.node.keywordLabel", null,
-        "Name / type keywords (semicolon-separated, any match)"),
-      keywordPlaceholder: () => t("catnodes.node.keywordPlaceholder", null,
-        "Separate keywords with ; e.g. KSampler; sampling; LORA"),
-      colorLabel: () => t("catnodes.node.colorLabel", null,
-        "Color filter (multi-select; uncolored nodes inherit their group's color)"),
-      paletteEmpty: () => t("catnodes.node.paletteEmpty", null,
-        "No nodes or groups on the canvas have a color set"),
-
-      palette() {
-        const groups = readGroups();
-        return app.graph._nodes.map((n) => normColor(n.color) || normColor(n.bgcolor) || groupTint(n, groups)).filter(Boolean);
-      },
 
       readAll() {
         const g = app.graph;
