@@ -24,6 +24,29 @@
   const st = () => NS.state;
   const api = () => NS.api;
   const backend = () => NS.backend;
+  /* The five Studio extension nodes (extend / remove background / upscale)
+     share one slot per canvas: api().studioExtensionBlock(spec) is "" while
+     the spec may still be added, else the reason shown to the user. Blocked
+     entries stay visible but dimmed in both the node library panel and the
+     add / connect menus, and clicking them explains why nothing happens. */
+  const extensionBlockOf = (spec) => api()?.studioExtensionBlock?.(spec) || "";
+  let nodeLibraryRows = [];
+  function syncNodeLibrary() {
+    for (const entry of nodeLibraryRows) {
+      const block = extensionBlockOf(entry.spec);
+      if (block) {
+        entry.el.dataset.disabled = "true";
+        entry.el.setAttribute("aria-disabled", "true");
+        entry.el.style.opacity = "0.5";
+        entry.el.style.cursor = "not-allowed";
+      } else {
+        delete entry.el.dataset.disabled;
+        entry.el.removeAttribute("aria-disabled");
+        entry.el.style.opacity = "";
+        entry.el.style.cursor = "";
+      }
+    }
+  }
   /* One grouping definition for the whole node palette: the sidebar node
      library and the add-node menu must show the same three sections in the
      same SPECS order. Extensions include the two Extend composers and LoRA. */
@@ -1363,15 +1386,25 @@
       if (!firstGroup) menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       firstGroup = false;
       for (const spec of inGroup) {
+        const block = extensionBlockOf(spec);
         const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
         button.type = "button";
         button.setAttribute("role", "menuitem");
+        if (block) {
+          button.dataset.disabled = "true";
+          button.setAttribute("aria-disabled", "true");
+          bindTip(button, block);
+        }
         button.insertAdjacentHTML("beforeend", nodeIconHtml(spec.kind));
         const specLabel = node("span", "min-w-0 flex-1");
         specLabel.appendChild(node("span", "block truncate", t(spec.title)));
         button.appendChild(specLabel);
         button.addEventListener("click", (clickEvent) => {
           clickEvent.stopPropagation();
+          /* A blocked extension entry stays open and explains the one-slot
+             rule instead of starting placement that would be refused. */
+          const denied = extensionBlockOf(spec);
+          if (denied) { api().toast("warning", t("prompt.cannotConnect"), denied); return; }
           /* A pick hands off to a placement flow (ghost follows the pointer), so
              DON'T dismiss the frozen wire here — only real cancellation does. */
           closeMenu(false);
@@ -2943,7 +2976,15 @@
       row.style.paddingLeft = "8px";
       row.innerHTML = nodeIconHtml(spec.kind, "text-muted-foreground")
         + `<span class="min-w-0 flex-1 truncate">${esc(t(spec.title))}</span>`;
+      /* Hovering a dimmed Studio extension row explains the one-slot rule. */
+      bindTip(row, () => extensionBlockOf(spec));
       row.addEventListener("click", () => {
+        const denied = extensionBlockOf(spec);
+        if (denied) {
+          syncNodeLibrary();
+          api().toast("warning", t("prompt.cannotConnect"), denied);
+          return;
+        }
         /* Same placement contract as the canvas menu: start at the last
            canvas pointer (or viewport centre), then let the user move and
            left-click to commit both the position and the group. */
@@ -3019,6 +3060,7 @@
 
     function draw() {
       view.replaceChildren();
+      nodeLibraryRows = [];
       const q = query.trim().toLowerCase();
       let shown = 0;
       for (const group of GROUPS) {
@@ -3052,6 +3094,7 @@
         ul.setAttribute("aria-label", t(group.title));
         const rows = specs.map((spec) => {
           const row = nodeRow(spec);
+          nodeLibraryRows.push({ el: row, spec });
           ul.appendChild(row);
           return row;
         });
@@ -3059,6 +3102,7 @@
         section.appendChild(ul);
         view.appendChild(section);
       }
+      syncNodeLibrary();
       if (!shown) view.appendChild(emptyState());
     }
 
@@ -3367,6 +3411,7 @@
     setPanel, togglePanel, getPanelKey: () => st().panelKey,
     isJobHistoryDocked, setJobHistoryDocked, syncJobHistoryRail,
     renderNodeLibrary, renderCanvasList, refreshPanels,
+    syncNodeLibrary,
     showAddNodeMenu, showConnectNodeMenu,
   };
 })();

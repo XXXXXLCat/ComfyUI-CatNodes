@@ -1,6 +1,7 @@
 /* Undo/redo history + selection clipboard for the infinite canvas.
    Extracted from infcanvas-flow.js (batch 3). Reactive state, dedupeEdges,
    nextTick and the flow handle are injected so this module owns no globals. */
+import { isStudioExtensionData, studioExtensionConflict } from "./flow-rules.js";
 export function createHistoryClipboard({ state, dedupeEdges, nextTick, getFlow, NS }) {
 /* ------------------------------ controller ----------------------------- */
 
@@ -171,7 +172,24 @@ function copySelection() {
 function pasteGraph(payload, point) {
   if (!payload || payload.app !== CLIPBOARD_APP || !Array.isArray(payload.nodes)) return null;
   syncLivePositions();
-  const src = payload.nodes.filter((node) => node && node.id && node.position && node.data);
+  /* One Studio extension node per canvas: a pasted copy never adds a second
+     extension (neither alongside one already on the canvas nor a second one
+     inside the same payload). Blocked nodes are skipped with a warning. */
+  let extTaken = (state.nodes.value || []).find((node) => isStudioExtensionData(node?.data)) || null;
+  let extDropped = "";
+  const src = payload.nodes.filter((node) => node && node.id && node.position && node.data)
+    .filter((node) => {
+      if (!isStudioExtensionData(node.data)) return true;
+      const spec = { studio: true, extension: true, studioKind: node.data.studioKind };
+      const denied = studioExtensionConflict(spec, extTaken);
+      if (denied) { extDropped = extDropped || denied; return false; }
+      extTaken = { data: node.data };
+      return true;
+    });
+  if (extDropped) {
+    const tr = (key) => (NS.i18n ? NS.i18n.t(key) : key);
+    NS.api?.toast?.("warning", tr("prompt.cannotConnect"), extDropped);
+  }
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const node of src) {
     const x = Number(node.position.x), y = Number(node.position.y);
@@ -253,6 +271,7 @@ function pasteGraph(payload, point) {
   });
   historySchedule();
   NS.api?.markDirty?.();
+  NS.ui?.syncNodeLibrary?.();
   return { nodes: newNodes.length, edges: newEdges.length, groups: newGroups.length };
 }
 

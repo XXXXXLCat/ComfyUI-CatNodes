@@ -301,6 +301,7 @@ const flow = NS.flow = {
   /* ---- nodes / edges ---- */
   addNode(node, anchor = null) {
     state.nodes.value = state.nodes.value.concat([node]);
+    NS.ui?.syncNodeLibrary?.();
     const group = groupForNewNode(node, anchor);
     if (group) {
       if (!Array.isArray(group.nodes)) group.nodes = [];
@@ -312,6 +313,7 @@ const flow = NS.flow = {
     const set = new Set(ids);
     state.nodes.value = state.nodes.value.filter((node) => !set.has(node.id));
     state.edges.value = state.edges.value.filter((edge) => !set.has(edge.source) && !set.has(edge.target));
+    NS.ui?.syncNodeLibrary?.();
   },
   removeEdges(ids) {
     const set = new Set(ids);

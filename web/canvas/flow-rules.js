@@ -457,6 +457,33 @@ export function textWireFullReason(targetNode, sourceNode, edges, nodes) {
     return "";
   }
 
+  /* The five Studio extension nodes (video extend / image extend / remove
+     background / image upscale / video upscale) share one slot per canvas:
+     when one exists, none of the others (nor a second copy) may be added.
+     lora_stack also carries `extension: true` but is not part of this group. */
+  export const STUDIO_EXTENSION_KINDS = [
+    "video_extend", "image_extend", "remove_background", "image_upscale", "video_upscale",
+  ];
+  export const isStudioExtensionSpec = (spec) => !!(spec && spec.studio === true
+    && spec.extension === true && STUDIO_EXTENSION_KINDS.includes(spec.studioKind));
+  export const isStudioExtensionData = (data) => !!(data && data.studio === true
+    && STUDIO_EXTENSION_KINDS.includes(data.studioKind));
+  export const studioExtensionOf = (nodes) => (nodes || [])
+    .find((node) => isStudioExtensionData(node?.data)) || null;
+  /* Non-empty reason when `spec` conflicts with an existing extension node. */
+  export function studioExtensionConflict(spec, existing) {
+    if (!isStudioExtensionSpec(spec) || !existing) return "";
+    const data = existing.data || existing;
+    const titleKey = (NS.SPECS || []).find((s) => s.studioKind === data.studioKind)?.title;
+    const name = titleKey ? t(titleKey) : String(data.title || "");
+    return t("prompt.studioExtensionOnlyOne", { name });
+  }
+  /* "" while `spec` may still be added to `nodes`, else the user-facing reason. */
+  export function studioExtensionBlock(spec, nodes) {
+    if (!isStudioExtensionSpec(spec)) return "";
+    return studioExtensionConflict(spec, studioExtensionOf(nodes));
+  }
+
   /* Fallback workflow options if the backend list is unavailable. */
   export const WF_FALLBACK = [
     { id: "video", name: "cat.textToVideo" },
