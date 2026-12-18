@@ -283,7 +283,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
               <button v-if="studioRefs.length > 1" class="ds-button" type="button" data-variant="textonly" data-size="icon" :aria-label="$t('studio.removeAll')" :title="$t('studio.removeAll')" @click.stop="clearStudioRefs()"><IcIcon :local="true" name="trash-2" :size="16" /></button>
             </div>
-            <div v-if="!studioRemoveBackground && !studioImageUpscale" class="icn__st-prompt">
+            <div v-if="!studioRemoveBackground && !studioImageUpscale && !studioVideoUpscale" class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
                 :value="studioPromptValue" :disabled="studioPromptWired"
                 :style="stPromptH ? { height: stPromptH + 'px' } : null"
@@ -360,18 +360,18 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
-            <button v-if="studioImageUpscale" class="icn__st-btn" type="button" data-st-pop="upscaleVariant" :aria-haspopup="'listbox'"
+            <button v-if="studioImageUpscale || (studioVideoUpscale && studioUpscaleVariants.length > 1)" class="icn__st-btn" type="button" data-st-pop="upscaleVariant" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'upscaleVariant' ? 'true' : 'false'"
-                    v-tip="$t('studio.imageUpscaleVariant')" :aria-label="$t('studio.imageUpscaleVariant')"
+                    v-tip="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')"
                     @click.stop="openStPop('upscaleVariant', $event)">
               <span class="model-face">
                 <span class="model-name">{{ studioUpscaleVariantWord }}</span>
                 <IcIcon :local="true" name="chevron-down" :size="16" />
               </span>
             </button>
-            <button v-if="studioImageUpscale" class="icn__st-btn" type="button" data-st-pop="upscaleScale" :aria-haspopup="'listbox'"
+            <button v-if="studioImageUpscale || (studioVideoUpscale && studioScales.length > 0)" class="icn__st-btn" type="button" data-st-pop="upscaleScale" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'upscaleScale' ? 'true' : 'false'"
-                    v-tip="$t('studio.imageUpscaleScale')" :aria-label="$t('studio.imageUpscaleScale')"
+                    v-tip="$t(studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale')" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale')"
                     @click.stop="openStPop('upscaleScale', $event)">
               <span class="model-face">
                 <IcIcon :local="true" name="image-upscale" :size="14" />
@@ -387,7 +387,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioMaxLength }}</span>
               </span>
             </button>
-            <button v-if="!studioAudio && !studioText && !studioExtend && !studioImageExtend && !studioRemoveBackground && !studioImageUpscale" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
+            <button v-if="!studioAudio && !studioText && !studioExtend && !studioImageExtend && !studioRemoveBackground && !studioImageUpscale && !studioVideoUpscale" class="icn__st-btn" type="button" data-st-pop="ratio" :aria-haspopup="'listbox'"
                     :aria-expanded="stPop === 'ratio' ? 'true' : 'false'"
                     v-tip="$t('core.ratio')" :aria-label="$t('core.ratio')"
                     @click.stop="openStPop('ratio', $event)">
@@ -699,8 +699,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'upscaleVariant'">
-            <div class="pop-title">{{ $t('studio.imageUpscaleVariant') }}</div>
-            <div role="listbox" :aria-label="$t('studio.imageUpscaleVariant')">
+            <div class="pop-title">{{ $t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant') }}</div>
+            <div role="listbox" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleVariant' : 'studio.imageUpscaleVariant')">
               <button v-for="v in studioUpscaleVariants" :key="v.id" class="model-item" type="button" role="option"
                       :aria-selected="v.id === studioUpscaleVariant ? 'true' : 'false'"
                       @click.stop="pickStudioUpscaleVariant(v.id)">
@@ -710,8 +710,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             </div>
           </template>
           <template v-else-if="stPop === 'upscaleScale'">
-            <div class="pop-title">{{ $t('studio.imageUpscaleScale') }}</div>
-            <div role="listbox" :aria-label="$t('studio.imageUpscaleScale')">
+            <div class="pop-title">{{ $t(studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale') }}</div>
+            <div role="listbox" :aria-label="$t(studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale')">
               <button v-for="n in studioScales" :key="n" class="model-item" type="button" role="option"
                       :aria-selected="n === studioScale ? 'true' : 'false'"
                       @click.stop="pickStudioScale(n)">

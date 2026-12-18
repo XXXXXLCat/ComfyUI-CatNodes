@@ -368,6 +368,7 @@ export function isStudioImage(data) {
     && data.studioKind !== "image_extend"
     && data.studioKind !== "remove_background"
     && data.studioKind !== "image_upscale"
+    && data.studioKind !== "video_upscale"
     && data.studioKind !== "audio" && data.studioKind !== "text";
 }
 

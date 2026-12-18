@@ -33,6 +33,12 @@ import {
   pickRulesOf as studioImageUpscalePickRules,
 } from "./studio-image-upscale.js";
 import {
+  isStudioVideoUpscale,
+  clipOf as studioVideoUpscaleClip,
+  buildStudioVideoUpscalePrompt,
+  pickRulesOf as studioVideoUpscalePickRules,
+} from "./studio-video-upscale.js";
+import {
   isStudioAudio,
   planOf as planStudioAudio,
   buildStudioAudioPrompt,
@@ -842,7 +848,8 @@ NS.generate = {
     const studioImageExtend = isStudioImageExtend(data);
     const studioRemoveBackground = isStudioRemoveBackground(data);
     const studioImageUpscale = isStudioImageUpscale(data);
-    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale || studioAudio || studioText;
+    const studioVideoUpscale = isStudioVideoUpscale(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale || studioVideoUpscale || studioAudio || studioText;
     /* Same gate as the Studio panel's Generate button: a node whose stored
        references do not fit the active model never reaches the queue (group
        runs bypass the disabled button). Rejected wired refs stay connected
@@ -856,12 +863,14 @@ NS.generate = {
                 ? studioRemoveBackgroundPickRules(data.studioModel)
                 : (studioImageUpscale
                     ? studioImageUpscalePickRules(data.studioModel)
-                    : (studioAudio
-                    ? studioAudioPickRules(data.studioModel)
-                    : (studioText
-                        ? studioTextPickRules(data.studioModel)
-                        : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
-                            : studioImagePickRules(data.studioModel)))))));
+                    : (studioVideoUpscale
+                        ? studioVideoUpscalePickRules(data.studioModel)
+                        : (studioAudio
+                            ? studioAudioPickRules(data.studioModel)
+                            : (studioText
+                                ? studioTextPickRules(data.studioModel)
+                                : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
+                                    : studioImagePickRules(data.studioModel))))))));
       const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
         .map((p, i) => normalizePick(p, i, pickRules));
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
@@ -885,7 +894,7 @@ NS.generate = {
          may both stay empty. Video extend's prompt is optional too (the page
          falls back to the carry-on sentence). Every other Studio run needs
          its prompt. */
-      const optional = (studioAudio && audioPlan?.cover) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale;
+      const optional = (studioAudio && audioPlan?.cover) || studioExtend || studioImageExtend || studioRemoveBackground || studioImageUpscale || studioVideoUpscale;
       if (!optional && !String(effective.prompt || "").trim()) {
         note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
         return;
@@ -955,6 +964,15 @@ NS.generate = {
         }
         const pictureName = await ensureStudioRef(picture, "studio.refUnreadable");
         studioResult = buildStudioImageUpscalePrompt(data, pictureName);
+        prompt = studioResult.graph;
+      } else if (studioVideoUpscale) {
+        const clip = studioVideoUpscaleClip(data);
+        if (!clip) {
+          note("warning", tr("studio.videoUpscaleNeedClip"));
+          return;
+        }
+        const clipName = await ensureStudioRef(clip, "studio.clipUnreadable");
+        studioResult = buildStudioVideoUpscalePrompt(data, clipName);
         prompt = studioResult.graph;
       } else if (isStudioVideo(data)) {
         studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));

@@ -624,7 +624,8 @@ const Root = {
       if (target?.data?.studioKind === "video_extend"
         || target?.data?.studioKind === "image_extend"
         || target?.data?.studioKind === "remove_background"
-        || target?.data?.studioKind === "image_upscale") {
+        || target?.data?.studioKind === "image_upscale"
+        || target?.data?.studioKind === "video_upscale") {
         const srcKind = assetKindOf(state.nodes.value.find((n) => n.id === sourceId));
         if (srcKind === "text" && !workflowAcceptsText(target.data)) {
           return t("prompt.workflowHasNoPromptInput");
@@ -633,7 +634,9 @@ const Root = {
         return t(target.data?.studioKind === "remove_background"
           ? "prompt.removeBackgroundRejectsAsset"
           : (target.data?.studioKind === "image_upscale"
-            ? "prompt.imageUpscaleRejectsAsset" : "prompt.extendRejectsAsset"));
+            ? "prompt.imageUpscaleRejectsAsset"
+            : (target.data?.studioKind === "video_upscale"
+              ? "prompt.videoUpscaleRejectsAsset" : "prompt.extendRejectsAsset")));
       }
       if (isAudioGenData(target?.data)) return audioWireReason(targetId, sourceId);
       if (isImageGenData(target?.data)) return imageWireReason(targetId, sourceId);

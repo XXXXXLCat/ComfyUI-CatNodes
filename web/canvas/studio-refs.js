@@ -245,7 +245,7 @@ export function picturesIssue(m, list, seconds = 0) {
   /* Models that work from one wired clip (video extend) require it before
      Generate: nothing can be continued from an empty timeline. */
   if (m.needsClip && !films.length) {
-    return { key: "studio.extendNoClip", params: {} };
+    return { key: m.clipNeedKey || "studio.extendNoClip", params: {} };
   }
   if (list.some((p) => !isTimed(p)) && !takesPictures(m)) {
     return { key: "studio.noPictures", params: { model: m.name } };
