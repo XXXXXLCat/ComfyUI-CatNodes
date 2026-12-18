@@ -258,7 +258,7 @@ export const includedLoras = (modelId, turbo, refs = false) =>
 export const RATIO_NAMES = {
   auto: "Auto", "1:1": "Square", "16:9": "Widescreen", "9:16": "Vertical",
   "4:3": "Classic", "3:4": "Traditional", "3:2": "Standard", "2:3": "Portrait",
-  "5:4": "Landscape", "4:5": "Portrait", "16:10": "Landscape", "10:16": "Portrait",
+  "5:4": "Landscape", "4:5": "Portrait",
   "21:9": "Ultrawide", "9:21": "Tall", "2:1": "Horizontal", "1:2": "Vertical",
 };
 
@@ -269,7 +269,6 @@ export const IMAGE_RATIOS = [
   "3:4", "4:3",
   "4:5", "5:4",
   "9:16", "16:9",
-  "10:16", "16:10",
 ];
 export const RATIOS = IMAGE_RATIOS;
 

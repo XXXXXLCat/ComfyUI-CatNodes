@@ -2053,13 +2053,60 @@ var infcanvas_vueflow_default = `\r
 .icn__st-fe-bar { display:flex; flex-direction:column; align-items:center; gap:8px;\r
   color:var(--studio-muted-foreground, var(--muted-foreground)); font-size:var(--studio-text-body, var(--text-sm, 13px)); }\r
 .icn__st-fe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:100%; }\r
+/* Frame trigger buttons copy the studio row-button skin verbatim from\r
+   .icn__gpv--studio above \u2014 button surface, icon colour/size and label\r
+   typography line for line. The popover is teleported outside that scope,\r
+   so these must be re-declared here: without flex the .ratio-shape block\r
+   grid takes its own line and the label drops below the icon. */\r
+.icn__st-pop--frame .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
+  box-sizing:border-box; height:var(--studio-control-height); padding:8px; border:0; border-radius:var(--studio-radius-control);\r
+  background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
+  font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
+  transition:background-color .15s ease; }\r
+.icn__st-pop--frame .icn__st-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
+.icn__st-pop--frame .icn__st-btn:disabled { opacity:.5; cursor:not-allowed; }\r
+.icn__st-pop--frame .icn__st-btn > svg,\r
+.icn__st-pop--frame .icn__st-btn > i { flex:none; }\r
+.icn__st-pop--frame .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
+.icn__st-pop--frame .icn__st-fe-row .model-face { flex:none; gap:6px; }\r
+.icn__st-pop--frame .model-face > :first-child { margin-left:0; }\r
+.icn__st-pop--frame .model-face > svg,\r
+.icn__st-pop--frame .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__st-pop--frame .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__st-pop--frame .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
+  color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__st-pop--frame .ratio-shape > svg { display:block; }\r
 .icn__st-fe-tools { display:inline-flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__st-fe-tool { position:relative; display:inline-flex; }\r
-.icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10; padding:4px;\r
+/* Frame menus copy the studio popover skin verbatim from the .icn__st-pop\r
+   rules above (container gap, pop-title pad, model-item gap/radius/hover,\r
+   pop-grid gap, ratio-shape/ratio-value sizing and selected colours). Every\r
+   value here is copied from there so the frame ratio/scale popovers match\r
+   the main studio menus exactly. Widths mirror stPopSize(): ratio =\r
+   16 + 2*92 = 200px, size = 180px; hard-coded because the menu is absolute\r
+   inside a narrow tool where an intrinsic width collapses. */\r
+.icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10;\r
+  box-sizing:border-box; display:flex; flex-direction:column; gap:2px; margin:0; padding:6px;\r
   border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--background)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent)); }\r
-.icn__st-fe-menu:has(.pop-grid) { width:460px; max-width:calc(100vw - 32px); }\r
-.icn__st-fe-menu:not(:has(.pop-grid)) { min-width:150px; max-height:220px; overflow-y:auto; }\r
+  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
+  color:var(--ic-text, var(--studio-foreground)); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5; }\r
+.icn__st-fe-menu .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
+.icn__st-fe-menu .model-item { display:flex; align-items:center; gap:10px; width:100%; height:34px; min-height:34px; padding:0 10px;\r
+  border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
+.icn__st-fe-menu .model-item:hover,\r
+.icn__st-fe-menu .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
+.icn__st-fe-menu .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:2px; }\r
+.icn__st-fe-menu .pop-grid .model-item { gap:8px; padding:0 8px; }\r
+.icn__st-fe-menu .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
+.icn__st-fe-menu .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
+  color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__st-fe-menu .ratio-shape > svg { display:block; }\r
+.icn__st-fe-menu .ratio-value { flex:none; min-width:40px; font-weight:600; }\r
+.icn__st-fe-menu .pop-grid .ratio-value { min-width:0; }\r
+.icn__st-fe-menu .pop-grid .model-item[aria-selected="true"] .ratio-shape { color:var(--ic-text, var(--studio-foreground)); }\r
+.icn__st-fe-menu .pop-grid .model-item:not([aria-selected="true"]) .ratio-value { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__st-fe-menu:has(.pop-grid) { width:200px; max-width:calc(100vw - 32px); }\r
+.icn__st-fe-menu:not(:has(.pop-grid)) { width:180px; max-width:calc(100vw - 32px); max-height:220px; overflow-y:auto; }\r
 .icn__st-fe-note { margin:0; text-align:center; color:var(--studio-foreground, var(--foreground)); line-height:1.4; }\r
 .icn__st-fe-note:empty { display:none; }\r
 .icn__st-fe-note.bad { color:var(--destructive, var(--studio-destructive, oklch(0.62 0.19 25))); }\r

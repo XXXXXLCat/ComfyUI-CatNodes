@@ -847,7 +847,7 @@ const IcNode = {
     const stFrameShapeOptions = computed(() => STUDIO_IMAGE_EXTEND_SHAPE_KEYS.map((value) => ({
       value,
       label: value === "original" ? t("studio.imageExtendOriginal") : value,
-      rect: value === "original" ? null : studioRatioRectOf(value),
+      rect: studioRatioRectOf(value === "original" || value === "custom" ? "1:1" : value),
     })));
     const stFrameSnap = () => ({ pads: { ...stPads.value }, shape: stShape.value });
     const stFrameSame = (a, b) => a.shape === b.shape
@@ -1060,7 +1060,7 @@ const IcNode = {
     const studioExtendFrame = computed(() => ({
       shape: stShape.value,
       word: stFrameShapeWord.value,
-      shapeRect: studioRatioRectOf(stShape.value),
+      shapeRect: studioRatioRectOf(stShape.value === "original" || stShape.value === "custom" ? "1:1" : stShape.value),
       pic: stPic.value,
       pads: stPads.value,
       frame: stFrame.value,

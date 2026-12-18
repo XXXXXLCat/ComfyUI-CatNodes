@@ -109,6 +109,24 @@ import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
        ids from TOOL_ICONS; the visible tool label is the localised one. */
     crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
       + '<path d="M18 22V8a2 2 0 0 0-2-2H2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    /* lucide image-upscale — glyph on the "custom frame" button that opens
+       the Extend-the-Picture frame editor. Official 24x24 paths, stroked at
+       1.8 like the neighbouring toolbar glyphs. */
+    "image-upscale": '<path d="M16 3h5v5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M17 21h2a2 2 0 0 0 2-2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M21 12v3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="m21 3-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M3 7V5a2 2 0 0 1 2-2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="m5 21 4.144-4.144a1.21 1.21 0 0 1 1.712 0L13 19" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M9 3h3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<rect x="3" y="11" width="10" height="10" rx="1" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+    /* lucide scaling — glyph on the zoom/scale buttons (studio size control
+       and the Extend-the-Picture frame scale control). Official 24x24 paths,
+       stroked at 1.8 like the neighbouring toolbar glyphs. */
+    scaling: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M14 15H9v-5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M16 3h5v5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M21 3 9 15" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     "grid-3x3": '<rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/>'
       + '<path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.8" fill="none"/>',
     /* lucide layout-grid — glyph for the 宫格裁剪 tool (four equal detached cells),
