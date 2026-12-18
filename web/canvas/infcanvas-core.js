@@ -1,5 +1,4 @@
 import { createBackend } from "./infcanvas-backend.js";
-import { studioExtensionBlock } from "./flow-rules.js";
 import { isStudioImage } from "./studio-image.js";
 import { isStudioVideo } from "./studio-video.js";
 import { isStudioVideoExtend } from "./studio-video-extend.js";
@@ -358,15 +357,6 @@ import { createKeys } from "./infcanvas-keys.js";
       toast("error", tr("core.cannotCreateNode"), tr("core.canvasNotReadyRefreshRetry"));
       return null;
     }
-    /* Studio extension nodes are exclusive within their media group
-       (video: extend / upscale; image: extend / matting / upscale): any
-       other node in the same group is refused before a node is made, while
-       the other group stays available. */
-    const extensionBlock = studioExtensionBlock(spec, flow()?.state?.nodes?.value || []);
-    if (extensionBlock) {
-      toast("warning", tr("prompt.cannotConnect"), extensionBlock);
-      return null;
-    }
     const autoPlaced = !pos;
     const position = autoPlaced ? freeSpot(centerPos(), spec.size, spec.role) : [pos[0], pos[1]];
     const node = nodeFromSpec(spec, position, asset);
@@ -389,7 +379,6 @@ import { createKeys } from "./infcanvas-keys.js";
     flow().addNode(node, anchor);
     flow().selectNodes([node.id]);
     markDirty();
-    NS.ui?.syncNodeLibrary?.();
     if (autoPlaced) revealNode(node);
     return node;
   }
@@ -398,7 +387,6 @@ import { createKeys } from "./infcanvas-keys.js";
     if (!flow()) return;
     flow().removeNodes([id]);
     markDirty();
-    NS.ui?.syncNodeLibrary?.();
   }
 
   /* ---- dropping a file ON a node: generator -> material, one way ----
@@ -592,7 +580,6 @@ import { createKeys } from "./infcanvas-keys.js";
     renameDoc, duplicateDoc, switchDoc, reorderDoc,
     renameCanvas, duplicateCanvas, isBookmarked, toggleBookmark,
     addNodeByType, removeNode, revealNode, freeSpot, pastePoint, activeDoc, kindFromFile, esc,
-    studioExtensionBlock: (spec) => studioExtensionBlock(spec, flow()?.state?.nodes?.value || []),
     readTextFile, pickFiles,
     addToFavorites, loraNames, studioLoraNames, listPrompts, addPrompt, removePrompt, updatePrompt,
     docs: () => state.docs, activeId: () => state.activeId,
