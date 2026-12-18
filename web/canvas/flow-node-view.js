@@ -1247,16 +1247,15 @@ const IcNode = {
             maxHeight: Math.max(160, at.top - 20) + "px",
           };
         } else if (id === "frame") {
-          const below = window.innerHeight - at.bottom - 14;
+          /* Frame editor opens upward above its trigger button, like the
+             other Studio popovers. Keep the card inside the viewport. */
           const above = at.top - 12;
-          const openBelow = below >= 260 || below >= above;
+          const maxH = Math.max(200, Math.min(780, above, window.innerHeight - 24));
           stPopStyle.value = {
             left: left + "px",
-            top: openBelow
-              ? Math.max(8, at.bottom + 6) + "px"
-              : Math.max(8, at.top - Math.min(rect.height, above) - 6) + "px",
+            top: Math.max(8, at.top - Math.min(rect.height, maxH) - 6) + "px",
             width: width + "px",
-            maxHeight: Math.max(200, Math.min(780, openBelow ? below : above, window.innerHeight - 24)) + "px",
+            maxHeight: maxH + "px",
           };
         } else {
           stPopStyle.value = {
