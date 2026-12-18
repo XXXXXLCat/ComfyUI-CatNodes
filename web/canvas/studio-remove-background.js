@@ -43,9 +43,12 @@ const NATIVE_FILES = {
   birefnet_v2: FILES.birefnetV2
 };
 
-/* Sampler recipes for the two diffusion-backed engines (KSampler steps). */
+/* Sampler recipes for the two diffusion-backed engines (KSampler steps).
+   RMBG 3.0 also ships cfg 1.0 and an AdjustBrightness factor 1.0
+   ("alpha_brightness" in Bria's guide: lower it when coloured glass reads
+   as white); Qwen has neither knob. */
 const RECIPE = {
-  rmbg3: { steps: 4 },
+  rmbg3: { steps: 4, cfg: 1, brightness: 1 },
   qwen: { steps: 25 }
 };
 
@@ -112,16 +115,40 @@ export const isStudioRemoveBackground = (data) =>
 
 /* ---- sampler plan (RMBG 3.0 + Qwen Image 2.1 only) -------------------- */
 
-export function tuneOf(engine, { sampler, scheduler, steps } = {}) {
+export function tuneOf(engine, { sampler, scheduler, steps, cfg, brightness } = {}) {
   const base = RECIPE[specOf(engine).id];
   if (!base) return null;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? "").trim() !== "" && n > 0;
-  return {
+  const c = Number(cfg);
+  const customCfg = Number.isFinite(c) && String(cfg ?? "").trim() !== "" && c > 0;
+  const b = Number(brightness);
+  const customBright = Number.isFinite(b) && String(brightness ?? "").trim() !== "" && b > 0;
+  const out = {
     sampler: SAMPLERS.includes(sampler) ? sampler : "euler",
     scheduler: SCHEDULERS.includes(scheduler) ? scheduler : "simple",
     steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : base.steps
   };
+  if ("cfg" in base) {
+    out.cfg = customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : base.cfg;
+  }
+  if ("brightness" in base) {
+    /* AdjustBrightness factor is bounded to 0.0-2.0 by the node itself;
+       0.1 is the lowest useful setting and the unset sentinel is 0. */
+    out.brightness = customBright ? Math.min(2, Math.max(0.1, Math.round(b * 100) / 100)) : base.brightness;
+  }
+  return out;
+}
+
+/* Tune fields the picked engine's parameter card exposes. */
+export function advancedOf(engine) {
+  const base = RECIPE[specOf(engine).id];
+  if (!base) return [];
+  return [
+    "sampler", "scheduler", "steps",
+    ...("cfg" in base ? ["cfg"] : []),
+    ...("brightness" in base ? ["brightness"] : [])
+  ];
 }
 
 /* ---- graph ------------------------------------------------------------ */
@@ -149,7 +176,11 @@ export function buildGraph({
   seed = 0,
   sampler = "",
   scheduler = "",
-  steps = 0
+  steps = 0,
+  cfg = 0,
+  brightness = 0,
+  auto = false,
+  note = ""
 } = {}) {
   const spec = specOf(engine);
   const id = spec.id;
@@ -164,8 +195,9 @@ export function buildGraph({
   };
 
   if (id === "rmbg3") {
-    const tune = tuneOf(id, { sampler, scheduler, steps }) || {
-      sampler: "euler", scheduler: "simple", steps: RECIPE.rmbg3.steps
+    const tune = tuneOf(id, { sampler, scheduler, steps, cfg, brightness }) || {
+      sampler: "euler", scheduler: "simple", steps: RECIPE.rmbg3.steps,
+      cfg: RECIPE.rmbg3.cfg, brightness: RECIPE.rmbg3.brightness
     };
     g.unet = { class_type: "UNETLoader", inputs: { unet_name: FILES.rmbg3.name, weight_dtype: "default" } };
     g.clip = { class_type: "CLIPLoader", inputs: { clip_name: FILES.rmbg3Text.name, type: "fibo2", device: "default" } };
@@ -173,7 +205,8 @@ export function buildGraph({
     g.writerClip = { class_type: "CLIPLoader", inputs: { clip_name: FILES.rmbg3Text.name, type: "stable_diffusion", device: "default" } };
     g.sysPrompt = { class_type: "PrimitiveStringMultiline", inputs: { value: RMBG3_SYSTEM } };
     g.preset = { class_type: "PrimitiveStringMultiline", inputs: { value: RMBG3_PRESET } };
-    g.note = { class_type: "PrimitiveStringMultiline", inputs: { value: "" } };
+    /* subject_note (official guide): only read by the writer branch. */
+    g.note = { class_type: "PrimitiveStringMultiline", inputs: { value: typeof note === "string" ? note : "" } };
     g.format = { class_type: "StringFormat", inputs: { f_string: RMBG3_ASK, "values.a": o("note") } };
     g.writer = {
       class_type: "TextGenerateV2",
@@ -196,9 +229,11 @@ export function buildGraph({
         mtp: "auto"
       }
     };
+    /* auto_prompt OFF keeps Bria's shipped edit instruction (preset);
+       ON routes the vision-model writer (image + optional note). */
     g.pickPrompt = {
       class_type: "ComfySwitchNode",
-      inputs: { switch: false, on_false: o("preset"), on_true: o("writer") }
+      inputs: { switch: !!auto, on_false: o("preset"), on_true: o("writer") }
     };
     g.preview = { class_type: "PreviewAny", inputs: { source: o("pickPrompt") } };
     g.encode = {
@@ -219,7 +254,7 @@ export function buildGraph({
       inputs: {
         seed,
         steps: tune.steps,
-        cfg: 1,
+        cfg: tune.cfg,
         sampler_name: tune.sampler,
         scheduler: tune.scheduler,
         denoise: 1,
@@ -230,7 +265,7 @@ export function buildGraph({
       }
     };
     g.decode = { class_type: "VAEDecode", inputs: { samples: o("sample"), vae: o("vae") } };
-    g.bright = { class_type: "AdjustBrightness", inputs: { factor: 1, images: o("decode") } };
+    g.bright = { class_type: "AdjustBrightness", inputs: { factor: tune.brightness, images: o("decode") } };
     g.contrast = { class_type: "AdjustContrast", inputs: { factor: 1, images: o("bright") } };
     g.matte = { class_type: "ImageToMask", inputs: { channel: "red", image: o("contrast") } };
     g.thresh = { class_type: "ThresholdMask", inputs: { value: 0.85, mask: o("matte") } };
@@ -355,6 +390,11 @@ export function planOf(data) {
     sampler: typeof data?.studioSampler === "string" ? data.studioSampler : "",
     scheduler: typeof data?.studioScheduler === "string" ? data.studioScheduler : "",
     steps: Number(data?.studioSteps) || 0,
+    cfg: Number(data?.studioCfg) || 0,
+    brightness: Number(data?.studioBrightness) || 0,
+    /* RMBG 3.0 auto_prompt switch + subject_note (other engines ignore both). */
+    auto: !!data?.studioRmbg3Auto,
+    note: typeof data?.studioRmbg3Note === "string" ? data.studioRmbg3Note : "",
     seedMode: ["random", "fixed", "up", "down"].includes(data?.studioSeedMode) ? data.studioSeedMode : "random"
   };
 }
@@ -368,7 +408,11 @@ export function buildStudioRemoveBackgroundPrompt(data, fileName) {
     seed: plan.seed,
     sampler: plan.sampler,
     scheduler: plan.scheduler,
-    steps: plan.steps
+    steps: plan.steps,
+    cfg: plan.cfg,
+    brightness: plan.brightness,
+    auto: plan.auto,
+    note: plan.note
   });
   return {
     graph,

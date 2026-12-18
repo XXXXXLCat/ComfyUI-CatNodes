@@ -301,6 +301,26 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
               </button>
             </div>
+            <!-- RMBG 3.0 subject_note: only read when auto_prompt is on;
+                 leave it empty and the model decides what stays solid. -->
+            <div v-if="studioRmbg3 && studioRmbg3Auto" class="icn__st-prompt">
+              <textarea class="icn__st-textarea" :class="{ 'is-resized': stPromptH > 0 }" rows="2" spellcheck="false"
+                :value="studioRmbg3Note"
+                :style="stPromptH ? { height: stPromptH + 'px' } : null"
+                :placeholder="$t('studio.rmbg3NotePlaceholder')"
+                :aria-label="$t('studio.rmbg3Note')"
+                @input="setStudioRmbg3Note($event.target.value)"
+                @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop></textarea>
+              <button class="icn__st-grip" type="button" v-tip="$t('studio.resizeTip')"
+                      :aria-label="$t('studio.resizeTip')"
+                      @pointerdown.stop.prevent="onStudioGripDown($event)"
+                      @pointermove.stop.prevent="onStudioGripMove($event)"
+                      @pointerup.stop="onStudioGripUp($event)"
+                      @pointercancel.stop="onStudioGripUp($event)"
+                      @dblclick.stop.prevent="resetStudioPromptH()">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5.5 5.5 10.5M10.5 9 9 10.5" /></svg>
+              </button>
+            </div>
             <div v-if="studioHasSecondBox" class="icn__st-prompt">
               <textarea class="icn__st-textarea" :class="{ 'is-resized': stLyricsH > 0 }" rows="2" spellcheck="false"
                 :value="studioLyricsValue" :disabled="studioLyricsWired"
@@ -425,6 +445,17 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('studio.extendTuneTip')" :aria-label="$t('studio.extendTune')"
                     @click.stop="openStPop('tune', $event)">
               <IcIcon :local="true" name="settings-2" :size="14" />
+            </button>
+            <!-- RMBG 3.0 only: auto_prompt switch (OFF = shipped edit
+                 instruction; ON = vision-model writer + optional note). -->
+            <button v-if="studioRmbg3" class="icn__st-btn" type="button" role="switch"
+                    :aria-checked="studioRmbg3Auto ? 'true' : 'false'"
+                    :data-variant="studioRmbg3Auto ? 'inverted' : null"
+                    data-size="icon"
+                    :aria-label="$t('studio.rmbg3AutoPrompt')"
+                    v-tip="$t('studio.rmbg3AutoPromptTip')"
+                    @click.stop="toggleStudioRmbg3Auto()">
+              <IcIcon :local="true" name="text-pen" :size="14" />
             </button>
             <button v-if="studioThinkingAvailable" class="icn__st-btn" type="button" role="switch"
                     :aria-checked="studioThinking ? 'true' : 'false'"
@@ -689,6 +720,12 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
                      :value="studioTune.cfg" :aria-label="$t('field.cfg')"
                      @input="onStudioCfgInput($event)" />
+            </template>
+            <template v-if="studioAdvanced.includes('brightness')">
+              <div class="pop-title">{{ $t('studio.rmbg3AlphaBrightness') }}</div>
+              <input class="ds-input" type="text" inputmode="decimal" spellcheck="false"
+                     :value="studioTune.brightness" :aria-label="$t('studio.rmbg3AlphaBrightness')"
+                     @input="onStudioBrightnessInput($event)" />
             </template>
           </template>
           <template v-else-if="stPop === 'frame'">

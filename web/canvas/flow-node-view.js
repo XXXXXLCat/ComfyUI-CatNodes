@@ -125,6 +125,7 @@ import {
   specOf as studioRemoveBackgroundSpecOf,
   pickRulesOf as studioRemoveBackgroundPickRules,
   tuneOf as studioRemoveBackgroundTuneOf,
+  advancedOf as studioRemoveBackgroundAdvancedOf,
 } from "./studio-remove-background.js";
 import {
   MODELS as STUDIO_AUDIO_MODELS,
@@ -1456,11 +1457,13 @@ const IcNode = {
       };
       if (studioRemoveBackground.value) {
         fields.studioSize = "";
-        /* Switching engines resets the tuned sampler plan to the new
-           engine's shipped recipe (the native matte engines have none). */
+        /* Switching engines resets the tuned sampler plan (and RMBG 3.0's
+           cfg / alpha-brightness overrides) to the new engine's recipe. */
         fields.studioSampler = "";
         fields.studioScheduler = "";
         fields.studioSteps = 0;
+        fields.studioCfg = 0;
+        fields.studioBrightness = 0;
       } else if (studioImageExtend.value) {
         fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
       } else if (studioExtend.value) {
@@ -1581,7 +1584,7 @@ const IcNode = {
        "pika", open-video to "default" (TUNED); open-image uses spec.advanced()
        to hide fields the picked model cannot apply. Dispatch by node kind. */
     const studioTune = computed(() => {
-      const fallback = { sampler: "", scheduler: "", steps: 0, cfg: 0 };
+      const fallback = { sampler: "", scheduler: "", steps: 0, cfg: 0, brightness: 0 };
       if (studioVideo.value) {
         return studioVideoTuneOf(studioModel.value, {
           fast: studioTurbo.value,
@@ -1612,6 +1615,8 @@ const IcNode = {
           sampler: data.studioSampler,
           scheduler: data.studioScheduler,
           steps: data.studioSteps,
+          cfg: data.studioCfg,
+          brightness: data.studioBrightness,
         }) || fallback;
       }
       return studioExtendTuneOf(studioModel.value, {
@@ -1625,7 +1630,7 @@ const IcNode = {
        show sampler/scheduler/steps; image follows the model whitelist and
        adds CFG where supported. */
     const studioAdvanced = computed(() => (studioRemoveBackground.value
-      ? (studioSpec.value.sampled ? ["sampler", "scheduler", "steps"] : [])
+      ? studioRemoveBackgroundAdvancedOf(studioModel.value)
       : (studioImage.value
           ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
           : ["sampler", "scheduler", "steps"])));
@@ -1680,13 +1685,40 @@ const IcNode = {
       const raw = String(el ? el.value : event).replace(/[^\d.]/g, "").slice(0, 5);
       const parts = raw.split(".");
       const digits = parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : raw;
-      const base = studioImageTuneOf(studioModel.value, {
-        turbo: studioTurbo.value, refs: studioHasRefs.value,
-      }) || { cfg: 0 };
+      const base = (studioRemoveBackground.value
+        ? studioRemoveBackgroundTuneOf(studioModel.value)
+        : studioImageTuneOf(studioModel.value, { turbo: studioTurbo.value, refs: studioHasRefs.value })) || { cfg: 0 };
       const n = Number(digits);
       const valid = digits !== "" && digits !== "." && Number.isFinite(n);
       const wanted = valid ? Math.min(100, Math.max(0.1, Math.round(n * 10) / 10)) : base.cfg;
       patch({ studioCfg: valid ? wanted : 0 });
+      if (el && el.value !== digits) el.value = digits;
+    };
+    /* ---- RMBG 3.0 matte prompt + alpha brightness (official guide) ----
+       auto_prompt OFF keeps the shipped edit instruction; ON lets the
+       vision-model writer draft the matte instruction from the picture and
+       the optional subject_note (may stay empty: the model decides what is
+       solid and what is see-through). The note box only shows while the
+       switch is on. alpha_brightness is the AdjustBrightness factor
+       (0.1-2.0, default 1.0); lower it when coloured glass comes back white. */
+    const studioRmbg3 = computed(() => studioRemoveBackground.value && studioModel.value === "rmbg3");
+    const studioRmbg3Auto = computed(() => !!data.studioRmbg3Auto);
+    const toggleStudioRmbg3Auto = () => {
+      if (!studioRmbg3.value) return;
+      patch({ studioRmbg3Auto: !studioRmbg3Auto.value });
+    };
+    const studioRmbg3Note = computed(() => String(data.studioRmbg3Note || ""));
+    const setStudioRmbg3Note = (value) => patch({ studioRmbg3Note: String(value ?? "") });
+    const onStudioBrightnessInput = (event) => {
+      const el = event && event.target ? event.target : null;
+      const raw = String(el ? el.value : event).replace(/[^\d.]/g, "").slice(0, 4);
+      const parts = raw.split(".");
+      const digits = parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : raw;
+      const base = studioRemoveBackgroundTuneOf(studioModel.value) || { brightness: 1 };
+      const n = Number(digits);
+      const valid = digits !== "" && digits !== "." && Number.isFinite(n);
+      const wanted = valid ? Math.min(2, Math.max(0.1, Math.round(n * 100) / 100)) : base.brightness;
+      patch({ studioBrightness: valid ? wanted : 0 });
       if (el && el.value !== digits) el.value = digits;
     };
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
@@ -4024,10 +4056,11 @@ const IcNode = {
       onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
       imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
-      studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioHasSecondBox,
+      studioImage, studioExtend, studioAudio, studioText, studioRemoveBackground, studioRmbg3,
+      studioRmbg3Auto, toggleStudioRmbg3Auto, studioRmbg3Note, setStudioRmbg3Note, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
       studioTune, studioAdvanced, studioTuneAvailable, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
-      pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
+      pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput, onStudioBrightnessInput,
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
       studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
