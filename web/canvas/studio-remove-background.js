@@ -54,7 +54,7 @@ const RECIPE = {
 
 export const MODELS = {
   lucida: {
-    id: "lucida", name: "LUCIDA", maker: "LUCIDA", version: "1.0",
+    id: "lucida", name: "LUCIDA", maker: "Ege Orçun", version: "1.0",
     files: () => [FILES.lucida]
   },
   rmbg2: {
@@ -62,11 +62,11 @@ export const MODELS = {
     files: () => [FILES.rmbg2]
   },
   birefnet: {
-    id: "birefnet", name: "BiRefNet", maker: "ZhengPeng7", version: "1.0",
+    id: "birefnet", name: "BiRefNet", maker: "Peng Zheng", version: "1.0",
     files: () => [FILES.birefnet]
   },
   birefnet_v2: {
-    id: "birefnet_v2", name: "BiRefNet v2", maker: "ZhengPeng7", version: "2.0",
+    id: "birefnet_v2", name: "BiRefNet v2", maker: "Peng Zheng", version: "2.0",
     files: () => [FILES.birefnetV2]
   },
   rmbg3: {
