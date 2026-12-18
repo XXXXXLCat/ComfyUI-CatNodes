@@ -1217,9 +1217,13 @@ const IcNode = {
     onBeforeUnmount(() => window.removeEventListener("infcanvas:models-changed", onModelsHidden));
     const studioFilteredModels = computed(() => {
       const q = stModelQuery.value.trim().toLowerCase();
+      /* Every studio picker lists models by display name (A-Z), not by
+         registration order, so the same model reads the same everywhere. */
       return studioModels.value
         .filter((m) => !modelsHidden.value?.[`${m.kind}:${m.id}`])
-        .filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q));
+        .filter((m) => !q || `${m.name} ${m.maker}`.toLowerCase().includes(q))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base", numeric: true })
+          || String(a.id).localeCompare(String(b.id)));
     });
     const studioModelFacts = (m) => {
       const facts = [];
