@@ -393,7 +393,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                     v-tip="$t('studio.upscaleSplitLatentTip')" :aria-label="$t('studio.upscaleSplitLatent')"
                     @click.stop="toggleStudioSplitLatent()">
               <span class="model-face">
-                <IcIcon :local="true" name="layers" :size="14" />
+                <IcIcon :local="true" name="blocks" :size="14" />
                 <span class="model-name">{{ $t('studio.upscaleSplitLatent') }}</span>
               </span>
             </button>
