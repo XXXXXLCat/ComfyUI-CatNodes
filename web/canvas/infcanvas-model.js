@@ -192,6 +192,9 @@ function nodeFromSpec(spec, position, asset = null) {
       studioSeedMode: "random",
       studioTurbo: null,
       studioCleanup: false,
+      /* MOSS Image only: base/SFT weights + manual SLG (edit is SFT-only). */
+      studioMossBase: false,
+      studioMossSlg: false,
       studioRefs: [],
       ...(extend
         ? {
@@ -325,6 +328,8 @@ function normalizeNodeData(data) {
           ? data.studioSeedMode : "random",
         studioTurbo: data.studioTurbo == null ? null : !!data.studioTurbo,
         studioCleanup: !!data.studioCleanup,
+        studioMossBase: !!data.studioMossBase,
+        studioMossSlg: !!data.studioMossSlg,
         studioRefs: Array.isArray(data.studioRefs) ? data.studioRefs : [],
       });
       if (extend) {

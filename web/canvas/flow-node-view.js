@@ -1629,6 +1629,24 @@ const IcNode = {
     /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */    /* ---- Enhance (native enhancePressed / putEnhanced / sayUndo) ---- */
     const studioCleanup = computed(() => !!data.studioCleanup);
     const toggleStudioCleanup = () => patch({ studioCleanup: !studioCleanup.value });
+    /* ---- MOSS Image (plain generation only) extra controls. Base weights
+       are SFT-free and cannot serve edit/refs, so the B/S switch is hidden
+       in edit mode and the graph forces SFT there. SLG is a manual switch
+       for plain generation; with refs the graph forces it on (legacy recipe). */
+    const studioMossPlain = computed(() => studioImage.value
+      && studioModel.value === "moss" && !studioHasRefs.value);
+    const studioMossBase = computed(() => !!data.studioMossBase);
+    const toggleStudioMossBase = () => {
+      if (!studioMossPlain.value) return;
+      patch({ studioMossBase: !studioMossBase.value });
+    };
+    const studioMossSlgAvailable = computed(() => studioImage.value
+      && studioModel.value === "moss");
+    const studioMossSlg = computed(() => !!data.studioMossSlg || studioHasRefs.value);
+    const toggleStudioMossSlg = () => {
+      if (!studioMossSlgAvailable.value || studioHasRefs.value) return;
+      patch({ studioMossSlg: !data.studioMossSlg });
+    };
     const studioRunning = computed(() => data.status === "running");
     /* Connection / reference validity for the active model: a rejected wire
        (kept connected, never cut) or a pick violating the model rules blocks
@@ -3955,6 +3973,8 @@ const IcNode = {
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioSeed, studioSeedMode, studioTurbo,
       studioFormat, studioAudioFormats: STUDIO_AUDIO_FORMATS, pickStudioFormat,
       studioVideo, studioSeconds, studioMinSeconds, studioMaxSeconds, setStudioSeconds, studioTurboAvailable, studioCleanup, toggleStudioCleanup,
+      studioMossVariant: studioMossPlain, studioMossBase, toggleStudioMossBase,
+      studioMossSlgAvailable, studioMossSlg, toggleStudioMossSlg,
       studioDims,
       studioSizeLabel, studioFilteredModels, studioModelFacts, studioRatioWord, studioSeedModeLabel,
       stPop, stPopStyle, stPopEl, stPopHostEl, stModelQuery, stSearchEl,

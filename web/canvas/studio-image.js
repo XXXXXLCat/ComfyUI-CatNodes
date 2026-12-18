@@ -46,6 +46,8 @@ function fileOf(kind, repo, name, label, size) {
 
 const FILES = {
   moss: fileOf("unet", HF.moss, "moss_image_sft_int8_convrot.safetensors", "MOSS Image", 5413698958),
+  /* MOSS Base is the same-size sibling unet; SFT stays the edit/refs weights. */
+  mossBase: fileOf("unet", HF.moss, "moss_image_base_int8_convrot.safetensors", "MOSS Image Base", 5413698958),
   mossText: fileOf("text", HF.moss, "qwen3.5_9b_w4a8_gptq.safetensors", "its text encoder", 7343591088),
   mossVae: fileOf("vae", HF.moss, "flux2-vae_small.safetensors", "its VAE", 249521340),
   mossEdit: fileOf("lora", HF.moss, "moss_image_edit_lora_rank_64_bf16.safetensors", "the edit LoRA", 297382216),
@@ -123,9 +125,12 @@ export const MODELS = {
     refs: { max: 4, version: "0.43.0", sizes: ["1k"], tag: (n) => `image ${n}` },
     settings: (turbo, refs) => (refs ? setOf(30, 4, "euler", "normal") : setOf(25, 2.5, "er_sde")),
     advanced: () => [...ALL],
-    files: ({ refs } = {}) => [
-      FILES.moss, FILES.mossText, FILES.mossVae, ...(refs ? [FILES.mossEdit] : []),
+    files: ({ refs, base } = {}) => [
+      base && !refs ? FILES.mossBase : FILES.moss, FILES.mossText, FILES.mossVae,
+      ...(refs ? [FILES.mossEdit] : []),
     ],
+    /* Edit (refs) is SFT-only: the base unet has no edit-LoRA recipe. */
+    baseFor: (base, refs) => !!base && !refs,
   },
   h3: {
     id: "h3",
@@ -248,8 +253,8 @@ export const MODELS = {
 
 export const READER_FILES = [FILES.mossText];
 
-export const includedLoras = (modelId, turbo, refs = false) =>
-  (MODELS[modelId]?.files({ turbo, refs }) ?? [])
+export const includedLoras = (modelId, turbo, refs = false, base = false) =>
+  (MODELS[modelId]?.files({ turbo, refs, base }) ?? [])
     .filter((f) => f.folder === "loras")
     .map((f) => f.name);
 
@@ -591,8 +596,9 @@ const slots = (links, nameOf) =>
   Object.fromEntries(links.map((link, i) => [nameOf(i), link]));
 
 const GRAPHS = {
-  moss(g, { prompt, width, height, loras, refs }) {
-    g.unet = unet(FILES.moss);
+  moss(g, { prompt, width, height, loras, refs, base, slg }) {
+    /* Edit/refs is SFT-only; base weights apply to plain generation only. */
+    g.unet = unet(base ? FILES.mossBase : FILES.moss);
     g.clip = clip(FILES.mossText, "moss_image");
     g.vae = vae(FILES.mossVae);
     if (refs.length) {
@@ -617,7 +623,9 @@ const GRAPHS = {
         ...slots(refs, (i) => `images.image_${i}`),
       },
     });
-    if (refs.length) {
+    /* Refs force the legacy SLG recipe (end=1); without refs the manual
+       button adds the official recipe (end=0.5). Either way one node only. */
+    if (refs.length || slg) {
       g.slg = {
         class_type: "SkipLayerGuidanceDiTSimple",
         inputs: {
@@ -625,11 +633,11 @@ const GRAPHS = {
           double_layers: "",
           single_layers: "22",
           start_percent: 0,
-          end_percent: 1,
+          end_percent: refs.length ? 1 : 0.5,
         },
       };
     }
-    const model = refs.length ? o("slg") : tuned;
+    const model = (refs.length || slg) ? o("slg") : tuned;
     g.positive = refs.length ? edit(prompt) : encode(text, prompt);
     g.negative = refs.length ? edit(MOSS_NEGATIVE) : encode(text, MOSS_NEGATIVE);
     g.latent = blank("EmptyFlux2LatentImage", width, height);
@@ -938,6 +946,7 @@ function fiboGraph(g, { file, negative, prompt, width, height, loras, refs }) {
 export function buildGraph({
   model, turbo, prompt, width, height, seeds,
   steps, cfg, sampler, scheduler, loras = [], refs = [],
+  mossBase = false, mossSlg = false,
 }) {
   const spec = MODELS[model] || MODELS[DEFAULT_MODEL];
   const fast = spec.turbo && Boolean(turbo);
@@ -949,7 +958,7 @@ export function buildGraph({
       set[key] = asked[key];
   }
   const g = {};
-  const included = includedLoras(model, fast, shown.length > 0);
+  const included = includedLoras(model, fast, shown.length > 0, mossBase);
   const part = GRAPHS[model](g, {
     turbo: fast,
     prompt: shown.length ? refPrompt(model, prompt) : prompt,
@@ -959,6 +968,8 @@ export function buildGraph({
     seed: seeds[0],
     loras: loras.filter(({ name }) => !included.includes(name)),
     refs: pictures(g, shown, { width, height, round: spec.round }),
+    base: model === "moss" && !!spec.baseFor?.(mossBase, shown.length > 0),
+    slg: model === "moss" && !!mossSlg,
   });
   const custom = Boolean(part.sigmas || part.schedule);
   if (custom) {
@@ -1168,6 +1179,8 @@ export function planOf(data, promptText) {
     scheduler: typeof data.studioScheduler === 'string' ? data.studioScheduler : '',
     steps: Number(data.studioSteps) || 0,
     cfg: Number(data.studioCfg) || 0,
+    mossBase: !!data.studioMossBase,
+    mossSlg: !!data.studioMossSlg,
   };
 }
 
@@ -1197,6 +1210,8 @@ export function buildStudioPrompt(data, promptText, externalLoras = []) {
     cfg: plan.cfg,
     sampler: plan.sampler,
     scheduler: plan.scheduler,
+    mossBase: plan.mossBase,
+    mossSlg: plan.mossSlg,
   });
   return {
     graph,

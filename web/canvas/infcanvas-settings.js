@@ -269,7 +269,7 @@ import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
   /* files()/writerFiles() 的参数变体：把 turbo / 参考图 / 首尾帧 / Fast 各
      路径用到的文件并集成一份完整清单（与节点真实构图可能加载的一致）。 */
   const FILE_VARIANTS = {
-    image: [{}, { turbo: true }, { refs: true }, { turbo: true, refs: true }],
+    image: [{}, { turbo: true }, { refs: true }, { turbo: true, refs: true }, { base: true }],
     video: [{}, { refs: true }, { fast: true }, { refs: true, fast: true }, { both: true }],
     audio: [],
     text: [],
