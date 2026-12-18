@@ -226,23 +226,24 @@ function nodeFromSpec(spec, position, asset = null) {
     Object.assign(data, {
       studio: true,
       studioKind: spec.studioKind || "image",
-      studioModel: extend
-        ? STUDIO_VIDEO_EXTEND_DEFAULT_MODEL
-        : (imageExtend
-            ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
-            : (removeBackground
-                ? STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL
-                : (imageUpscale
-                    ? STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL
-                    : (videoUpscale
-                        ? STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL
-                        : (videoInterpolate
-                            ? STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL
-                            : (spec.studioKind === "video"
-                            ? STUDIO_VIDEO_DEFAULT_MODEL
-                            : (spec.studioKind === "audio"
-                                ? STUDIO_AUDIO_DEFAULT_MODEL
-                                : (spec.studioKind === "text" ? STUDIO_TEXT_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)))))))),
+      /* 模型管理里按节点分组选定的默认模型（InfCanvas.Models.Default），
+         未设置时退回各节点模块内置的 DEFAULT_MODEL。 */
+      studioModel: (() => {
+        const defaults = NS?.prefs?.get?.("InfCanvas.Models.Default", {}) || {};
+        const picked = defaults && typeof defaults === "object"
+          ? defaults[spec.studioKind || "image"] : "";
+        if (typeof picked === "string" && picked) return picked;
+        if (extend) return STUDIO_VIDEO_EXTEND_DEFAULT_MODEL;
+        if (imageExtend) return STUDIO_IMAGE_EXTEND_DEFAULT_MODEL;
+        if (removeBackground) return STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL;
+        if (imageUpscale) return STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL;
+        if (videoUpscale) return STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL;
+        if (videoInterpolate) return STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL;
+        if (spec.studioKind === "video") return STUDIO_VIDEO_DEFAULT_MODEL;
+        if (spec.studioKind === "audio") return STUDIO_AUDIO_DEFAULT_MODEL;
+        if (spec.studioKind === "text") return STUDIO_TEXT_DEFAULT_MODEL;
+        return STUDIO_DEFAULT_MODEL;
+      })(),
       studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend || removeBackground || imageUpscale || videoUpscale || videoInterpolate ? "" : "1:1"),
       studioSize: "",
       studioCount: 1,

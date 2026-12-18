@@ -712,7 +712,10 @@ const Root = {
     const connectCandidates = (origin) => {
       const from = state.nodes.value.find((n) => n.id === origin.nodeId);
       if (!from) return [];
-      const specs = NS.SPECS || [];
+      /* 模型管理里整个节点分组的模型都被关闭时，节点不再作为候选出现
+         （与节点库/添加菜单的过滤规则一致）。 */
+      const specs = (NS.SPECS || []).filter((spec) => !(spec.studio
+        && NS.settings?.modelGroupHidden?.(spec.studioKind || spec.kind) === true));
       /* NOTE: no "exclude the origin's own type" rule. Same-type wiring is
          legitimate (a video generator feeding another video generator in
          参考生视频, an image generator feeding an image generator for img2img),

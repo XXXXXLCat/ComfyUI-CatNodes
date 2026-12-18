@@ -36,6 +36,10 @@
     { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension,
       order: ["image_extend", "image_upscale", "remove_background", "video_extend", "video_upscale", "video_interpolate", "lora"] },
   ];
+  /* 某节点分组下的模型全部被关闭时，该 Studio 节点本身不再出现在节点库/
+     添加菜单/连线候选里（与模型管理里的「是否显示」开关联动）。 */
+  const specModelsHidden = (spec) => !!spec.studio
+    && NS.settings?.modelGroupHidden?.(spec.studioKind || spec.kind) === true;
   /* Stable sort by the group's declared node order; unknown kinds stay last
      in their original SPECS order. */
   const specOrderKey = (spec) => (spec.extension ? (spec.studioKind || spec.kind) : spec.kind);
@@ -1371,7 +1375,8 @@
     /* Same three groups and within-group order as the sidebar node library:
        materials / generators / extensions. Divider only BETWEEN adjacent
        non-empty groups — no per-group headings, no top or trailing divider. */
-    const specs = (NS.SPECS || []).filter((entry) => !allowed || allowed.has(entry.type));
+    const specs = (NS.SPECS || []).filter((entry) => (!allowed || allowed.has(entry.type))
+      && !specModelsHidden(entry));
     menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
     let firstGroup = true;
     for (const group of NODE_LIBRARY_GROUPS) {
@@ -3041,7 +3046,7 @@
       for (const group of GROUPS) {
         if (groupFilter !== "all" && group.id !== groupFilter) continue;
         let specs = sortGroupSpecs(group, allSpecs
-          .filter((spec) => group.match(spec))
+          .filter((spec) => group.match(spec) && !specModelsHidden(spec))
           .filter((spec) => !q
             || t(spec.title).toLowerCase().includes(q)
             || String(spec.kind).toLowerCase().includes(q)));

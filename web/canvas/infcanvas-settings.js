@@ -17,23 +17,26 @@ import {
   MODELS as IMAGE_MODEL_SPECS,
   OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
   READER_FILES as IMAGE_READER_FILES,
+  DEFAULT_MODEL as IMAGE_DEFAULT_MODEL,
 } from "./studio-image.js";
 import {
   MODELS as IMAGE_EXTEND_MODEL_SPECS,
   OPEN_IMAGE_ORDER as IMAGE_EXTEND_MODEL_ORDER,
   READER_FILES as IMAGE_EXTEND_READER_FILES,
+  DEFAULT_MODEL as IMAGE_EXTEND_DEFAULT_MODEL,
 } from "./studio-image-extend.js";
-import { MODELS as VIDEO_MODEL_SPECS } from "./studio-video.js";
+import { MODELS as VIDEO_MODEL_SPECS, DEFAULT_MODEL as VIDEO_DEFAULT_MODEL } from "./studio-video.js";
 import {
   MODELS as VIDEO_EXTEND_MODEL_SPECS,
   OPEN_VIDEO_ORDER as VIDEO_EXTEND_MODEL_ORDER,
+  DEFAULT_MODEL as VIDEO_EXTEND_DEFAULT_MODEL,
 } from "./studio-video-extend.js";
-import { MODELS as AUDIO_MODEL_SPECS } from "./studio-audio.js";
-import { MODELS as TEXT_MODEL_SPECS } from "./studio-text.js";
-import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS } from "./studio-remove-background.js";
-import { MODELS as IMAGE_UPSCALE_MODEL_SPECS } from "./studio-image-upscale.js";
-import { MODELS as VIDEO_UPSCALE_MODEL_SPECS } from "./studio-video-upscale.js";
-import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpolate.js";
+import { MODELS as AUDIO_MODEL_SPECS, DEFAULT_MODEL as AUDIO_DEFAULT_MODEL } from "./studio-audio.js";
+import { MODELS as TEXT_MODEL_SPECS, DEFAULT_MODEL as TEXT_DEFAULT_MODEL } from "./studio-text.js";
+import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS, DEFAULT_MODEL as REMOVE_BACKGROUND_DEFAULT_MODEL } from "./studio-remove-background.js";
+import { MODELS as IMAGE_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as IMAGE_UPSCALE_DEFAULT_MODEL } from "./studio-image-upscale.js";
+import { MODELS as VIDEO_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_UPSCALE_DEFAULT_MODEL } from "./studio-video-upscale.js";
+import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPOLATE_DEFAULT_MODEL } from "./studio-video-interpolate.js";
 
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
@@ -236,6 +239,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
 
   const MODELS_HIDDEN_KEY = "InfCanvas.Models.Hidden";
   const MODELS_EXPANDED_KEY = "InfCanvas.Models.Expanded";
+  const MODELS_DEFAULT_KEY = "InfCanvas.Models.Default";
   const MODELS_CHANGED_EVENT = "infcanvas:models-changed";
 
   const readHiddenModels = () => {
@@ -252,6 +256,14 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
   };
   const writeExpandedModels = (map) => {
     NS.prefs?.set(MODELS_EXPANDED_KEY, map);
+  };
+  const readDefaultModels = () => {
+    const value = NS.prefs ? NS.prefs.get(MODELS_DEFAULT_KEY, {}) : {};
+    return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+  };
+  const writeDefaultModels = (map) => {
+    NS.prefs?.set(MODELS_DEFAULT_KEY, map);
+    window.dispatchEvent(new CustomEvent(MODELS_CHANGED_EVENT));
   };
 
   /* 文件类型标签与图标（图标只用画布已打包的 lucide 子集）。 */
@@ -437,6 +449,36 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
     group.models = group.models.slice().sort(byModelName);
   }
 
+  /* 每个节点分组一个默认模型（新建节点自动选中）；未自定义时回到各节点
+     模块内置的 DEFAULT_MODEL。 */
+  const MODEL_DEFAULTS = {
+    text: TEXT_DEFAULT_MODEL,
+    image: IMAGE_DEFAULT_MODEL,
+    video: VIDEO_DEFAULT_MODEL,
+    audio: AUDIO_DEFAULT_MODEL,
+    image_extend: IMAGE_EXTEND_DEFAULT_MODEL,
+    image_upscale: IMAGE_UPSCALE_DEFAULT_MODEL,
+    remove_background: REMOVE_BACKGROUND_DEFAULT_MODEL,
+    video_extend: VIDEO_EXTEND_DEFAULT_MODEL,
+    video_upscale: VIDEO_UPSCALE_DEFAULT_MODEL,
+    video_interpolate: VIDEO_INTERPOLATE_DEFAULT_MODEL,
+  };
+  const modelDefaultOf = (group) => {
+    const picked = readDefaultModels()[group.kind];
+    if (typeof picked === "string" && group.models.some((m) => m.id === picked)) return picked;
+    return MODEL_DEFAULTS[group.kind] || "";
+  };
+  /* 某个节点分组下的模型是否全部被关闭：全关时该节点本身也从节点库/
+     添加菜单/连线候选里隐藏。 */
+  const modelGroupHidden = (kind) => {
+    const group = NODE_MODEL_GROUPS.find((g) => g.kind === kind);
+    if (!group || !group.models.length) return false;
+    const map = readHiddenModels();
+    return group.models.every((m) => map[kind + ":" + m.id] === true);
+  };
+  /* 同一分组里只有一个「默认」项：切到其它卡片时同步刷新已渲染按钮。 */
+  const defaultSyncers = new Set();
+
   /* ---- 下载状态核对：object_info 的加载器 combo 就是节点运行时真正可选
      的模型清单，名字可能带子目录（如 MiniMax-H3\xxx），按 basename 兜底。 */
   let installOptions = new Map();
@@ -510,7 +552,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
 
   /* ---- 模型管理页渲染（activeGroup === "models" 时替代普通设置行）---- */
   function modelCard(group, model) {
-    const card = el("div", "mb-4 rounded-lg border");
+    const card = el("div", "mb-4 rounded-lg border transition-colors");
     const collapseKey = group.kind + ":" + model.id;
     const head = el("div", "flex min-h-10 items-center gap-2 px-3 py-2");
     const collapseBtn = el("button", "inline-flex size-5 shrink-0 cursor-pointer touch-manipulation "
@@ -540,19 +582,12 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
       writeExpandedModels(map);
       syncCollapse();
     });
-    head.appendChild(collapseBtn);
-    head.appendChild(el("span", "text-sm text-foreground", model.name));
-    if (model.maker) head.appendChild(el("span", "text-xs text-muted-foreground", model.maker));
-    const spacer = el("div", "flex grow items-center justify-end");
-    spacer.style.flex = "1 1 auto";
-    const showTip = el("i", "icon-[lucide--info]");
-    bindTip(showTip, () => t("settings.modelShowInNodeHint"));
-    spacer.appendChild(showTip);
-    head.appendChild(spacer);
+    /* 是否显示开关紧跟折叠箭头、位于模型名称前。 */
     const controlBox = el("div", "flex shrink-0 items-center");
     const hiddenKey = group.kind + ":" + model.id;
     controlBox.appendChild(makeSwitch({
       label: "settings.modelShowInNode",
+      tip: "settings.modelShowInNodeHint",
       get: () => !readHiddenModels()[hiddenKey],
       set: (value) => {
         const map = readHiddenModels();
@@ -561,7 +596,48 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
         writeHiddenModels(map);
       },
     }));
+    head.appendChild(collapseBtn);
     head.appendChild(controlBox);
+    head.appendChild(el("span", "text-sm text-foreground", model.name));
+    if (installOptions.size > 0 && model.files.every((file) => fileInstalled(file))) {
+      head.appendChild(el("i", "icon-[lucide--circle-check] size-4 shrink-0 text-success"));
+    }
+    if (model.maker) head.appendChild(el("span", "text-xs text-muted-foreground", model.maker));
+    const spacer = el("div", "flex grow items-center");
+    spacer.style.flex = "1 1 auto";
+    head.appendChild(spacer);
+    /* 默认项放在最右侧：每组只能选一个模型，新建对应节点时自动选中。
+       按钮保持普通次级样式，选中状态用整张卡片的灰底表示。 */
+    const defaultBtn = el("button", "inline-flex h-6 shrink-0 cursor-pointer touch-manipulation "
+      + "appearance-none items-center gap-1 rounded-md border border-border bg-transparent px-2 "
+      + "text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground "
+      + "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none");
+    defaultBtn.type = "button";
+    const defaultIcon = el("i", "size-3.5");
+    defaultBtn.appendChild(defaultIcon);
+    defaultBtn.appendChild(el("span", "", t("settings.modelDefault")));
+    bindTip(defaultBtn, () => t("settings.modelDefaultHint"));
+    const syncDefault = () => {
+      const active = modelDefaultOf(group) === model.id;
+      defaultIcon.className = "size-3.5 " + (active
+        ? "icon-[lucide--circle-check]" : "icon-[lucide--circle]");
+      card.classList.toggle("bg-secondary", active);
+      defaultBtn.classList.toggle("text-foreground", active);
+      defaultBtn.classList.toggle("font-medium", active);
+      defaultBtn.setAttribute("aria-pressed", String(active));
+      defaultBtn.setAttribute("aria-label", t("settings.modelDefaultHint"));
+    };
+    defaultBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (modelDefaultOf(group) === model.id) return;
+      const map = readDefaultModels();
+      map[group.kind] = model.id;
+      writeDefaultModels(map);
+      for (const fn of defaultSyncers) fn();
+    });
+    defaultSyncers.add(syncDefault);
+    syncDefault();
+    head.appendChild(defaultBtn);
     card.appendChild(head);
     const orderedFiles = model.files
       .map((file, i) => ({ file, i }))
@@ -599,6 +675,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
 
   function renderModelManager(host) {
     const frag = document.createDocumentFragment();
+    defaultSyncers.clear();
     for (const group of NODE_MODEL_GROUPS) {
       const box = el("div", "setting-group");
       const title = el("h3", "text-base", t(group.labelKey));
@@ -629,6 +706,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
     btn.type = "button";
     btn.setAttribute("role", "switch");
     btn.setAttribute("aria-label", t(item.label));
+    if (item.tip) bindTip(btn, () => t(item.tip));
     btn.dataset.state = on ? "checked" : "unchecked";
     const track = el("span", "pointer-events-none inline-flex h-5 w-9 items-center rounded-full "
       + "border border-transparent bg-border px-0.5 transition-colors group-data-[state=checked]:bg-foreground");
@@ -1114,6 +1192,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS } from "./studio-video-interpol
   NS.settings = {
     open, close, repaintLocale,
     isOpen: () => !!ui?.mask?.isConnected,
+    modelGroupHidden,
     /* 暴露注册表，core 侧/其他模块若需读取默认值可引用。 */
     SETTINGS,
   };
