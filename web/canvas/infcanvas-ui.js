@@ -1351,15 +1351,17 @@
     menu.setAttribute("aria-label", options.label || t("shortcuts.addNode"));
 
     const allowed = options.specs ? new Set(options.specs.map((spec) => spec.type)) : null;
-    /* Same three sections and SPECS order as the sidebar node library:
-       生成节点 / 扩展节点 / 素材节点. Each section prints its own title;
-       a caller-supplied caption is kept for filtered wire menus only. */
+    /* Same three groups and SPECS order as the sidebar node library:
+       generators / extensions / materials. Divider only BETWEEN adjacent
+       non-empty groups — no per-group headings, no top or trailing divider. */
     const specs = (NS.SPECS || []).filter((entry) => !allowed || allowed.has(entry.type));
-    if (options.title) menu.appendChild(node("div", "ic-menu-section", options.title));
+    menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
+    let firstGroup = true;
     for (const group of NODE_LIBRARY_GROUPS) {
       const inGroup = specs.filter(group.match);
       if (!inGroup.length) continue;
-      menu.appendChild(node("div", "ic-menu-section", t(group.title)));
+      if (!firstGroup) menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
+      firstGroup = false;
       for (const spec of inGroup) {
         const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
         button.type = "button";
@@ -1395,6 +1397,7 @@
        Clicking opens the native file picker; picked files are uploaded and
        turned into nodes at the menu's world position (same path as drop). */
     if (options.withAssets) {
+      menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       menu.appendChild(node("div", "ic-menu-section", t("panel.addResource")));
       const upload = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
       upload.type = "button";
