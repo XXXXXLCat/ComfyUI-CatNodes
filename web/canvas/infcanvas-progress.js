@@ -13,6 +13,13 @@ import {
   pickRulesOf as studioExtendPickRules,
 } from "./studio-video-extend.js";
 import {
+  isStudioImageExtend,
+  imageOf as studioImageExtendImage,
+  buildStudioImageExtendPrompt,
+  pickRulesOf as studioImageExtendPickRules,
+  readerGraph as studioImageExtendReaderGraph,
+} from "./studio-image-extend.js";
+import {
   isStudioAudio,
   planOf as planStudioAudio,
   buildStudioAudioPrompt,
@@ -819,7 +826,8 @@ NS.generate = {
     const studioAudio = isStudioAudio(data);
     const studioText = isStudioText(data);
     const studioExtend = isStudioVideoExtend(data);
-    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioAudio || studioText;
+    const studioImageExtend = isStudioImageExtend(data);
+    const studio = isStudioImage(data) || isStudioVideo(data) || studioExtend || studioImageExtend || studioAudio || studioText;
     /* Same gate as the Studio panel's Generate button: a node whose stored
        references do not fit the active model never reaches the queue (group
        runs bypass the disabled button). Rejected wired refs stay connected
@@ -827,12 +835,14 @@ NS.generate = {
     if (studio) {
       const pickRules = studioExtend
         ? studioExtendPickRules(data.studioModel)
-        : (studioAudio
-            ? studioAudioPickRules(data.studioModel)
-            : (studioText
-                ? studioTextPickRules(data.studioModel)
-                : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
-                    : studioImagePickRules(data.studioModel))));
+        : (studioImageExtend
+            ? studioImageExtendPickRules(data.studioModel)
+            : (studioAudio
+                ? studioAudioPickRules(data.studioModel)
+                : (studioText
+                    ? studioTextPickRules(data.studioModel)
+                    : (isStudioVideo(data) ? studioVideoPickRules(data.studioModel)
+                        : studioImagePickRules(data.studioModel)))));
       const refs = (Array.isArray(data.studioRefs) ? data.studioRefs : [])
         .map((p, i) => normalizePick(p, i, pickRules));
       const wrong = picturesIssue(pickRules, refs, Number(data.studioSeconds) || 0);
@@ -856,7 +866,7 @@ NS.generate = {
          may both stay empty. Video extend's prompt is optional too (the page
          falls back to the carry-on sentence). Every other Studio run needs
          its prompt. */
-      const optional = (studioAudio && audioPlan?.cover) || studioExtend;
+      const optional = (studioAudio && audioPlan?.cover) || studioExtend || studioImageExtend;
       if (!optional && !String(effective.prompt || "").trim()) {
         note("warning", tr("core.pleaseFillAllTextInputs"), tr("core.punctQuoteOpen") + tr("field.prompt") + tr("core.punctQuoteClose"));
         return;
@@ -899,6 +909,15 @@ NS.generate = {
         if (!clip) { note("warning", tr("studio.extendNoClip")); return; }
         const clipName = await ensureStudioRef(clip, "studio.clipUnreadable");
         studioResult = buildStudioVideoExtendPrompt(data, effective.prompt, clipName, collectLoras(node));
+        prompt = studioResult.graph;
+      } else if (studioImageExtend) {
+        const picture = studioImageExtendImage(data);
+        if (!picture) {
+          note("warning", tr("studio.needsImage", { model: studioImageExtendPickRules(data.studioModel).name }));
+          return;
+        }
+        const pictureName = await ensureStudioRef(picture, "studio.refUnreadable");
+        studioResult = buildStudioImageExtendPrompt(data, effective.prompt, pictureName, collectLoras(node));
         prompt = studioResult.graph;
       } else if (isStudioVideo(data)) {
         studioResult = buildStudioVideoPrompt(data, effective.prompt, collectLoras(node));
@@ -1095,13 +1114,11 @@ NS.translate = {
 
 /* Studio Enhance: rewrite the prompt with the shared MOSS text reader
    (TextGenerateV2, see enhanceGraph) through the native queue, returning the
-   rewritten caption. Used by the Studio node's Enhance button. */
-async function enhancePrompt(prompt, seed = 0, target = null) {
-  const output = target?.audio
-    ? audioEnhanceGraph({ prompt, seconds: target.seconds, seed })
-    : (target?.image
-      ? enhanceGraph({ prompt, seed, target })
-      : (target ? videoEnhanceGraph({ ...target, prompt, seed }) : enhanceGraph({ prompt, seed })));
+   rewritten caption. Used by the Studio node's Enhance button.
+   Extend Picture ships its own readerGraph(): the same reader looks at the
+   wired picture and either rewrites the typed words (Enhance) or writes the
+   auto prompt (Describe). Both go through runReaderGraph(). */
+async function runReaderGraph(output) {
   const queued = await API().queuePrompt(0, { output, workflow: {} });
   const promptId = queued?.prompt_id;
   if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
@@ -1111,7 +1128,25 @@ async function enhancePrompt(prompt, seed = 0, target = null) {
   return String(hit.text).trim();
 }
 
-NS.studio = { enhance: enhancePrompt };
+async function enhancePrompt(prompt, seed = 0, target = null) {
+  if (target?.extend) {
+    return runReaderGraph(studioImageExtendReaderGraph({ file: target.file, prompt: String(prompt || "").trim() }));
+  }
+  const output = target?.audio
+    ? audioEnhanceGraph({ prompt, seconds: target.seconds, seed })
+    : (target?.image
+      ? enhanceGraph({ prompt, seed, target })
+      : (target ? videoEnhanceGraph({ ...target, prompt, seed }) : enhanceGraph({ prompt, seed })));
+  return runReaderGraph(output);
+}
+
+/* Extend Picture Describe: the picture alone, no typed words (official
+   writePrompt('describe') sends prompt: '' to the same readerGraph). */
+async function describePrompt(file) {
+  return runReaderGraph(studioImageExtendReaderGraph({ file: String(file || ""), prompt: "" }));
+}
+
+NS.studio = { enhance: enhancePrompt, describe: describePrompt };
 
   return {
     extractOutputs,

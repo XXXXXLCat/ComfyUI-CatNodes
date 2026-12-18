@@ -86,6 +86,32 @@ import {
   schedulersOf as studioExtendSchedulersOf,
 } from "./studio-video-extend.js";
 import {
+  MODELS as STUDIO_IMAGE_EXTEND_MODELS,
+  MODEL_LIST as STUDIO_IMAGE_EXTEND_MODEL_LIST,
+  DEFAULT_MODEL as STUDIO_IMAGE_EXTEND_DEFAULT_MODEL,
+  SHAPE_KEYS as STUDIO_IMAGE_EXTEND_SHAPE_KEYS,
+  SCALES as STUDIO_IMAGE_EXTEND_SCALES,
+  COUNT_RANGE as STUDIO_IMAGE_EXTEND_COUNT_RANGE,
+  isStudioImageExtend,
+  modelOf as studioImageExtendModelOf,
+  specOf as studioImageExtendSpecOf,
+  sizeNowOf as studioImageExtendSizeNow,
+  clampCount as studioImageExtendClampCount,
+  shapeNowOf as studioImageExtendShapeNow,
+  zoomedAt as studioImageExtendZoomedAt,
+  frameOf as studioImageExtendFrameOf,
+  scaleOf as studioImageExtendScaleOf,
+  listed as studioImageExtendListed,
+  scaleText as studioImageExtendScaleText,
+  reaches as studioImageExtendReaches,
+  shapedPads as studioImageExtendShapedPads,
+  applyChipPads as studioImageExtendApplyChipPads,
+  normalizePads as studioImageExtendNormalizePads,
+  resultSizeOf as studioImageExtendResultSize,
+  verdictOf as studioImageExtendVerdict,
+  pickRulesOf as studioImageExtendPickRules,
+} from "./studio-image-extend.js";
+import {
   MODELS as STUDIO_AUDIO_MODELS,
   MODEL_LIST as STUDIO_AUDIO_MODEL_LIST,
   DEFAULT_MODEL as STUDIO_AUDIO_DEFAULT_MODEL,
@@ -115,6 +141,7 @@ import {
   clockText,
   isClip,
   isSound,
+  isTimed,
   topOf,
   lengthOf,
   rolesFor,
@@ -245,7 +272,7 @@ const IcNode = {
     const isLora = data.role === "lora";
     /* Studio image + LoRA stack follow ComfyUI's badge row: the title is a
        compact badge above the card's top-right corner, not a header band. */
-    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioAudio(data) || isStudioText(data));
+    const studioNode = computed(() => isStudioImage(data) || isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioAudio(data) || isStudioText(data));
     /* Material nodes share the Studio card skin (badge title + dark surface),
        but stay output-only: no composer panel and no target handle. */
     const materialNode = computed(() => !!data.assetOnly);
@@ -475,70 +502,83 @@ const IcNode = {
        generators keep their mode tabs and workflow panel untouched. */
     const studioVideo = computed(() => isStudioVideo(data));
     const studioExtend = computed(() => isStudioVideoExtend(data));
+    const studioImageExtend = computed(() => isStudioImageExtend(data));
     const studioAudio = computed(() => isStudioAudio(data));
     const studioText = computed(() => isStudioText(data));
     const studioMode = computed(() => ((isGen.value || studioText.value)
-      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioAudio.value || studioText.value)));
-    const studioModels = computed(() => (studioExtend.value
-      ? STUDIO_EXTEND_MODEL_LIST
-      : (studioVideo.value
-          ? STUDIO_VIDEO_MODEL_LIST
-          : (studioText.value
-              ? STUDIO_TEXT_MODEL_LIST
-              : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST)))));
+      && (isStudioImage(data) || studioVideo.value || studioExtend.value || studioImageExtend.value || studioAudio.value || studioText.value)));
+    const studioModels = computed(() => (studioImageExtend.value
+      ? STUDIO_IMAGE_EXTEND_MODEL_LIST
+      : (studioExtend.value
+          ? STUDIO_EXTEND_MODEL_LIST
+          : (studioVideo.value
+              ? STUDIO_VIDEO_MODEL_LIST
+              : (studioText.value
+                  ? STUDIO_TEXT_MODEL_LIST
+                  : (studioAudio.value ? STUDIO_AUDIO_MODEL_LIST : STUDIO_MODEL_LIST))))));
     const studioRatios = computed(() => (studioVideo.value
       ? STUDIO_VIDEO_RATIOS
-      : (studioExtend.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
+      : (studioExtend.value || studioImageExtend.value || studioAudio.value || studioText.value ? [] : STUDIO_RATIOS)));
     const studioSeedModes = STUDIO_SEED_MODE_KEYS.map((value) => ({
       value,
       key: STUDIO_SEED_MODES[value][0],
       fallback: STUDIO_SEED_MODES[value][1],
     }));
     const studioModel = computed(() => {
-      const map = studioExtend.value
-        ? STUDIO_EXTEND_MODELS
-        : (studioVideo.value
-            ? STUDIO_VIDEO_MODELS
-            : (studioText.value
-                ? STUDIO_TEXT_MODELS
-                : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS)));
-      const fallback = studioExtend.value
-        ? STUDIO_EXTEND_DEFAULT_MODEL
-        : (studioVideo.value
-            ? STUDIO_VIDEO_MODEL_LIST[0].id
-            : (studioText.value
-                ? STUDIO_TEXT_DEFAULT_MODEL
-                : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL)));
+      const map = studioImageExtend.value
+        ? STUDIO_IMAGE_EXTEND_MODELS
+        : (studioExtend.value
+            ? STUDIO_EXTEND_MODELS
+            : (studioVideo.value
+                ? STUDIO_VIDEO_MODELS
+                : (studioText.value
+                    ? STUDIO_TEXT_MODELS
+                    : (studioAudio.value ? STUDIO_AUDIO_MODELS : STUDIO_MODELS))));
+      const fallback = studioImageExtend.value
+        ? STUDIO_IMAGE_EXTEND_DEFAULT_MODEL
+        : (studioExtend.value
+            ? STUDIO_EXTEND_DEFAULT_MODEL
+            : (studioVideo.value
+                ? STUDIO_VIDEO_MODEL_LIST[0].id
+                : (studioText.value
+                    ? STUDIO_TEXT_DEFAULT_MODEL
+                    : (studioAudio.value ? STUDIO_AUDIO_DEFAULT_MODEL : STUDIO_DEFAULT_MODEL))));
       return map[data.studioModel] ? data.studioModel : fallback;
     });
-    const studioInfo = computed(() => (studioExtend.value
-      ? studioExtendModelOf(studioModel.value)
-      : (studioVideo.value
-          ? studioVideoModelOf(studioModel.value)
-          : (studioAudio.value
-              ? studioAudioModelOf(studioModel.value)
-              : (studioText.value ? studioTextModelOf(studioModel.value) : studioModelOf(studioModel.value))))));
-    const studioSpec = computed(() => (studioExtend.value
-      ? studioExtendSpecOf(studioModel.value)
-      : (studioVideo.value
-          ? studioVideoSpecOf(studioModel.value)
-          : (studioAudio.value
-              ? studioAudioSpecOf(studioModel.value)
-              : (studioText.value ? studioTextSpecOf(studioModel.value) : studioSpecOf(studioModel.value))))));
+    const studioInfo = computed(() => (studioImageExtend.value
+      ? studioImageExtendModelOf(studioModel.value)
+      : (studioExtend.value
+          ? studioExtendModelOf(studioModel.value)
+          : (studioVideo.value
+              ? studioVideoModelOf(studioModel.value)
+              : (studioAudio.value
+                  ? studioAudioModelOf(studioModel.value)
+                  : (studioText.value ? studioTextModelOf(studioModel.value) : studioModelOf(studioModel.value)))))));
+    const studioSpec = computed(() => (studioImageExtend.value
+      ? studioImageExtendSpecOf(studioModel.value)
+      : (studioExtend.value
+          ? studioExtendSpecOf(studioModel.value)
+          : (studioVideo.value
+              ? studioVideoSpecOf(studioModel.value)
+              : (studioAudio.value
+                  ? studioAudioSpecOf(studioModel.value)
+                  : (studioText.value ? studioTextSpecOf(studioModel.value) : studioSpecOf(studioModel.value)))))));
     /* ---- Studio reference picks (official Image and Video Studio area) ----
        Picks live in data.studioRefs: reference images, video clips and audio
        clips with a role (ref / start / end) and a trim span (from/to, in
        seconds). Wired sources still feed the stack through the merge watcher
        below; local files come from the plus button and drag-and-drop. */
-    const studioPickRules = computed(() => (studioExtend.value
-      ? studioExtendPickRules(studioModel.value)
-      : (studioVideo.value
-          ? studioVideoPickRules(studioModel.value)
-          : (studioAudio.value
-              ? studioAudioPickRules(studioModel.value)
-              : (studioText.value
-                  ? studioTextPickRules(studioModel.value)
-                  : studioImagePickRules(studioModel.value))))));
+    const studioPickRules = computed(() => (studioImageExtend.value
+      ? studioImageExtendPickRules(studioModel.value)
+      : (studioExtend.value
+          ? studioExtendPickRules(studioModel.value)
+          : (studioVideo.value
+              ? studioVideoPickRules(studioModel.value)
+              : (studioAudio.value
+                  ? studioAudioPickRules(studioModel.value)
+                  : (studioText.value
+                      ? studioTextPickRules(studioModel.value)
+                      : studioImagePickRules(studioModel.value)))))));
     const studioRoles = computed(() => rolesFor(studioPickRules.value));
     const studioRoleLabel = (role) => ({
       ref: t("studio.roleRef"),
@@ -602,22 +642,26 @@ const IcNode = {
       const total = m.files > 0 ? m.files : image + video + audio;
       return { image, video, audio, total };
     });
-    const studioSizes = computed(() => (studioExtend.value
+    const studioSizes = computed(() => (studioImageExtend.value
       ? studioSpec.value.sizes
-      : (studioVideo.value
+      : (studioExtend.value
           ? studioSpec.value.sizes
-          : (studioAudio.value || studioText.value
-              ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value)))));
-    const studioSize = computed(() => (studioExtend.value
-      ? studioExtendQualityNow(studioModel.value, data.studioSize)
-      : (studioVideo.value
-          ? studioVideoSizeNow(studioModel.value, data.studioSize)
-          : (studioAudio.value || studioText.value
-              ? ""
-              : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value)))));
+          : (studioVideo.value
+              ? studioSpec.value.sizes
+              : (studioAudio.value || studioText.value
+                  ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value))))));
+    const studioSize = computed(() => (studioImageExtend.value
+      ? studioImageExtendSizeNow(studioModel.value, data.studioSize)
+      : (studioExtend.value
+          ? studioExtendQualityNow(studioModel.value, data.studioSize)
+          : (studioVideo.value
+              ? studioVideoSizeNow(studioModel.value, data.studioSize)
+              : (studioAudio.value || studioText.value
+                  ? ""
+                  : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value))))));
     const studioSizeWord = computed(() => String(studioSize.value).toUpperCase());
     const studioRatio = computed(() => {
-      if (studioExtend.value) return "";
+      if (studioExtend.value || studioImageExtend.value) return "";
       if (studioAudio.value || studioText.value) return "1:1";
       const value = String(data.studioRatio || "");
       if (studioRatios.value.includes(value)) return value;
@@ -651,7 +695,9 @@ const IcNode = {
     };
     const studioRatioRect = computed(() => studioRatioRectOf(studioRatio.value));
     const studioRatioOptions = computed(() => studioRatios.value.map((value) => ({ value, rect: studioRatioRectOf(value) })));
-    const studioCount = computed(() => 1);
+    const studioCount = computed(() => (studioImageExtend.value
+      ? studioImageExtendClampCount(data.studioCount)
+      : 1));
     const studioMaxCount = STUDIO_MAX_COUNT;
     const studioSeed = computed(() => (data.studioSeed == null ? "" : String(data.studioSeed)));
     const studioSeedMode = computed(() => (STUDIO_SEED_MODE_KEYS.includes(data.studioSeedMode)
@@ -680,16 +726,350 @@ const IcNode = {
       if (!studioThinkingAvailable.value) return;
       patch({ studioThinking: !studioThinking.value });
     };
-    const studioTurboAvailable = computed(() => (studioVideo.value || studioExtend.value
-      ? !!studioSpec.value.fast : (studioAudio.value || studioText.value ? false : !!studioSpec.value.turbo)));
+    const studioTurboAvailable = computed(() => (studioImageExtend.value
+      ? false
+      : (studioVideo.value || studioExtend.value
+          ? !!studioSpec.value.fast : (studioAudio.value || studioText.value ? false : !!studioSpec.value.turbo))));
     const studioTurbo = computed(() => {
       if (!studioTurboAvailable.value) return false;
       return data.studioTurbo == null
         ? (studioInfo.value.turboDefault !== false && !!studioTurboAvailable.value)
         : !!data.studioTurbo;
     });
+    /* ---- Extend the Picture frame editor (studio-image-extend.js) ----
+       Mirrors the official page's pads/chip pair: pads live in the node's
+       `studioExtendPads` (source pixels, null = follow the chip), the shape
+       chip in `studioExtendShape` ("custom" once an edge was dragged). The
+       source picture is the wired image pick in studioRefs; measured size is
+       written back to the pick so the run's graph sees the same pixels. */
+    const studioImageExtendPick = computed(() => studioRefs.value.find((p) => !isTimed(p)) || null);
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    const stPicMeta = ref(null);
+    const stPicId = computed(() => {
+      const r = studioImageExtendPick.value;
+      return r ? String(r.id || r.url || r.name || "") : "";
+    });
+    const stPicKey = computed(() => {
+      const r = studioImageExtendPick.value;
+      return r ? `${stPicId.value}|${r.url || ""}|${r.w || 0}x${r.h || 0}` : "";
+    });
+    const stPic = computed(() => {
+      const r = studioImageExtendPick.value;
+      const meta = stPicMeta.value && stPicMeta.value.key === stPicKey.value ? stPicMeta.value : null;
+      const w = Number(meta?.w || r?.w) > 0 ? Number(meta?.w || r?.w) : 1024;
+      const h = Number(meta?.h || r?.h) > 0 ? Number(meta?.h || r?.h) : 1024;
+      return { w, h, url: r?.url || "", name: r?.name || "", ready: !!r };
+    });
+    /* Natural size of the wired picture: fills in w/h the pick did not carry
+       yet so the frame math and the run graph agree on the source pixels. */
+    const onStPicLoad = (event) => {
+      const el = event?.target;
+      const w = Number(el?.naturalWidth) || 0;
+      const h = Number(el?.naturalHeight) || 0;
+      if (!(w > 0) || !(h > 0)) return;
+      const r = studioImageExtendPick.value;
+      if (!r) return;
+      const key = stPicKey.value;
+      if (!stPicMeta.value || stPicMeta.value.key !== key || stPicMeta.value.w !== w || stPicMeta.value.h !== h) {
+        stPicMeta.value = { key, w, h };
+      }
+      if (r.w !== w || r.h !== h) {
+        const list = studioRefs.value.map((p) => (p.id === r.id ? { ...p, w, h } : p));
+        patch({ studioRefs: list.map(cleanPick) });
+      }
+    };
+    const stShape = computed(() => studioImageExtendShapeNow(data.studioExtendShape));
+    const stFrameLive = ref(null);
+    const stFrameDragging = ref("");
+    const stFrameDragStyle = ref(null);
+    const stFramePast = ref([]);
+    const stFrameFuture = ref([]);
+    const stFrEl = ref(null);
+    const stBasePads = computed(() => studioImageExtendNormalizePads(stPic.value.w, stPic.value.h, data.studioExtendPads)
+      || studioImageExtendShapedPads(stPic.value.w, stPic.value.h, stShape.value, 0.5, 0.5, 1));
+    const stPads = computed(() => stFrameLive.value || stBasePads.value);
+    const stFrame = computed(() => studioImageExtendFrameOf(stPic.value.w, stPic.value.h, stPads.value));
+    const stScale = computed(() => studioImageExtendScaleOf(stPic.value.w, stPic.value.h, stPads.value));
+    const stScaleOptions = computed(() => {
+      const listed = studioImageExtendListed(stScale.value);
+      const opts = STUDIO_IMAGE_EXTEND_SCALES.map((value) => ({
+        value: String(value),
+        text: `${value}x`,
+        off: !studioImageExtendReaches(stPic.value.w, stPic.value.h, stPads.value, value),
+        on: listed != null && Math.abs(listed - value) < 0.01,
+      }));
+      if (listed == null) {
+        opts.push({ value: "custom", text: studioImageExtendScaleText(stScale.value), off: false, on: true });
+      }
+      return opts;
+    });
+    const stResult = computed(() => studioImageExtendResultSize(stPic.value, stPads.value, studioModel.value, studioSize.value));
+    const stVerdict = computed(() => (stPic.value.ready
+      ? studioImageExtendVerdict(stPic.value, stPads.value, studioModel.value, studioSize.value)
+      : null));
+    const stVerdictText = computed(() => {
+      const v = stVerdict.value;
+      return v ? t(v.key, v.params || {}) : "";
+    });
+    const stPct = (a, b) => `${((a / (b || 1)) * 100).toFixed(4)}%`;
+    const stFrameFit = computed(() => {
+      const pic = stPic.value;
+      const p = stPads.value;
+      const fw = pic.w + p.l + p.r;
+      const fh = pic.h + p.t + p.b;
+      const out = stResult.value;
+      return {
+        ar: fw / fh,
+        pic: {
+          left: stPct(p.l, fw), top: stPct(p.t, fh),
+          width: stPct(pic.w, fw), height: stPct(pic.h, fh),
+        },
+        labels: ["l", "t", "r", "b"].map((side) => {
+          const wide = side === "l" || side === "r";
+          return {
+            side,
+            show: p[side] > 0,
+            text: `+${out.pads[side]} px`,
+            style: wide ? { width: stPct(p[side], fw) } : { height: stPct(p[side], fh) },
+          };
+        }),
+      };
+    });
+    const stFrameCan = computed(() => {
+      const p = stPads.value;
+      return {
+        center: Math.abs(p.l - p.r) >= 2 || Math.abs(p.t - p.b) >= 2,
+        undo: stFramePast.value.length > 0,
+        redo: stFrameFuture.value.length > 0,
+        reset: p.l + p.r + p.t + p.b > 0,
+      };
+    });
+    const stFrameShapeWord = computed(() => {
+      const s = stShape.value;
+      if (s === "original") return t("studio.imageExtendOriginal");
+      if (s === "custom") return t("studio.imageExtendOwnFrame");
+      return s;
+    });
+    const stFrameShapeOptions = computed(() => STUDIO_IMAGE_EXTEND_SHAPE_KEYS.map((value) => ({
+      value,
+      label: value === "original" ? t("studio.imageExtendOriginal") : value,
+      rect: value === "original" ? null : studioRatioRectOf(value),
+    })));
+    const stFrameSnap = () => ({ pads: { ...stPads.value }, shape: stShape.value });
+    const stFrameSame = (a, b) => a.shape === b.shape
+      && ["l", "t", "r", "b"].every((s) => a.pads[s] === b.pads[s]);
+    const stFrameCommit = (before, after) => {
+      if (stFrameSame(before, after)) return;
+      stFramePast.value = [...stFramePast.value.slice(-49), before];
+      stFrameFuture.value = [];
+    };
+    const stFrameWrite = (pads, shape) => {
+      stFrameLive.value = null;
+      patch({ studioExtendPads: { ...pads }, studioExtendShape: shape });
+    };
+    const stFrameApply = (pads, shape) => {
+      const before = stFrameSnap();
+      const after = { pads: { ...pads }, shape };
+      if (stFrameSame(before, after)) return;
+      stFrameWrite(pads, shape);
+      stFrameCommit(before, after);
+    };
+    const stApplyShape = (chip) => {
+      if (!STUDIO_IMAGE_EXTEND_SHAPE_KEYS.includes(chip)) return;
+      const pic = stPic.value;
+      const wantScale = studioImageExtendListed(stScale.value) ?? 1;
+      const pads = studioImageExtendApplyChipPads(pic.w, pic.h, stPads.value, chip, wantScale);
+      stFrameApply(pads, chip);
+    };
+    const stShapeMenu = ref(false);
+    const toggleStShapeMenu = () => { stShapeMenu.value = !stShapeMenu.value; };
+    const pickStShape = (value) => {
+      stShapeMenu.value = false;
+      stApplyShape(value);
+    };
+    /* A different source picture invalidates the pixel pads and the undo
+       stack: go back to the chip's default frame, like the official page's
+       setPicture() (a dragged "custom" frame falls back to 16:9).
+       Only the pick identity triggers this — measured w/h updates keep pads. */
+    watch(stPicId, (id, prev) => {
+      if (!prev || id === prev) return;
+      stFramePast.value = [];
+      stFrameFuture.value = [];
+      stFrameLive.value = null;
+      stShapeMenu.value = false;
+      if (!id) return;
+      const shape = stShape.value === "custom" ? "16:9" : stShape.value;
+      patch({ studioExtendPads: null, studioExtendShape: shape });
+    });
+    const stPickScale = (value) => {
+      if (String(value) === "custom") return;
+      const want = Number(value);
+      if (!STUDIO_IMAGE_EXTEND_SCALES.includes(want)) return;
+      const pic = stPic.value;
+      const cur = studioImageExtendScaleOf(pic.w, pic.h, stPads.value);
+      if (!(cur > 0)) return;
+      stFrameApply(studioImageExtendZoomedAt(pic.w, pic.h, stPads.value, want / cur), stShape.value);
+    };
+    const stFrameCenter = () => {
+      const p = stPads.value;
+      const sx = p.l + p.r, sy = p.t + p.b;
+      stFrameApply({
+        l: Math.round(sx / 2), t: Math.round(sy / 2),
+        r: sx - Math.round(sx / 2), b: sy - Math.round(sy / 2),
+      }, stShape.value);
+    };
+    const stFrameReset = () => stFrameApply({ l: 0, t: 0, r: 0, b: 0 }, "custom");
+    const stFrameStep = (from, to) => {
+      const s = from.value[from.value.length - 1];
+      if (!s) return;
+      const now = stFrameSnap();
+      from.value = from.value.slice(0, -1);
+      to.value = [...to.value, now];
+      stFrameWrite(s.pads, s.shape);
+    };
+    const stFrameUndo = () => stFrameStep(stFramePast, stFrameFuture);
+    const stFrameRedo = () => stFrameStep(stFrameFuture, stFramePast);
+    let stFrameGrabState = null;
+    const stFrameGrab = (event, kind) => {
+      const pic = stPic.value;
+      if (!pic.ready || (event.button != null && event.button !== 0)) return;
+      const pads0 = stPads.value;
+      if (kind === "move" && pads0.l + pads0.r + pads0.t + pads0.b === 0) return;
+      event.preventDefault?.();
+      const handle = event.currentTarget;
+      try { handle?.setPointerCapture?.(event.pointerId); } catch (error) { /* optional */ }
+      const fr = stFrEl.value;
+      const img = fr?.querySelector?.(".icn__st-fr-pic");
+      const box = fr?.getBoundingClientRect?.();
+      const r = img?.getBoundingClientRect?.();
+      if (!fr || !box || !r) return;
+      stFrameGrabState = {
+        kind, id: event.pointerId, x: event.clientX, y: event.clientY,
+        from: { pads: { ...pads0 }, shape: stShape.value },
+        k: box.width / (pic.w + pads0.l + pads0.r),
+        px: r.left, py: r.top, box, live: { ...pads0 },
+      };
+      stFrameDragging.value = kind === "move" ? "moving" : "frame";
+      stFrameLive.value = { ...pads0 };
+    };
+    const stFramePull = (event) => {
+      const d = stFrameGrabState;
+      if (!d || (event.pointerId != null && event.pointerId !== d.id)) return;
+      const pic = stPic.value;
+      const dx = (event.clientX - d.x) / d.k, dy = (event.clientY - d.y) / d.k;
+      const p = d.from.pads;
+      let pads;
+      if (d.kind === "move") {
+        const sx = p.l + p.r, sy = p.t + p.b;
+        const snap = (v, span) => Math.round(span * ([0, 0.5, 1].find((s) => Math.abs(v / span - s) < 0.04) ?? v / span));
+        const l = sx ? snap(clamp(p.l + dx, 0, sx), sx) : 0;
+        const t = sy ? snap(clamp(p.t + dy, 0, sy), sy) : 0;
+        pads = { l, t, r: sx - l, b: sy - t };
+      } else if (d.kind.length === 2) {
+        const ux = (d.kind[1] === "e" ? 1 : -1) * d.box.width / 2;
+        const uy = (d.kind[0] === "s" ? 1 : -1) * d.box.height / 2;
+        pads = studioImageExtendZoomedAt(pic.w, pic.h, p,
+          1 + ((event.clientX - d.x) * ux + (event.clientY - d.y) * uy) / (ux * ux + uy * uy));
+      } else {
+        const capX = pic.w * 2, capY = pic.h * 2;
+        pads = {
+          l: d.kind === "l" ? clamp(Math.round(p.l - dx), 0, capX) : p.l,
+          t: d.kind === "t" ? clamp(Math.round(p.t - dy), 0, capY) : p.t,
+          r: d.kind === "r" ? clamp(Math.round(p.r + dx), 0, capX) : p.r,
+          b: d.kind === "b" ? clamp(Math.round(p.b + dy), 0, capY) : p.b,
+        };
+      }
+      d.live = pads;
+      stFrameLive.value = pads;
+      if (d.kind.length === 2) {
+        const fw = pic.w + pads.l + pads.r, fh = pic.h + pads.t + pads.b;
+        stFrameDragStyle.value = { ...stFrameFit.value.pic, width: `${fw * d.k}px`, height: `${fh * d.k}px`, transform: "" };
+        nextTick(() => {
+          const fr = stFrEl.value;
+          const img = fr?.querySelector?.(".icn__st-fr-pic");
+          if (!fr || !img || !stFrameDragStyle.value) return;
+          const r = img.getBoundingClientRect();
+          stFrameDragStyle.value = { ...stFrameDragStyle.value, transform: `translate(${d.px - r.left}px, ${d.py - r.top}px)` };
+        });
+      }
+    };
+    const stFrameRelease = (event) => {
+      const d = stFrameGrabState;
+      if (!d || (event.pointerId != null && event.pointerId !== d.id)) return;
+      stFrameGrabState = null;
+      try { event.currentTarget?.releasePointerCapture?.(d.id); } catch (error) { /* optional */ }
+      stFrameDragging.value = "";
+      stFrameDragStyle.value = null;
+      const pic = stPic.value;
+      let pads = { ...d.live };
+      let shape = d.from.shape;
+      if (d.kind === "move") {
+        shape = d.from.shape;
+      } else if (d.kind.length === 2) {
+        for (const s of ["l", "t", "r", "b"]) {
+          const size = s === "l" || s === "r" ? pic.w : pic.h;
+          if (pads[s] < size * 0.015) pads = { ...pads, [s]: 0 };
+        }
+      } else {
+        shape = "custom";
+        const size = d.kind === "l" || d.kind === "r" ? pic.w : pic.h;
+        if (pads[d.kind] < size * 0.015) pads = { ...pads, [d.kind]: 0 };
+      }
+      const before = d.from;
+      const after = { pads: { ...pads }, shape };
+      stFrameLive.value = null;
+      if (stFrameSame(before, after)) return;
+      stFrameWrite(pads, shape);
+      stFrameCommit(before, after);
+    };
+    const stFrameKey = (event, kind) => {
+      const pic = stPic.value;
+      if (!pic.ready || kind === "move") return;
+      const key = event.key;
+      const p = stPads.value;
+      let pads = null;
+      let shape = stShape.value;
+      if (kind.length === 2) {
+        const out = key === "ArrowUp" || key === "ArrowRight";
+        const back = key === "ArrowDown" || key === "ArrowLeft";
+        if (!out && !back) return;
+        event.preventDefault?.();
+        const by = event.shiftKey ? 0.1 : 0.03;
+        pads = studioImageExtendZoomedAt(pic.w, pic.h, p, out ? 1 + by : 1 / (1 + by));
+      } else {
+        const outKey = { l: "ArrowLeft", t: "ArrowUp", r: "ArrowRight", b: "ArrowDown" }[kind];
+        const backKey = { l: "ArrowRight", t: "ArrowDown", r: "ArrowLeft", b: "ArrowUp" }[kind];
+        if (key !== outKey && key !== backKey) return;
+        event.preventDefault?.();
+        const size = kind === "l" || kind === "r" ? pic.w : pic.h;
+        const by = Math.max(1, Math.round(size * (event.shiftKey ? 0.1 : 0.02)));
+        pads = { ...p, [kind]: clamp(p[kind] + (key === outKey ? by : -by), 0, size * 2) };
+        shape = "custom";
+      }
+      stFrameApply(pads, shape);
+    };
+    const studioExtendFrame = computed(() => ({
+      shape: stShape.value,
+      word: stFrameShapeWord.value,
+      pic: stPic.value,
+      pads: stPads.value,
+      frame: stFrame.value,
+      fit: stFrameFit.value,
+      out: stResult.value,
+      verdict: stVerdict.value,
+      verdictText: stVerdictText.value,
+      can: stFrameCan.value,
+      shapes: stFrameShapeOptions.value,
+      shapeMenu: stShapeMenu.value,
+      scales: stScaleOptions.value,
+      scale: (stScaleOptions.value.find((o) => o.on) || {}).value || "1",
+      dragging: stFrameDragging.value,
+      dragStyle: stFrameDragStyle.value,
+      movable: stPads.value.l + stPads.value.r + stPads.value.t + stPads.value.b > 0,
+    }));
     const studioDims = computed(() => {
       if (studioAudio.value || studioText.value) return [0, 0];
+      if (studioImageExtend.value) return [stResult.value.w, stResult.value.h];
       if (studioExtend.value) {
         const clip = studioRefs.value.find((r) => r.kind === "video");
         return studioExtendDims(studioModel.value, clip?.w || 1280, clip?.h || 720, studioSize.value);
@@ -818,6 +1198,8 @@ const IcNode = {
       if (id === "format") return 132;
       if (id === "duration") return 260;
       if (id === "out") return 210;
+      if (id === "count") return 132;
+      if (id === "frame") return Math.min(620, Math.max(300, window.innerWidth - 16));
       if (id === "tune") return 250;
       if (id === "maxLength") return 200;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
@@ -826,12 +1208,16 @@ const IcNode = {
     };
     /* The Advanced (tune) card stacks three sections — sampler, scheduler
        and steps — so it gets a viewport-safe height limit; the card's own
-       overflow-y scrolls it. */
-    const stPopExtent = (id) => (id === "tune"
-      ? { maxHeight: Math.max(180, Math.min(460, window.innerHeight - 24)) + "px" }
-      : {});
+       overflow-y scrolls it. The frame editor is taller still (preview +
+       controls + dock), so it gets the same viewport-safe cap. */
+    const stPopExtent = (id) => {
+      if (id === "frame") return { maxHeight: Math.max(240, Math.min(780, window.innerHeight - 24)) + "px" };
+      if (id === "tune") return { maxHeight: Math.max(180, Math.min(460, window.innerHeight - 24)) + "px" };
+      return {};
+    };
     const closeStPop = () => {
       if (stPop.value === "clip") endStudioClipState();
+      stShapeMenu.value = false;
       stPop.value = "";
       stPopStyle.value = null;
     };
@@ -848,6 +1234,18 @@ const IcNode = {
             top: Math.max(8, at.top - rect.height - 6) + "px",
             width: width + "px",
             maxHeight: Math.max(160, at.top - 20) + "px",
+          };
+        } else if (id === "frame") {
+          const below = window.innerHeight - at.bottom - 14;
+          const above = at.top - 12;
+          const openBelow = below >= 260 || below >= above;
+          stPopStyle.value = {
+            left: left + "px",
+            top: openBelow
+              ? Math.max(8, at.bottom + 6) + "px"
+              : Math.max(8, at.top - Math.min(rect.height, above) - 6) + "px",
+            width: width + "px",
+            maxHeight: Math.max(200, Math.min(780, openBelow ? below : above, window.innerHeight - 24)) + "px",
           };
         } else {
           stPopStyle.value = {
@@ -867,6 +1265,7 @@ const IcNode = {
       const at = event?.currentTarget?.getBoundingClientRect?.();
       if (!at) return;
       if (stPop.value === "clip") { stopStudioSound(); endStudioClipState(); }
+      stShapeMenu.value = false;
       stPop.value = id;
       stPopStyle.value = {
         left: Math.max(8, at.left) + "px",
@@ -971,27 +1370,33 @@ const IcNode = {
       () => { syncStRowArrows(); },
     );
     const pickStudioModel = (id) => {
-      const map = studioExtend.value
-        ? STUDIO_EXTEND_MODELS
-        : (studioVideo.value
-            ? STUDIO_VIDEO_MODELS
-            : (studioAudio.value
-                ? STUDIO_AUDIO_MODELS
-                : (studioText.value ? STUDIO_TEXT_MODELS : STUDIO_MODELS)));
+      const map = studioImageExtend.value
+        ? STUDIO_IMAGE_EXTEND_MODELS
+        : (studioExtend.value
+            ? STUDIO_EXTEND_MODELS
+            : (studioVideo.value
+                ? STUDIO_VIDEO_MODELS
+                : (studioAudio.value
+                    ? STUDIO_AUDIO_MODELS
+                    : (studioText.value ? STUDIO_TEXT_MODELS : STUDIO_MODELS))));
       if (!map[id]) return;
-      const next = studioExtend.value
-        ? studioExtendModelOf(id)
-        : (studioVideo.value
-            ? studioVideoModelOf(id)
-            : (studioAudio.value
-                ? studioAudioModelOf(id)
-                : (studioText.value ? studioTextModelOf(id) : studioModelOf(id))));
+      const next = studioImageExtend.value
+        ? studioImageExtendModelOf(id)
+        : (studioExtend.value
+            ? studioExtendModelOf(id)
+            : (studioVideo.value
+                ? studioVideoModelOf(id)
+                : (studioAudio.value
+                    ? studioAudioModelOf(id)
+                    : (studioText.value ? studioTextModelOf(id) : studioModelOf(id)))));
       const fields = {
         studioModel: id,
         studioSize: next.sizes.includes(data.studioSize) ? data.studioSize : next.size,
         studioTurbo: null,
       };
-      if (studioExtend.value) {
+      if (studioImageExtend.value) {
+        fields.studioSize = studioImageExtendSizeNow(id, data.studioSize);
+      } else if (studioExtend.value) {
         fields.studioSeconds = studioExtendClampAdd(id, data.studioSeconds);
         /* Official drawTune(): a model switch resets the tuned sampler plan
            to the newly picked model's shipped recipe. */
@@ -1013,13 +1418,15 @@ const IcNode = {
       }
       /* Official fitPicks(): drop picks that no longer fit the model and
          re-role the rest (e.g. H3 references become LTX start/end frames). */
-      const rules = studioExtend.value
-        ? studioExtendPickRules(id)
-        : (studioVideo.value
-            ? studioVideoPickRules(id)
-            : (studioAudio.value
-                ? studioAudioPickRules(id)
-                : (studioText.value ? studioTextPickRules(id) : studioImagePickRules(id))));
+      const rules = studioImageExtend.value
+        ? studioImageExtendPickRules(id)
+        : (studioExtend.value
+            ? studioExtendPickRules(id)
+            : (studioVideo.value
+                ? studioVideoPickRules(id)
+                : (studioAudio.value
+                    ? studioAudioPickRules(id)
+                    : (studioText.value ? studioTextPickRules(id) : studioImagePickRules(id)))));
       const before = studioRefs.value.map((p) => ({ ...p }));
       const kept = fitPicks(before, rules).map(cleanPick);
       if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
@@ -1041,6 +1448,10 @@ const IcNode = {
     const setStudioCount = (value) => {
       const n = Math.max(1, Math.min(STUDIO_MAX_COUNT, Math.round(Number(value)) || 1));
       if (n !== studioCount.value) patch({ studioCount: n });
+    };
+    const pickStudioCount = (value) => {
+      setStudioCount(value);
+      closeStPop();
     };
     const setStudioSeconds = (value) => {
       const n = studioExtend.value
@@ -1156,8 +1567,55 @@ const IcNode = {
       stStatus.value = "";
       stStatusBad.value = false;
     };
+    /* Extend the Picture readers (Enhance / Describe) run a small text graph
+       that loads the picture through LoadImage, which only reads input/:
+       generated outputs are copied in first, like the run's ensureStudioRef. */
+    const studioImageExtendInput = async (pick) => {
+      const subfolder = pick.subfolder || "";
+      const filename = pick.filename || pick.name;
+      const type = pick.type || "input";
+      if (type === "input") return (subfolder ? subfolder + "/" : "") + filename;
+      const api = window.comfyAPI?.api?.api;
+      if (!api?.fetchApi) throw new Error(t("studio.refUnreadable"));
+      const res = await api.fetchApi("/infcanvas/media/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename, subfolder, type }),
+      });
+      if (res?.ok) {
+        const payload = await res.json();
+        const next = payload?.asset;
+        if (next?.filename) return (next.subfolder ? next.subfolder + "/" : "") + next.filename;
+      }
+      throw new Error(t("studio.refUnreadable"));
+    };
+    const stDescribing = ref(false);
+    const studioDescribe = async () => {
+      if (stDescribing.value || stEnhancing.value) return;
+      const pick = studioImageExtendPick.value;
+      if (!pick) { setStudioStatus(t("studio.imageExtendNeedPicture"), true); return; }
+      const wrong = studioRunIssue.value;
+      if (wrong) { setStudioStatus(t(wrong.key, wrong.params || {}), true); return; }
+      stDescribing.value = true;
+      stStatus.value = t("studio.imageExtendDescribing");
+      stStatusBad.value = false;
+      try {
+        const file = await studioImageExtendInput(pick);
+        const text = await NS.studio?.describe?.(file);
+        if (!text) throw new Error(t("studio.noEnhanced"));
+        stUndo.value = "";
+        stPendingEnhanced.value = "";
+        setField("prompt", text);
+        stStatus.value = t("studio.imageExtendDescribed");
+        stStatusBad.value = false;
+      } catch (error) {
+        setStudioStatus(t("studio.enhanceFailed") + "：" + String(error?.message || error), true);
+      } finally {
+        stDescribing.value = false;
+      }
+    };
     const studioEnhance = async () => {
-      if (stEnhancing.value) return;
+      if (stEnhancing.value || stDescribing.value) return;
       const prompt = String(studioPromptValue.value || "").trim();
       if (!prompt) { setStudioStatus(t("studio.writeFirst"), true); return; }
       const wrong = studioRunIssue.value;
@@ -1168,23 +1626,30 @@ const IcNode = {
       stStatusBad.value = false;
       try {
         const given = studioVideo.value ? studioVideoRefsFor(data) : null;
-        const target = studioAudio.value
-          ? { audio: true, model: studioModel.value, seconds: studioSeconds.value }
-          : (studioExtend.value ? null : (studioVideo.value ? {
-              model: studioModel.value,
-              width: studioDims.value[0],
-              height: studioDims.value[1],
-              seconds: studioSeconds.value,
-              start: given.start,
-              end: given.end,
-              refs: given.refs,
-            } : (STUDIO_IMAGE_ENHANCE_WITH_REFS.includes(studioModel.value)
-              ? {
-                  image: true,
-                  model: studioModel.value,
-                  refs: studioRefs.value.map((r) => r.name).filter(Boolean),
-                }
-              : null)));
+        let target = null;
+        if (studioImageExtend.value) {
+          const pick = studioImageExtendPick.value;
+          if (!pick) { setStudioStatus(t("studio.imageExtendNeedPicture"), true); return; }
+          target = { extend: true, file: await studioImageExtendInput(pick) };
+        } else {
+          target = studioAudio.value
+            ? { audio: true, model: studioModel.value, seconds: studioSeconds.value }
+            : (studioExtend.value ? null : (studioVideo.value ? {
+                model: studioModel.value,
+                width: studioDims.value[0],
+                height: studioDims.value[1],
+                seconds: studioSeconds.value,
+                start: given.start,
+                end: given.end,
+                refs: given.refs,
+              } : (STUDIO_IMAGE_ENHANCE_WITH_REFS.includes(studioModel.value)
+                ? {
+                    image: true,
+                    model: studioModel.value,
+                    refs: studioRefs.value.map((r) => r.name).filter(Boolean),
+                  }
+                : null)));
+        }
         const text = await NS.studio?.enhance?.(prompt, 0, target);
         if (!text) throw new Error(t("studio.noEnhanced"));
         if (studioPromptValue.value !== typed) {
@@ -1208,8 +1673,9 @@ const IcNode = {
       if (studioRunning.value) return;
       const cover = studioAudio.value && hasAudioRef(data);
       /* Extend Video: an empty prompt means "carry on as is" (h3Prompt
-         supplies the default sentence), exactly like the official page. */
-      if (!cover && !studioExtend.value && !String(studioPromptValue.value || "").trim()) {
+         supplies the default sentence), exactly like the official page.
+         Extend the Picture describes the picture automatically instead. */
+      if (!cover && !studioExtend.value && !studioImageExtend.value && !String(studioPromptValue.value || "").trim()) {
         setStudioStatus(t("studio.writeFirst"), true);
         return;
       }
@@ -3124,6 +3590,7 @@ const IcNode = {
       image: "core.image", video: "field.video", audio: "field.audio", text: "field.text", lora: "core.loraStack",
       studio_image: "core.studioImage", studio_video: "core.studioVideo",
       studio_video_extend: "core.studioVideoExtend",
+      studio_image_extend: "core.studioImageExtend",
       studio_audio: "core.studioAudio", studio_text: "core.studioText",
       asset_image: "core.imageAsset", asset_video: "core.videoAsset",
       asset_audio: "core.audioAsset", asset_text: "core.textAsset",
@@ -3140,6 +3607,7 @@ const IcNode = {
       "core.studioImage": "studio_image", "Studio Image": "studio_image", "Studio 图像": "studio_image",
       "core.studioVideo": "studio_video", "Studio Video": "studio_video", "Studio 视频": "studio_video",
       "core.studioVideoExtend": "studio_video_extend", "Extend Video": "studio_video_extend", "视频延长": "studio_video_extend",
+      "core.studioImageExtend": "studio_image_extend", "Extend the Picture": "studio_image_extend", "图像扩展": "studio_image_extend",
       "core.studioAudio": "studio_audio", "Studio Audio": "studio_audio", "Studio 音频": "studio_audio",
       "core.studioText": "studio_text", "Studio Text": "studio_text", "Studio 文本": "studio_text",
       "core.imageAsset": "asset_image", "Image asset": "asset_image", "图像素材": "asset_image",
@@ -3382,6 +3850,10 @@ const IcNode = {
       studioMaxLength, studioMaxLengthMin, studioMaxLengthMax, setStudioMaxLength,
       studioThinking, studioThinkingAvailable, toggleStudioThinking,
       studioRefs, studioHasRefs, studioRefMax, studioRefCaps, studioSizes, studioSize, studioSizeWord, studioRatio,
+      studioImageExtend, studioExtendFrame, stPic, stFrEl, onStPicLoad,
+      stApplyShape, stPickScale, stFrameCenter, stFrameUndo, stFrameRedo, stFrameReset,
+      stFrameGrab, stFramePull, stFrameRelease, stFrameKey, pickStudioCount, studioDescribe, stDescribing,
+      toggleStShapeMenu, pickStShape,
       videoThumbs,
       studioRatioRect, studioRatioRectOf, studioRatioOptions, studioCount, studioMaxCount, studioSeed, studioSeedMode, studioTurbo,
       studioFormat, studioAudioFormats: STUDIO_AUDIO_FORMATS, pickStudioFormat,

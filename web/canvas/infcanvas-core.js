@@ -2,6 +2,7 @@ import { createBackend } from "./infcanvas-backend.js";
 import { isStudioImage } from "./studio-image.js";
 import { isStudioVideo } from "./studio-video.js";
 import { isStudioVideoExtend } from "./studio-video-extend.js";
+import { isStudioImageExtend } from "./studio-image-extend.js";
 import { isStudioAudio } from "./studio-audio.js";
 import { isStudioText } from "./studio-text.js";
 import { createPromptCompiler, SAFE_INT_MAX } from "./infcanvas-prompt-compiler.js";
@@ -402,7 +403,7 @@ import { createKeys } from "./infcanvas-keys.js";
     /* A generator never absorbs dropped files/assets: media reaches it only
        over a wire. Empty material nodes still accept files. */
     if (!data.assetOnly) {
-      const studio = isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data);
+      const studio = isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data);
       return tr(studio ? "studio.wireOnly" : "core.nodeNotAcceptAsset");
     }
     const wired = (flow()?.edgesOf?.() || []).filter((edge) => edge.target === node.id);
@@ -416,7 +417,7 @@ import { createKeys } from "./infcanvas-keys.js";
     if (!files?.length) return;
     /* Studio nodes take references from wired media only: local upload and
        drops were removed so every reference owns a visible edge. */
-    if (isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data)) {
+    if (isStudioVideo(data) || isStudioVideoExtend(data) || isStudioImageExtend(data) || isStudioImage(data) || isStudioAudio(data) || isStudioText(data)) {
       toast("warning", tr("core.cannotDropAsset"), tr("studio.wireOnly"));
       return;
     }

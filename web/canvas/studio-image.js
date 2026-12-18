@@ -358,6 +358,7 @@ export const shortName = (name) => String(name).replace(/\.safetensors$/i, "");
 export function isStudioImage(data) {
   return !!data && data.studio === true
     && data.studioKind !== "video" && data.studioKind !== "video_extend"
+    && data.studioKind !== "image_extend"
     && data.studioKind !== "audio" && data.studioKind !== "text";
 }
 

@@ -324,6 +324,8 @@ export function textSlotCount(data) {
   /* Extend Video owns one optional prompt box (the "what happens next"
      textarea); one wired text source fills it, like every other Studio box. */
   if (data?.studio && data.studioKind === "video_extend") return 1;
+  /* Extend the Picture owns one prompt box; empty means auto-describe. */
+  if (data?.studio && data.studioKind === "image_extend") return 1;
   const fields = textFieldsOf(data);
   if (fields.length) return fields.length;
   /* No field snapshot yet / legacy placeholder template: still one box. */
