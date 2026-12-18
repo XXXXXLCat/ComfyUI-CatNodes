@@ -114,6 +114,7 @@ import {
   resultSizeOf as studioImageExtendResultSize,
   verdictOf as studioImageExtendVerdict,
   pickRulesOf as studioImageExtendPickRules,
+  tuneOf as studioImageExtendTuneOf,
 } from "./studio-image-extend.js";
 import {
   MODELS as STUDIO_AUDIO_MODELS,
@@ -1559,6 +1560,13 @@ const IcNode = {
           cfg: data.studioCfg,
         }) || fallback;
       }
+      if (studioImageExtend.value) {
+        return studioImageExtendTuneOf(studioModel.value, {
+          sampler: data.studioSampler,
+          scheduler: data.studioScheduler,
+          steps: data.studioSteps,
+        }) || fallback;
+      }
       return studioExtendTuneOf(studioModel.value, {
         turbo: studioTurbo.value,
         sampler: data.studioSampler,
@@ -1566,18 +1574,20 @@ const IcNode = {
         steps: data.studioSteps,
       }) || fallback;
     });
-    /* Which fields the Advanced card shows. Video/Extend always show all
-       three (sampler/scheduler/steps); image follows the model whitelist and
+    /* Which fields the Advanced card shows. Video/Extend/Image-extend always
+       show sampler/scheduler/steps; image follows the model whitelist and
        adds CFG where supported. */
     const studioAdvanced = computed(() => studioImage.value
       ? studioImageAdvancedOf(studioModel.value, studioTurbo.value)
       : ["sampler", "scheduler", "steps"]);
     const studioSamplerOptions = computed(() => studioVideo.value
       ? STUDIO_VIDEO_SAMPLERS
-      : studioImage.value ? STUDIO_IMAGE_SAMPLERS : STUDIO_EXTEND_SAMPLERS);
+      : (studioImage.value || studioImageExtend.value) ? STUDIO_IMAGE_SAMPLERS
+        : STUDIO_EXTEND_SAMPLERS);
     const studioSchedulerOptions = computed(() => studioVideo.value
       ? studioVideoSchedulersOf(studioModel.value)
-      : studioImage.value ? STUDIO_IMAGE_SCHEDULERS : studioExtendSchedulersOf(studioModel.value));
+      : (studioImage.value || studioImageExtend.value) ? STUDIO_IMAGE_SCHEDULERS
+        : studioExtendSchedulersOf(studioModel.value));
     const studioSchedulerLabel = (name) => ((name === "pika" || name === "default")
       ? t("studio.extendSchedulerDefault") : name);
     const pickStudioSampler = (name) => {
@@ -1601,6 +1611,7 @@ const IcNode = {
       else if (studioImage.value) base = studioImageTuneOf(studioModel.value, {
         turbo: studioTurbo.value, refs: studioHasRefs.value,
       });
+      else if (studioImageExtend.value) base = studioImageExtendTuneOf(studioModel.value);
       else base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value });
       base = base || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));

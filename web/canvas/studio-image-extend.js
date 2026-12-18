@@ -4,6 +4,8 @@
    resolution ladder, auto-describe/Enhance reader and both API graphs match
    the shipped page; nothing here touches the workflow store. */
 
+import { SAMPLERS, SCHEDULERS } from "./studio-image.js";
+
 const HF = {
   qwen: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main",
   qwenLora: "https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA/resolve/main",
@@ -429,11 +431,17 @@ export function buildGraph({
   count = 1,
   seed = 0,
   size = DEFAULT_SIZE,
-  describe = false
+  describe = false,
+  sampler = "",
+  scheduler = "",
+  steps = 0
 } = {}) {
   const spec = specOf(engine);
   const where = spec.where;
   const q = RECIPE[where];
+  const tune = tuneOf(engine, { sampler, scheduler, steps }) || {
+    sampler: "euler", scheduler: "simple", steps: q.steps
+  };
   const sizeNow = sizeNowOf(engine, size);
   const w = Number(picture?.w) > 0 ? Number(picture.w) : 1024;
   const h = Number(picture?.h) > 0 ? Number(picture.h) : 1024;
@@ -534,10 +542,10 @@ export function buildGraph({
     inputs: {
       model: h3 ? o("lora") : o("model"),
       seed,
-      steps: q.steps,
+      steps: tune.steps,
       cfg: 1,
-      sampler_name: "euler",
-      scheduler: "simple",
+      sampler_name: tune.sampler,
+      scheduler: tune.scheduler,
       positive: o("text"),
       negative: h3 ? o("blank") : o("text", 1),
       latent_image: latent,
@@ -604,6 +612,18 @@ export function pickRulesOf(id) {
 }
 
 /* Read the node's persisted composer fields into the buildGraph args. */
+export function tuneOf(engine, { sampler, scheduler, steps } = {}) {
+  const base = RECIPE[specOf(engine).where];
+  if (!base) return null;
+  const n = Number(steps);
+  const custom = Number.isFinite(n) && String(steps ?? "").trim() !== "" && n > 0;
+  return {
+    sampler: SAMPLERS.includes(sampler) ? sampler : "euler",
+    scheduler: SCHEDULERS.includes(scheduler) ? scheduler : "simple",
+    steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : base.steps
+  };
+}
+
 export function planOf(data, promptText) {
   const spec = modelOf(data?.studioModel);
   const engine = spec.id;
@@ -631,6 +651,9 @@ export function planOf(data, promptText) {
     seed,
     seedText,
     describe: !prompt.trim(),
+    sampler: typeof data?.studioSampler === "string" ? data.studioSampler : "",
+    scheduler: typeof data?.studioScheduler === "string" ? data.studioScheduler : "",
+    steps: Number(data?.studioSteps) || 0,
     seedMode: ["random", "fixed", "up", "down"].includes(data?.studioSeedMode) ? data.studioSeedMode : "random"
   };
 }
@@ -649,7 +672,10 @@ export function buildStudioImageExtendPrompt(data, promptText, fileName, externa
     count: plan.count,
     seed: plan.seed,
     size: plan.size,
-    describe: plan.describe
+    describe: plan.describe,
+    sampler: plan.sampler,
+    scheduler: plan.scheduler,
+    steps: plan.steps
   });
   const loras = (externalLoras || []).filter((e) => e && e.name && e.enabled !== false);
   for (let i = 0; i < loras.length; i += 1) {

@@ -209,6 +209,9 @@ function nodeFromSpec(spec, position, asset = null) {
         ? {
             studioExtendShape: STUDIO_IMAGE_EXTEND_DEFAULT_SHAPE,
             studioExtendPads: null,
+            studioSampler: "",
+            studioScheduler: "",
+            studioSteps: 0,
           }
         : {}),
       ...(spec.studioKind === "text"
@@ -348,6 +351,9 @@ function normalizeNodeData(data) {
         data.studioExtendPads = pic
           ? studioImageExtendNormalizePads(Number(pic.w), Number(pic.h), data.studioExtendPads)
           : null;
+        data.studioSampler = typeof data.studioSampler === "string" ? data.studioSampler : "";
+        data.studioScheduler = typeof data.studioScheduler === "string" ? data.studioScheduler : "";
+        data.studioSteps = Math.max(0, Math.min(100, Math.round(Number(data.studioSteps) || 0)));
       }
       /* One-time upgrade: all three text models now ship 4096. Nodes that
          still hold an old shipped default follow the new one; hand-set values

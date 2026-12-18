@@ -420,7 +420,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="model-name">{{ studioExtendOut === 'new' ? $t('studio.extendNewClip') : $t('studio.extendWhole') }}</span>
               </span>
             </button>
-            <button v-if="studioImage || studioVideo || studioExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
+            <button v-if="studioImage || studioVideo || studioExtend || studioImageExtend" class="icn__st-btn" type="button" data-st-pop="tune" :aria-haspopup="'dialog'"
                     :aria-expanded="stPop === 'tune' ? 'true' : 'false'"
                     v-tip="$t('studio.extendTuneTip')" :aria-label="$t('studio.extendTune')"
                     @click.stop="openStPop('tune', $event)">
