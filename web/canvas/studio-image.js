@@ -1,3 +1,5 @@
+import { FIBO_EDIT_SYSTEM, FIBO_NEGATIVE } from "./fibo-guides.js";
+
 /* Studio image generator: faithful port of the official Image and Video
    Studio "Open weight models" image engine (desktop app source).
 
@@ -26,6 +28,7 @@ const HF = {
   flux2: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files",
   zimage:
     "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files",
+  fibo: "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main",
 };
 
 const KINDS = {
@@ -77,6 +80,14 @@ const FILES = {
   ideogramText: fileOf("text", HF.qwen3vl, "qwen3vl_8b_int8_convrot.safetensors", "its text encoder", 9350798360),
   ideogramVae: fileOf("vae", HF.flux2, "flux2-vae.safetensors", "its VAE", 336211292),
   ideogramMagic: fileOf("lora", HF.ideogram, "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "the Magic prompt LoRA", 840052936),
+  /* Fibo 2.0 ships as two separate edit weights (not one Turbo toggle):
+     Dev runs 50 steps / CFG 5, Turbo is its 4-step / CFG-1 distillation.
+     Both use Qwen3-VL-4B as the generation encoder and the FLUX.2 VAE.
+     The prompt enhancer is a split graph using the shared qwen3.5 reader. */
+  fiboDev: fileOf("unet", HF.fibo, "fibo2_dev_int8_convrot.safetensors", "Fibo 2.0 Dev", 8408562474),
+  fiboTurbo: fileOf("unet", HF.fibo, "fibo2_edit_turbo_int8_convrot.safetensors", "Fibo 2.0 Turbo", 8408562474),
+  fiboText: fileOf("text", HF.fibo, "qwen3vl_4b_bf16.safetensors", "its text encoder", 8875719384),
+  fiboVae: fileOf("vae", HF.fibo, "flux2-vae.safetensors", "its VAE", 336211292),
 };
 
 export const SIDES = { "1k": 1024, "1.5k": 1536, "2k": 2048, "4k": 4096 };
@@ -212,6 +223,27 @@ export const MODELS = {
     advanced: () => [...NO_CFG],
     files: () => [FILES.zimage, FILES.zimageText, FILES.zimageVae],
   },
+  fibo: {
+    id: "fibo",
+    name: "Fibo 2.0",
+    maker: "BRIA",
+    version: "2.0.0",
+    sizes: ["1k", "1.5k"],
+    size: "1k",
+    round: 16,
+    /* One card with the node's Turbo switch: Dev is the default, Turbo swaps
+       the unet / sampling / negative caption; both cap at 1.5k. */
+    turbo: true,
+    turboDefault: false,
+    fastSizes: ["1k", "1.5k"],
+    editOnly: true,
+    refs: { max: 5, version: "2.0.0" },
+    settings: (turbo) => (turbo ? setOf(4, 1) : setOf(50, 5)),
+    advanced: (turbo) => (turbo ? [...NO_CFG] : [...ALL]),
+    files: ({ turbo } = {}) => [
+      turbo ? FILES.fiboTurbo : FILES.fiboDev, FILES.fiboText, FILES.fiboVae,
+    ],
+  },
 };
 
 export const READER_FILES = [FILES.mossText];
@@ -268,9 +300,10 @@ export const LORA_FOR = {
   flux: { bases: [], names: /flux[\W_]*3/i },
   sensenova: { bases: [], names: /sensenova/i },
   zimage: { bases: ["ZImageTurbo"], names: /z[\W_]*image/i },
+  fibo: { bases: [], names: /fibo[\W_]*2/i },
 };
 
-export const OPEN_IMAGE_ORDER = ["h3", "ideogram", "krea", "moss", "qwen", "sensenova", "flux", "zimage"];
+export const OPEN_IMAGE_ORDER = ["h3", "ideogram", "krea", "moss", "qwen", "sensenova", "flux", "zimage", "fibo"];
 const OPEN_NEW = ["h3", "ideogram"];
 
 /* Display catalog: one row per open-weight image model, in the native
@@ -294,7 +327,10 @@ export const MODEL_LIST = OPEN_IMAGE_ORDER.map((id) => {
     refSizes: m.refs?.sizes,
     refVersion: m.refs?.version,
     turbo: !!m.turbo,
+    turboDefault: m.turboDefault !== false,
+    fastSizes: m.fastSizes,
     writer: true,
+    needsImage: !!m.editOnly,
     tag: OPEN_NEW.includes(id) ? "new" : "",
   };
 });
@@ -350,9 +386,9 @@ const WIDEST = 4;
 
 /* The size of an edit: the first reference image's shape at the area of the
    chosen size, kept between 1:4 and 4:1 (native refSize). */
-export function refSize(modelId, size, width, height) {
+export function refSize(modelId, size, width, height, fast = false) {
   const spec = MODELS[modelId] || MODELS[DEFAULT_MODEL];
-  const sizes = spec.refs?.sizes ?? spec.sizes;
+  const sizes = sizesFor(spec, true, fast);
   const shape = Math.min(WIDEST, Math.max(1 / WIDEST, width / height || 1));
   return sizeOf(modelId, `${shape}:1`, sizes.includes(size) ? size : sizes[0]);
 }
@@ -412,12 +448,14 @@ export function lorasRun(modelId, turbo, loras) {
   return (loras || []).filter(({ name }) => !included.includes(name));
 }
 
-export function sizesFor(m, hasRefs) {
-  return hasRefs && m.refSizes ? m.refSizes : m.sizes;
+export function sizesFor(m, hasRefs, fast = false) {
+  const sizes = hasRefs && m.refSizes ? m.refSizes : m.sizes;
+  /* The Turbo switch can narrow the size list (Fibo caps both builds at 1.5k). */
+  return fast && m.fastSizes ? m.fastSizes : sizes;
 }
 
-export function sizeNow(m, size, hasRefs) {
-  const sizes = sizesFor(m, hasRefs);
+export function sizeNow(m, size, hasRefs, fast = false) {
+  const sizes = sizesFor(m, hasRefs, fast);
   return sizes.includes(size) ? size : sizes[0];
 }
 
@@ -848,7 +886,46 @@ const GRAPHS = {
       vae: o("vae"),
     };
   },
+
+  /* Fibo 2.0: the two builds differ only in weights / sampling / negative
+     caption. TextEncodeFibo2 emits (positive, negative, latent), and with one
+     reference the node itself pixel-aligns the edit to that image. */
+  fibo(g, args) {
+    const fast = !!args.turbo;
+    return fiboGraph(g, {
+      ...args,
+      file: fast ? FILES.fiboTurbo : FILES.fiboDev,
+      negative: fast ? "" : FIBO_NEGATIVE,
+    });
+  },
 };
+
+function fiboGraph(g, { file, negative, prompt, width, height, loras, refs }) {
+  g.unet = unet(file);
+  g.clip = clip(FILES.fiboText, "fibo2");
+  g.vae = vae(FILES.fiboVae);
+  const [model, text] = withLoras(g, o("unet"), o("clip"), loras);
+  g.encode = {
+    class_type: "TextEncodeFibo2",
+    inputs: {
+      prompt,
+      negative_prompt: negative,
+      width,
+      height,
+      batch_size: 1,
+      clip: text,
+      vae: o("vae"),
+      ...slots(refs, (i) => `images.image_${i + 1}`),
+    },
+  };
+  return {
+    model,
+    positive: o("encode"),
+    negative: o("encode", 1),
+    latent: o("encode", 2),
+    vae: o("vae"),
+  };
+}
 
 /**
  * Assemble a complete ComfyUI API prompt for a studio plan (native
@@ -971,26 +1048,42 @@ export function describeGraph({ file }) {
   };
 }
 
+export const ENHANCE_WITH_IMAGES = ["fibo"];
+
 /* Native imageWriterGraph: Enhance rewrites the prompt through the shared
-   MOSS text reader (TextGenerateV2) and returns the text via PreviewAny. */
-export function enhanceGraph({ prompt, seed = 0 }) {
-  return {
-    reader: clip(FILES.mossText, "moss_image"),
-    enhance: {
-      class_type: "TextGenerateV2",
-      inputs: {
-        clip: o("reader"),
-        prompt,
-        system_prompt: ENHANCE_SYSTEM,
-        max_length: 4096,
-        ...sampled(0.7, 64, 0.95, 0.05, 1, 0, seed),
-        thinking: false,
-        use_default_template: true,
-        mtp: "auto",
-      },
+   MOSS text reader (TextGenerateV2) and returns the text via PreviewAny.
+   Fibo 2.0 keeps the same reader but uses Bria's structured-VGL edit system
+   prompt and attaches the source image(s) to the rewrite. */
+export function enhanceGraph({ prompt, seed = 0, target = null }) {
+  const fibo = !!target?.image && ENHANCE_WITH_IMAGES.includes(target.model);
+  const refs = fibo ? (Array.isArray(target.refs) ? target.refs.slice(0, 5) : []) : [];
+  const g = {};
+  if (refs.length) {
+    refs.forEach((name, i) => {
+      g[`ref${i + 1}`] = { class_type: "LoadImage", inputs: { image: name } };
+    });
+  }
+  g.reader = clip(FILES.mossText, "moss_image");
+  g.enhance = {
+    class_type: "TextGenerateV2",
+    inputs: {
+      clip: o("reader"),
+      prompt,
+      system_prompt: fibo ? FIBO_EDIT_SYSTEM : ENHANCE_SYSTEM,
+      ...(fibo
+        ? { ...slots(refs.map((_, i) => o(`ref${i + 1}`)), (i) => `images.image${i + 1}`) }
+        : {}),
+      max_length: fibo ? 3000 : 4096,
+      ...(fibo
+        ? sampled(0.3, 20, 0.95, 0.05, 1.05, 0, seed)
+        : sampled(0.7, 64, 0.95, 0.05, 1, 0, seed)),
+      thinking: false,
+      use_default_template: true,
+      mtp: "auto",
     },
-    answer: { class_type: "PreviewAny", inputs: { source: o("enhance") } },
   };
+  g.answer = { class_type: "PreviewAny", inputs: { source: o("enhance") } };
+  return g;
 }
 
 /* ------------------------------ node -> plan ------------------------------ */
@@ -1002,17 +1095,19 @@ const clampCount = (spec, value) =>
 export function planOf(data, promptText) {
   const spec = specOf(data.studioModel);
   const m = modelOf(spec.id);
-  const turbo = data.studioTurbo == null ? !!spec.turbo : !!data.studioTurbo;
+  const turbo = data.studioTurbo == null
+    ? (!!spec.turbo && spec.turboDefault !== false)
+    : !!data.studioTurbo;
   const fast = spec.turbo && !!turbo;
   const refs = Array.isArray(data.studioRefs) ? data.studioRefs.filter((r) => r && r.name) : [];
   const hasRefs = refs.length > 0;
-  const size = sizeNow(m, data.studioSize, hasRefs);
+  const size = sizeNow(m, data.studioSize, hasRefs, fast);
   const ratio = hasRefs ? "auto" : ratioOf(data.studioRatio);
   const first = refs[0];
   let width;
   let height;
   if (hasRefs && first?.w && first?.h) {
-    [width, height] = refSize(spec.id, size, first.w, first.h);
+    [width, height] = refSize(spec.id, size, first.w, first.h, fast);
   } else {
     [width, height] = sizeOf(spec.id, ratio, size);
   }
@@ -1094,6 +1189,7 @@ export const pickRulesOf = (id) => {
     id: m.id,
     name: m.name,
     refs: m.refs ?? 0,
+    needsImage: !!m.needsImage,
     files: 0,
     clips: null,
     audios: null,

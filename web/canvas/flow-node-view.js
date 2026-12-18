@@ -51,6 +51,7 @@ import {
   sizeNow as studioSizeNow,
   refLimit as studioRefLimit,
   pickRulesOf as studioImagePickRules,
+  ENHANCE_WITH_IMAGES as STUDIO_IMAGE_ENHANCE_WITH_REFS,
 } from "./studio-image.js";
 import {
   MODELS as STUDIO_VIDEO_MODELS,
@@ -132,7 +133,9 @@ const STUDIO_LOGO_FILES = {
   Pika: "pika.svg",
   MiniMax: "minimax.svg",
   Lightricks: "ltxv.svg",
-  "Stability AI": "stability.png",
+  "Stability AI": "stability.svg",
+  "ACE Music": "ace.svg",
+  YuE2: "yue-mark.svg",
   Ideogram: "ideogram.svg",
   Krea: "krea.svg",
   "Black Forest Labs": "bfl.svg",
@@ -141,6 +144,7 @@ const STUDIO_LOGO_FILES = {
   Google: "gemini.svg",
   SenseTime: "sensenova.svg",
   "Tongyi-MAI": "qwen.svg",
+  BRIA: "bria.svg",
 };
 const STUDIO_LOGOS = Object.fromEntries(
   Object.entries(STUDIO_LOGO_FILES).map(([maker, file]) => [maker, new URL("./logos/" + file, import.meta.url).href])
@@ -571,12 +575,13 @@ const IcNode = {
     });
     const studioSizes = computed(() => (studioVideo.value
       ? studioSpec.value.sizes
-      : (studioAudio.value || studioText.value ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value))));
+      : (studioAudio.value || studioText.value
+          ? [] : studioSizesFor(studioInfo.value, studioHasRefs.value, studioTurbo.value))));
     const studioSize = computed(() => (studioVideo.value
       ? studioVideoSizeNow(studioModel.value, data.studioSize)
       : (studioAudio.value || studioText.value
           ? ""
-          : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value))));
+          : studioSizeNow(studioInfo.value, data.studioSize, studioHasRefs.value, studioTurbo.value))));
     const studioSizeWord = computed(() => String(studioSize.value).toUpperCase());
     const studioRatio = computed(() => {
       if (studioAudio.value || studioText.value) return "1:1";
@@ -641,7 +646,9 @@ const IcNode = {
       ? !!studioSpec.value.fast : (studioAudio.value || studioText.value ? false : !!studioSpec.value.turbo)));
     const studioTurbo = computed(() => {
       if (!studioTurboAvailable.value) return false;
-      return data.studioTurbo == null ? !!studioTurboAvailable.value : !!data.studioTurbo;
+      return data.studioTurbo == null
+        ? (studioInfo.value.turboDefault !== false && !!studioTurboAvailable.value)
+        : !!data.studioTurbo;
     });
     const studioDims = computed(() => {
       if (studioAudio.value || studioText.value) return [0, 0];
@@ -650,7 +657,7 @@ const IcNode = {
       }
       const first = studioRefs.value[0];
       if (studioHasRefs.value && first?.w && first?.h) {
-        return studioRefSize(studioModel.value, studioSize.value, first.w, first.h);
+        return studioRefSize(studioModel.value, studioSize.value, first.w, first.h, studioTurbo.value);
       }
       return studioSizeOf(studioModel.value, studioRatio.value, studioSize.value);
     });
@@ -1059,7 +1066,13 @@ const IcNode = {
               start: given.start,
               end: given.end,
               refs: given.refs,
-            } : null);
+            } : (STUDIO_IMAGE_ENHANCE_WITH_REFS.includes(studioModel.value)
+              ? {
+                  image: true,
+                  model: studioModel.value,
+                  refs: studioRefs.value.map((r) => r.name).filter(Boolean),
+                }
+              : null));
         const text = await NS.studio?.enhance?.(prompt, 0, target);
         if (!text) throw new Error(t("studio.noEnhanced"));
         if (studioPromptValue.value !== typed) {

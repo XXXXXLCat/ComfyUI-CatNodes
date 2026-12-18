@@ -1076,7 +1076,9 @@ NS.translate = {
 async function enhancePrompt(prompt, seed = 0, target = null) {
   const output = target?.audio
     ? audioEnhanceGraph({ prompt, seconds: target.seconds, seed })
-    : (target ? videoEnhanceGraph({ ...target, prompt, seed }) : enhanceGraph({ prompt, seed }));
+    : (target?.image
+      ? enhanceGraph({ prompt, seed, target })
+      : (target ? videoEnhanceGraph({ ...target, prompt, seed }) : enhanceGraph({ prompt, seed })));
   const queued = await API().queuePrompt(0, { output, workflow: {} });
   const promptId = queued?.prompt_id;
   if (!promptId) throw new Error(window.InfCanvas.i18n.t("core.submitFailedNoPromptId"));
