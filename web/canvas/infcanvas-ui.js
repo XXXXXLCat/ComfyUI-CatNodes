@@ -24,6 +24,14 @@
   const st = () => NS.state;
   const api = () => NS.api;
   const backend = () => NS.backend;
+  /* One grouping definition for the whole node palette: the sidebar node
+     library and the add-node menu must show the same three sections in the
+     same SPECS order. Extensions include the two Extend composers and LoRA. */
+  const NODE_LIBRARY_GROUPS = [
+    { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && !spec.extension && ["text", "image", "video", "audio"].includes(spec.kind) },
+    { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension },
+    { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
+  ];
   const esc = (value) => api()?.esc ? api().esc(value) : String(value ?? "");
   /* Native ComfyUI class strings, copied verbatim from the frontend sources
      (searchInput.variants.ts + SearchInput.vue + button.variants.ts). The shell
@@ -1343,59 +1351,41 @@
     menu.setAttribute("aria-label", options.label || t("shortcuts.addNode"));
 
     const allowed = options.specs ? new Set(options.specs.map((spec) => spec.type)) : null;
-    /* One group per node KIND: 文本 / 图像 / 视频 / 音频, each with its material
-       node first and its Studio generator(s) after; LoRA is its own group.
-       Separators appear only between adjacent kinds. No role subheadings and
-       no description tooltips; caption is 添加节点 (or the caller's title). */
-    const ORDER = ["text", "image", "video", "audio", "lora"];
-    /* Group rank is the node kind, not the material/generator role, so 文本
-       sits with 文本生成, 图像 with 图像生成/图像扩展, and so on. Unknown kinds
-       fall after LoRA; inside a kind, material comes first, then the base
-       generator, then its extension (图像扩展 / 视频延长). */
-    const groupRank = (spec) => {
-      const rank = ORDER.indexOf(spec.kind);
-      return rank < 0 ? ORDER.length : rank;
-    };
-    const inKindRank = (spec) => spec.assetOnly ? 0 : (spec.extension ? 2 : 1);
-    const specs = (NS.SPECS || [])
-      .filter((entry) => !allowed || allowed.has(entry.type))
-      .slice()
-      .sort((a, b) => groupRank(a) - groupRank(b)
-        || inKindRank(a) - inKindRank(b));
-    menu.appendChild(node("div", "ic-menu-section", options.title || t("shortcuts.addNode")));
-    let lastGroup = null;
-    for (const spec of specs) {
-      /* A separator between adjacent groups only — never at the top, and
-         never for an empty group (wire menus can filter specs down). */
-      const group = groupRank(spec);
-      if (lastGroup !== null && group !== lastGroup) {
-        menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
+    /* Same three sections and SPECS order as the sidebar node library:
+       生成节点 / 扩展节点 / 素材节点. Each section prints its own title;
+       a caller-supplied caption is kept for filtered wire menus only. */
+    const specs = (NS.SPECS || []).filter((entry) => !allowed || allowed.has(entry.type));
+    if (options.title) menu.appendChild(node("div", "ic-menu-section", options.title));
+    for (const group of NODE_LIBRARY_GROUPS) {
+      const inGroup = specs.filter(group.match);
+      if (!inGroup.length) continue;
+      menu.appendChild(node("div", "ic-menu-section", t(group.title)));
+      for (const spec of inGroup) {
+        const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
+        button.type = "button";
+        button.setAttribute("role", "menuitem");
+        button.insertAdjacentHTML("beforeend", nodeIconHtml(spec.kind));
+        const specLabel = node("span", "min-w-0 flex-1");
+        specLabel.appendChild(node("span", "block truncate", t(spec.title)));
+        button.appendChild(specLabel);
+        button.addEventListener("click", (clickEvent) => {
+          clickEvent.stopPropagation();
+          /* A pick hands off to a placement flow (ghost follows the pointer), so
+             DON'T dismiss the frozen wire here — only real cancellation does. */
+          closeMenu(false);
+          if (options.onPick) { options.onPick(spec, clickEvent); return; }
+          /* Menu picks now use the same live placement as a wire drop: the node
+             follows the pointer and the FINAL left click decides both position
+             and group membership. Fall back only if the flow bridge is absent. */
+          const begin = NS.flow?.state?.placementActions?.beginPlacement;
+          if (begin && Array.isArray(anchor.world)) {
+            begin(spec, null, { x: anchor.world[0], y: anchor.world[1] });
+            return;
+          }
+          api().addNodeByType(spec.type, anchor.world);
+        });
+        menu.appendChild(button);
       }
-      lastGroup = group;
-      const button = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
-      button.type = "button";
-      button.setAttribute("role", "menuitem");
-      button.insertAdjacentHTML("beforeend", nodeIconHtml(spec.kind));
-      const specLabel = node("span", "min-w-0 flex-1");
-      specLabel.appendChild(node("span", "block truncate", t(spec.title)));
-      button.appendChild(specLabel);
-      button.addEventListener("click", (clickEvent) => {
-        clickEvent.stopPropagation();
-        /* A pick hands off to a placement flow (ghost follows the pointer), so
-           DON'T dismiss the frozen wire here — only real cancellation does. */
-        closeMenu(false);
-        if (options.onPick) { options.onPick(spec, clickEvent); return; }
-        /* Menu picks now use the same live placement as a wire drop: the node
-           follows the pointer and the FINAL left click decides both position
-           and group membership. Fall back only if the flow bridge is absent. */
-        const begin = NS.flow?.state?.placementActions?.beginPlacement;
-        if (begin && Array.isArray(anchor.world)) {
-          begin(spec, null, { x: anchor.world[0], y: anchor.world[1] });
-          return;
-        }
-        api().addNodeByType(spec.type, anchor.world);
-      });
-      menu.appendChild(button);
     }
     if (!menu.querySelector(".ic-menu-item")) {
       menu.appendChild(node("div", "ic-menu-empty", t("panel.noConnectableNodes")));
@@ -1405,7 +1395,6 @@
        Clicking opens the native file picker; picked files are uploaded and
        turned into nodes at the menu's world position (same path as drop). */
     if (options.withAssets) {
-      menu.appendChild(node("div", NATIVE_MENU_SEP + " ic-menu-sep"));
       menu.appendChild(node("div", "ic-menu-section", t("panel.addResource")));
       const upload = node("button", NATIVE_MENU_ITEM + " ic-menu-item");
       upload.type = "button";
@@ -2889,11 +2878,7 @@
      tree layout and keyboard model. */
   function renderNodeLibrary(container) {
     if (!isCurrent(container, "nodes")) return;
-    const GROUPS = [
-      { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && !spec.extension && ["text", "image", "video", "audio"].includes(spec.kind) },
-      { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension },
-      { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
-    ];
+    const GROUPS = NODE_LIBRARY_GROUPS;
     const allSpecs = NS.SPECS || [];
 
     const root = node("div", "flex h-full flex-col");
