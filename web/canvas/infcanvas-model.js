@@ -54,7 +54,7 @@ const SPECS = [
      MODEL modifier — never carries media, never produces an output file. Its
      loras ride along in data.loras and are injected into the graph at run
      time (LoraLoaderModelOnly chain on the MODEL input). */
-  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
+  { type: "infcanvas/lora_stack", role: "lora", kind: "lora", extension: true, title: "core.loraStack", desc: "core.loraStackHint", icon: "pi pi-sliders-h", size: [480, 360] },
 ];
 const TYPE_BY_KIND = {
   image: "infcanvas/material_image",

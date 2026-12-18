@@ -2887,7 +2887,6 @@
       { id: "generate", title: "panel.nodeGroupGenerate", match: (spec) => !spec.assetOnly && !spec.extension && ["text", "image", "video", "audio"].includes(spec.kind) },
       { id: "extensions", title: "panel.nodeGroupExtensions", match: (spec) => !!spec.extension },
       { id: "assets", title: "panel.nodeGroupAssets", match: (spec) => !!spec.assetOnly },
-      { id: "lora", title: "panel.nodeGroupLora", match: (spec) => spec.kind === "lora" },
     ];
     const allSpecs = NS.SPECS || [];
 
@@ -3151,7 +3150,6 @@
           { label: t("panel.nodeGroupGenerate"), checked: groupFilter === "generate", command: () => { groupFilter = "generate"; draw(); } },
           { label: t("panel.nodeGroupExtensions"), checked: groupFilter === "extensions", command: () => { groupFilter = "extensions"; draw(); } },
           { label: t("panel.nodeGroupAssets"), checked: groupFilter === "assets", command: () => { groupFilter = "assets"; draw(); } },
-          { label: t("panel.nodeGroupLora"), checked: groupFilter === "lora", command: () => { groupFilter = "lora"; draw(); } },
         ]);
       });
       const sortBtn = node("button", NATIVE_BTN_SECONDARY_ICON + " ic-node-sort-btn");
