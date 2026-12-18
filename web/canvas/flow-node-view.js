@@ -3940,7 +3940,7 @@ const IcNode = {
       onResizeDown, resizing, setField, run, cancelGen, openResult, download, remove, onVideoControlDown,
       imageModes, imageMode, isGenImage, imageModeReason,
       studioMode, studioModels, studioRatios, studioSeedModes, studioModel, studioInfo, studioSpec, studioMakerLogo,
-      studioExtend, studioAudio, studioText, studioHasSecondBox,
+      studioImage, studioExtend, studioAudio, studioText, studioHasSecondBox,
       studioExtendOut, pickStudioExtendOut, studioExtendSound, toggleStudioExtendSound,
       studioTune, studioAdvanced, studioSamplerOptions, studioSchedulerOptions, studioSchedulerLabel,
       pickStudioSampler, pickStudioScheduler, onStudioStepsInput, onStudioCfgInput,
