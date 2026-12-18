@@ -2041,7 +2041,7 @@ var infcanvas_vueflow_default = `\r
 .icn__st-fe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:100%; }\r
 .icn__st-fe-tools { display:inline-flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__st-fe-tool { position:relative; display:inline-flex; }\r
-.icn__st-fe-menu { position:absolute; top:calc(100% + 4px); left:0; z-index:10; padding:4px;\r
+.icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10; padding:4px;\r
   border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
   background:var(--studio-card, var(--background)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent)); }\r
 .icn__st-fe-scales { min-width:96px; max-height:220px; overflow-y:auto; }\r
