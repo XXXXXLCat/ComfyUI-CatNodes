@@ -67,6 +67,9 @@ import {
   dimsOf as studioVideoDims,
   pickRulesOf as studioVideoPickRules,
   refsFor as studioVideoRefsFor,
+  SAMPLERS as STUDIO_VIDEO_SAMPLERS,
+  tuneOf as studioVideoTuneOf,
+  schedulersOf as studioVideoSchedulersOf,
 } from "./studio-video.js";
 import {
   MODELS as STUDIO_EXTEND_MODELS,
@@ -1425,6 +1428,11 @@ const IcNode = {
         fields.studioSteps = 0;
       } else if (studioVideo.value) {
         fields.studioSeconds = studioVideoClampSeconds(id, data.studioSeconds);
+        /* Like Extend, the open-video composer resets its tuned sampler plan
+           when switching models so the new model's shipped recipe is used. */
+        fields.studioSampler = "";
+        fields.studioScheduler = "";
+        fields.studioSteps = 0;
       } else if (studioAudio.value) {
         fields.studioSeconds = studioAudioClampSeconds(id, data.studioSeconds);
       } else if (studioText.value) {
@@ -1495,9 +1503,10 @@ const IcNode = {
     const toggleStudioTurbo = () => {
       if (!studioTurboAvailable.value) return;
       patch({ studioTurbo: !studioTurbo.value,
-        /* Extend: Turbo switches between two shipped sampling recipes —
+        /* Extend/Video: Turbo switches between two shipped sampling recipes —
            the tuned overrides reset to the new recipe's defaults. */
-        ...(studioExtend.value ? { studioSampler: "", studioScheduler: "", studioSteps: 0 } : {}) });
+        ...((studioExtend.value || studioVideo.value)
+          ? { studioSampler: "", studioScheduler: "", studioSteps: 0 } : {}) });
     };
     /* ---- Extend Video options: whole-video / new-clip output, sound
        switch and the Advanced sampler plan (sampler / scheduler / steps),
@@ -1509,35 +1518,55 @@ const IcNode = {
     };
     const studioExtendSound = computed(() => data.studioExtendSound !== false);
     const toggleStudioExtendSound = () => patch({ studioExtendSound: !studioExtendSound.value });
-    const studioTune = computed(() => studioExtendTuneOf(studioModel.value, {
-      turbo: studioTurbo.value,
-      sampler: data.studioSampler,
-      scheduler: data.studioScheduler,
-      steps: data.studioSteps,
-    }) || { turbo: false, sampler: "", scheduler: "", steps: 0 });
-    const studioSamplerOptions = STUDIO_EXTEND_SAMPLERS;
-    const studioSchedulerOptions = computed(() => studioExtendSchedulersOf(studioModel.value));
-    const studioSchedulerLabel = (name) => (name === "pika" ? t("studio.extendSchedulerDefault") : name);
+    /* Advanced (tune) plan is shared by Extend Video and the open-video
+       composer, but each engine has its own sampler recipe and scheduler
+       vocabulary: Extend pins its fixed sigma to "pika", open-video to
+       "default" (its TUNED sentinel). Dispatch data sources by node kind. */
+    const studioTune = computed(() => (studioVideo.value
+      ? studioVideoTuneOf(studioModel.value, {
+          fast: studioTurbo.value,
+          sampler: data.studioSampler,
+          scheduler: data.studioScheduler,
+          steps: data.studioSteps,
+        })
+      : studioExtendTuneOf(studioModel.value, {
+          turbo: studioTurbo.value,
+          sampler: data.studioSampler,
+          scheduler: data.studioScheduler,
+          steps: data.studioSteps,
+        })) || { sampler: "", scheduler: "", steps: 0 });
+    const studioSamplerOptions = computed(() => studioVideo.value
+      ? STUDIO_VIDEO_SAMPLERS : STUDIO_EXTEND_SAMPLERS);
+    const studioSchedulerOptions = computed(() => studioVideo.value
+      ? studioVideoSchedulersOf(studioModel.value)
+      : studioExtendSchedulersOf(studioModel.value));
+    const studioSchedulerLabel = (name) => ((name === "pika" || name === "default")
+      ? t("studio.extendSchedulerDefault") : name);
     const pickStudioSampler = (name) => {
-      if (!STUDIO_EXTEND_SAMPLERS.includes(name)) return;
+      if (!studioSamplerOptions.value.includes(name)) return;
       patch({ studioSampler: name });
     };
     const pickStudioScheduler = (name) => {
       if (!studioSchedulerOptions.value.includes(name)) return;
-      /* Official setScheduler(): the Pika fixed-sigma scheduler pins its
-         shipped step count (6); switching away leaves steps free. */
-      patch({ studioScheduler: name, ...(name === "pika" ? { studioSteps: 0 } : {}) });
+      /* Official setScheduler(): a fixed-sigma scheduler pins its shipped
+         step count (Extend's "pika" = 6, open-video's "default" = the model
+         recipe); switching away leaves steps free. */
+      const fixed = studioVideo.value ? "default" : "pika";
+      patch({ studioScheduler: name, ...(name === fixed ? { studioSteps: 0 } : {}) });
     };
     const onStudioStepsInput = (event) => {
       const el = event && event.target ? event.target : null;
       const digits = String(el ? el.value : event).replace(/\D/g, "").slice(0, 3);
-      const base = studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value })
+      const base = (studioVideo.value
+        ? studioVideoTuneOf(studioModel.value, { fast: studioTurbo.value })
+        : studioExtendTuneOf(studioModel.value, { turbo: studioTurbo.value }))
         || { sampler: "", scheduler: "", steps: 0 };
       const wanted = digits === "" ? base.steps : Math.min(100, Math.max(1, Number(digits)));
       const fields = { studioSteps: digits === "" ? 0 : wanted };
-      /* Official setSteps(): typing a step count other than 6 while the Pika
-         scheduler is selected falls back to the first regular scheduler. */
-      if (studioTune.value.scheduler === "pika" && wanted !== 6) fields.studioScheduler = "simple";
+      const fixed = studioVideo.value ? "default" : "pika";
+      /* Typing a non-recipe step count while a fixed-sigma scheduler is
+         active falls back to the first regular scheduler. */
+      if (studioTune.value.scheduler === fixed && wanted !== base.steps) fields.studioScheduler = "simple";
       patch(fields);
       if (el && el.value !== digits) el.value = digits;
     };

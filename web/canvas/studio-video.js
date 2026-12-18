@@ -190,6 +190,24 @@ const H3_REFS = {
 
 export const TUNED = 'default'
 
+/* Advanced (tune) options. The sampler list is the KSamplerSelect set shared
+   by every local model. A model whose shipped recipe uses the fixed-sigma
+   plan (TUNED) may also switch to any named scheduler; a model shipped on a
+   named scheduler cannot fall back to TUNED (it has no sigma ladder) — this
+   mirrors the guard inside buildGraph. */
+export const SAMPLERS = [
+  'euler', 'euler_ancestral', 'er_sde', 'dpmpp_2m', 'dpmpp_2m_sde', 'dpmpp_sde',
+  'res_multistep', 'lcm', 'uni_pc', 'heun', 'dpmpp_2s_ancestral', 'dpmpp_3m_sde',
+  'ddim', 'deis', 'sa_solver'
+]
+export const SCHEDULERS = [
+  'simple', 'normal', 'karras', 'exponential', 'sgm_uniform', 'beta',
+  'linear_quadratic', 'kl_optimal', 'ddim_uniform'
+]
+export const schedulersOf = (id) => (specOf(id).settings({}).scheduler === TUNED
+  ? [TUNED, ...SCHEDULERS]
+  : [...SCHEDULERS])
+
 const setOf = (steps, sampler, scheduler = TUNED) => ({
   steps,
   sampler,
@@ -1355,6 +1373,23 @@ export function refsFor(data) {
 }
 
 /* Read the node's persisted composer fields into the native buildGraph args. */
+/* Advanced (tune) plan: same override rules as buildGraph — sampler is always
+   accepted, scheduler only inside the model's allowed set, steps only while a
+   named scheduler (not the fixed-sigma TUNED plan) is active. */
+export function tuneOf(id, { fast, sampler, scheduler, steps } = {}) {
+  const base = specOf(id).settings({ fast: !!fast });
+  const plan = schedulersOf(id).includes(scheduler) ? scheduler : base.scheduler;
+  const n = Number(steps);
+  const custom = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;
+  return {
+    sampler: SAMPLERS.includes(sampler) ? sampler : base.sampler,
+    scheduler: plan,
+    steps: plan === TUNED
+      ? base.steps
+      : (custom ? Math.min(100, Math.max(1, Math.round(n))) : base.steps)
+  };
+}
+
 export function planOf(data, promptText) {
   const id = modelOf(data.studioModel).id;
   const spec = specOf(id);
@@ -1381,6 +1416,9 @@ export function planOf(data, promptText) {
     refs: given,
     start,
     end,
+    sampler: typeof data.studioSampler === 'string' ? data.studioSampler : '',
+    scheduler: typeof data.studioScheduler === 'string' ? data.studioScheduler : '',
+    steps: Number(data.studioSteps) || 0,
   };
 }
 
@@ -1401,6 +1439,9 @@ export function buildStudioVideoPrompt(data, promptText, externalLoras = []) {
     start: plan.start,
     end: plan.end,
     refs: plan.refs,
+    steps: plan.steps,
+    sampler: plan.sampler,
+    scheduler: plan.scheduler,
   });
   const loras = (externalLoras || []).filter((e) => e && e.name && e.enabled !== false);
   for (let i = 0; i < loras.length; i += 1) {
