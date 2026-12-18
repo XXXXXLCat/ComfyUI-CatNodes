@@ -1060,6 +1060,7 @@ const IcNode = {
     const studioExtendFrame = computed(() => ({
       shape: stShape.value,
       word: stFrameShapeWord.value,
+      shapeRect: studioRatioRectOf(stShape.value),
       pic: stPic.value,
       pads: stPads.value,
       frame: stFrame.value,

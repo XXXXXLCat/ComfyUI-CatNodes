@@ -966,20 +966,26 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                             v-tip="$t('studio.imageExtendRatio')" :aria-label="$t('studio.imageExtendRatio')"
                             @click.stop="toggleStShapeMenu()">
                       <span class="model-face">
+                        <span class="ratio-shape" aria-hidden="true">
+                          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect :x="studioExtendFrame.shapeRect.x" :y="studioExtendFrame.shapeRect.y" :width="studioExtendFrame.shapeRect.w" :height="studioExtendFrame.shapeRect.h" rx="1.5" /></svg>
+                        </span>
                         <span class="model-name">{{ studioExtendFrame.word }}</span>
                       </span>
                     </button>
-                    <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-menu icn__st-fe-shapes" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
-                      <button v-for="sh in studioExtendFrame.shapes" :key="sh.value" class="icn__st-fe-shape" type="button" role="option"
-                              :class="{ 'is-on': studioExtendFrame.shape === sh.value }"
-                              :aria-selected="studioExtendFrame.shape === sh.value ? 'true' : 'false'"
-                              @click.stop="pickStShape(sh.value)">
-                        <span class="ratio-shape">
-                          <svg v-if="sh.rect" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="sh.rect.x" :y="sh.rect.y" :width="sh.rect.w" :height="sh.rect.h" rx="1.5" /></svg>
-                          <IcIcon v-else :local="true" name="st-image" :size="14" />
-                        </span>
-                        <span class="icn__st-fe-shape-t">{{ sh.label }}</span>
-                      </button>
+                    <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
+                      <div class="pop-title">{{ $t('studio.imageExtendRatio') }}</div>
+                      <div class="pop-grid" :style="{ '--cols': 2 }">
+                        <button v-for="sh in studioExtendFrame.shapes" :key="sh.value" class="model-item" type="button" role="option"
+                                :aria-selected="studioExtendFrame.shape === sh.value ? 'true' : 'false'"
+                                :aria-label="sh.label"
+                                @click.stop="pickStShape(sh.value)">
+                          <span class="ratio-shape">
+                            <svg v-if="sh.rect" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect :x="sh.rect.x" :y="sh.rect.y" :width="sh.rect.w" :height="sh.rect.h" rx="1.5" /></svg>
+                            <IcIcon v-else :local="true" name="st-image" :size="14" />
+                          </span>
+                          <span class="ratio-value">{{ sh.label }}</span>
+                        </button>
+                      </div>
                     </div>
                   </span>
                   <span class="icn__st-fe-tool">
@@ -987,10 +993,12 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                             v-tip="$t('studio.imageExtendScale')" :aria-label="$t('studio.imageExtendScale')"
                             @click.stop="toggleStScaleMenu()">
                       <span class="model-face">
+                        <IcIcon :local="true" name="gem" :size="14" />
                         <span class="model-name">{{ studioExtendFrame.scaleText }}</span>
                       </span>
                     </button>
-                    <div v-if="studioExtendFrame.scaleMenu" class="icn__st-fe-menu icn__st-fe-scales" role="listbox" :aria-label="$t('studio.imageExtendScale')">
+                    <div v-if="studioExtendFrame.scaleMenu" class="icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendScale')">
+                      <div class="pop-title">{{ $t('studio.imageExtendScale') }}</div>
                       <button v-for="s in studioExtendFrame.scales" :key="s.value" class="model-item" type="button" role="option"
                               :disabled="s.off" :aria-selected="s.on ? 'true' : 'false'" @click.stop="pickStScale(s.value)">
                         <span class="ratio-value">{{ s.text }}</span>

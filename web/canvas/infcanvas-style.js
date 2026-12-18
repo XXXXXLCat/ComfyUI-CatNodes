@@ -2058,16 +2058,8 @@ var infcanvas_vueflow_default = `\r
 .icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10; padding:4px;\r
   border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
   background:var(--studio-card, var(--background)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent)); }\r
-.icn__st-fe-scales { min-width:96px; max-height:220px; overflow-y:auto; }\r
-.icn__st-fe-shapes { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; width:460px; max-width:calc(100vw - 32px); }\r
-.icn__st-fe-shape { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0;\r
-  height:52px; padding:4px; border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
-  color:inherit; font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer; }\r
-.icn__st-fe-shape:hover { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
-.icn__st-fe-shape.is-on { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
-.icn__st-fe-shape-t { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
-  color:var(--studio-muted-foreground, var(--muted-foreground)); }\r
-.icn__st-fe-shape.is-on .icn__st-fe-shape-t { color:var(--ic-text, var(--studio-foreground)); }\r
+.icn__st-fe-menu:has(.pop-grid) { width:460px; max-width:calc(100vw - 32px); }\r
+.icn__st-fe-menu:not(:has(.pop-grid)) { min-width:150px; max-height:220px; overflow-y:auto; }\r
 .icn__st-fe-note { margin:0; text-align:center; color:var(--studio-foreground, var(--foreground)); line-height:1.4; }\r
 .icn__st-fe-note:empty { display:none; }\r
 .icn__st-fe-note.bad { color:var(--destructive, var(--studio-destructive, oklch(0.62 0.19 25))); }\r
