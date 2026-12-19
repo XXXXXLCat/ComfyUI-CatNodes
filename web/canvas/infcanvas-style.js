@@ -1897,6 +1897,15 @@ var infcanvas_vueflow_default = `\r
 .ic-minimap .vue-flow__minimap { background:transparent!important; margin:0!important; inset:0!important;\r
   top:0!important; left:0!important; right:0!important; bottom:0!important; width:100%; height:100%; }\r
 .ic-minimap .vue-flow__minimap svg { display:block; width:100%; height:100%; }\r
+/* Native GraphView.minimap rules are scoped by Vue (data-v-fc302be1), so\r
+   .minimap-canvas / .minimap-viewport get no layout from the host: the\r
+   canvas sat inline and the viewport box fell below it in normal flow,\r
+   leaving the white frame clipped by overflow:hidden (or drifting in from\r
+   the bottom whenever its translate went negative). Re-state the two\r
+   native rules unscoped so the canvas fills the frame and the box is\r
+   positioned against the minimap container at 0,0. */\r
+.ic-minimap__canvas { display:block; width:100%; height:100%; pointer-events:none; }\r
+.ic-minimap__viewport { position:absolute; top:0; left:0; pointer-events:none; }\r
 /* Native MiniMap.vue viewport: a foreground outline with no dimming mask\r
    (the native one never darkens the outside; it draws the viewport rect).\r
    Vue Flow paints the OUTSIDE via this path, so keep it transparent and only\r
