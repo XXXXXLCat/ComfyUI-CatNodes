@@ -1270,7 +1270,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <button v-for="action in actions" :key="action.key" class="icn__tool" type="button"
                 :data-action="action.key" :class="{ 'icn__tool--danger': action.key === 'delete' }"
                 v-tip="action.tip || action.label" :aria-label="action.tip || action.label"
-                @pointerdown.stop @mousedown.stop @dblclick.stop @click.stop="onAction(action.key, $event)"><IcIcon v-if="action.icon" class="icn__tool-icon" :name="action.icon" :size="14" /><span>{{ action.label }}</span></button>
+                @pointerdown.stop @mousedown.stop @dblclick.stop @click.stop="onAction(action.key, $event)"><IcIcon v-if="action.icon" class="icn__tool-icon" :local="true" :name="action.icon" :size="14" /><span>{{ action.label }}</span></button>
       </div>
 
       <Handle v-if="isGen" id="in" type="target" :position="'left'" :style="{ top: handleTop(0) }" />

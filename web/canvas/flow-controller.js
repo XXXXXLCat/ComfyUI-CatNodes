@@ -9,6 +9,11 @@ import { Vue as VueNS } from "./vendor/vueflow.bundle.mjs";
 import { dedupeEdges } from "./flow-rules.js";
 import { injectStyles } from "./flow-styles.js";
 
+/* Canvas background watermark (canvas-logo.svg lives next to this module).
+   Passed to the injectable stylesheet via a custom property so the url()
+   resolves against the module URL instead of the ComfyUI document base. */
+const CANVAS_LOGO_URL = new URL("./canvas-logo.svg", import.meta.url).href;
+
 /* NS.flow facade (batch 7): the public contract exposed to core and extensions.
    Extracted from infcanvas-flow.js. Mount name, method names and the callback
    slots (onReady/onViewport/onSelection replaced by core) are unchanged. */
@@ -27,6 +32,7 @@ const flow = NS.flow = {
       host.id = "infcanvas-vueflow";
       this.host = host;
     }
+    this.host.style.setProperty("--ic-canvas-logo", 'url("' + CANVAS_LOGO_URL + '")');
     stage.appendChild(this.host);
     if (!state.app) {
       state.app = createApp(Root);

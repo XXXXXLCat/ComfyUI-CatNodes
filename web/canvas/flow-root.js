@@ -2700,31 +2700,31 @@ const Root = {
     <div v-if="selectionRect && multiSelect" class="ic-selection-tools" :style="toolStyle()"
          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @contextmenu.stop>
       <button type="button" class="icn__tool" v-tip="$t('core.group')" :aria-label="$t('core.group')" @click="createGroup">
-        <IcIcon class="icn__tool-icon" name="grid-3x3" :size="14" /><span>{{ $t('core.group') }}</span>
+        <IcIcon class="icn__tool-icon" local name="grid-3x3" :size="14" /><span>{{ $t('core.group') }}</span>
       </button>
       <button type="button" class="icn__tool" v-tip="$t('core.arrange')" :aria-label="$t('core.arrange')" @click="openArrangeMenu">
-        <IcIcon class="icn__tool-icon" name="layout-dashboard" :size="14" /><span>{{ $t('core.arrange') }}</span>
+        <IcIcon class="icn__tool-icon" local name="layout-dashboard" :size="14" /><span>{{ $t('core.arrange') }}</span>
       </button>
       <button type="button" class="icn__tool" v-tip="$t('core.addAllFavorites')" :aria-label="$t('core.addAllFavorites')" @click="batchFavorite">
-        <IcIcon class="icn__tool-icon" name="bookmark" :size="14" /><span>{{ $t('core.addAllFavorites') }}</span>
+        <IcIcon class="icn__tool-icon" local name="bookmark" :size="14" /><span>{{ $t('core.addAllFavorites') }}</span>
       </button>
       <button type="button" class="icn__tool icn__tool--danger" v-tip="$t('core.delete')" :aria-label="$t('core.delete')" @click="batchDelete">
-        <IcIcon class="icn__tool-icon" name="trash-2" :size="14" /><span>{{ $t('core.delete') }}</span>
+        <IcIcon class="icn__tool-icon" local name="trash-2" :size="14" /><span>{{ $t('core.delete') }}</span>
       </button>
     </div>
     <div v-if="groupToolRect && activeGroup" class="ic-group-tools" :style="groupToolStyle()"
          @pointerdown.stop @mousedown.stop @click.stop @dblclick.stop @contextmenu.stop>
       <button type="button" class="icn__tool" v-tip="$t('core.arrange')" :aria-label="$t('core.arrange')" @click="openGroupArrangeMenu($event, activeGroup)">
-        <IcIcon class="icn__tool-icon" name="layout-dashboard" :size="14" /><span>{{ $t('core.arrange') }}</span>
+        <IcIcon class="icn__tool-icon" local name="layout-dashboard" :size="14" /><span>{{ $t('core.arrange') }}</span>
       </button>
       <button type="button" class="icn__tool" v-tip="$t('core.addAllFavorites')" :aria-label="$t('core.addAllFavorites')" @click="favoriteGroup(activeGroup)">
-        <IcIcon class="icn__tool-icon" name="bookmark" :size="14" /><span>{{ $t('core.addAllFavorites') }}</span>
+        <IcIcon class="icn__tool-icon" local name="bookmark" :size="14" /><span>{{ $t('core.addAllFavorites') }}</span>
       </button>
       <button type="button" class="icn__tool" v-tip="$t('core.runGroup')" :aria-label="$t('core.runGroup')" @click="runGroup(activeGroup)">
-        <IcIcon class="icn__tool-icon" name="play" :size="14" /><span>{{ $t('core.runGroup') }}</span>
+        <IcIcon class="icn__tool-icon" local name="play" :size="14" /><span>{{ $t('core.runGroup') }}</span>
       </button>
       <button type="button" class="icn__tool" v-tip="$t('core.ungroup')" :aria-label="$t('core.ungroup')" @click="ungroup(activeGroup.id)">
-        <IcIcon class="icn__tool-icon" name="grid-3x3-off" :size="14" /><span>{{ $t('core.ungroup') }}</span>
+        <IcIcon class="icn__tool-icon" local name="grid-3x3-off" :size="14" /><span>{{ $t('core.ungroup') }}</span>
       </button>
     </div>
     <!-- ComfyUI Comfy.SelectionBorder equivalent: dashed round-rect around
