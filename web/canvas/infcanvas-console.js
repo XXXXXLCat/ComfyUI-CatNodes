@@ -57,11 +57,6 @@
      These are OUR canvas shortcuts (gathered from core.js onKeyDown,
      controls.js onShortcut and infcanvas.js keybindings), grouped the same
      way. Labels are i18n source keys (zh verbatim, EN via dictionary). */
-  const KEY_FMT = {
-    Control: "Ctrl", Meta: "Cmd", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
-    Enter: "↵", Delete: "⌦", Backspace: "⌫", Escape: "Esc", Tab: "⇥", " ": "Space",
-  };
-  const fmtKey = (k) => KEY_FMT[k] || k;
   const SHORTCUT_PANELS = [
     {
       id: "essentials",
@@ -112,116 +107,13 @@
     },
   ];
 
-  /* Native shortcuts content source (ShortcutsList.vue / EssentialsPanel.vue /
-     ViewControlsPanel.vue / useCommandSubcategories.ts): the panel lists the
-     HOST command store's commands that have a keybinding, categorised as
-     'essentials' or 'view-controls' and grouped by the same id-inclusion rules
-     the native composable uses. Reading it live keeps labels, key caps, user
-     rebindings and command additions identical to the native shortcuts panel;
-     SHORTCUT_PANELS above is the fallback when the host store is unreachable. */
-  const NATIVE_SUBCATEGORY_KEYS = {
-    workflow: "shortcuts.subcategories.workflow",
-    node: "shortcuts.subcategories.node",
-    queue: "shortcuts.subcategories.queue",
-    view: "shortcuts.subcategories.view",
-    "panel-controls": "shortcuts.subcategories.panelControls",
-  };
-  const FALLBACK_SUBCATEGORY_KEYS = {
-    workflow: "shortcuts.group.workflow",
-    node: "shortcuts.group.node",
-    queue: "shortcuts.group.queue",
-    view: "shortcuts.group.view",
-    "panel-controls": "shortcuts.group.panels",
-  };
-  /* useCommandSubcategories.ts configs — first match wins, default first. */
-  const NATIVE_SUBCATEGORY_CONFIG = {
-    essentials: {
-      defaultSubcategory: "workflow",
-      rules: [
-        ["Workflow", "workflow"], ["Node", "node"], ["Queue", "queue"],
-      ],
-    },
-    "view-controls": {
-      defaultSubcategory: "view",
-      rules: [
-        ["Zoom", "view"], ["Fit", "view"], ["Panel", "panel-controls"], ["Sidebar", "panel-controls"],
-      ],
-    },
-  };
-
-  /* Host i18n lookup: app.use(i18n) installs $i18n on globalProperties, so the
-     shortcuts labels/titles resolve through the same catalogue (and locale) as
-     the rest of ComfyUI. Returns null when the key/store is unavailable. */
-  function hostT(key) {
-    if (!key) return null;
-    try {
-      const vueRoot = document.querySelector("#vue-app")?.__vue_app__;
-      const i18n = vueRoot?.config?.globalProperties?.$i18n;
-      const g = i18n?.global || i18n;
-      if (!g || typeof g.t !== "function") return null;
-      const value = g.t(key);
-      return typeof value === "string" && value && value !== key ? value : null;
-    } catch (e) { return null; }
-  }
-  function hostCommands() {
-    try {
-      const app = window.comfyAPI?.app?.app || NS.app;
-      const list = app?.extensionManager?.command?.commands;
-      return Array.isArray(list) ? list : null;
-    } catch (e) { return null; }
-  }
-  /* normalizeI18nKey in the native ShortcutsList: dots -> underscores. */
-  const normalizeI18nKey = (key) => String(key || "").replace(/\./g, "_");
-  function commandLabel(cmd) {
-    const key = "commands." + normalizeI18nKey(cmd.id) + ".label";
-    const translated = hostT(key);
-    if (translated) return translated;
-    try {
-      const raw = typeof cmd.label === "function" ? cmd.label() : cmd.label;
-      if (raw) return String(raw);
-    } catch (e) { /* fall through to id */ }
-    return String(cmd.id || "");
-  }
-  function readNativeShortcutPanels() {
-    const commands = hostCommands();
-    if (!commands || !commands.length) return null;
-    const panels = [];
-    for (const panelDef of SHORTCUT_PANELS) {
-      const config = NATIVE_SUBCATEGORY_CONFIG[panelDef.id];
-      if (!config) continue;
-      const buckets = new Map();
-      for (const cmd of commands) {
-        if (!cmd || cmd.category !== panelDef.id) continue;
-        let combo = null;
-        try { combo = cmd.keybinding?.combo; } catch (e) { combo = null; }
-        let keys = null;
-        try { keys = combo?.getKeySequences?.(); } catch (e) { keys = null; }
-        if (!Array.isArray(keys) || !keys.length) continue;
-        let sub = config.defaultSubcategory;
-        for (const [pattern, target] of config.rules) {
-          if (String(cmd.id || "").includes(pattern)) { sub = target; break; }
-        }
-        if (!buckets.has(sub)) buckets.set(sub, []);
-        buckets.get(sub).push({ label: commandLabel(cmd), keys: keys.map(fmtKey) });
-      }
-      if (!buckets.size) return null;
-      const groups = [];
-      for (const [sub, items] of buckets) {
-        const title = hostT(NATIVE_SUBCATEGORY_KEYS[sub]) || t(FALLBACK_SUBCATEGORY_KEYS[sub] || sub);
-        groups.push({ title, items });
-      }
-      const labelKey = panelDef.id === "essentials" ? "shortcuts.essentials" : "shortcuts.viewControls";
-      panels.push({
-        id: panelDef.id,
-        label: hostT(labelKey) || t(panelDef.label),
-        groups,
-      });
-    }
-    return panels.length ? panels : null;
-  }
+  /* The shortcuts panel is canvas-local by design. The keys listed above are
+     the ones our own handlers implement (infcanvas-keys.js onKeyDown and
+     infcanvas-controls.js onShortcut); the host command store describes a
+     different command set, and its labels resolve to English in canvas mode.
+     Reading it live would therefore show keys that do nothing here. Resolve
+     from SHORTCUT_PANELS only so displayed labels/keys match real behaviour. */
   function readShortcutPanels() {
-    const native = readNativeShortcutPanels();
-    if (native) return native;
     return SHORTCUT_PANELS.map((panelDef) => ({
       id: panelDef.id,
       label: t(panelDef.label),
@@ -530,9 +422,8 @@
   }
 
   /* ---- DOM --------------------------------------------------------------- */
-  /* Rebuild the two shortcuts panes from the live model (native host command
-     store when available, canvas fallback list otherwise). Called at build,
-     on opening the shortcuts panel (picks up rebinds) and on locale change. */
+  /* Rebuild the two shortcuts panes from the canvas-local shortcut list.
+     Called at build, on opening the shortcuts panel and on locale change. */
   function renderShortcutsDom() {
     if (!shortcutsView) return;
     shortcutPanels = readShortcutPanels();
@@ -786,8 +677,7 @@
     activePanel = panel === "shortcuts" ? "shortcuts" : "terminal";
     root.classList.add("is-open");
     opened = true;
-    /* Opening shortcuts re-reads the host command store (rebinds may have
-       changed since the last open). */
+    /* Re-read on open so locale changes are reflected. */
     if (activePanel === "shortcuts") renderShortcutsDom();
     renderTabs();
     renderPanel();
