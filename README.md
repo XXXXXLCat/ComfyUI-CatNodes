@@ -82,6 +82,28 @@ This applies only when ComfyUI is started with `--multi-user`; a normal single-u
 - Signing in uses ComfyUI's own user selection; there is no separate password.
 - Files already in the global `input/` and `output/` folders are not shown to any account.
 
+## Driving the canvas from an Agent (MCP)
+
+The project ships a stdio MCP server at `tools/mcp/canvas_mcp.py`, letting an MCP-capable Agent read and write canvases, build node graphs, trigger generation and collect results. It uses only the Python standard library — no extra packages to install.
+
+Add it to your Agent client's MCP configuration (adjust the path to your installation; on Windows use `python3` or a virtual-environment interpreter if plain `python` is unavailable):
+
+```json
+{
+  "mcpServers": {
+    "catnodes-canvas": {
+      "command": "python",
+      "args": ["<ComfyUI dir>/custom_nodes/ComfyUI-CatNodes/tools/mcp/canvas_mcp.py"]
+    }
+  }
+}
+```
+
+- The server connects to `http://127.0.0.1:8189` by default. For a different port, append `"--url", "http://127.0.0.1:8188"` or set the `CATNODES_URL` / `COMFYUI_URL` environment variable.
+- Call `canvas_health` first to confirm ComfyUI and the in-page bridge are online. Generation runs inside the browser page, so ComfyUI must be open with the infinite canvas entered (`open_canvas` can do this for you).
+- Typical flow: `list_canvases` / `get_canvas` to inspect → `add_node` / `update_node` / `connect_nodes` to build → `canvas_generate` to run → `canvas_live_state` to read results.
+- Tools cover canvas documents, node/group editing, viewport, media assets, video/audio processing, LoRA listing, translation, generation and cancellation. `add_node` supports all ten canvas generators and picks up the per-group default model configured in the canvas model manager.
+
 ## Nodes
 
 ### Clear VRAM 🐈‍⬛

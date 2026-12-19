@@ -20,7 +20,12 @@ AGENTS.md
 # CSS sources are compiled into web/canvas/infcanvas-style.js (kept).
 web/canvas/css/
 web/canvas/types/
-tools/
+# The canvas MCP server is a delivered capability (agents call the canvas);
+# the rest of tools/ (build scripts, offline checks, probes) stays local.
+tools/*
+!tools/mcp/
+tools/mcp/*
+!tools/mcp/canvas_mcp.py
 sync_to_lab.sh
 .gitattributes
 

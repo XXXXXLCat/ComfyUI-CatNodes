@@ -82,6 +82,28 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 - 登录使用 ComfyUI 原生的用户选择流程，不设额外密码。
 - 全局 `input/`、`output/` 中的既有文件对所有账号不显示。
 
+## 通过 Agent 调用画布（MCP）
+
+项目附带一个基于 stdio 的 MCP 服务 `tools/mcp/canvas_mcp.py`，让支持 MCP 的 Agent 直接读写画布、搭建节点图、触发生成并取回结果。它只依赖 Python 标准库，无需额外安装依赖包。
+
+在 Agent 客户端的 MCP 配置中加入（路径改为实际安装位置；Windows 上若 `python` 不可用，可改用 `python3` 或虚拟环境里的解释器）：
+
+```json
+{
+  "mcpServers": {
+    "catnodes-canvas": {
+      "command": "python",
+      "args": ["<ComfyUI 目录>/custom_nodes/ComfyUI-CatNodes/tools/mcp/canvas_mcp.py"]
+    }
+  }
+}
+```
+
+- 服务默认连接 `http://127.0.0.1:8189`。端口不同时追加 `"--url", "http://127.0.0.1:8188"`，或设置环境变量 `CATNODES_URL` / `COMFYUI_URL`。
+- 首次使用先调用 `canvas_health`，确认 ComfyUI 与页面桥接都在线。生成在浏览器页面里执行，因此需先打开 ComfyUI 并进入无限画布（必要时用 `open_canvas`）。
+- 典型流程：`list_canvases` / `get_canvas` 查看画布 → `add_node` / `update_node` / `connect_nodes` 搭建 → `canvas_generate` 运行 → `canvas_live_state` 读取结果。
+- 工具覆盖画布文档管理、节点与分组编辑、视口、媒体资产、视频/音频处理、LoRA 列表、文本翻译、生成与取消等；`add_node` 支持全部 10 类画布生成器，新增节点会采用画布模型管理里对应分组的默认模型。
+
 ## 节点
 
 ### 清理显存 🐈‍⬛
