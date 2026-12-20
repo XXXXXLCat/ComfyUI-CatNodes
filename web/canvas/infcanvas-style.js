@@ -3070,6 +3070,12 @@ var infcanvas_tools_default = `\r
 .ict-cropfe-field:focus-within { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent);\r
   box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
 .ict-cropfe-field > span { flex:none; }\r
+/* Crop width/height steppers: dimensions are always at most 4 digits, so\r
+   size the value cell to the widest 4-digit tabular number (4ch + the\r
+   8px input padding + 2px slack) instead of the shared 3.75x minimum.\r
+   Two 32px step buttons plus that cell = ~107px (was 120px). */\r
+.ict-cropfe-field .ict-num {\r
+  width:calc(var(--ict-ctrl-h) * 2 + 4ch + var(--ict-sp-10)); min-width:0; }\r
 .ict-cropfe-input { width:48px; margin:0; padding:0; border:0; background:transparent;\r
   color:var(--studio-foreground, #ffffff); font:inherit; font-size:var(--studio-text-ui, 12px);\r
   font-weight:500; line-height:16px; font-variant-numeric:tabular-nums; text-align:left; outline:none;\r
