@@ -3036,7 +3036,7 @@ var infcanvas_tools_default = `\r
    Image and video crop mirror the Extend Picture popover (.icn__st-pop--frame):\r
    500px card (1px border + 10px body padding = 478px content), a 478 square\r
    dark stage on top, then a centred row of 6% Studio pills \u2014 ratio dropdown,\r
-   width / height fields and select-all \u2014 with a muted note line below. The\r
+   width / height fields \u2014 with a muted note line below. The\r
    footer (status + Cancel / Apply) docks in the reserved 48px bottom band. */\r
 .ict-panel--crop > .ict-body { padding:10px 10px 48px; }\r
 .ict-panel--crop .ict-foot { right:10px; bottom:10px; }\r
@@ -3046,13 +3046,11 @@ var infcanvas_tools_default = `\r
   background:var(--studio-window, var(--studio-surface, var(--background, #0b0b0c))); }\r
 .ict-cropfe-bar { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-8); min-width:0; }\r
 .ict-cropfe-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
-/* The pill row wraps instead of squeezing: in English the four controls\r
-   (Original / Width / Height / Select All) are wider than the 478px content\r
-   box, and flex-shrink only made them overlap. Every pill keeps its natural\r
-   width and Select All drops to a second centred row when space runs out. */\r
-.ict-cropfe-tools, .ict-cropfe-dock { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-6); min-width:0; }\r
-.ict-cropfe-tools { flex:none; max-width:100%; flex-wrap:wrap; row-gap:var(--ict-sp-6); }\r
-.ict-cropfe-dock { flex:none; }\r
+/* The pill row wraps instead of squeezing: in English the three controls\r
+   (Original / Width / Height) can exceed the 478px content box on longer\r
+   locales, and flex-shrink only made them overlap. Every pill keeps its\r
+   natural width and wraps to a second centred row when space runs out. */\r
+.ict-cropfe-tools { display:inline-flex; flex:none; max-width:100%; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); row-gap:var(--ict-sp-6); min-width:0; }\r
 .ict-cropfe-tool { position:relative; display:inline-flex; flex:none; }\r
 .ict-cropfe-btn { display:inline-flex; flex:none; align-items:center; justify-content:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
   height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); border:0; border-radius:var(--ict-r);\r
