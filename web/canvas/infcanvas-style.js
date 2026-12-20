@@ -2083,10 +2083,10 @@ var infcanvas_vueflow_default = `\r
 \r
 /* Extend the Picture: frame editor popover. Ported from the official\r
    Extend the Picture app; all colours/sizes map to Studio native tokens. */\r
-/* Width 500px inclusive of the 1px card border: padding 9px leaves a 480px\r
+/* Width 500px inclusive of the 1px card border: padding 10px leaves a 478px\r
    content box, so the square .icn__st-fe-stage below renders at exactly\r
-   480 x 480. */\r
-.icn__st-pop.icn__st-pop--frame { gap:8px; padding:9px; overflow:visible; }\r
+   478 x 478. */\r
+.icn__st-pop.icn__st-pop--frame { gap:8px; padding:10px; overflow:visible; }\r
 \r
 .icn__st-fe { display:grid; grid-template-rows:auto auto; min-height:0; }\r
 .icn__st-fe-stage { position:relative; container-type:size; display:grid; place-items:center; align-self:start; min-height:0;\r
