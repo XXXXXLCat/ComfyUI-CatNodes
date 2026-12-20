@@ -369,13 +369,30 @@ const IcNode = {
        Material wins: once a node flips to material it never flips back, so a
        stale result can never shadow the file the user dropped on it. */
     /* Generation history: each successful run appends an immutable snapshot
-       (asset + prompt + params + seed) to data.resultHistory. The thumbnail
-       strip lets the user flip the body back to any earlier frame without
-       losing the newest result — data.result always stays the latest. */
+       (asset + prompt + params + seed) to data.resultHistory. The toolbar
+       history button opens a popover listing every snapshot; clicking a row
+       previews that frame in the body without losing the newest result —
+       data.result always stays the latest. */
     /* -1 = show the live/latest result. Seed from node.data so the visible
        thumbnail and the agent's state snapshot agree after a reload. */
     const historyIndex = ref(typeof data.historyIndex === "number" ? data.historyIndex : -1);
     const resultHistory = computed(() => Array.isArray(data.resultHistory) ? data.resultHistory : []);
+    const historyOpen = ref(false);
+    /* Newest first for the popover; each item keeps its ORIGINAL index so
+       pickHistory / rerunHistory address the unchanged resultHistory slot. */
+    const historyList = computed(() => resultHistory.value
+      .map((entry, index) => ({ entry, index }))
+      .reverse());
+    const toggleHistory = () => {
+      if (NS.flow?.state?.mode?.value === "drag") return;
+      historyOpen.value = !historyOpen.value;
+    };
+    const historyTime = (at) => (at ? String(at).slice(5, 16).replace("T", " ") : "");
+    const historyPrompt = (entry) => {
+      const text = String(entry?.prompt ?? entry?.params?.prompt ?? "").replace(/\s+/g, " ").trim();
+      if (text) return text;
+      return String(entry?.params?.studioModel || entry?.params?.workflow || entry?.asset?.filename || "");
+    };
     const assetOf = computed(() => {
       if (data.asset) return data.asset; // material always wins
       const i = historyIndex.value;
@@ -414,6 +431,7 @@ const IcNode = {
       NS.flow?.updateNodeData?.(props.id, patch);
       historyIndex.value = -1;
       data.historyIndex = -1;
+      historyOpen.value = false;
       setStudioStatus("");
       NS.generate?.run?.(props.id);
     };
@@ -3964,6 +3982,9 @@ const IcNode = {
       /* Header tag palette: trigger + menu share [data-node-tag]; a press
          elsewhere closes it. */
       if (tagOpen.value && !event.target?.closest?.("[data-node-tag]")) tagOpen.value = false;
+      /* History popover: the toolbar button and the panel are separate DOM
+         siblings, so both count as "inside" for the outside-press test. */
+      if (historyOpen.value && !event.target?.closest?.(".icn__histpop, [data-action='history']")) historyOpen.value = false;
       /* The settings popover is its own layer: a press outside the gear
          wrapper closes it. Both popovers are children of that wrapper now. */
       if (setOpen.value && !event.target?.closest?.(".icn__gpa-setwrap")) setOpen.value = false;
@@ -3981,13 +4002,14 @@ const IcNode = {
       selOpen.value = null;
     };
     const onSelKey = (event) => {
-      if (!selOpen.value && !setOpen.value && !modeOpen.value && !tagOpen.value) return;
+      if (!selOpen.value && !setOpen.value && !modeOpen.value && !tagOpen.value && !historyOpen.value) return;
       if (event.key !== "Escape" && event.key !== "Esc") return;
       /* Swallow it: Vue Flow uses Escape for its own selection handling, which
          would deselect the node and hide the panel just because a list closed. */
       event.stopPropagation();
       event.preventDefault();
       tagOpen.value = false;
+      historyOpen.value = false;
       selOpen.value = null;
       setOpen.value = false;
       closeModes();
@@ -4512,7 +4534,8 @@ const IcNode = {
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
       hasText, hasDisplayText, showTextBody,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
-      historyIndex, resultHistory, pickHistory, rerunHistory,
+      historyIndex, resultHistory, historyOpen, historyList, toggleHistory,
+      historyTime, historyPrompt, pickHistory, rerunHistory,
     };
   },
   template: icNodeTemplate,

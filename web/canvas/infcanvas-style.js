@@ -943,26 +943,58 @@ var infcanvas_vueflow_default = `\r
    and clicking the canvas behave exactly like the reference .vp-video. */\r
 .icn__media { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;\r
   background:var(--ic-node-bg, #262729); display:block; pointer-events:none; }\r
-/* Generation history strip: a compact filmstrip of past frames pinned to the\r
-   bottom of the node body. Tokens only (--ic-panel / --ic-border / --ic-text /\r
-   --ic-brand); no bespoke colours. The active frame gets a brand ring. */\r
-.icn__history { position:absolute; left:0; right:0; bottom:0; z-index:3;\r
-  display:flex; align-items:center; gap:4px; padding:5px 6px;\r
-  background:var(--ic-panel, #262729); border-top:1px solid var(--ic-border, #494a50);\r
-  pointer-events:auto; user-select:none; }\r
-.icn__history-item { flex:0 0 auto; width:34px; height:34px; padding:0; overflow:hidden;\r
-  display:flex; align-items:center; justify-content:center; cursor:pointer;\r
-  background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
-  border:1px solid var(--ic-border, #494a50); border-radius:var(--ic-ctrl-r, 8px); }\r
-.icn__history-item.is-active { border-color:var(--ic-brand, #0b8ce9);\r
+/* Generation history popover: opened from the node toolbar \u5386\u53F2 button.\r
+   Lists every snapshot in resultHistory newest-first; each row previews on\r
+   click and ends with its own rerun button. Chrome uses the same Studio card\r
+   tokens as .icn__tagmenu (card / border / radius / popover shadow). */\r
+.icn__histpop { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:75;\r
+  box-sizing:border-box; width:340px; max-width:calc(100% - 12px); max-height:min(320px, 60vh);\r
+  display:flex; flex-direction:column; gap:6px; padding:8px;\r
+  border:1px solid var(--studio-border, var(--border, #494a50));\r
+  border-radius:var(--studio-radius-card, 12px);\r
+  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
+  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
+  color:var(--studio-foreground, var(--ic-text, #fff)); text-align:left; }\r
+.icn--badge-title .icn__histpop { top:6px; }\r
+.icn__histhead { display:flex; align-items:center; justify-content:space-between; gap:8px;\r
+  padding:0 4px; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:600; }\r
+.icn__histtitle { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__histcount { flex:0 0 auto; color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a));\r
+  font-weight:400; font-variant-numeric:tabular-nums; }\r
+.icn__histempty { padding:18px 8px; text-align:center;\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px));\r
+  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
+.icn__histlist { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; }\r
+.icn__histrow { display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:8px;\r
+  cursor:pointer; outline:none; transition:background-color .12s ease; }\r
+.icn__histrow:hover, .icn__histrow.is-active { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
+.icn__histrow:focus-visible { box-shadow:0 0 0 1px var(--ring, var(--ic-brand, #0b8ce9)); }\r
+.icn__histrow.is-active .icn__hist-thumb { border-color:var(--ic-brand, #0b8ce9);\r
   box-shadow:0 0 0 1px var(--ic-brand, #0b8ce9); }\r
+.icn__hist-thumb { flex:0 0 auto; width:38px; height:38px; padding:0; overflow:hidden; box-sizing:border-box;\r
+  display:flex; align-items:center; justify-content:center;\r
+  background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
+  border:1px solid var(--ic-border, #494a50); border-radius:var(--studio-radius-control, 8px); }\r
 .icn__history-thumb { width:100%; height:100%; object-fit:cover; display:block; }\r
 .icn__history-kind { line-height:1; }\r
-.icn__history-rerun { flex:0 0 auto; width:34px; height:34px; margin-left:auto; padding:0;\r
-  display:flex; align-items:center; justify-content:center; cursor:pointer;\r
-  background:var(--ic-input, #171718); color:var(--ic-text, #ffffff);\r
-  border:1px solid var(--ic-border, #494a50); border-radius:var(--ic-ctrl-r, 8px); }\r
-.icn__history-rerun:hover { background:var(--ic-brand-soft, #0b8ce9); color:var(--ic-text, #ffffff); }\r
+.icn__histmeta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }\r
+.icn__histmeta-top { display:flex; align-items:baseline; gap:6px; min-width:0; }\r
+.icn__histframe { flex:0 0 auto; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:600;\r
+  color:var(--studio-foreground, var(--ic-text, #fff)); }\r
+.icn__histtime { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:400;\r
+  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); font-variant-numeric:tabular-nums; }\r
+.icn__histprompt { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:16px;\r
+  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
+.icn__hist-rerun { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:4px;\r
+  height:28px; padding:0 8px; box-sizing:border-box; border:0;\r
+  border-radius:var(--studio-radius-control, 8px);\r
+  background:color-mix(in srgb, var(--studio-foreground, var(--foreground, #fff)) 8%, transparent);\r
+  color:var(--studio-foreground, var(--ic-text, #fff)); font:inherit;\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:500; line-height:16px;\r
+  white-space:nowrap; cursor:pointer; transition:background-color .12s ease; }\r
+.icn__hist-rerun:hover { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
 .icn__wave-audio { display:none; }\r
 /* The waveform owns the whole node: the control bar is a transparent overlay,\r
    so reserving its 98px left a dead band under the bars and made the wave look\r
