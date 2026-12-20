@@ -1445,7 +1445,7 @@
     const S = { rect: { x: Math.round(W * 0.1), y: Math.round(H * 0.1),
                         w: Math.round(W * 0.8), h: Math.round(H * 0.8) },
                 scale: 1, drag: null, ready: true, ratioKey: "origin", ratio: 1 };
-    let stage, frameEl, inputs = {}, ui = null;
+    let stage, frameEl, inputs = {}, ui = null, chrome = null;
     const q = (selector) => ui?.body.querySelector(selector);
     const ratioValue = () => {
       const entry = RATIOS.find((r) => r.key === S.ratioKey);
@@ -1476,6 +1476,7 @@
       }
       const summary = q(".ict-crop-size");
       if (summary) summary.textContent = t("media.originalVideo") + " " + W + " × " + H;
+      if (chrome?.badge) chrome.badge.textContent = `${Math.round(c.w)} × ${Math.round(c.h)}`;
       ui?.setApplyEnabled?.(valid());
     }
     /* Opposite edge/corner stays fixed, ratio lock derives h from w. */
@@ -1506,12 +1507,7 @@
       S.ratioKey = key;
       const entry = RATIOS.find((r) => r.key === key);
       if (entry && entry.value > 0) S.ratio = entry.value;
-      const chips = ui?.body.querySelectorAll(".ict-ratio") || [];
-      chips.forEach((chip) => {
-        const on = chip.dataset.ratio === key;
-        chip.classList.toggle("is-active", on);
-        chip.setAttribute("aria-pressed", String(on));
-      });
+      chrome?.markRatio(key);
       const r = ratioValue();
       if (!r || !Number.isFinite(r) || r <= 0) return paint();
       const c = S.rect, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
@@ -1536,7 +1532,7 @@
     }
     function layout() {
       if (!stage) return;
-      const box = q(".ict-preview");
+      const box = q(".ict-cropfe-stage");
       if (!box) return;
       const inner = T().contentSize(box);
       const scale = Math.min(Math.max(40, inner.w) / W, Math.max(40, inner.h) / H);
@@ -1546,54 +1542,33 @@
       stage.style.height = Math.round(H * scale) + "px";
       paint();
     }
+    const selectAll = () => {
+      const r = ratioValue();
+      if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
+      else { const w = Math.min(W, H * r), h = w / r;
+             S.rect = { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
+      normalise();
+      paint();
+    };
     T().openModal({
-      title: t("image.crop"), size: "split",
+      title: t("image.crop"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: false, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
-        body.innerHTML = `
-          <div class="ict-split">
-            <div class="ict-preview">
-              <div class="ict-crop-stage">
-                <img alt="${t("media.firstFrame")}" src="${frameUrl}" />
-                <div class="ict-crop-frame">
-                  ${["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((d) => `<i class="ict-handle ict-h-${d}" data-d="${d}"></i>`).join("")}
-                </div>
-              </div>
-            </div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-chips ict-ratios"></div>
-              </section>
-              <section class="ict-card">
-                <div class="ict-4">
-                  <label>${t("core.width")} <input class="ict-input" type="number" data-f="w" /></label>
-                  <label>${t("core.height")} <input class="ict-input" type="number" data-f="h" /></label>
-                </div>
-                <p class="ict-summary ict-crop-size">${t("media.readingVideo")}</p>
-              </section>
-            </aside>
-          </div>`;
-        stage = body.querySelector(".ict-crop-stage");
-        frameEl = body.querySelector(".ict-crop-frame");
-        const chips = body.querySelector(".ict-ratios");
-        for (const entry of RATIOS) {
-          const chip = document.createElement("button");
-          chip.type = "button"; chip.className = "ict-chip ict-ratio";
-          chip.dataset.ratio = entry.key; chip.textContent = entry.label;
-          chip.setAttribute("aria-pressed", String(entry.key === S.ratioKey));
-          if (entry.key === S.ratioKey) chip.classList.add("is-active");
-          chip.addEventListener("click", () => setRatio(entry.key));
-          chips.appendChild(chip);
-        }
-        body.querySelectorAll(".ict-4 input[data-f]").forEach((input) => {
-          inputs[input.dataset.f] = input;
-          input.addEventListener("input", () => {
-            const value = parseFloat(input.value);
-            if (Number.isFinite(value)) setField(input.dataset.f, value);
-          });
+        chrome = T().mountCropFrame(body, {
+          alt: t("media.firstFrame"),
+          src: frameUrl,
+          status: t("media.readingVideo"),
+          ratios: RATIOS,
+          ratioKey: S.ratioKey,
+          onRatio: (key) => setRatio(key),
+          onField: (key, value) => setField(key, value),
+          onSelectAll: selectAll,
         });
+        stage = chrome.stage;
+        frameEl = chrome.frame;
+        inputs = chrome.inputs;
         const at = (event) => {
           const box = stage.getBoundingClientRect();
           return { x: clamp((event.clientX - box.left) / S.scale, 0, W),
@@ -1648,6 +1623,10 @@
           { ref: refOf(ctx), action: "crop",
             x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) }, ctx,
           { ui, kind: "video", label: t("field.video"), done: t("media.newVideoNodeCreatedRight") });
+      },
+      onClose: () => {
+        chrome?.destroy?.();
+        chrome = null;
       },
     });
   };

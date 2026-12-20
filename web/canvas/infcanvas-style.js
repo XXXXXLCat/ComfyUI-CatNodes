@@ -2610,6 +2610,7 @@ var infcanvas_tools_default = `\r
   --ict-pad-x:16px; --ict-pad-y:14px; --ict-mask-pad:24px;\r
   --ict-panel-h:calc(100vh - 48px);\r
   --ict-w-sm:440px; --ict-w-md:560px; --ict-w-lg:760px; --ict-w-xl:860px; --ict-w-2xl:880px;\r
+  --ict-w-crop:500px;\r
   --ict-panel-w:var(--ict-w-lg);\r
   --ict-ctrl-h:var(--studio-control-height, 32px);\r
   --ict-icon:calc(var(--spacing, 4px) * 4);\r
@@ -2656,6 +2657,7 @@ var infcanvas_tools_default = `\r
 .ict-panel--lg { --ict-w:var(--ict-w-lg); }\r
 .ict-panel--xl { --ict-w:var(--ict-w-xl); }\r
 .ict-panel--split { --ict-w:var(--ict-w-split); }\r
+.ict-panel--crop { --ict-w:var(--ict-w-crop); }\r
 .ict-panel--2xl { --ict-w:var(--ict-w-2xl); }\r
 .ict-btn svg, .ict-btn i, .ict-num > button svg, .ict-num > button i { flex:0 0 auto; }\r
 .ict-body { position:relative; flex:1 1 auto; min-height:0; overflow:auto; padding:var(--ict-pad-y) var(--ict-pad-x); }\r
@@ -3029,6 +3031,80 @@ var infcanvas_tools_default = `\r
 .icn__toolmenu-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__toolmenu-value { flex:none; color:var(--muted-foreground, var(--studio-muted-foreground, #8a8a8a));\r
   font-size:12px; font-variant-numeric:tabular-nums; }\r
+\r
+/* ---- crop tools: single-column frame-editor shell -------------------------\r
+   Image and video crop mirror the Extend Picture popover (.icn__st-pop--frame):\r
+   500px card (1px border + 10px body padding = 478px content), a 478 square\r
+   dark stage on top, then a centred row of 6% Studio pills \u2014 ratio dropdown,\r
+   width / height fields and select-all \u2014 with a muted note line below. The\r
+   footer (status + Cancel / Apply) docks in the reserved 48px bottom band. */\r
+.ict-panel--crop > .ict-body { padding:10px 10px 48px; }\r
+.ict-panel--crop .ict-foot { right:10px; bottom:10px; }\r
+.ict-cropfe { display:flex; flex-direction:column; align-items:stretch; gap:var(--ict-sp-8); min-width:0; }\r
+.ict-cropfe-stage { position:relative; display:grid; place-items:center; box-sizing:border-box;\r
+  width:100%; aspect-ratio:1 / 1; padding:var(--ict-sp-16); min-height:0; border-radius:var(--ict-r-card); overflow:hidden;\r
+  background:var(--studio-window, var(--studio-surface, var(--background, #0b0b0c))); }\r
+.ict-cropfe-bar { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-8); min-width:0; }\r
+.ict-cropfe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
+.ict-cropfe-tools, .ict-cropfe-dock { display:inline-flex; align-items:center; gap:var(--ict-sp-6); min-width:0; }\r
+.ict-cropfe-dock { flex:none; }\r
+.ict-cropfe-tool { position:relative; display:inline-flex; }\r
+.ict-cropfe-btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
+  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); border:0; border-radius:var(--ict-r);\r
+  background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
+  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, 12px);\r
+  font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer;\r
+  transition:background-color .15s ease; }\r
+.ict-cropfe-btn:hover:not(:disabled),\r
+.ict-cropfe-btn.is-open { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent); }\r
+.ict-cropfe-btn:disabled { opacity:.5; cursor:not-allowed; }\r
+.ict-cropfe-btn:focus-visible { outline:none; box-shadow:0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-cropfe-ico, .ict-cropfe-caret { flex:none; display:grid; place-items:center; }\r
+.ict-cropfe-ico > svg, .ict-cropfe-caret > svg { display:block; }\r
+.ict-cropfe-caret { color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-cropfe-ratio-label { flex:none; }\r
+.ict-cropfe-field { display:inline-flex; align-items:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
+  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); border-radius:var(--ict-r);\r
+  background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
+  color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px); font-weight:500; line-height:16px; }\r
+.ict-cropfe-field:focus-within { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent);\r
+  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-cropfe-field > span { flex:none; }\r
+.ict-cropfe-input { width:48px; margin:0; padding:0; border:0; background:transparent;\r
+  color:var(--studio-foreground, #ffffff); font:inherit; font-size:var(--studio-text-ui, 12px);\r
+  font-weight:500; line-height:16px; font-variant-numeric:tabular-nums; text-align:left; outline:none;\r
+  appearance:textfield; -moz-appearance:textfield; }\r
+.ict-cropfe-input::-webkit-outer-spin-button,\r
+.ict-cropfe-input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }\r
+.ict-cropfe .ict-crop-size { text-align:center; }\r
+/* Crop ratio dropdown: Studio popover card floating above the trigger pill,\r
+   matching the frame editor's shape / scale menus. */\r
+.icn__st-pop.ict-cropfe-menu { position:absolute; left:0; bottom:calc(100% + 6px); z-index:20;\r
+  width:300px; max-width:calc(100vw - 24px); max-height:min(320px, 60vh); overflow:hidden;\r
+  padding:var(--ict-sp-6); gap:var(--ict-sp-2); }\r
+.icn__st-pop.ict-cropfe-menu[hidden] { display:none; }\r
+.ict-cropfe-menu-title { padding:var(--ict-sp-6) var(--ict-sp-10) var(--ict-sp-4);\r
+  color:var(--studio-muted-foreground, #8a8a8a); font-size:12px; }\r
+.ict-cropfe-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--ict-sp-2);\r
+  min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
+.ict-cropfe-option { display:flex; align-items:center; gap:var(--ict-sp-6); min-width:0;\r
+  height:var(--ic-list-row-h, 34px); padding:0 var(--ict-sp-8); box-sizing:border-box; border:0;\r
+  border-radius:var(--ict-r); background:transparent; color:var(--studio-muted-foreground, #8a8a8a);\r
+  font:inherit; font-size:12px; font-weight:500; line-height:16px; text-align:left; cursor:pointer;\r
+  transition:background-color .15s ease, color .15s ease; }\r
+.ict-cropfe-option:hover,\r
+.ict-cropfe-option[aria-selected="true"] { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
+  color:var(--studio-foreground, #ffffff); }\r
+.ict-cropfe-option:focus-visible { outline:none; box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-cropfe-option-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.ict-cropfe-option-check { flex:none; display:grid; place-items:center; width:16px; height:16px; opacity:0; }\r
+.ict-cropfe-option[aria-selected="true"] .ict-cropfe-option-check { opacity:1; }\r
+.ict-cropfe-option-check svg { display:block; }\r
+/* Live crop-size badge on the selection frame (same pill as .icn__st-fr-size). */\r
+.ict-crop-badge { position:absolute; top:8px; left:8px; padding:2px 8px; pointer-events:none;\r
+  border-radius:var(--ict-r); background:var(--studio-media-overlay, var(--studio-media-overlay-strong, rgba(0, 0, 0, .55)));\r
+  color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-body, 12px); font-weight:500; line-height:1.5;\r
+  font-variant-numeric:tabular-nums; white-space:nowrap; }\r
 `;
 
 // ../../web/canvas/css/infcanvas-control-panel.css

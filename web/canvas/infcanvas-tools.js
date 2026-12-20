@@ -1043,6 +1043,148 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   /* ------------------------------ image tools ---------------------------- */
 
+
+  /* Shared visual shell for the image / video crop tools, mirroring the
+     Extend Picture frame-editor popover: one square dark stage on top, then
+     a centred row of Studio pills (ratio dropdown + width/height fields +
+     select-all) and a muted note line. Tools keep their own geometry/state
+     and only drive the returned handles. */
+  function mountCropFrame(body, opts = {}) {
+    const ratios = opts.ratios || [];
+    const ratioLabel = (key) => {
+      const hit = ratios.find((r) => r.key === key);
+      return hit ? hit.label : t("core.ratio");
+    };
+    const alt = opts.alt || t("image.original");
+    const ratioText = ratioLabel(opts.ratioKey);
+    body.innerHTML = `
+      <div class="ict-cropfe">
+        <div class="ict-cropfe-stage">
+          <div class="ict-crop-stage">
+            <img alt="${alt}" />
+            <div class="ict-crop-frame">
+              ${["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((d) => `<i class="ict-handle ict-h-${d}" data-d="${d}"></i>`).join("")}
+              <span class="ict-crop-badge" aria-hidden="true">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="ict-cropfe-bar">
+          <div class="ict-cropfe-row">
+            <span class="ict-cropfe-tools">
+              <span class="ict-cropfe-tool">
+                <button type="button" class="ict-cropfe-btn ict-cropfe-ratio" aria-haspopup="listbox" aria-expanded="false" aria-label="${t("core.ratio")}">
+                  <span class="ict-cropfe-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2v9h9"/><path d="M2 5h9v9"/></svg></span>
+                  <span class="ict-cropfe-ratio-label">${ratioText}</span>
+                  <span class="ict-cropfe-caret" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
+                </button>
+                <div class="icn__st-pop ict-cropfe-menu" role="listbox" aria-label="${t("core.ratio")}" hidden>
+                  <div class="ict-cropfe-menu-title">${t("studio.ratioTitle")}</div>
+                  <div class="ict-cropfe-grid"></div>
+                </div>
+              </span>
+              <label class="ict-cropfe-field"><span>${t("core.width")}</span><input class="ict-cropfe-input" type="number" min="1" step="1" inputmode="numeric" data-f="w" aria-label="${t("core.width")}" /></label>
+              <label class="ict-cropfe-field"><span>${t("core.height")}</span><input class="ict-cropfe-input" type="number" min="1" step="1" inputmode="numeric" data-f="h" aria-label="${t("core.height")}" /></label>
+            </span>
+            <span class="ict-cropfe-dock">
+              <button type="button" class="ict-cropfe-btn ict-cropfe-selectall" aria-label="${t("shortcuts.selectAll")}">
+                <span class="ict-cropfe-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5V2h3.5"/><path d="M10.5 2H14v3.5"/><path d="M14 10.5V14h-3.5"/><path d="M5.5 14H2v-3.5"/></svg></span>
+                <span class="ict-cropfe-ratio-label">${t("shortcuts.selectAll")}</span>
+              </button>
+            </span>
+          </div>
+          <p class="ict-summary ict-crop-size">${opts.status || ""}</p>
+        </div>
+      </div>`;
+
+    const preview = body.querySelector(".ict-cropfe-stage");
+    const stage = body.querySelector(".ict-crop-stage");
+    const frame = body.querySelector(".ict-crop-frame");
+    const image = stage.querySelector("img");
+    if (opts.src) image.src = opts.src;
+    const badge = body.querySelector(".ict-crop-badge");
+    const trigger = body.querySelector(".ict-cropfe-ratio");
+    const triggerLabel = trigger.querySelector(".ict-cropfe-ratio-label");
+    const menu = body.querySelector(".ict-cropfe-menu");
+    const grid = menu.querySelector(".ict-cropfe-grid");
+    const selectAll = body.querySelector(".ict-cropfe-selectall");
+    const inputs = {
+      w: body.querySelector('.ict-cropfe-input[data-f="w"]'),
+      h: body.querySelector('.ict-cropfe-input[data-f="h"]'),
+    };
+
+    for (const entry of ratios) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "ict-cropfe-option";
+      option.dataset.ratio = entry.key;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(entry.key === opts.ratioKey));
+      option.innerHTML = `<span class="ict-cropfe-option-label">${entry.label}</span>`
+        + '<span class="ict-cropfe-option-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg></span>';
+      option.addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeMenu();
+        opts.onRatio?.(entry.key);
+      });
+      grid.appendChild(option);
+    }
+    for (const key of ["w", "h"]) {
+      const input = inputs[key];
+      input.addEventListener("input", () => {
+        const value = parseFloat(input.value);
+        if (Number.isFinite(value)) opts.onField?.(key, value);
+      });
+    }
+    selectAll.addEventListener("click", (event) => {
+      event.stopPropagation();
+      closeMenu();
+      opts.onSelectAll?.();
+    });
+
+    const openMenu = () => {
+      menu.hidden = false;
+      trigger.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    };
+    const closeMenu = () => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      trigger.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+    };
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (menu.hidden) openMenu(); else closeMenu();
+    });
+    const onDocDown = (event) => {
+      if (menu.hidden) return;
+      if (!trigger.parentElement?.contains(event.target) && !menu.contains(event.target)) closeMenu();
+    };
+    const onDocKey = (event) => {
+      if (event.key !== "Escape" || menu.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      closeMenu();
+    };
+    document.addEventListener("pointerdown", onDocDown, true);
+    document.addEventListener("keydown", onDocKey, true);
+
+    const markRatio = (key) => {
+      triggerLabel.textContent = ratioLabel(key);
+      grid.querySelectorAll(".ict-cropfe-option").forEach((option) => {
+        option.setAttribute("aria-selected", String(option.dataset.ratio === key));
+      });
+    };
+    return {
+      preview, stage, frame, image, badge, inputs, markRatio,
+      destroy() {
+        document.removeEventListener("pointerdown", onDocDown, true);
+        document.removeEventListener("keydown", onDocKey, true);
+      },
+    };
+  }
+
   const RATIOS = [
     { key: "origin", get label() { return t("image.original"); }, value: 0 },
     { key: "1:1", label: "1:1", value: 1 },
@@ -1070,7 +1212,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               w: Math.round(W * 0.8), h: Math.round(H * 0.8) },
       ratioKey: "origin", ratio: 1, drag: null, ready: false,
     };
-    let stage, frame, preview, inputs = {}, uiRef = null, layoutHandler = null;
+    let stage, frame, preview, inputs = {}, uiRef = null, layoutHandler = null, chrome = null;
 
     const ratioValue = () => {
       const entry = RATIOS.find((r) => r.key === S.ratioKey);
@@ -1120,6 +1262,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
          fields right above, so repeating it just made the line read twice. */
       const summary = document.querySelector(".ict-crop-size");
       if (summary) summary.textContent = S.ready ? t("image.original") + ` ${W} × ${H}` : t("image.readingImage");
+      if (chrome?.badge && S.ready) chrome.badge.textContent = `${Math.round(c.w)} × ${Math.round(c.h)}`;
       uiRef?.setApplyEnabled?.(isValid());
     }
 
@@ -1160,11 +1303,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       S.ratioKey = key;
       const entry = RATIOS.find((r) => r.key === key);
       if (entry && entry.value > 0) S.ratio = entry.value;
-      document.querySelectorAll(".ict-ratio").forEach((chip) => {
-        const on = chip.dataset.ratio === key;
-        chip.classList.toggle("is-active", on);
-        chip.setAttribute("aria-pressed", String(on));
-      });
+      chrome?.markRatio(key);
       const r = ratioValue();
       if (!r || !Number.isFinite(r) || r <= 0) return paint();
       const c = S.rect, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
@@ -1191,64 +1330,34 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       paint(true);
     }
 
+    const selectAll = () => {
+      const r = ratioValue();
+      if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
+      else { const w = Math.min(W, H * r), h = w / r;
+             S.rect = { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
+      paint();
+    };
+
     openModal({
-      title: t("image.crop"), size: "split",
+      title: t("image.crop"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: true,
-      extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
-        const r = ratioValue();
-        if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
-        else { const w = Math.min(W, H * r), h = w / r;
-               S.rect = { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
-        paint();
-      } }],
       build(body, ui) {
         uiRef = ui;
-        body.innerHTML = `
-          <div class="ict-split">
-            <div class="ict-preview">
-              <div class="ict-crop-stage">
-                <img alt="${t('image.original')}" />
-                <div class="ict-crop-frame">
-                  ${["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((d) => `<i class="ict-handle ict-h-${d}" data-d="${d}"></i>`).join("")}
-                </div>
-              </div>
-            </div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-chips ict-ratios"></div>
-              </section>
-              <section class="ict-card">
-                <div class="ict-4">
-                  <label>${t('core.width')} <input class="ict-input" type="number" data-f="w" /></label>
-                  <label>${t('core.height')} <input class="ict-input" type="number" data-f="h" /></label>
-                </div>
-                <p class="ict-summary ict-crop-size">${t('image.readingImage')}</p>
-              </section>
-            </aside>
-          </div>`;
-        preview = body.querySelector(".ict-preview");
-        stage = body.querySelector(".ict-crop-stage");
-        frame = body.querySelector(".ict-crop-frame");
-        const image = stage.querySelector("img");
-        image.src = ctx.url;
-
-        const chips = body.querySelector(".ict-ratios");
-        for (const entry of RATIOS) {
-          const chip = document.createElement("button");
-          chip.type = "button"; chip.className = "ict-chip ict-ratio";
-          chip.dataset.ratio = entry.key; chip.textContent = entry.label;
-          chip.setAttribute("aria-pressed", String(entry.key === S.ratioKey));
-          if (entry.key === S.ratioKey) chip.classList.add("is-active");
-          chip.addEventListener("click", () => setRatio(entry.key));
-          chips.appendChild(chip);
-        }
-        body.querySelectorAll(".ict-4 input[data-f]").forEach((input) => {
-          inputs[input.dataset.f] = input;
-          input.addEventListener("input", () => {
-            const value = parseFloat(input.value);
-            if (Number.isFinite(value)) setField(input.dataset.f, value);
-          });
+        chrome = mountCropFrame(body, {
+          alt: t("image.original"),
+          src: ctx.url,
+          status: t("image.readingImage"),
+          ratios: RATIOS,
+          ratioKey: S.ratioKey,
+          onRatio: (key) => setRatio(key),
+          onField: (key, value) => setField(key, value),
+          onSelectAll: selectAll,
         });
+        preview = chrome.preview;
+        stage = chrome.stage;
+        frame = chrome.frame;
+        inputs = chrome.inputs;
+        const image = chrome.image;
 
         const at = (event) => {
           const box = stage.getBoundingClientRect();
@@ -1323,6 +1432,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         window.addEventListener("resize", layoutHandler);
       },
       onClose: () => {
+        chrome?.destroy?.();
+        chrome = null;
         if (layoutHandler) window.removeEventListener("resize", layoutHandler);
         layoutHandler = null;
       },
@@ -1884,7 +1995,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   NS.tools = {
     actionsFor, run, renderText, spawn, spawnRefs, refOf, resultPosition,
-    openModal, closeModal, openMenu, closeMenu, openToolMenu, paintRanges, contentSize,
+    openModal, closeModal, openMenu, closeMenu, openToolMenu, mountCropFrame, paintRanges, contentSize,
     MIRROR_PATHS, mirrorIcon,
     createProbe, request, API_AUDIO, API_VIDEO, API_HEALTH, NOT_READY, WARN_HTML, warnHtml, fmtPrecise,
     isOpen: () => !!modal?.mask?.isConnected || !!menu,
