@@ -1094,7 +1094,37 @@ import {
       bindTip(paramTitle, () => t("settings.modelParamDefaultsHint"));
       paramBox.appendChild(paramHead);
       const list = el("div", "flex flex-col gap-1.5");
+      /* Sampler / scheduler / steps / CFG are not separate node controls: the
+         node shows them inside one "tune" card opened by a single icon button.
+         Keep the same grouping here (same DOM/order as the node popover). */
+      const TUNE_CARD_KEYS = ["sampler", "scheduler", "steps", "cfg"];
+      const tuneParams = TUNE_CARD_KEYS
+        .map((key) => params.find((p) => p.key === key))
+        .filter(Boolean);
+      let tuneInserted = false;
       for (const p of params) {
+        if (TUNE_CARD_KEYS.includes(p.key)) {
+          if (!tuneInserted && tuneParams.length) {
+            tuneInserted = true;
+            const tuneRow = el("div", "flex min-h-8 items-center gap-2");
+            tuneRow.appendChild(el("span", "w-24 shrink-0 text-xs text-muted-foreground",
+              t("studio.extendTuneTip")));
+            const tuneBtn = el("button", "icn__st-btn icn__param-tune");
+            tuneBtn.type = "button";
+            tuneBtn.setAttribute("aria-haspopup", "dialog");
+            tuneBtn.setAttribute("aria-expanded", "false");
+            tuneBtn.setAttribute("aria-label", t("studio.extendTune"));
+            tuneBtn.appendChild(el("i", "icon-[lucide--settings-2] size-3.5"));
+            bindTip(tuneBtn, () => t("studio.extendTuneTip"));
+            tuneBtn.addEventListener("click", () => {
+              if (paramMenu?.trigger === tuneBtn) { closeParamMenu(); return; }
+              openParamTuneMenu(tuneBtn, tuneParams, group.kind, model.id);
+            });
+            tuneRow.appendChild(tuneBtn);
+            list.appendChild(tuneRow);
+          }
+          continue;
+        }
         const row = el("div", "flex min-h-8 items-center gap-2");
         row.appendChild(el("span", "w-24 shrink-0 text-xs text-muted-foreground",
           t("settings.param." + p.key)));
@@ -1381,11 +1411,18 @@ import {
       for (const option of param.options || []) item(option, paramOptionLabel(param.key, String(option)));
       node.appendChild(list);
     }
+    mountParamPopover(trigger, node, { minWidthFromTrigger: !param.slider });
+  }
+  /* Shared body-mounted popover host for the per-model parameter cards:
+     fixed positioning above the canvas root, viewport-clamped placement with
+     upward flip, outside-pointer / Escape / resize / scroll dismissal. */
+  function mountParamPopover(trigger, node, opts = {}) {
     document.body.appendChild(node);
     const place = () => {
       const r = trigger.getBoundingClientRect();
-      if (!param.slider) node.style.minWidth = Math.round(Math.max(r.width, 120)) + "px";
-      node.style.maxHeight = Math.round(Math.min(360, window.innerHeight - 16)) + "px";
+      if (opts.minWidthFromTrigger) node.style.minWidth = Math.round(Math.max(r.width, 120)) + "px";
+      const cap = typeof opts.maxHeight === "function" ? opts.maxHeight() : Math.min(360, window.innerHeight - 16);
+      node.style.maxHeight = Math.round(cap) + "px";
       const width = node.offsetWidth || r.width;
       let left = r.right - width;
       if (left < 8) left = 8;
@@ -1418,6 +1455,93 @@ import {
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     paramMenu = { node, trigger, onDown, onKey, onPlace: place };
+  }
+  /* Node "tune" card: sampler + scheduler lists, steps + CFG inputs in one
+     popup (same DOM as flow-node-template.js stPop === 'tune'), replacing the
+     four standalone rows the settings page used to show. */
+  function openParamTuneMenu(trigger, tuneParams, kind, modelId) {
+    closeParamMenu();
+    closeSelectMenu();
+    closeColorMenu();
+    const node = el("div", "icn__st-pop icn__st-pop--tune icn__param-menu");
+    node.style.position = "fixed";
+    node.style.zIndex = "var(--ic-z-overlay, 2147483000)";
+    node.style.fontFamily = "Inter, Arial, sans-serif";
+    node.style.width = "250px";
+    const getVal = (key) => NS.prefs?.modelParamOverride?.(kind, modelId, key);
+    const setVal = (key, value) => NS.prefs?.setModelParam?.(kind, modelId, key, value);
+    for (const p of tuneParams) {
+      node.appendChild(el("div", "pop-title", t("settings.param." + p.key)));
+      if (p.type === "select") {
+        const getEffective = () => {
+          const v = getVal(p.key);
+          return v == null ? p.shipped : v;
+        };
+        const list = el("div", "model-list");
+        list.style.maxHeight = p.key === "sampler" ? "180px" : "150px";
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", t("settings.param." + p.key));
+        const entries = [];
+        const sync = () => {
+          const eff = getEffective();
+          for (const [option, b, check] of entries) {
+            const on = String(option) === String(eff);
+            b.setAttribute("aria-selected", on ? "true" : "false");
+            check.replaceChildren();
+            if (on) check.appendChild(el("i", "icon-[lucide--check] size-4"));
+          }
+        };
+        for (const option of p.options || []) {
+          const b = el("button", "model-item");
+          b.type = "button";
+          b.setAttribute("role", "option");
+          b.appendChild(el("span", "ratio-value", paramOptionLabel(p.key, String(option))));
+          const check = el("span", "model-check");
+          check.style.marginLeft = "auto";
+          b.appendChild(check);
+          b.addEventListener("click", (event) => {
+            event.stopPropagation();
+            setVal(p.key, option);
+            sync();
+          });
+          entries.push([option, b, check]);
+          list.appendChild(b);
+        }
+        sync();
+        node.appendChild(list);
+      } else {
+        /* Steps / CFG: node tune-card .ds-input; valid edits write the prefs
+           override directly, blank clears it back to the shipped value, and
+           invalid text echoes the effective number on blur. */
+        const input = el("input", "ds-input");
+        input.type = "text";
+        input.inputMode = p.step && p.step < 1 ? "decimal" : "numeric";
+        input.spellcheck = false;
+        const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
+        input.value = String(numberOf(getVal(p.key)));
+        input.setAttribute("aria-label", t("settings.param." + p.key));
+        const clamp = (raw) => {
+          const n = Number(raw);
+          if (raw === "" || !Number.isFinite(n)) return null;
+          return Math.max(p.min, Math.min(p.max, p.step && p.step < 1 ? Math.round(n * 10) / 10 : Math.round(n)));
+        };
+        input.addEventListener("input", () => {
+          const v = clamp(input.value.trim());
+          if (v == null) return;
+          setVal(p.key, v);
+        });
+        const normalize = () => {
+          if (input.value.trim() === "") setVal(p.key, null);
+          input.value = String(numberOf(getVal(p.key)));
+        };
+        input.addEventListener("change", normalize);
+        input.addEventListener("blur", normalize);
+        node.appendChild(input);
+      }
+    }
+    mountParamPopover(trigger, node, {
+      maxHeight: () => Math.max(180, Math.min(460, window.innerHeight - 24)),
+    });
   }
 
   /* Switch：class 逐字抄自 ui/switch/Switch.vue（FormItem 直接渲染 SwitchRoot，
