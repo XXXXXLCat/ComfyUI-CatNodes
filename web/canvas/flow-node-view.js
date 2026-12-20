@@ -376,6 +376,13 @@ const IcNode = {
     /* -1 = show the live/latest result. Seed from node.data so the visible
        thumbnail and the agent's state snapshot agree after a reload. */
     const historyIndex = ref(typeof data.historyIndex === "number" ? data.historyIndex : -1);
+    /* A fresh generation (attachResults) resets data.historyIndex to -1
+       through the flow layer; follow it so the body snaps back to the newest
+       result instead of staying pinned to a previously previewed row. */
+    watch(() => data.historyIndex, (v) => {
+      const next = typeof v === "number" ? v : -1;
+      if (historyIndex.value !== next) historyIndex.value = next;
+    });
     const resultHistory = computed(() => Array.isArray(data.resultHistory) ? data.resultHistory : []);
     const historyOpen = ref(false);
     /* Newest first for the popover; each item keeps its ORIGINAL index so

@@ -286,6 +286,7 @@ const HISTORY_SKIP_KEYS = new Set([
   "genSteps", "genStepText", "genPreviewUrl", "genPreviewMime", "genEtaText",
   "progress", "result", "resultNodes", "resultHistory", "busy", "preview", "thumbs",
   "size", "position", "selected", "dragging", "resizing", "asset",
+  "historyIndex",
 ]);
 
 function snapshotParams(data) {
@@ -348,8 +349,11 @@ function attachResults(node, assets, promptId = "") {
   });
   if (history.length > 40) history.shift(); // bounded: keep the last 40 frames
   data.resultHistory = history;
+  /* A new result must be the frame on screen immediately: drop any earlier
+     history preview selection so the body falls back to data.result. */
+  data.historyIndex = -1;
   NS.flow?.updateNodeData?.(node.id, {
-    resultNodes: next, result: data.result, resultHistory: history,
+    resultNodes: next, result: data.result, resultHistory: history, historyIndex: -1,
   });
 }
 
