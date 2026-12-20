@@ -14,6 +14,9 @@
  * user/<用户>/Cat-Nodes/prefs.json，键名即设置项 id，core 侧走同一份缓存。
  */
 import {
+  ICONS as FLOW_ICONS,
+} from "./flow-icons.js";
+import {
   MODELS as IMAGE_MODEL_SPECS,
   OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
   READER_FILES as IMAGE_READER_FILES,
@@ -89,36 +92,59 @@ import {
      optLabel() so the i18n layer never logs a "missing key" warning. */
   const optLabel = (opt) => (opt && opt.labelKey ? t(opt.labelKey) : String(opt?.label ?? opt?.value ?? ""));
   /* Default-parameter option values: map the node's literal values to the
-     same localized wording the node shows, without inventing new labels. */
+     same wording the node shows (flow-node-template.js button faces and
+     popovers), without inventing new labels. */
   const PARAM_OPTION_I18N = {
-    seedMode: { random: "settings.param.seedRandom", fixed: "settings.param.seedFixed",
-      up: "settings.param.seedUp", down: "settings.param.seedDown" },
-    extendOut: { join: "settings.param.outJoin", new: "settings.param.outNew" },
-    refImageSize: { match: "settings.param.refMatch", max: "settings.param.refMax" },
+    seedMode: { random: "studio.seedRandom", fixed: "studio.seedFixed",
+      up: "studio.seedUp", down: "studio.seedDown" },
+    extendOut: { join: "studio.extendWhole", new: "studio.extendNewClip" },
+    colorCorrection: { none: "studio.upscaleColorNone", lab: "studio.upscaleColorLab",
+      wavelet: "studio.upscaleColorWavelet", adain: "studio.upscaleColorAdain" },
   };
-  /* Same glyphs the node toolbar uses for its boolean switches, expressed as
-     the host's UnoCSS lucide classes (native glyphs, no invented icons). */
-  const PARAM_BOOL_ICON = {
-    cleanup: "icon-[lucide--brush-cleaning]", thinking: "icon-[lucide--brain]",
-    turbo: "icon-[lucide--zap]", extendSound: "icon-[lucide--volume-2]",
-    splitLatent: "icon-[lucide--blocks]", fpsMultiplier: "icon-[lucide--gauge]",
-    mossBase: "icon-[lucide--sparkles]", mossSlg: "icon-[lucide--layers]",
-  };
-  const paramOptionLabel = (key, value) => {
-    if (key === "format") return String(value).toUpperCase();
+  const paramOptionLabel = (key, value, labels) => {
+    const raw = String(value);
+    if (key === "format" || key === "size") return raw.toUpperCase();
+    if (key === "scale") return raw + "x";
+    if (key === "ratio") return raw === "auto" ? t("studio.ratioAuto") : raw;
+    if (key === "upscaleVariant" && labels && labels[raw]) return labels[raw];
     const map = PARAM_OPTION_I18N[key];
-    return map && map[value] ? t(map[value]) : value;
+    return map && map[raw] ? t(map[raw]) : raw;
   };
-  /* Node toolbar glyphs for the non-switch param pills (lucide, the same
-     library the canvas icon set mirrors). */
+  /* Node toolbar glyphs, named exactly as the node's <IcIcon :local="true">
+     names in flow-node-template.js. makeParamIcon() reads the shared canvas
+     icon table (flow-icons.js) so the settings row draws pixel-identical SVGs
+     instead of host lucide masks (the host sheet lacks several of them). */
+  const PARAM_BOOL_ICON = {
+    cleanup: "st-brush-cleaning", thinking: "brain", turbo: "bolt",
+    extendSound: "volume-2", splitLatent: "blocks", fpsMultiplier: "gauge",
+    mossBase: "image-sparkles", mossSlg: "layers-minus",
+  };
   const PARAM_ICON = {
-    size: "icon-[lucide--gem]", ratio: "icon-[lucide--ratio]",
-    seconds: "icon-[lucide--clock]", maxLength: "icon-[lucide--ruler]",
-    steps: "icon-[lucide--settings-2]", cfg: "icon-[lucide--settings-2]",
-    sampler: "icon-[lucide--sliders-horizontal]", scheduler: "icon-[lucide--list-filter]",
-    format: "icon-[lucide--save]", extendOut: "icon-[lucide--layers]",
-    upscaleVariant: "icon-[lucide--scaling]", scale: "icon-[lucide--scaling]",
-    colorCorrection: "icon-[lucide--aperture]", refImageSize: "icon-[lucide--image]",
+    maxLength: "ruler", seconds: "clock", size: "gem", scale: "image-upscale",
+    colorCorrection: "aperture", extendOut: "layers", format: "save-plus",
+  };
+  /* Node studio toolbar order (flow-node-template.js <.icn__st-row>).
+     Settings renders the same buttons in the same sequence in ONE row,
+     with no heading and no per-control labels. "tune" is the single
+     settings-2 icon button standing for sampler/scheduler/steps/CFG. */
+  const NODE_ROW_ORDER = ["upscaleVariant", "refImageSize", "scale", "fpsMultiplier",
+    "colorCorrection", "splitLatent", "maxLength", "ratio", "size", "seconds",
+    "seedMode", "extendSound", "extendOut", "tune", "thinking", "format", "turbo",
+    "mossBase", "mossSlg", "cleanup"];
+  const makeParamIcon = (name, size = 14) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.75");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = FLOW_ICONS[name] || "";
+    return svg;
   };
   /* ---- Node-skin primitives reused by the default-param area ------------
      flow-node-template.js renders these seed marks / ratio outlines inline;
@@ -126,10 +152,10 @@ import {
   function fillSeedMark(host, mode) {
     host.replaceChildren();
     const m = mode || "random";
-    if (m === "fixed") host.appendChild(el("i", "icon-[lucide--pencil-off] size-3.5"));
+    if (m === "fixed") host.appendChild(makeParamIcon("pencil-off", 14));
     else if (m === "up") host.textContent = "+1";
     else if (m === "down") host.textContent = "−1";
-    else host.appendChild(el("i", "icon-[lucide--shuffle] size-3.5"));
+    else host.appendChild(makeParamIcon("shuffle", 14));
   }
   function seedMarkNode(mode) {
     const host = el("span", "seed-mark");
@@ -647,6 +673,15 @@ import {
     video_upscale: (spec) => (spec.variants || []).map((v) => v.id),
     video_interpolate: (spec) => (spec.variants || []).map((v) => v.id),
   };
+  /* Node shows each variant's own label (3B / 7B / fp16 / v4.25 ...), not the
+     raw id; the settings row and its listbox display the same word. */
+  const UPSCALE_VARIANT_LABELS_OF = {
+    image_upscale: () => ({ "3b": "3B", "7b": "7B" }),
+    video_upscale: (spec) => Object.fromEntries(
+      (spec.variants || []).map((v) => [v.id, v.label || v.id])),
+    video_interpolate: (spec) => Object.fromEntries(
+      (spec.variants || []).map((v) => [v.id, v.label || v.id])),
+  };
   const UPSCALE_SCALES_OF = {
     image_upscale: () => [2, 4],
     video_upscale: (spec) => (spec.scales || []).slice(),
@@ -827,7 +862,8 @@ import {
           : VIDEO_INTERPOLATE_VARIANT_ID_OF(modelId, undefined);
         if (variants.includes(picked)) shipped = picked;
       } catch (error) { /* fall back to first variant */ }
-      out.push({ key: "upscaleVariant", type: "select", options: variants, shipped });
+      out.push({ key: "upscaleVariant", type: "select", options: variants,
+        labels: UPSCALE_VARIANT_LABELS_OF[kind]?.(spec) || {}, shipped });
     }
     const scales = UPSCALE_SCALES_OF[kind]?.(spec) || [];
     if (scales.length) {
@@ -1073,9 +1109,11 @@ import {
     card.appendChild(filesBox);
 
     /* Inline per-model default parameter area. Every control is a 1:1 DOM
-       recreation of the node toolbar / its popovers (same .icn__st-btn pills,
-       icon switches, check lists and slider cards). An unset control shows the
-       model's shipped value itself (no prefs key behind it). */
+       recreation of the node's studio toolbar (flow-node-template.js
+       <.icn__st-row>): the same pill/switch buttons in the same order, laid
+       out in ONE horizontal row, with no heading and no per-control labels.
+       An unset control shows the model's shipped value itself (no prefs key
+       behind it). */
     const params = modelParams(group.kind, model.id);
     if (params.length) {
       const paramBox = el("div", "icn__st-pop icn__model-params");
@@ -1088,180 +1126,152 @@ import {
       paramBox.style.borderRadius = "0";
       paramBox.style.boxShadow = "none";
       paramBox.style.padding = "8px 12px";
-      const paramHead = el("div", "flex min-h-8 items-center gap-2");
-      const paramTitle = el("span", "text-xs text-muted-foreground", t("settings.modelParamDefaults"));
-      paramHead.appendChild(paramTitle);
-      bindTip(paramTitle, () => t("settings.modelParamDefaultsHint"));
-      paramBox.appendChild(paramHead);
-      const list = el("div", "flex flex-col gap-1.5");
+      paramBox.style.overflow = "visible";
+      const row = el("div", "icn__st-row");
+      const byKey = new Map(params.map((p) => [p.key, p]));
       /* Sampler / scheduler / steps / CFG are not separate node controls: the
-         node shows them inside one "tune" card opened by a single icon button.
-         Keep the same grouping here (same DOM/order as the node popover). */
+         node shows them inside one "tune" card opened by a single settings-2
+         icon button. Keep the same grouping here (same DOM/order as the node
+         popover). */
       const TUNE_CARD_KEYS = ["sampler", "scheduler", "steps", "cfg"];
       const tuneParams = TUNE_CARD_KEYS
-        .map((key) => params.find((p) => p.key === key))
+        .map((key) => byKey.get(key))
         .filter(Boolean);
-      let tuneInserted = false;
-      for (const p of params) {
-        if (TUNE_CARD_KEYS.includes(p.key)) {
-          if (!tuneInserted && tuneParams.length) {
-            tuneInserted = true;
-            const tuneRow = el("div", "flex min-h-8 items-center gap-2");
-            tuneRow.appendChild(el("span", "w-24 shrink-0 text-xs text-muted-foreground",
-              t("studio.extendTuneTip")));
-            const tuneBtn = el("button", "icn__st-btn icn__param-tune");
-            tuneBtn.type = "button";
-            tuneBtn.setAttribute("aria-haspopup", "dialog");
-            tuneBtn.setAttribute("aria-expanded", "false");
-            tuneBtn.setAttribute("aria-label", t("studio.extendTune"));
-            tuneBtn.appendChild(el("i", "icon-[lucide--settings-2] size-3.5"));
-            bindTip(tuneBtn, () => t("studio.extendTuneTip"));
-            tuneBtn.addEventListener("click", () => {
-              if (paramMenu?.trigger === tuneBtn) { closeParamMenu(); return; }
-              openParamTuneMenu(tuneBtn, tuneParams, group.kind, model.id);
-            });
-            tuneRow.appendChild(tuneBtn);
-            list.appendChild(tuneRow);
+      const getOf = (key) => () => NS.prefs?.modelParamOverride?.(group.kind, model.id, key);
+      const setOf = (key) => (v) => NS.prefs?.setModelParam?.(group.kind, model.id, key, v);
+      const tipOf = (key) => t("settings.param." + key);
+      const numberOf = (p, v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
+      const displayOf = (p, v) => {
+        const eff = v == null ? p.shipped : v;
+        if (p.key === "seconds") {
+          return (group.kind === "video_extend" ? "+" : "") + numberOf(p, eff) + "s";
+        }
+        if (p.key === "maxLength") return String(numberOf(p, eff));
+        if (p.key === "seedMode") return t("field.seed");
+        return paramOptionLabel(p.key, eff == null ? "" : String(eff), p.labels);
+      };
+      const faceOf = (lead, chevron) => {
+        const face = el("span", "model-face");
+        if (lead) face.appendChild(lead);
+        const name = el("span", "model-name");
+        face.appendChild(name);
+        if (chevron) face.appendChild(makeParamIcon("chevron-down", 16));
+        return { face, name };
+      };
+      const boolButton = (p) => {
+        /* Node switch: icon-only button (data-size="icon") flipping the
+           inverted (on) skin; split-latent alone carries a glyph + label.
+           Unset follows the node's shipped state, so the switch simply shows
+           that state; no "默认" marker. */
+        const btn = el("button", "icn__st-btn");
+        btn.type = "button";
+        btn.setAttribute("role", "switch");
+        btn.setAttribute("data-param", p.key);
+        btn.setAttribute("aria-label", tipOf(p.key));
+        bindTip(btn, () => tipOf(p.key));
+        const getVal = getOf(p.key);
+        const setVal = setOf(p.key);
+        const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
+        const isOn = () => { const v = getVal(); return v === undefined ? shipped : !!v; };
+        if (p.key === "splitLatent") {
+          const face = el("span", "model-face");
+          face.appendChild(makeParamIcon(PARAM_BOOL_ICON[p.key], 14));
+          face.appendChild(el("span", "model-name", t("studio.upscaleSplitLatent")));
+          btn.appendChild(face);
+        } else {
+          btn.setAttribute("data-size", "icon");
+          btn.appendChild(makeParamIcon(PARAM_BOOL_ICON[p.key] || "layers", 14));
+        }
+        const sync = () => {
+          const on = isOn();
+          btn.setAttribute("aria-checked", on ? "true" : "false");
+          if (on) btn.setAttribute("data-variant", "inverted");
+          else btn.removeAttribute("data-variant");
+          if (p.key === "extendSound") {
+            /* Node swaps its speaker glyph with the switch state. */
+            btn.replaceChildren(makeParamIcon(on ? "volume-2" : "volume-x", 14));
           }
+        };
+        sync();
+        btn.addEventListener("click", () => { setVal(!isOn()); sync(); });
+        return btn;
+      };
+      const pillButton = (p) => {
+        /* Node pill: leading glyph (ratio outline / seed mark / local lucide
+           SVG), current value word and — on the two ref-style pills only — a
+           trailing chevron, exactly as the node's row renders them. Opens the
+           node's listbox popover with check marks (or the node scrub card for
+           the two number pills). Unset displays the shipped value. */
+        const isSlider = !!p.slider;
+        const btn = el("button", "icn__st-btn");
+        btn.type = "button";
+        btn.setAttribute("data-param", p.key);
+        btn.setAttribute("aria-haspopup", isSlider ? "dialog" : "listbox");
+        btn.setAttribute("aria-expanded", "false");
+        btn.setAttribute("aria-label", tipOf(p.key));
+        bindTip(btn, () => tipOf(p.key));
+        if (p.key === "seconds") {
+          btn.classList.add("ds-button", "icn__st-duration");
+          btn.setAttribute("data-size", "md");
+        }
+        if (p.key === "seedMode") btn.classList.add("icn__st-seed");
+        const getVal = getOf(p.key);
+        const setVal = setOf(p.key);
+        let lead = null;
+        if (p.key === "ratio") {
+          lead = el("span", "ratio-shape");
+          fillRatioShape(lead, "1:1");
+        } else if (p.key === "seedMode") {
+          lead = seedMarkNode("random");
+        } else if (PARAM_ICON[p.key]) {
+          lead = makeParamIcon(PARAM_ICON[p.key], 14);
+        }
+        const chevron = p.key === "upscaleVariant" || p.key === "refImageSize";
+        const { face, name } = faceOf(lead, chevron);
+        btn.appendChild(face);
+        const sync = () => {
+          const eff = getVal() == null ? p.shipped : getVal();
+          name.textContent = displayOf(p, eff);
+          if (p.key === "ratio") fillRatioShape(lead, eff == null ? "1:1" : String(eff));
+          if (p.key === "seedMode") fillSeedMark(lead, eff == null ? "random" : String(eff));
+        };
+        sync();
+        const getEffective = () => {
+          const v = getVal();
+          return v == null ? p.shipped : v;
+        };
+        btn.addEventListener("click", () => {
+          if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
+          openParamMenu(btn, p, isSlider ? getVal : getEffective, (value) => { setVal(value); sync(); });
+        });
+        return btn;
+      };
+      const tuneButton = () => {
+        /* Node tune trigger: bare settings-2 icon (no model-face, no label). */
+        const btn = el("button", "icn__st-btn icn__param-tune");
+        btn.type = "button";
+        btn.setAttribute("data-param", "tune");
+        btn.setAttribute("aria-haspopup", "dialog");
+        btn.setAttribute("aria-expanded", "false");
+        btn.setAttribute("aria-label", t("studio.extendTune"));
+        btn.appendChild(makeParamIcon("settings-2", 14));
+        bindTip(btn, () => t("studio.extendTuneTip"));
+        btn.addEventListener("click", () => {
+          if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
+          openParamTuneMenu(btn, tuneParams, group.kind, model.id);
+        });
+        return btn;
+      };
+      for (const key of NODE_ROW_ORDER) {
+        if (key === "tune") {
+          if (tuneParams.length) row.appendChild(tuneButton());
           continue;
         }
-        const row = el("div", "flex min-h-8 items-center gap-2");
-        row.appendChild(el("span", "w-24 shrink-0 text-xs text-muted-foreground",
-          t("settings.param." + p.key)));
-        const getVal = () => NS.prefs?.modelParamOverride?.(group.kind, model.id, p.key);
-        const setVal = (v) => NS.prefs?.setModelParam?.(group.kind, model.id, p.key, v);
-        const cur = getVal();
-
-        if (p.type === "bool") {
-          /* Node switch: icon-only button (data-size="icon") flipping the
-             inverted (on) skin. Unset follows the node's shipped state, so the
-             switch simply shows that state; no "默认" marker. */
-          const sw = el("button", "icn__st-btn");
-          sw.type = "button";
-          sw.setAttribute("role", "switch");
-          sw.setAttribute("data-size", "icon");
-          sw.setAttribute("aria-label", t("settings.param." + p.key));
-          sw.appendChild(el("i", (PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5"));
-          bindTip(sw, () => t("settings.param." + p.key));
-          const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
-          const sync = () => {
-            const v = getVal();
-            const on = v === undefined ? shipped : !!v;
-            sw.setAttribute("aria-checked", on ? "true" : "false");
-            if (on) sw.setAttribute("data-variant", "inverted");
-            else sw.removeAttribute("data-variant");
-          };
-          sync();
-          sw.addEventListener("click", () => {
-            const v = getVal();
-            setVal(!(v === undefined ? shipped : !!v));
-            sync();
-          });
-          row.appendChild(sw);
-        } else if (p.type === "select") {
-          /* Node pill: leading glyph (seed mark / ratio outline / lucide icon),
-             current label and trailing chevron; opens the node's listbox
-             popover with check marks. Unset displays the shipped option. */
-          const btn = el("button", "icn__st-btn icn__param-select");
-          btn.type = "button";
-          btn.setAttribute("aria-haspopup", "listbox");
-          btn.setAttribute("aria-expanded", "false");
-          btn.setAttribute("aria-label", t("settings.param." + p.key));
-          bindTip(btn, () => t("settings.param." + p.key));
-          const face = el("span", "model-face");
-          let lead;
-          if (p.key === "ratio") {
-            lead = el("span", "ratio-shape");
-            fillRatioShape(lead, "1:1");
-          } else if (p.key === "seedMode") {
-            lead = seedMarkNode("random");
-          } else {
-            lead = el("i", (PARAM_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5");
-          }
-          const label = el("span", "model-name");
-          face.append(lead, label, el("i", "icon-[lucide--chevron-down] size-4"));
-          btn.appendChild(face);
-          const sync = () => {
-            const v = getVal();
-            const eff = v == null ? p.shipped : v;
-            label.textContent = eff == null ? "" : paramOptionLabel(p.key, String(eff));
-            if (p.key === "ratio") fillRatioShape(lead, eff == null ? "1:1" : String(eff));
-            if (p.key === "seedMode") fillSeedMark(lead, eff == null ? "random" : String(eff));
-          };
-          sync();
-          const getEffective = () => {
-            const v = getVal();
-            return v == null ? p.shipped : v;
-          };
-          btn.addEventListener("click", () => {
-            if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
-            openParamMenu(btn, p, getEffective, (value) => { setVal(value); sync(); });
-          });
-          row.appendChild(btn);
-        } else if (p.slider) {
-          /* Node slider pill (max length / duration): ruler/clock icon + current
-             number; opens the node's scrub card (title + value + range + ends). */
-          const btn = el("button", "icn__st-btn icn__param-slider");
-          btn.type = "button";
-          btn.setAttribute("aria-haspopup", "dialog");
-          btn.setAttribute("aria-expanded", "false");
-          btn.setAttribute("aria-label", t("settings.param." + p.key));
-          bindTip(btn, () => t("settings.param." + p.key));
-          const face = el("span", "model-face");
-          face.append(el("i", (PARAM_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5"));
-          const label = el("span", "model-name");
-          face.appendChild(label);
-          btn.appendChild(face);
-          const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
-          const sync = () => {
-            const v = getVal();
-            label.textContent = String(numberOf(v));
-          };
-          sync();
-          btn.addEventListener("click", () => {
-            if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
-            openParamMenu(btn, p, getVal, (value) => { setVal(value); sync(); });
-          });
-          row.appendChild(btn);
-        } else {
-          /* Node tune-card inputs (steps / CFG): ds-input with the node skin,
-             not a full-width settings input. Unset shows the shipped number. */
-          const input = el("input", "ds-input icn__param-number");
-          input.type = "text";
-          input.inputMode = "decimal";
-          const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
-          input.value = String(numberOf(cur));
-          input.setAttribute("aria-label", t("settings.param." + p.key));
-          /* Rewriting the field to an echoed shipped/invalid value must not be
-             re-committed by the blur that follows change. */
-          let echoed = false;
-          input.addEventListener("input", () => { echoed = false; });
-          const commit = () => {
-            if (echoed) { echoed = false; return; }
-            const raw = input.value.trim();
-            if (raw === "") {
-              setVal(null);
-              input.value = String(numberOf(getVal()));
-              echoed = true;
-              return;
-            }
-            const n = Number(raw);
-            if (!Number.isFinite(n)) {
-              input.value = String(numberOf(getVal()));
-              echoed = true;
-              return;
-            }
-            const v = Math.max(p.min, Math.min(p.max, p.step && p.step < 1 ? Math.round(n * 10) / 10 : Math.round(n)));
-            input.value = String(v);
-            setVal(v);
-          };
-          input.addEventListener("change", commit);
-          input.addEventListener("blur", commit);
-          row.appendChild(input);
-        }
-        list.appendChild(row);
+        const p = byKey.get(key);
+        if (!p) continue;
+        row.appendChild(p.type === "bool" ? boolButton(p) : pillButton(p));
       }
-      paramBox.appendChild(list);
+      paramBox.appendChild(row);
       card.appendChild(paramBox);
     }
     return card;
@@ -1408,7 +1418,7 @@ import {
         });
         list.appendChild(b);
       };
-      for (const option of param.options || []) item(option, paramOptionLabel(param.key, String(option)));
+      for (const option of param.options || []) item(option, paramOptionLabel(param.key, String(option), param.labels));
       node.appendChild(list);
     }
     mountParamPopover(trigger, node, { minWidthFromTrigger: !param.slider });
@@ -1495,7 +1505,7 @@ import {
           const b = el("button", "model-item");
           b.type = "button";
           b.setAttribute("role", "option");
-          b.appendChild(el("span", "ratio-value", paramOptionLabel(p.key, String(option))));
+          b.appendChild(el("span", "ratio-value", paramOptionLabel(p.key, String(option), p.labels)));
           const check = el("span", "model-check");
           check.style.marginLeft = "auto";
           b.appendChild(check);

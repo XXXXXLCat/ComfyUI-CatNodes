@@ -1673,19 +1673,22 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
 .icn__st-pop .icn__st-btn > svg,\r
 .icn__st-pop .icn__st-btn > i { flex:none; }\r
-/* Settings model-card default-parameter area: lives outside .icn__gpv--studio,\r
-   so re-declare the node pill's face layout / seed mark (same values as the\r
-   .icn__gpv--studio block above). */\r
-.icn__model-params .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
+/* Settings model-card default-parameter row: lives outside .icn__gpv--studio,\r
+   so re-declare the node row + pill face + inverted switch (same values as\r
+   the .icn__gpv--studio block above) so the settings buttons match the node\r
+   studio toolbar pixel for pixel. */\r
+.icn__model-params .icn__st-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; min-width:0;\r
+  overflow-x:auto; scrollbar-width:none; }\r
+.icn__model-params .icn__st-row > * { flex:none; }\r
+.icn__model-params .model-face { flex:none; display:flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__model-params .model-face > :first-child { margin-left:0; }\r
 .icn__model-params .model-face > svg,\r
 .icn__model-params .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__model-params .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
-.icn__model-params .icn__param-select { min-width:132px; }\r
-.icn__model-params .icn__param-slider { min-width:96px; }\r
-.icn__model-params .icn__param-slider .model-name { font-variant-numeric:tabular-nums; }\r
-.icn__model-params .icn__param-select .seed-mark { width:16px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
-.icn__model-params .ds-input.icn__param-number { width:96px; }\r
+.icn__model-params .icn__st-seed .seed-mark { width:16px; }\r
+.icn__model-params .icn__st-seed .model-name { font-variant-numeric:tabular-nums; }\r
+.icn__model-params .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, var(--studio-foreground))); color:var(--on-primary, var(--studio-window)); }\r
+.icn__model-params .icn__st-btn[data-variant="inverted"]:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, var(--studio-card-hover))); }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
 .icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r
