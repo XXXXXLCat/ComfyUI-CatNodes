@@ -1851,6 +1851,45 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           refreshApply(ui);
           schedule(ui);
         });
+        /* Mouse drag-to-pan: hold the left button and drag the strip left or
+           right. Touch keeps the browser's native horizontal panning. A drag
+           past the threshold swallows the trailing click so no filter gets
+           picked by accident. */
+        let drag = null, suppressClickUntil = 0;
+        const onDragMove = (event) => {
+          if (!drag || event.pointerId !== drag.id) return;
+          const dx = event.clientX - drag.x;
+          if (!drag.moved && Math.abs(dx) < 4) return;
+          drag.moved = true;
+          event.preventDefault();
+          stripEl.classList.add("is-dragging");
+          stripEl.scrollLeft = drag.left - dx;
+        };
+        const endDrag = () => {
+          if (!drag) return;
+          if (drag.moved) suppressClickUntil = performance.now() + 120;
+          drag = null;
+          stripEl.classList.remove("is-dragging");
+          window.removeEventListener("pointermove", onDragMove);
+          window.removeEventListener("pointerup", endDrag);
+          window.removeEventListener("pointercancel", endDrag);
+          window.removeEventListener("blur", endDrag);
+        };
+        stripEl.addEventListener("pointerdown", (event) => {
+          if (event.pointerType !== "mouse" || event.button !== 0) return;
+          if (stripEl.scrollWidth <= stripEl.clientWidth) return;
+          endDrag();
+          drag = { id: event.pointerId, x: event.clientX, left: stripEl.scrollLeft, moved: false };
+          window.addEventListener("pointermove", onDragMove, { passive: false });
+          window.addEventListener("pointerup", endDrag);
+          window.addEventListener("pointercancel", endDrag);
+          window.addEventListener("blur", endDrag);
+        });
+        stripEl.addEventListener("click", (event) => {
+          if (performance.now() >= suppressClickUntil) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }, true);
         stripEl.addEventListener("wheel", (event) => {
           if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
           if (stripEl.scrollWidth <= stripEl.clientWidth) return;

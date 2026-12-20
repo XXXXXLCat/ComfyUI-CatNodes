@@ -3146,12 +3146,16 @@ var infcanvas_tools_default = `\r
 /* ---- color adjust: filter pill strip + strength slider ------------------\r
    Reuses the crop frame-editor shell (.ict-panel--crop 500px card, 478px\r
    square stage). Filters sit in one horizontally scrollable row (mouse wheel\r
-   is mapped to horizontal scroll in JS); picking a filter reveals the 6%\r
+   is mapped to horizontal scroll, and the left mouse button drags the row\r
+   left/right in JS); picking a filter reveals the 6%\r
    Studio strength pill right under the row. */\r
 .ict-filt-canvas { display:block; max-width:100%; max-height:100%; width:auto; height:auto; }\r
 .ict-filt-strip { position:relative; display:flex; flex-wrap:nowrap; align-items:center; gap:var(--ict-sp-6);\r
   box-sizing:border-box; width:100%; max-width:100%; overflow-x:auto; overflow-y:hidden;\r
-  scrollbar-width:none; -ms-overflow-style:none; overscroll-behavior-x:contain; touch-action:pan-x; }\r
+  scrollbar-width:none; -ms-overflow-style:none; overscroll-behavior-x:contain; touch-action:pan-x;\r
+  cursor:grab; }\r
+.ict-filt-strip.is-dragging { cursor:grabbing; user-select:none; }\r
+.ict-filt-strip.is-dragging * { cursor:grabbing; }\r
 .ict-filt-strip::-webkit-scrollbar { display:none; }\r
 .ict-filt-chip { flex:none; padding:0 var(--ict-sp-10); }\r
 .ict-filt-chip.is-active { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent);\r
