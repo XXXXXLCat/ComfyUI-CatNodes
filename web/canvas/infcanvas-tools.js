@@ -1483,7 +1483,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         overlay.appendChild(cell);
       }
       summary.textContent = valid() ? t("image.images", { n: total }) : t("image.setValidRowColumnCounts");
-      document.querySelectorAll(".ict-grid-preset").forEach((chip) => {
+      document.querySelectorAll(".ict-gridfe-preset").forEach((chip) => {
         const n = Number(chip.dataset.grid);
         chip.classList.toggle("is-active", !custom && n === rows && n === cols);
       });
@@ -1493,35 +1493,35 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     };
     let uiRef = null;
     openModal({
-      title: t("image.gridCrop"), size: "split",
+      title: t("image.gridCrop"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
         body.innerHTML = `
-          <div class="ict-split">
-            <div class="ict-preview"><div class="ict-crop-stage">
+          <div class="ict-cropfe ict-gridfe">
+            <div class="ict-cropfe-stage"><div class="ict-crop-stage">
               <img alt="${t('image.original')}" /><div class="ict-grid-overlay"></div>
             </div></div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-grid-presets"></div>
-                <button class="${NATIVE_BTN_MD_SECONDARY} ict-grid-custom-btn" type="button">${t('core.custom')}</button>
-                <div class="ict-grid-custom" hidden>
-                  <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
-                    <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
-                    <output data-o="rows">3</output></label>
-                  <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
-                    <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
-                    <output data-o="cols">3</output></label>
-                </div>
-                <p class="ict-summary"></p>
-              </section>
-            </aside>
+            <div class="ict-cropfe-bar">
+              <div class="ict-cropfe-row ict-gridfe-row">
+                <span class="ict-gridfe-presets"></span>
+                <button class="ict-cropfe-btn ict-gridfe-custom" type="button">${t('core.custom')}</button>
+              </div>
+              <div class="ict-grid-custom" hidden>
+                <label class="ict-grid-slider-row"><span>${t('core.rows')}</span>
+                  <input type="range" data-f="rows" min="1" max="10" step="1" value="3" />
+                  <output data-o="rows">3</output></label>
+                <label class="ict-grid-slider-row"><span>${t('core.columns')}</span>
+                  <input type="range" data-f="cols" min="1" max="10" step="1" value="3" />
+                  <output data-o="cols">3</output></label>
+              </div>
+              <p class="ict-summary ict-crop-size"></p>
+            </div>
           </div>`;
         body.querySelector("img").src = ctx.url;
         const gridStage = body.querySelector(".ict-crop-stage");
         const gridImg = body.querySelector("img");
-        const gridPreview = body.querySelector(".ict-preview");
+        const gridPreview = body.querySelector(".ict-cropfe-stage");
         const layoutGrid = () => {
           if (!gridImg.naturalWidth || !gridPreview) return;
           const box = contentSize(gridPreview);
@@ -1534,20 +1534,24 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         if (gridImg.complete) layoutGrid(); else gridImg.addEventListener("load", layoutGrid);
         overlay = body.querySelector(".ict-grid-overlay");
         summary = body.querySelector(".ict-summary");
-        const presets = body.querySelector(".ict-grid-presets");
+        const presets = body.querySelector(".ict-gridfe-presets");
         for (const n of [2, 3, 4, 5]) {
           const chip = document.createElement("button");
-          chip.type = "button"; chip.className = "ict-grid-preset"; chip.dataset.grid = String(n);
+          chip.type = "button"; chip.className = "ict-cropfe-btn ict-gridfe-preset"; chip.dataset.grid = String(n);
+          const ico = document.createElement("span");
+          ico.className = "ict-gridfe-ico";
           const icon = document.createElement("i");
           icon.style.gridTemplateColumns = `repeat(${n},1fr)`;
           for (let i = 0; i < n * n; i += 1) icon.appendChild(document.createElement("b"));
+          ico.appendChild(icon);
           const label = document.createElement("span");
+          label.className = "ict-rotfe-label";
           label.textContent = t("image.grid", { n: n * n });
-          chip.append(icon, label);
+          chip.append(ico, label);
           chip.addEventListener("click", () => { rows = n; cols = n; custom = false; render(); });
           presets.appendChild(chip);
         }
-        customBtn = body.querySelector(".ict-grid-custom-btn");
+        customBtn = body.querySelector(".ict-gridfe-custom");
         customBox = body.querySelector(".ict-grid-custom");
         /* Custom mode always opens at 3 × 3. Inheriting whatever preset was
            tapped last (2 × 2, 25 宫格 …) meant the sliders started on a value
@@ -1630,36 +1634,28 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const img = await loadImage(ctx.url);
     let current = MIRRORS[0];
     openModal({
-      title: t("image.mirrorRotate"), size: "split",
+      title: t("image.mirrorRotate"), size: "crop",
       applyLabel: null, cancelLabel: t("api.cancel"),
       build(body, ui) {
         body.innerHTML = `
-          <div class="ict-split">
-            <div class="ict-preview ict-mirror-preview"><img alt="${t('core.mirrorPreview')}" /></div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-mirror-grid"></div>
-              </section>
-            </aside>
+          <div class="ict-cropfe ict-rotfe">
+            <div class="ict-cropfe-stage"><img class="ict-rotfe-img" alt="${t('core.mirrorPreview')}" /></div>
+            <div class="ict-cropfe-bar">
+              <div class="ict-cropfe-row ict-rotfe-row"></div>
+            </div>
           </div>`;
-        const preview = body.querySelector("img");
+        const preview = body.querySelector(".ict-rotfe-img");
         preview.src = ctx.url;
-        const grid = body.querySelector(".ict-mirror-grid");
-        /* A 90° turn swaps the image's visible bounds; cap its layout width to
-           the preview's content height so the rotated picture stays inside the
-           card shelf instead of being clipped by its overflow:hidden. */
-        const shelfH = contentSize(body.querySelector(".ict-preview")).h;
+        const grid = body.querySelector(".ict-rotfe-row");
         for (const item of MIRRORS) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "ict-mirror-btn";
+          button.className = "ict-cropfe-btn ict-rotfe-btn";
+          button.title = item.label;
           button.innerHTML = `<span class="ict-mirror-icon">${mirrorIcon(item.key)}</span>` +
-            `<span class="ict-mirror-label">${item.label}</span>`;
-          const show = () => {
-            preview.style.transform = item.css;
-            if (item.swap) preview.style.maxWidth = shelfH + "px";
-          };
-          const hide = () => { preview.style.transform = ""; preview.style.maxWidth = ""; };
+            `<span class="ict-rotfe-label">${item.label}</span>`;
+          const show = () => { preview.style.transform = item.css; };
+          const hide = () => { preview.style.transform = ""; };
           button.addEventListener("mouseenter", show);
           button.addEventListener("mouseleave", hide);
           button.addEventListener("focus", show);

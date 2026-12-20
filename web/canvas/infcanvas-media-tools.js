@@ -188,40 +188,32 @@
     let current = items[0], ui = null;
     const mirrorIcon = T().mirrorIcon;
     T().openModal({
-      title: t("image.mirrorRotate"), size: "split",
+      title: t("image.mirrorRotate"), size: "crop",
       applyLabel: null, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
         body.innerHTML = `
-          <div class="ict-split">
-            <div class="ict-preview ict-mirror-preview"><img alt="${t("core.mirrorPreview")}" /></div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-mirror-grid"></div>
-              </section>
-            </aside>
+          <div class="ict-cropfe ict-rotfe">
+            <div class="ict-cropfe-stage"><img class="ict-rotfe-img" alt="${t("core.mirrorPreview")}" /></div>
+            <div class="ict-cropfe-bar">
+              <div class="ict-cropfe-row ict-rotfe-row"></div>
+            </div>
           </div>`;
-        const preview = body.querySelector("img");
+        const preview = body.querySelector(".ict-rotfe-img");
         preview.src = frameUrl;
-        const grid = body.querySelector(".ict-mirror-grid");
-        /* 90°/270° turns swap the visible bounds: cap the layout width to the
-           shelf content height so the rotated frame is not clipped. */
-        const shelfH = T().contentSize(body.querySelector(".ict-preview")).h;
+        const grid = body.querySelector(".ict-rotfe-row");
         for (const item of items) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "ict-mirror-btn";
+          button.className = "ict-cropfe-btn ict-rotfe-btn";
+          button.title = item.label;
           const icon = typeof mirrorIcon === "function"
             ? mirrorIcon(item.key) : "";
           button.innerHTML = `<span class="ict-mirror-icon">${icon}</span>` +
-            `<span class="ict-mirror-label">${item.label}</span>`;
-          const turns = item.mode === "90" || item.mode === "270";
-          const show = () => {
-            preview.style.transform = item.css;
-            if (turns) preview.style.maxWidth = shelfH + "px";
-          };
-          const hide = () => { preview.style.transform = ""; preview.style.maxWidth = ""; };
+            `<span class="ict-rotfe-label">${item.label}</span>`;
+          const show = () => { preview.style.transform = item.css; };
+          const hide = () => { preview.style.transform = ""; };
           button.addEventListener("mouseenter", show);
           button.addEventListener("mouseleave", hide);
           button.addEventListener("focus", show);

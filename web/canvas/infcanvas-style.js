@@ -3111,6 +3111,34 @@ var infcanvas_tools_default = `\r
   border-radius:var(--ict-r); background:var(--studio-media-overlay, var(--studio-media-overlay-strong, rgba(0, 0, 0, .55)));\r
   color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-body, 12px); font-weight:500; line-height:1.5;\r
   font-variant-numeric:tabular-nums; white-space:nowrap; }\r
+\r
+/* ---- mirror / rotate + grid: reuse the crop frame-editor shell -----------\r
+   Both now share the crop popover (.ict-panel--crop, 500px card, 478px dark\r
+   square stage + centred pill row) instead of the old split layout. */\r
+.ict-rotfe-row { flex-wrap:wrap; row-gap:var(--ict-sp-6); }\r
+.ict-rotfe-btn { flex:none; padding:0 var(--ict-sp-8); }\r
+.ict-rotfe-label { flex:none; }\r
+.ict-rotfe-img { display:block; max-width:100%; max-height:100%; object-fit:contain;\r
+  transition:transform .15s ease; }\r
+.ict-gridfe-row { flex-wrap:wrap; row-gap:var(--ict-sp-6); }\r
+.ict-gridfe-presets { display:inline-flex; align-items:center; gap:var(--ict-sp-6); flex-wrap:wrap; }\r
+.ict-gridfe-preset, .ict-gridfe-custom { flex:none; padding:0 var(--ict-sp-8); }\r
+.ict-gridfe-preset.is-active, .ict-gridfe-custom.is-active {\r
+  background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent);\r
+  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-gridfe-ico { flex:none; display:grid; place-items:center; width:14px; height:14px; }\r
+.ict-gridfe-ico > i { display:grid; gap:1px; width:12px; height:12px; }\r
+.ict-gridfe-ico b { border-radius:1px; background:currentColor; opacity:.75; }\r
+/* Grid custom sliders as two 6% Studio pills under the preset row. */\r
+.ict-cropfe .ict-grid-custom { display:flex; flex-direction:column; gap:var(--ict-sp-6); width:100%; }\r
+.ict-cropfe .ict-grid-custom[hidden] { display:none; }\r
+.ict-cropfe .ict-grid-slider-row { display:grid; grid-template-columns:36px minmax(0,1fr) 28px; align-items:center;\r
+  gap:var(--ict-sp-8); box-sizing:border-box; height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10);\r
+  border-radius:var(--ict-r); background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
+  font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-cropfe .ict-grid-slider-row input[type=range] { width:100%; }\r
+.ict-cropfe .ict-grid-slider-row output { text-align:center; font-variant-numeric:tabular-nums;\r
+  color:var(--studio-foreground, #ffffff); }\r
 `;
 
 // ../../web/canvas/css/infcanvas-control-panel.css
