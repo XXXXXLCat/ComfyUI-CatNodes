@@ -1304,11 +1304,8 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span v-else class="icn__history-kind"><IcIcon :name="item.entry.asset && item.entry.asset.kind === 'video' ? 'video' : (item.entry.asset && item.entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="14" /></span>
               </span>
               <span class="icn__histmeta">
-                <span class="icn__histmeta-top">
-                  <b class="icn__histframe">{{ $t('history.frame', { n: item.index + 1 }) }}</b>
-                  <span class="icn__histtime">{{ historyTime(item.entry.at) }}</span>
-                </span>
-                <span class="icn__histprompt">{{ historyPrompt(item.entry) || '—' }}</span>
+                <b class="icn__histframe">{{ $t('history.frame', { n: item.index + 1 }) }}</b>
+                <span class="icn__histtime">{{ historyTime(item.entry.at) }}</span>
               </span>
               <button type="button" class="icn__st-btn icn__hist-rerun"
                       :aria-label="$t('history.rerun')" v-tip="$t('history.rerunTip')"

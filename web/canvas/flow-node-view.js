@@ -399,11 +399,6 @@ const IcNode = {
       historyOpen.value = !historyOpen.value;
     };
     const historyTime = (at) => (at ? String(at).slice(5, 16).replace("T", " ") : "");
-    const historyPrompt = (entry) => {
-      const text = String(entry?.prompt ?? entry?.params?.prompt ?? "").replace(/\s+/g, " ").trim();
-      if (text) return text;
-      return String(entry?.params?.studioModel || entry?.params?.workflow || entry?.asset?.filename || "");
-    };
     const assetOf = computed(() => {
       if (data.asset) return data.asset; // material always wins
       const i = historyIndex.value;
@@ -4550,7 +4545,7 @@ const IcNode = {
       hasText, hasDisplayText, showTextBody,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
       historyIndex, resultHistory, historyOpen, historyList, toggleHistory,
-      historyTime, historyPrompt, pickHistory, rerunHistory,
+      historyTime, pickHistory, rerunHistory,
     };
   },
   template: icNodeTemplate,

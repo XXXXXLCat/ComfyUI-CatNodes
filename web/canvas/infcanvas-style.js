@@ -970,13 +970,10 @@ var infcanvas_vueflow_default = `\r
 .icn__history-thumb { width:100%; height:100%; object-fit:cover; display:block; }\r
 .icn__history-kind { line-height:1; }\r
 .icn__histmeta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }\r
-.icn__histmeta-top { display:flex; align-items:baseline; gap:6px; min-width:0; }\r
 .icn__histframe { flex:0 0 auto; }\r
 .icn__histtime { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
   font-size:12px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground)));\r
   font-variant-numeric:tabular-nums; }\r
-.icn__histprompt { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
-  font-size:12px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__hist-rerun { flex:0 0 auto; }\r
 .icn__wave-audio { display:none; }\r
 /* The waveform owns the whole node: the control bar is a transparent overlay,\r
