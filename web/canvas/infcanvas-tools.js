@@ -1876,7 +1876,10 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           schedule(ui);
         });
         /* Mouse drag-to-pan: hold the left button and drag the strip left or
-           right. Touch keeps the browser's native horizontal panning. A drag
+           right. Touch keeps the browser's native horizontal panning. The
+           modal mask swallows pointermove before it can reach window, so the
+           move/up listeners live on the strip itself and pointer capture
+           keeps them firing even after the cursor leaves the strip. A drag
            past the threshold swallows the trailing click so no filter gets
            picked by accident. */
         let drag = null, suppressClickUntil = 0;
@@ -1892,22 +1895,27 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         const endDrag = () => {
           if (!drag) return;
           if (drag.moved) suppressClickUntil = performance.now() + 120;
+          const id = drag.id;
           drag = null;
           stripEl.classList.remove("is-dragging");
-          window.removeEventListener("pointermove", onDragMove);
-          window.removeEventListener("pointerup", endDrag);
-          window.removeEventListener("pointercancel", endDrag);
+          stripEl.removeEventListener("pointermove", onDragMove);
+          stripEl.removeEventListener("pointerup", endDrag);
+          stripEl.removeEventListener("pointercancel", endDrag);
+          stripEl.removeEventListener("lostpointercapture", endDrag);
           window.removeEventListener("blur", endDrag);
+          try { if (stripEl.hasPointerCapture?.(id)) stripEl.releasePointerCapture(id); } catch (error) { /* optional */ }
         };
         stripEl.addEventListener("pointerdown", (event) => {
           if (event.pointerType !== "mouse" || event.button !== 0) return;
           if (stripEl.scrollWidth <= stripEl.clientWidth) return;
           endDrag();
           drag = { id: event.pointerId, x: event.clientX, left: stripEl.scrollLeft, moved: false };
-          window.addEventListener("pointermove", onDragMove, { passive: false });
-          window.addEventListener("pointerup", endDrag);
-          window.addEventListener("pointercancel", endDrag);
+          stripEl.addEventListener("pointermove", onDragMove, { passive: false });
+          stripEl.addEventListener("pointerup", endDrag);
+          stripEl.addEventListener("pointercancel", endDrag);
+          stripEl.addEventListener("lostpointercapture", endDrag);
           window.addEventListener("blur", endDrag);
+          try { stripEl.setPointerCapture(event.pointerId); } catch (error) { /* optional */ }
         });
         stripEl.addEventListener("click", (event) => {
           if (performance.now() >= suppressClickUntil) return;
