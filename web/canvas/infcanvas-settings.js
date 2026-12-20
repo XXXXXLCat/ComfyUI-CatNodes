@@ -1064,8 +1064,8 @@ import {
     /* 默认项放在最右侧：每组只能选一个模型，新建对应节点时自动选中。
        按钮保持普通次级样式，选中状态用整张卡片的灰底表示。 */
     const defaultBtn = el("button", "inline-flex h-6 shrink-0 cursor-pointer touch-manipulation "
-      + "appearance-none items-center gap-1 rounded-md border border-border bg-transparent px-2 "
-      + "text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground "
+      + "appearance-none items-center gap-1 rounded-md border px-2 "
+      + "text-xs transition-colors "
       + "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none");
     defaultBtn.type = "button";
     const defaultIcon = el("i", "size-3.5");
@@ -1077,8 +1077,18 @@ import {
       defaultIcon.className = "size-3.5 " + (active
         ? "icon-[lucide--circle-check]" : "icon-[lucide--circle]");
       card.classList.toggle("bg-secondary", active);
-      defaultBtn.classList.toggle("text-foreground", active);
-      defaultBtn.classList.toggle("font-medium", active);
+      /* Active default: solid inverted fill (host bg-foreground /
+         text-background pair, same scheme as the node's inverted switch)
+         instead of the faint outlined pill; inactive keeps the quiet
+         outline look. Classes are swapped, never stacked, so the host
+         token utilities cannot fight over the same property. */
+      for (const [cls, on] of [
+        ["bg-transparent", !active], ["text-muted-foreground", !active],
+        ["border-border", !active], ["hover:bg-accent", !active],
+        ["hover:text-foreground", !active],
+        ["bg-foreground", active], ["text-background", active],
+        ["border-transparent", active], ["font-medium", active],
+      ]) defaultBtn.classList.toggle(cls, on);
       defaultBtn.setAttribute("aria-pressed", String(active));
       defaultBtn.setAttribute("aria-label", t("settings.modelDefaultHint"));
     };
