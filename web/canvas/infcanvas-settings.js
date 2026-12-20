@@ -649,6 +649,16 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
     return out.sort((a, b) => PARAM_ORDER.indexOf(a.key) - PARAM_ORDER.indexOf(b.key));
   }
+  /* An unset boolean follows the node's shipped value, not "off". Only three
+     controls ship as on; everything else starts off. Mirrors the node's own
+     computed defaults in flow-node-view.js (studioTurbo / studioExtendSound /
+     studioFpsMultiplier). */
+  const SHIPPED_BOOL_ON = new Set(["extendSound", "fpsMultiplier"]);
+  function shippedBool(kind, key, spec) {
+    if (SHIPPED_BOOL_ON.has(key)) return true;
+    if (key === "turbo") return !!SPEC_SUPPORTS_TURBO[kind]?.(spec) && spec?.turboDefault !== false;
+    return false;
+  }
   /* 某个节点分组下的模型是否全部被关闭：全关时该节点本身也从节点库/
      添加菜单/连线候选里隐藏。 */
   const modelGroupHidden = (kind) => {
@@ -882,24 +892,30 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
         const cur = getVal();
 
         if (p.type === "bool") {
-          /* Node switch: icon button that flips the inverted (on) skin. */
+          /* Node switch: icon button that flips the inverted (on) skin. An
+             unset override follows the node's shipped default and is marked
+             "默认" so it is distinguishable from an explicit off. */
           const sw = el("button", "icn__st-btn");
           sw.type = "button";
           sw.appendChild(el("i", PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]"));
           sw.setAttribute("role", "switch");
+          const mark = el("span", "text-xs text-muted-foreground", t("settings.param.unset"));
+          const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
           const sync = () => {
-            const on = !!getVal();
+            const v = getVal();
+            const on = v === undefined ? shipped : !!v;
             sw.setAttribute("aria-checked", on ? "true" : "false");
             if (on) sw.setAttribute("data-variant", "inverted");
             else sw.removeAttribute("data-variant");
+            mark.style.display = v === undefined ? "" : "none";
           };
           sync();
           sw.addEventListener("click", () => {
-            const next = !getVal();
-            setVal(next);
+            const v = getVal();
+            setVal(!(v === undefined ? shipped : !!v));
             sync();
           });
-          row.appendChild(sw);
+          row.append(sw, mark);
         } else if (p.type === "select") {
           /* Node pill button: shows current value, cycles to next on click;
              right-click / shift-click clears back to shipped default. */
@@ -917,23 +933,10 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
             else btn.setAttribute("data-variant", "inverted");
           };
           sync();
-          let menu = null;
-          const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
           btn.addEventListener("click", () => {
-            if (menu) { closeMenu(); return; }
-            menu = el("div", "icn__st-pop icn__st-pop--param");
-            menu.style.position = "absolute";
-            menu.style.zIndex = "2600";
-            const opt = (value, text) => {
-              const b = el("button", "icn__st-btn", text);
-              b.type = "button";
-              b.style.width = "100%";
-              b.addEventListener("click", () => { setVal(value); sync(); closeMenu(); });
-              menu.appendChild(b);
-            };
-            opt(null, t("settings.param.unset"));
-            for (const o of p.options) opt(o, paramOptionLabel(p.key, String(o)));
-            btn.appendChild(menu);
+            if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
+            openParamMenu(btn, p.options, getVal(), (value) => { setVal(value); sync(); },
+              (value) => paramOptionLabel(p.key, String(value)));
           });
           row.appendChild(btn);
         } else {
@@ -986,6 +989,84 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   let selectMenu = null;
   /* 当前展开的自定义色盘浮层（颜色设置项专用，与下拉互斥）。 */
   let colorMenu = null;
+  /* Per-model default parameter dropdown. Uses the node's popover skin but
+     the settings dialog's native dismissable-layer behaviour: body-mounted,
+     fixed-positioned, closed by selection / outside pointer / Escape / scroll. */
+  let paramMenu = null;
+  function closeParamMenu() {
+    if (!paramMenu) return;
+    const m = paramMenu;
+    paramMenu = null;
+    document.removeEventListener("pointerdown", m.onDown, true);
+    document.removeEventListener("keydown", m.onKey, true);
+    window.removeEventListener("scroll", m.onPlace, true);
+    window.removeEventListener("resize", m.onPlace);
+    m.trigger.removeAttribute("data-state");
+    m.trigger.setAttribute("aria-expanded", "false");
+    m.node.remove();
+  }
+  function openParamMenu(trigger, options, current, choose, labelOf) {
+    closeParamMenu();
+    closeSelectMenu();
+    closeColorMenu();
+    const node = el("div", "icn__st-pop icn__st-pop--param");
+    node.style.position = "fixed";
+    node.style.zIndex = "2600";
+    node.style.fontFamily = "Inter, Arial, sans-serif";
+    const opt = (value, text) => {
+      const b = el("button", "icn__st-btn", text);
+      b.type = "button";
+      b.style.width = "100%";
+      if (value == null ? current == null : String(value) === String(current)) {
+        b.setAttribute("data-variant", "inverted");
+      }
+      b.addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeParamMenu();
+        choose(value);
+      });
+      node.appendChild(b);
+    };
+    opt(null, t("settings.param.unset"));
+    for (const value of options) opt(value, labelOf(value));
+    document.body.appendChild(node);
+    const place = () => {
+      const r = trigger.getBoundingClientRect();
+      node.style.minWidth = Math.round(Math.max(r.width, 120)) + "px";
+      node.style.maxHeight = Math.round(Math.min(360, window.innerHeight - 16)) + "px";
+      const width = node.offsetWidth || r.width;
+      let left = r.right - width;
+      if (left < 8) left = 8;
+      if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - width);
+      node.style.left = Math.round(left) + "px";
+      const below = r.bottom + 8;
+      const height = node.offsetHeight;
+      /* Flip above the trigger when the dialog's bottom would clip the menu. */
+      const top = below + height > window.innerHeight - 8
+        ? Math.max(8, r.top - height - 8) : below;
+      node.style.top = Math.round(top) + "px";
+    };
+    place();
+    trigger.setAttribute("data-state", "open");
+    trigger.setAttribute("aria-expanded", "true");
+    const onDown = (event) => {
+      if (node.contains(event.target) || trigger.contains(event.target)) return;
+      event.stopPropagation();
+      closeParamMenu();
+    };
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      closeParamMenu();
+      trigger.focus();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    paramMenu = { node, trigger, onDown, onKey, onPlace: place };
+  }
 
   /* Switch：class 逐字抄自 ui/switch/Switch.vue（FormItem 直接渲染 SwitchRoot，
      中间没有包装 div——原实现多套了一层 flex 容器）。 */
@@ -1610,6 +1691,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   function repaint() {
     if (!ui) return;
     /* 重绘会换掉 trigger 节点，浮层必须一起收掉，别留孤儿菜单。 */
+    closeParamMenu();
     closeSelectMenu();
     closeColorMenu();
     renderNav(ui.nav);
@@ -1743,6 +1825,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   }
 
   function close() {
+    closeParamMenu();
     closeSelectMenu();
     closeColorMenu();
     if (!ui) return;
