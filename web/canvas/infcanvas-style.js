@@ -3142,6 +3142,32 @@ var infcanvas_tools_default = `\r
 .ict-cropfe .ict-grid-slider-row input[type=range] { width:100%; }\r
 .ict-cropfe .ict-grid-slider-row output { text-align:center; font-variant-numeric:tabular-nums;\r
   color:var(--studio-foreground, #ffffff); }\r
+\r
+/* ---- color adjust: filter pill strip + strength slider ------------------\r
+   Reuses the crop frame-editor shell (.ict-panel--crop 500px card, 478px\r
+   square stage). Filters sit in one horizontally scrollable row (mouse wheel\r
+   is mapped to horizontal scroll in JS); picking a filter reveals the 6%\r
+   Studio strength pill right under the row. */\r
+.ict-filt-canvas { display:block; max-width:100%; max-height:100%; width:auto; height:auto; }\r
+.ict-filt-strip { position:relative; display:flex; flex-wrap:nowrap; align-items:center; gap:var(--ict-sp-6);\r
+  box-sizing:border-box; width:100%; max-width:100%; overflow-x:auto; overflow-y:hidden;\r
+  scrollbar-width:none; -ms-overflow-style:none; overscroll-behavior-x:contain; touch-action:pan-x; }\r
+.ict-filt-strip::-webkit-scrollbar { display:none; }\r
+.ict-filt-chip { flex:none; padding:0 var(--ict-sp-10); }\r
+.ict-filt-chip.is-active { background:color-mix(in srgb, var(--studio-foreground, #ffffff) 10%, transparent);\r
+  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-filt-lut { max-width:140px; overflow:hidden; text-overflow:ellipsis; }\r
+.ict-filt-import { color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-filt-strength { width:100%; box-sizing:border-box; }\r
+.ict-filt-strength[hidden] { display:none; }\r
+.ict-filt-slider { display:grid; grid-template-columns:var(--ict-lut-label-w) minmax(0,1fr) var(--ict-lut-label-w);\r
+  align-items:center; gap:var(--ict-sp-8); box-sizing:border-box; height:var(--ict-ctrl-h);\r
+  padding:0 var(--ict-sp-10); border-radius:var(--ict-r);\r
+  background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
+  font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-filt-slider input[type=range] { width:100%; }\r
+.ict-filt-slider output { text-align:right; font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r
+.ict-filt-file { display:none; }\r
 `;
 
 // ../../web/canvas/css/infcanvas-control-panel.css

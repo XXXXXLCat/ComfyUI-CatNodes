@@ -1664,26 +1664,76 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     });
   };
 
-  const fmtAdjust = (value) => value === 0 ? "0"
-    : (value > 0 ? "+" : "−") + Math.abs(value).toFixed(2);
-  const isNoop = (params) => ADJUST_FIELDS.every((field) => params[field.key] === 0);
+  /* Color-adjust ships as filters. Every preset is a bundle of linear-light
+     adjustment params; the strength slider scales the whole bundle from 0
+     (original) to 1 (full preset), so preview and export share one render
+     path. A custom .cube LUT can be imported as one more filter. */
+  const FILTER_PRESETS = [
+    { key: "original", labelKey: "image.original", params: {} },
+    { key: "vivid", labelKey: "image.filterVivid", params: { vibrance: 0.55, saturation: 0.15, contrast: 0.08 } },
+    { key: "warm", labelKey: "image.filterWarm", params: { temperature: 0.4, exposure: 0.08, shadows: 0.08, vibrance: 0.15 } },
+    { key: "cool", labelKey: "image.filterCool", params: { temperature: -0.35, tint: 0.05, contrast: 0.08, saturation: -0.05 } },
+    { key: "mono", labelKey: "image.filterMono", params: { saturation: -1, contrast: 0.1 } },
+    { key: "noir", labelKey: "image.filterNoir", params: { saturation: -1, contrast: 0.35, clarity: 0.25, vignette: 0.25 } },
+    { key: "film", labelKey: "image.filterFilm", params: { contrast: 0.18, saturation: -0.12, highlights: -0.12, shadows: 0.12, temperature: 0.08, vignette: 0.18 } },
+    { key: "retro", labelKey: "image.filterRetro", params: { temperature: 0.28, saturation: -0.32, contrast: 0.12, vibrance: -0.1, vignette: 0.35 } },
+    { key: "fade", labelKey: "image.filterFade", params: { contrast: -0.22, saturation: -0.2, brightness: 0.1, exposure: 0.05 } },
+    { key: "crisp", labelKey: "image.filterCrisp", params: { clarity: 0.35, vibrance: 0.18, contrast: 0.08 } },
+    { key: "cinema", labelKey: "image.filterCinema", params: { contrast: 0.25, shadows: -0.12, highlights: -0.08, temperature: -0.12, saturation: -0.05, vignette: 0.38 } },
+    { key: "fresh", labelKey: "image.filterFresh", params: { exposure: 0.18, brightness: 0.08, contrast: -0.08, saturation: -0.06, temperature: -0.06, tint: 0.05 } },
+    { key: "dusk", labelKey: "image.filterDusk", params: { temperature: 0.35, tint: -0.12, exposure: -0.08, contrast: 0.12, saturation: 0.08, highlights: -0.08, vignette: 0.3 } },
+    { key: "forest", labelKey: "image.filterForest", params: { temperature: -0.05, tint: 0.28, saturation: -0.08, contrast: 0.08, shadows: 0.1 } },
+    { key: "dramatic", labelKey: "image.filterDramatic", params: { contrast: 0.4, clarity: 0.3, shadows: -0.15, highlights: -0.15, saturation: -0.05, vignette: 0.45 } },
+  ];
+  const filterParams = (preset, strength) => {
+    const params = defaultParams();
+    const amount = clamp01(strength);
+    for (const [key, value] of Object.entries(preset?.params || {})) params[key] = value * amount;
+    return params;
+  };
 
   R.adjust = async (ctx) => {
     const img = await loadImage(ctx.url);
-    const params = defaultParams();
-    let previewCanvas, raf = 0, ready = false;
+    let previewCanvas = null, raf = 0, ready = false;
     let base = null, pw = 0, ph = 0;
-    let lut = null, lutStrength = 1, lutName = "";
-    let uiRef = null, lutNameEl = null, lutDetailEl = null, lutFileEl = null,
-        lutStrengthEl = null, lutStrengthOut = null;
-    const hasChange = () => !isNoop(params) || !!lut;
+    let activeKey = "original", strength = 1;
+    let lut = null, lutName = "";
+    let uiRef = null, stripEl = null, importChip = null, lutChip = null, lutInput = null,
+        strengthRow = null, strengthInput = null, strengthOut = null;
+    const presetOf = (key) => FILTER_PRESETS.find((p) => p.key === key) || FILTER_PRESETS[0];
+    const filterActive = () => (activeKey === "lut" ? !!lut : activeKey !== "original");
+    const hasChange = () => filterActive() && strength > 0;
     const refreshApply = (ui) => (ui || uiRef)?.setApplyEnabled?.(hasChange());
-    const renderLutMeta = () => {
-      if (lutNameEl) {
-        lutNameEl.textContent = lut ? (lutName || lut.title || t("image.lutFilterLoaded")) : t("image.noFilterLoadedSupportsCube");
-        lutNameEl.classList.toggle("is-empty", !lut);
+    const revealChip = (chip) => {
+      if (!stripEl || !chip) return;
+      const left = chip.offsetLeft - stripEl.scrollLeft;
+      const right = left + chip.offsetWidth;
+      if (left < 0) stripEl.scrollTo({ left: Math.max(0, stripEl.scrollLeft + left - 8), behavior: "smooth" });
+      else if (right > stripEl.clientWidth) {
+        stripEl.scrollTo({ left: stripEl.scrollLeft + right - stripEl.clientWidth + 8, behavior: "smooth" });
       }
-      if (lutDetailEl) lutDetailEl.hidden = !lut;
+    };
+    const syncChips = () => {
+      if (!stripEl) return;
+      stripEl.querySelectorAll("[data-filter]").forEach((chip) => {
+        const on = chip.dataset.filter === activeKey;
+        chip.classList.toggle("is-active", on);
+        chip.setAttribute("aria-pressed", String(on));
+        if (on) revealChip(chip);
+      });
+    };
+    const syncStrength = () => {
+      if (strengthRow) strengthRow.hidden = !filterActive();
+      if (strengthInput) strengthInput.value = String(Math.round(strength * 100));
+      if (strengthOut) strengthOut.textContent = Math.round(strength * 100) + "%";
+    };
+    const choose = (key) => {
+      if (key === "lut" && !lut) return;
+      if (activeKey !== key) { activeKey = key; strength = 1; }
+      syncChips();
+      syncStrength();
+      refreshApply();
+      schedule();
     };
     const schedule = (ui) => {
       if (raf) cancelAnimationFrame(raf);
@@ -1695,8 +1745,11 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           previewCanvas.width = pw; previewCanvas.height = ph;
           const c = previewCanvas.getContext("2d");
           const image = new ImageData(new Uint8ClampedArray(base.data), pw, ph);
-          const adjusted = applyImageAdjust(image, { ...params });
-          c.putImageData(applyLUT(adjusted, lut, lutStrength), 0, 0);
+          if (filterActive()) {
+            if (activeKey === "lut") applyLUT(image, lut, strength);
+            else applyImageAdjust(image, filterParams(presetOf(activeKey), strength));
+          }
+          c.putImageData(image, 0, 0);
         }).catch((error) => ui?.setStatus(error?.message || t("image.previewFailed"), true));
       });
     };
@@ -1718,106 +1771,94 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const loadLutFile = async (file, ui) => {
       if (!file) return;
       try {
-        const text = await file.text();
-        const parsed = parseCubeLUT(text);
+        const parsed = parseCubeLUT(await file.text());
         lut = parsed;
-        lutName = file.name.replace(/\.[^.]+$/, "").slice(0, 48);
-        lutStrength = 1;
-        if (lutStrengthEl) lutStrengthEl.value = "100";
-        if (lutStrengthOut) lutStrengthOut.textContent = "100%";
-        renderLutMeta();
+        lutName = (file.name.replace(/\.[^.]+$/, "") || "LUT").slice(0, 32);
+        if (!lutChip && stripEl) {
+          lutChip = document.createElement("button");
+          lutChip.type = "button";
+          lutChip.className = "ict-cropfe-btn ict-filt-chip ict-filt-lut";
+          lutChip.dataset.filter = "lut";
+          lutChip.textContent = lutName;
+          lutChip.title = lutName;
+          lutChip.addEventListener("click", () => choose("lut"));
+          stripEl.insertBefore(lutChip, importChip);
+        } else if (lutChip) {
+          lutChip.textContent = lutName;
+          lutChip.title = lutName;
+        }
+        activeKey = "lut";
+        strength = 1;
+        syncChips();
+        syncStrength();
         refreshApply(ui);
         schedule(ui);
       } catch (error) {
-        lut = null;
-        renderLutMeta();
-        refreshApply(ui);
-        schedule(ui);
         toast("error", t("image.lutLoadFailed"), String(error?.message || error));
+      } finally {
+        if (lutInput) lutInput.value = "";
       }
     };
     openModal({
-      title: t("image.colorAdjust"), size: "split",
+      title: t("image.colorAdjust"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: true,
-      extraFoot: [{ label: t("image.reset"), onClick: (ui) => {
-        Object.assign(params, defaultParams());
-        ui.body.querySelectorAll(".ict-slider input").forEach((input) => { input.value = "0"; });
-        ui.body.querySelectorAll(".ict-slider output").forEach((out) => {
-          out.textContent = "0"; out.classList.remove("is-changed");
-        });
-        lut = null; lutStrength = 1; lutName = "";
-        if (lutFileEl) lutFileEl.value = "";
-        if (lutStrengthEl) lutStrengthEl.value = "100";
-        if (lutStrengthOut) lutStrengthOut.textContent = "100%";
-        NS.tools?.paintRanges?.(ui.body);
-        renderLutMeta();
-        ui.setApplyEnabled(false);
-        schedule(ui);
-      } }],
       build(body, ui) {
         uiRef = ui;
         body.innerHTML = `
-          <div class="ict-adjust">
-            <div class="ict-preview"><canvas></canvas></div>
-            <aside class="ict-side">
-              <section class="ict-card">
-                <div class="ict-sliders"></div>
-              </section>
-              <section class="ict-card ict-lut-block">
-                <div class="ict-lut-file">
-                  <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-pick">${t('core.loadLutFile')}</button>
-                  <input type="file" accept=".cube,.3dl,.txt,text/plain" />
-                </div>
-                <p class="ict-lut-name is-empty">${t('image.noFilterLoadedSupportsCube')}</p>
-                <div class="ict-lut-detail" hidden>
-                  <label class="ict-lut-strength"><span>${t('core.strength')}</span>
-                    <input type="range" min="0" max="100" step="1" value="100" />
-                    <output>100%</output></label>
-                  <button type="button" class="${NATIVE_BTN_MD_SECONDARY} ict-btn ict-lut-remove">${t('core.removeFilter')}</button>
-                </div>
-              </section>
-            </aside>
-          </div>`;
-        previewCanvas = body.querySelector("canvas");
-        lutNameEl = body.querySelector(".ict-lut-name");
-        lutDetailEl = body.querySelector(".ict-lut-detail");
-        lutFileEl = body.querySelector(".ict-lut-file input");
-        lutStrengthEl = body.querySelector(".ict-lut-strength input");
-        lutStrengthOut = body.querySelector(".ict-lut-strength output");
-        body.querySelector(".ict-lut-pick").addEventListener("click", () => lutFileEl.click());
-        lutFileEl.addEventListener("change", () => loadLutFile(lutFileEl.files?.[0], ui));
-        body.querySelector(".ict-lut-remove").addEventListener("click", () => {
-          lut = null; lutStrength = 1; lutName = "";
-          if (lutFileEl) lutFileEl.value = "";
-          if (lutStrengthEl) lutStrengthEl.value = "100";
-          if (lutStrengthOut) lutStrengthOut.textContent = "100%";
-          renderLutMeta();
+          <div class="ict-cropfe ict-filtfe">
+            <div class="ict-cropfe-stage">
+              <canvas class="ict-filt-canvas" aria-label="${t("image.colorAdjust")}"></canvas>
+            </div>
+            <div class="ict-cropfe-bar">
+              <div class="ict-filt-strip" role="group" aria-label="${t("image.colorAdjust")}"></div>
+              <div class="ict-filt-strength" hidden>
+                <label class="ict-filt-slider">
+                  <span>${t("core.strength")}</span>
+                  <input type="range" min="0" max="100" step="1" value="100" aria-label="${t("core.strength")}" />
+                  <output>100%</output>
+                </label>
+              </div>
+            </div>
+          </div>
+          <input type="file" class="ict-filt-file" accept=".cube,.3dl,.txt,text/plain" hidden />`;
+        previewCanvas = body.querySelector(".ict-filt-canvas");
+        stripEl = body.querySelector(".ict-filt-strip");
+        strengthRow = body.querySelector(".ict-filt-strength");
+        strengthInput = body.querySelector(".ict-filt-strength input");
+        strengthOut = body.querySelector(".ict-filt-strength output");
+        lutInput = body.querySelector(".ict-filt-file");
+        for (const preset of FILTER_PRESETS) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "ict-cropfe-btn ict-filt-chip";
+          chip.dataset.filter = preset.key;
+          chip.setAttribute("aria-pressed", "false");
+          chip.textContent = t(preset.labelKey);
+          chip.addEventListener("click", () => choose(preset.key));
+          stripEl.appendChild(chip);
+        }
+        importChip = document.createElement("button");
+        importChip.type = "button";
+        importChip.className = "ict-cropfe-btn ict-filt-chip ict-filt-import";
+        importChip.setAttribute("aria-label", t("core.loadLutFile"));
+        importChip.textContent = t("core.loadLutFile");
+        importChip.addEventListener("click", () => lutInput.click());
+        stripEl.appendChild(importChip);
+        lutInput.addEventListener("change", () => loadLutFile(lutInput.files?.[0], ui));
+        strengthInput.addEventListener("input", () => {
+          strength = (parseInt(strengthInput.value, 10) || 0) / 100;
+          strengthOut.textContent = Math.round(strength * 100) + "%";
           refreshApply(ui);
           schedule(ui);
         });
-        lutStrengthEl.addEventListener("input", () => {
-          lutStrength = parseInt(lutStrengthEl.value, 10) / 100;
-          lutStrengthOut.textContent = lutStrengthEl.value + "%";
-          schedule(ui);
-        });
-        const list = body.querySelector(".ict-sliders");
-        for (const field of ADJUST_FIELDS) {
-          const row = document.createElement("label");
-          row.className = "ict-slider";
-          row.innerHTML = `<span>${field.label}</span>` +
-            `<input type="range" min="${field.min}" max="${field.max}" step="0.01" value="0" />` +
-            `<output>0</output>`;
-          const input = row.querySelector("input"), output = row.querySelector("output");
-          input.addEventListener("input", () => {
-            params[field.key] = parseFloat(input.value) || 0;
-            output.textContent = fmtAdjust(params[field.key]);
-            output.classList.toggle("is-changed", params[field.key] !== 0);
-            refreshApply(ui);
-            schedule(ui);
-          });
-          list.appendChild(row);
-        }
-        renderLutMeta();
+        stripEl.addEventListener("wheel", (event) => {
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+          if (stripEl.scrollWidth <= stripEl.clientWidth) return;
+          stripEl.scrollLeft += event.deltaY;
+          event.preventDefault();
+        }, { passive: false });
+        syncChips();
+        syncStrength();
         schedule(ui);
       },
       onApply: async (ui) => {
@@ -1826,16 +1867,12 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         const canvas = drawToCanvas(img);
         const c = canvas.getContext("2d");
         const image = c.getImageData(0, 0, canvas.width, canvas.height);
-        const adjusted = applyImageAdjust(image, { ...params });
-        c.putImageData(applyLUT(adjusted, lut, lutStrength), 0, 0);
-        const active = ADJUST_FIELDS.filter((f) => params[f.key] !== 0).slice(0, 3)
-          .map((f) => f.key).join("_") || "default";
-        const summary = ADJUST_FIELDS.filter((f) => params[f.key] !== 0).slice(0, 3)
-          .map((f) => f.label).join("·");
-        const parts = ["adjust", active];
-        if (lut) parts.push("lut_" + stemOf(lutName));
-        const label = [summary || t("image.defaultValue"), lut ? ("LUT " + lutName) : ""].filter(Boolean).join(" + ");
-        await spawn(await canvasBlob(canvas), `${stemOf(ctx.data.asset?.name)}_${parts.join("_")}.png`, ctx);
+        if (activeKey === "lut") applyLUT(image, lut, strength);
+        else applyImageAdjust(image, filterParams(presetOf(activeKey), strength));
+        c.putImageData(image, 0, 0);
+        const pct = Math.round(strength * 100);
+        const tag = activeKey === "lut" ? "lut_" + stemOf(lutName) : "filter_" + activeKey;
+        await spawn(await canvasBlob(canvas), `${stemOf(ctx.data.asset?.name)}_${tag}_${pct}.png`, ctx);
       },
     });
   };
