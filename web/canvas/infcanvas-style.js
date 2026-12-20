@@ -3045,7 +3045,7 @@ var infcanvas_tools_default = `\r
   width:100%; aspect-ratio:1 / 1; padding:var(--ict-sp-16); min-height:0; border-radius:var(--ict-r-card); overflow:hidden;\r
   background:var(--studio-window, var(--studio-surface, var(--background, #0b0b0c))); }\r
 .ict-cropfe-bar { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-8); min-width:0; }\r
-.ict-cropfe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
+.ict-cropfe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
 .ict-cropfe-tools, .ict-cropfe-dock { display:inline-flex; align-items:center; gap:var(--ict-sp-6); min-width:0; }\r
 .ict-cropfe-dock { flex:none; }\r
 .ict-cropfe-tool { position:relative; display:inline-flex; }\r
