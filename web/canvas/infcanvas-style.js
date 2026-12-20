@@ -2135,7 +2135,11 @@ var infcanvas_vueflow_default = `\r
 \r
 .icn__st-fe-bar { display:flex; flex-direction:column; align-items:center; gap:8px;\r
   color:var(--studio-muted-foreground, var(--muted-foreground)); font-size:var(--studio-text-body, var(--text-sm, 13px)); }\r
-.icn__st-fe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:100%; }\r
+/* One uniform 6px gap between EVERY button in the bottom bar: the left\r
+   tool group (shape / scale) and the right dock (center / undo / redo /\r
+   reset) are a single centred row, so no pair of neighbours gets a\r
+   different spacing. */\r
+.icn__st-fe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:6px; width:100%; max-width:100%; }\r
 /* Frame trigger buttons copy the studio row-button skin verbatim from\r
    .icn__gpv--studio above \u2014 button surface, icon colour/size and label\r
    typography line for line. The popover is teleported outside that scope,\r
@@ -2174,7 +2178,7 @@ var infcanvas_vueflow_default = `\r
 .icn__st-fe-note { margin:0; text-align:center; color:var(--studio-foreground, var(--foreground)); line-height:1.4; }\r
 .icn__st-fe-note:empty { display:none; }\r
 .icn__st-fe-note.bad { color:var(--destructive, var(--studio-destructive, oklch(0.62 0.19 25))); }\r
-.icn__st-fe-dock { display:inline-flex; flex:none; align-items:center; justify-content:flex-end; gap:4px; }\r
+.icn__st-fe-dock { display:inline-flex; flex:none; align-items:center; justify-content:flex-end; gap:6px; }\r
 `;
 
 // ../../web/canvas/css/infcanvas-nodes.css
