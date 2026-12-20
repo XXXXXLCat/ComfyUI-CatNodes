@@ -231,9 +231,17 @@ async def command(request: web.Request) -> web.Response:
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
     # A canvas name may be passed explicitly or inferred from the common
-    # payload fields the MCP tools already send (name / canvas).
-    target_canvas = str(payload.get("target_canvas")
-                        or args.get("name") or args.get("canvas") or "").strip()
+    # payload fields the MCP tools already send (name / canvas). `open` is the
+    # exception: its name/canvas args are the canvas TO OPEN, not the current
+    # canvas of the page that should handle it. Pinning the command to that
+    # name leaves it unclaimable whenever the target canvas is not already
+    # showing (e.g. the page is on a blank/unsaved canvas), so `open` is never
+    # canvas-pinned; use target_client_id to choose a specific page.
+    if name == "open":
+        target_canvas = ""
+    else:
+        target_canvas = str(payload.get("target_canvas")
+                            or args.get("name") or args.get("canvas") or "").strip()
     target_client = str(payload.get("target_client_id") or "").strip()
     item = {
         "id": cmd_id, "command": name, "payload": args, "created": time.time(),

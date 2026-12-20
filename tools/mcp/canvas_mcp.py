@@ -256,7 +256,11 @@ def _bridge_cmd(command, payload=None, timeout_s=60.0,
     named = str(body_payload.get("name") or body_payload.get("canvas") or "").strip()
     if named:
         _LAST_CANVAS = named
-    if target_canvas is None:
+    # `open` names the canvas TO OPEN, not the page that should receive it:
+    # never pin it to a canvas (the tab that runs it may be on any canvas).
+    # `named` still updates _LAST_CANVAS so follow-up node-id commands land on
+    # the opened canvas.
+    if target_canvas is None and command != "open":
         target_canvas = named or _LAST_CANVAS
     status = _bridge_status()
     if not status.get("bridge_connected"):
