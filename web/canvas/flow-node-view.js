@@ -309,7 +309,23 @@ const IcNode = {
   components: { Handle, IcIcon, MediaSlots, TagMenu },
   props: { id: { type: String, required: true }, data: { type: Object, required: true }, selected: Boolean },
   setup(props) {
-    const data = props.data;
+    /* Vue Flow reuses this component instance when the same node id is loaded
+       again (in-place document reload / undo restore) but hands it a new
+       props.data object. Capturing props.data once would leave the template
+       and every computed reading a dead object, so updateNodeData writes
+       (status / sampling progress / ring) would never render. Forward every
+       access to the CURRENT props.data instead. */
+    const data = new Proxy({}, {
+      get: (_, key) => (props.data ? props.data[key] : undefined),
+      set: (_, key, value) => { if (props.data) props.data[key] = value; return true; },
+      has: (_, key) => !!props.data && key in props.data,
+      ownKeys: () => (props.data ? Reflect.ownKeys(props.data) : []),
+      getOwnPropertyDescriptor: (_, key) => {
+        const desc = props.data ? Reflect.getOwnPropertyDescriptor(props.data, key) : undefined;
+        return desc ? { ...desc, configurable: true } : undefined;
+      },
+      deleteProperty: (_, key) => { if (props.data) delete props.data[key]; return true; },
+    });
     /* Workflow scope by node type. The four medium-specific generators
        (image / video / audio / text) may only use shipped/built-in workflows.
        Declared before the category tabs so tab visibility reacts to the live
