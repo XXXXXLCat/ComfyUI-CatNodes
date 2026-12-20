@@ -1672,7 +1672,11 @@ const IcNode = {
     const stOnDocDown = (event) => {
       if (!stPop.value) return;
       const target = event.target;
-      if (target?.closest?.(".icn__st-pop")) return;
+      /* Only the Studio popover's own element counts: the shared
+         .icn__st-pop skin class also sits on history/tag/API/lora menus, and
+         a click there must still dismiss this popover. */
+      const popEl = stPopEl.value;
+      if (popEl && (target === popEl || popEl.contains(target))) return;
       if (target?.closest?.("[data-st-pop]")) {
         const nodeEl = target.closest(".vue-flow__node");
         if (nodeEl && nodeEl.getAttribute("data-id") === props.id) return;

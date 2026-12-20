@@ -210,7 +210,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <div v-if="!studioMode" class="icn__gpv-input">
           <!-- "@" picker + rich prompt box: identical to the video generator
                (same markup, same handlers, same chip hover card). -->
-          <div v-if="mention" class="icn__gpv-atmenu"
+          <div v-if="mention" class="icn__st-pop icn__gpv-atmenu"
                @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
             <button v-for="(item, i) in mention.items" :key="item.key" type="button"
                     class="icn__gpv-atitem" :class="{ 'is-on': i === mention.index }"
@@ -866,7 +866,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                         <span class="model-name">{{ studioExtendFrame.word }}</span>
                       </span>
                     </button>
-                    <div v-if="studioExtendFrame.shapeMenu" class="icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
+                    <div v-if="studioExtendFrame.shapeMenu" class="icn__st-pop icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendRatio')">
                       <div class="pop-title">{{ $t('studio.imageExtendRatio') }}</div>
                       <div class="pop-grid" :style="{ '--cols': 2 }">
                         <button v-for="sh in studioExtendFrame.shapes" :key="sh.value" class="model-item" type="button" role="option"
@@ -891,7 +891,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                         <span class="model-name">{{ studioExtendFrame.scaleText }}</span>
                       </span>
                     </button>
-                    <div v-if="studioExtendFrame.scaleMenu" class="icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendScale')">
+                    <div v-if="studioExtendFrame.scaleMenu" class="icn__st-pop icn__st-fe-menu" role="listbox" :aria-label="$t('studio.imageExtendScale')">
                       <div class="pop-title">{{ $t('studio.imageExtendScale') }}</div>
                       <button v-for="s in studioExtendFrame.scales" :key="s.value" class="model-item" type="button" role="option"
                               :disabled="s.off" :aria-selected="s.on ? 'true' : 'false'" @click.stop="pickStScale(s.value)">
@@ -1001,13 +1001,13 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               <IcIcon name="settings" :size="14" />
               <span v-if="apiBarFields.length && !setOpen" class="icn__gpa-setdot"></span>
             </button>
-            <div v-if="setOpen" class="icn__gpa-pop" :style="popStyle"
+            <div v-if="setOpen" class="icn__st-pop icn__gpa-pop" :style="popStyle"
                  @pointerdown.stop @mousedown.stop @dblclick.stop>
-              <div class="icn__gpa-pophead">
+              <div class="pop-title icn__gpa-pophead">
                 <span class="icn__gpa-popt">{{$t('core.apiParams')}}</span>
                 <span v-if="apiBarFields.length" class="icn__gpa-popcnt">{{ visibleBarFields.length }}</span>
               </div>
-              <div v-if="!apiBarFields.length" class="icn__gpa-popempty">
+              <div v-if="!apiBarFields.length" class="model-none icn__gpa-popempty">
                 {{ $t('core.noApiParametersExposedSelect') }}
               </div>
               <!-- Nodes 2.0 WidgetGrid: the class string is WidgetGrid.vue verbatim
@@ -1145,7 +1145,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                    lives here instead of on the node root. The generator panel
                    inverse-scales as a whole, making card CSS px 1:1 with screen
                    px — no per-menu --ic-iz and no zoom re-anchoring needed. -->
-              <div v-if="selField" class="icn__gpa-fsel" :style="selStyle"
+              <div v-if="selField" class="icn__st-pop icn__gpa-fsel" :style="selStyle"
                    @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
                 <div class="icn__sel-search">
                   <IcIcon name="search" :size="14" />
@@ -1166,7 +1166,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
               </div>
               <!-- ValueControlPopover (ComfyUI): what happens to a 随机数 each
                    run. Like the field list it is a popover OF this card now. -->
-              <div v-if="modeOpen" class="icn__gpa-modes" :style="modeStyle"
+              <div v-if="modeOpen" class="icn__st-pop icn__gpa-modes" :style="modeStyle"
                    @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
                 <div class="w-full space-y-2 p-2">
                   <div class="px-1 pb-0.5 text-xs/tight text-muted-foreground">{{ $t('core.autoUpdateValue') }}
@@ -1218,7 +1218,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 <span class="icn__sel-t">{{ wfLabel }}</span>
                 <IcIcon class="icn__sel-caret" name="chevron-down" :size="14" />
               </button>
-              <div v-if="selOpen === 'wf'" class="icn__selmenu icn__selmenu--search" :style="wfMenuStyle"
+              <div v-if="selOpen === 'wf'" class="icn__st-pop icn__selmenu icn__selmenu--search" :style="wfMenuStyle"
                    @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
                 <div class="icn__sel-search">
                   <IcIcon name="search" :size="14" />
@@ -1257,7 +1257,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
            canvas and moves with the node), anchored under the row's select or
            the Add LoRA button and flipped up near the window bottom. Search
            stays pinned above the scrollable name list like the native picker. -->
-      <div v-if="isLora && loraSelIndex != null" class="icn__lora-menu nodrag nopan" :style="loraSelStyle" data-lora-menu
+      <div v-if="isLora && loraSelIndex != null" class="icn__st-pop icn__lora-menu nodrag nopan" :style="loraSelStyle" data-lora-menu
            @pointerdown.stop @mousedown.stop @dblclick.stop @wheel.stop>
         <div class="lora-search">
           <IcIcon name="search" :size="15" />
@@ -1265,7 +1265,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                  :placeholder="$t('core.searchLora')" :aria-label="$t('studio.loraSearch')"
                  spellcheck="false" @keydown.stop @keydown.escape.stop="closeLoraSel" />
         </div>
-        <div class="lora-options" role="listbox" :aria-label="$t('core.searchLora')">
+        <div class="model-list lora-options" role="listbox" :aria-label="$t('core.searchLora')">
           <button v-for="name in filteredLoraOptions" :key="name" class="model-item" type="button" role="option"
                   :class="{ 'is-on': loraSelName(loraSelIndex) === name }"
                   :aria-selected="loraSelName(loraSelIndex) === name ? 'true' : 'false'"
@@ -1284,16 +1284,16 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <!-- Generation history list: mounted on the toolbar so it follows the
              toolbar's inverse scale (1:1 screen size) and stays attached to
              the 历史 button. Rows preview on click and rerun per row. -->
-        <div v-if="historyOpen" class="icn__histpop nodrag nopan" role="dialog"
+        <div v-if="historyOpen" class="icn__st-pop icn__histpop nodrag nopan" role="dialog"
              :aria-label="$t('history.title')" @dblclick.stop
              @pointerdown.stop @mousedown.stop @wheel.stop>
-          <div class="icn__histhead">
+          <div class="pop-title icn__histhead">
             <span class="icn__histtitle">{{ $t('history.title') }}</span>
             <span class="icn__histcount">{{ resultHistory.length }}</span>
           </div>
-          <div v-if="!resultHistory.length" class="icn__histempty">{{ $t('history.empty') }}</div>
-          <div v-else class="icn__histlist" role="list">
-            <div v-for="item in historyList" :key="item.index" class="icn__histrow"
+          <div v-if="!resultHistory.length" class="model-none icn__histempty">{{ $t('history.empty') }}</div>
+          <div v-else class="model-list icn__histlist" role="list">
+            <div v-for="item in historyList" :key="item.index" class="model-item icn__histrow"
                  :class="{ 'is-active': historyIndex === item.index || (historyIndex < 0 && item.index === resultHistory.length - 1) }"
                  role="button" tabindex="0" :aria-label="$t('history.frame', { n: item.index + 1 })"
                  @click.stop="pickHistory(item.index)"
@@ -1310,7 +1310,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                 </span>
                 <span class="icn__histprompt">{{ historyPrompt(item.entry) || '—' }}</span>
               </span>
-              <button type="button" class="icn__hist-rerun"
+              <button type="button" class="icn__st-btn icn__hist-rerun"
                       :aria-label="$t('history.rerun')" v-tip="$t('history.rerunTip')"
                       @click.stop="rerunHistory(item.index)">
                 <IcIcon name="rewind" :size="14" /><span>{{ $t('history.rerunShort') }}</span>

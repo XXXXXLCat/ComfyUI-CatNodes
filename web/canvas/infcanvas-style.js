@@ -877,28 +877,19 @@ var infcanvas_vueflow_default = `\r
 .icn--studio .icn__body, .icn--studio .icn__gen-empty, .icn--studio .icn__empty, .icn--studio .icn__media {\r
   background:var(--studio-node-glow), var(--icn-node-bg); }\r
 .icn--studio .icn__gen-empty > i { width:var(--ic-empty-size, 120px); height:var(--ic-empty-size, 120px); line-height:1; }\r
-/* Palette menu: Studio card tokens, the same chip-pop language as the other pickers. */\r
-.icn__tagmenu { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70;\r
-  box-sizing:border-box; min-width:168px; padding:6px;\r
-  border:1px solid var(--studio-border, var(--border, #494a50));\r
-  border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
-  color:var(--studio-foreground, var(--ic-text, #fff));\r
-  display:flex; flex-direction:column; gap:2px; }\r
-.icn__tagmenu-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h);\r
-  padding:0 var(--ic-list-row-pad-x); box-sizing:border-box; border:0; border-radius:var(--studio-radius-control, 8px);\r
-  background:transparent; color:inherit; font:inherit;\r
-  font-size:var(--studio-text-ui, var(--text-xs, 12px)); text-align:left; cursor:pointer; }\r
-.icn__tagmenu-item:hover { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
-.icn__tagmenu-item > i { margin-left:auto; color:var(--studio-foreground, var(--ic-text, #fff)); }\r
+/* Studio popovers are children of the Studio rowbox: top layer, own scroll.\r
+   Declared BEFORE the individual popover blocks so each block's own\r
+   z-index/overflow (when it differs) still wins by source order. */\r
+.icn__st-pop { z-index:2400; overflow-y:auto; }\r
+/* Palette menu: shares the node popover skin below; keeps anchor + width. */\r
+.icn__tagmenu { right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:70; min-width:168px; }\r
+.icn__tagmenu-item > i { margin-left:auto; color:var(--ic-text, var(--studio-foreground)); }\r
 .icn__tagmenu-dot { flex:0 0 auto; width:9px; height:9px; border-radius:50%; }\r
 .icn__tagmenu-name { flex:1 1 auto; min-width:0; }\r
-.icn__tagmenu-clear { margin-top:4px; padding:8px 10px 4px; border:0; cursor:pointer;\r
-  border-top:1px solid var(--studio-border, color-mix(in srgb, var(--foreground, #fff) 10%, transparent));\r
-  background:transparent; color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a));\r
-  font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); text-align:left; }\r
-.icn__tagmenu-clear:hover { color:var(--studio-foreground, var(--foreground, #fff)); }\r
+.icn__tagmenu-clear { margin-top:4px; padding:8px 10px 4px; border:0; border-top:1px solid var(--border); cursor:pointer;\r
+  background:transparent; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground)));\r
+  font:inherit; font-size:12px; text-align:left; }\r
+.icn__tagmenu-clear:hover { color:var(--ic-text, var(--studio-foreground)); }\r
 \r
 /* Single-node action row mirrors the multi-select toolbox (.ic-selection-tools):\r
    one dark floating panel with a border/radius/shadow, transparent buttons that\r
@@ -954,53 +945,35 @@ var infcanvas_vueflow_default = `\r
    each row previews on click and ends with its own rerun button. Chrome uses\r
    the same Studio card tokens as .icn__tagmenu (card / border / radius /\r
    popover shadow). */\r
-.icn__histpop { position:absolute; left:4px; top:calc(100% + 6px); z-index:75;\r
-  box-sizing:border-box; width:340px; max-height:min(320px, 60vh);\r
-  display:flex; flex-direction:column; gap:6px; padding:8px; pointer-events:auto;\r
-  border:1px solid var(--studio-border, var(--border, #494a50));\r
-  border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
-  color:var(--studio-foreground, var(--ic-text, #fff)); text-align:left; }\r
-.icn__histhead { display:flex; align-items:center; justify-content:space-between; gap:8px;\r
-  padding:0 4px; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:600; }\r
+.icn__st-pop.icn__histpop { left:4px; top:calc(100% + 6px); z-index:75; width:340px;\r
+  max-height:min(320px, 60vh); overflow:hidden; pointer-events:auto; }\r
+/* Head also carries .pop-title (6px 10px 4px, 12px muted); only the row\r
+   layout and counter alignment stay here. */\r
+.icn__histhead { display:flex; align-items:center; justify-content:space-between; gap:8px; }\r
 .icn__histtitle { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
-.icn__histcount { flex:0 0 auto; color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a));\r
-  font-weight:400; font-variant-numeric:tabular-nums; }\r
-.icn__histempty { padding:18px 8px; text-align:center;\r
-  font-size:var(--studio-text-ui, var(--text-xs, 12px));\r
-  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
-.icn__histlist { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; }\r
-.icn__histrow { display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:8px;\r
-  cursor:pointer; outline:none; transition:background-color .12s ease; }\r
-.icn__histrow:hover, .icn__histrow.is-active { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
+.icn__histcount { flex:0 0 auto; font-variant-numeric:tabular-nums; }\r
+.icn__histempty { text-align:center; }\r
+.icn__histlist { flex:1 1 auto; }\r
+.icn__st-pop .icn__histrow { flex:none; outline:none; }\r
 .icn__histrow:focus-visible { box-shadow:0 0 0 1px var(--ring, var(--ic-brand, #0b8ce9)); }\r
+.icn__st-pop .icn__histrow.is-active { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
 .icn__histrow.is-active .icn__hist-thumb { border-color:var(--ic-brand, #0b8ce9);\r
   box-shadow:0 0 0 1px var(--ic-brand, #0b8ce9); }\r
 .icn__hist-thumb { flex:0 0 auto; width:38px; height:38px; padding:0; overflow:hidden; box-sizing:border-box;\r
   display:flex; align-items:center; justify-content:center;\r
   background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
-  border:1px solid var(--ic-border, #494a50); border-radius:var(--studio-radius-control, 8px); }\r
+  border:1px solid var(--border, var(--ic-border, #494a50)); border-radius:var(--studio-radius-control, 8px); }\r
 .icn__history-thumb { width:100%; height:100%; object-fit:cover; display:block; }\r
 .icn__history-kind { line-height:1; }\r
 .icn__histmeta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }\r
 .icn__histmeta-top { display:flex; align-items:baseline; gap:6px; min-width:0; }\r
-.icn__histframe { flex:0 0 auto; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:600;\r
-  color:var(--studio-foreground, var(--ic-text, #fff)); }\r
+.icn__histframe { flex:0 0 auto; }\r
 .icn__histtime { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
-  font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:400;\r
-  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); font-variant-numeric:tabular-nums; }\r
+  font-size:12px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground)));\r
+  font-variant-numeric:tabular-nums; }\r
 .icn__histprompt { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
-  font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:16px;\r
-  color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
-.icn__hist-rerun { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:4px;\r
-  height:28px; padding:0 8px; box-sizing:border-box; border:0;\r
-  border-radius:var(--studio-radius-control, 8px);\r
-  background:color-mix(in srgb, var(--studio-foreground, var(--foreground, #fff)) 8%, transparent);\r
-  color:var(--studio-foreground, var(--ic-text, #fff)); font:inherit;\r
-  font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:500; line-height:16px;\r
-  white-space:nowrap; cursor:pointer; transition:background-color .12s ease; }\r
-.icn__hist-rerun:hover { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
+  font-size:12px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__hist-rerun { flex:0 0 auto; }\r
 .icn__wave-audio { display:none; }\r
 /* The waveform owns the whole node: the control bar is a transparent overlay,\r
    so reserving its 98px left a dead band under the bars and made the wave look\r
@@ -1257,30 +1230,15 @@ var infcanvas_vueflow_default = `\r
 .icn__lora .lora-wait i:nth-child(4) { opacity:.4; }\r
 @media (prefers-reduced-motion: reduce) { .icn__lora .lora-wait i { animation:none; } }\r
 \r
-/* LoRA name picker dropdown: a node-local popover (inside .icn, so it scales\r
-   with the canvas and moves with the node) opened from a row's select or the\r
-   Add LoRA button. Search row pinned on top, scrollable name list below. */\r
-.icn__lora-menu { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface); --ic-text:var(--studio-foreground);\r
-  position:absolute; z-index:66; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; padding:6px;\r
-  border-radius:var(--studio-radius-card, 12px); background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  border:1px solid var(--studio-border, var(--icn-menu-bg, #1d1d1d));\r
-  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent)); color:var(--ic-text); text-align:left; }\r
-.icn__lora-menu .lora-search { flex:none; display:flex; align-items:center; gap:8px; height:32px; padding:0 10px; border-radius:var(--studio-radius-control, 8px);\r
-  background:var(--studio-secondary); color:var(--muted-foreground); }\r
-.icn__lora-menu .lora-search-input { flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none; background:transparent;\r
-  color:var(--ic-text); font:inherit; font-size:var(--studio-text-ui); }\r
-.icn__lora-menu .lora-search-input::placeholder { color:var(--muted-foreground); }\r
-.icn__lora-menu .lora-options { flex:1 1 auto; min-height:0; max-height:240px; overflow-y:auto; margin-top:6px;\r
-  display:flex; flex-direction:column; gap:var(--ic-list-gap); scrollbar-width:thin; }\r
+/* LoRA name picker dropdown: node-local popover that opts into the shared\r
+   .icn__st-pop skin (search row, rows, hover/selected and empty note all\r
+   come from the shared groups below); only its anchor layer and scroll cap\r
+   live here. */\r
+.icn__lora-menu { z-index:66; overflow:hidden; }\r
+.icn__lora-menu .lora-options { flex:1 1 auto; max-height:240px; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar { width:6px; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border-radius:3px; }\r
-.icn__lora-menu .model-item { flex:none; display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); border:0; border-radius:var(--studio-radius-control, 8px);\r
-  background:transparent; color:inherit; font:inherit; font-size:var(--studio-text-ui); text-align:left; cursor:pointer; }\r
-.icn__lora-menu .model-item:hover { background:var(--studio-secondary); }\r
-.icn__lora-menu .model-item.is-on { background:var(--studio-accent); }\r
 .icn__lora-menu .lora-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
-.icn__lora-menu .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
-.icn__lora-menu .model-none { margin:0; padding:10px; color:var(--muted-foreground); font-size:var(--studio-text-ui); line-height:1.4; }\r
 \r
 /* ---- generate-node parameter PANEL: the body above is an asset-identical\r
    media card; this whole block appears BELOW it only when the node is selected.\r
@@ -1355,30 +1313,14 @@ var infcanvas_vueflow_default = `\r
 .icn__sel--empty:hover { background:var(--icnw-bg, #313235); }\r
 .icn__sel-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
 .icn__sel-caret { flex:0 0 auto; color:var(--ic-soft, #8a8a8a); }\r
-.icn__selmenu { position:absolute; left:0; top:calc(100% + 8px); z-index:60;\r
-  box-sizing:border-box; min-width:max(100%, 148px); max-height:240px; overflow:auto;\r
-  display:flex; flex-direction:column; gap:var(--ic-list-gap); padding:6px; border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d)); border:1px solid var(--studio-border, var(--ic-line, #494a50));\r
-  box-shadow:var(--studio-shadow-popover, 0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent)); }\r
-/* Searched select menus (workflow picker + API field dropdown): same pinned\r
-   search row as the LoRA picker, so every dropdown is filterable. */\r
-.icn__sel-search { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:6px;\r
-  flex:0 0 auto; margin:0 0 4px; padding:0 8px; height:32px;\r
-  border-radius:var(--studio-radius-control, 8px); background:var(--studio-secondary, var(--muted, #3c3d42)); color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
-.icn__sel-searchinput { flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none;\r
-  background:transparent; color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
-.icn__sel-searchinput::placeholder { color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
-.icn__selmenu--search { gap:var(--ic-list-gap); }\r
-.icn__selitem { display:flex; align-items:center; justify-content:space-between; gap:var(--ic-list-row-gap);\r
-  width:100%; min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
-  color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1.2;\r
-  text-align:left; white-space:nowrap; cursor:pointer; }\r
-.icn__selitem:hover { background:var(--studio-secondary, var(--icnw-bg, #313235)); }\r
-.icn__selitem.is-on { background:var(--studio-accent, var(--icnw-hover, #3c3d42)); }\r
+.icn__selmenu { left:0; top:calc(100% + 8px); z-index:60; min-width:max(100%, 148px); max-height:240px; overflow:auto; }\r
+/* Search row/input and row skin come from the shared .icn__st-pop groups\r
+   above; only the select label/check layout and hint item stay here. */\r
+.icn__selitem { justify-content:space-between; white-space:nowrap; }\r
 .icn__selitem-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }\r
-.icn__selitem-check { flex:0 0 auto; color:var(--studio-foreground, var(--ic-text, #ffffff)); }\r
-.icn__selitem--hint { color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); cursor:default; }\r
-.icn__selitem--hint:hover { background:transparent; }\r
+.icn__selitem-check { flex:0 0 auto; color:var(--ic-text, var(--studio-foreground)); }\r
+.icn__selitem.icn__selitem--hint { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); cursor:default; }\r
+.icn__selitem.icn__selitem--hint:hover { background:transparent; }\r
 /* Searched LoRA picker: the API panel's icn__gpa-fsel listbox with a pinned\r
    search row above the scroll area, so hundreds of names stay filterable. */\r
 .icn__lora-search { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:6px;\r
@@ -1461,32 +1403,24 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv-preview-name { padding:3px 6px 4px; font-size:var(--text-2xs, 10px); color:var(--ic-soft, #8a8a8a);\r
   background:var(--ic-input, #171718);\r
   border-radius:0 0 calc(var(--ic-radius, 12px) - 1px) calc(var(--ic-radius, 12px) - 1px); }\r
-/* Prompt textarea */\r
-/* Prompt box + the "@" quick-reference picker. The picker is a Nodes 2.0\r
-   popover: secondary surface, 8px radius, 12px label, accent hover,\r
-   20px thumbnail. It floats ABOVE the box so it never fights the param bar. */\r
 /* Every exposed multiline-text field is labelled above its own box. */\r
 .icn__gpv-label { display:block; margin-bottom:4px; font-size:var(--text-xs, 12px); line-height:1.4;\r
   color:var(--ic-soft, #8a8a8a); }\r
 .icn__gpv-extras { display:flex; flex-direction:column; gap:8px; margin-bottom:9px; }\r
 .icn__gpv-input { position:relative; margin-bottom:9px; }\r
-.icn__gpv-atmenu { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:8;\r
-  display:flex; flex-direction:column; gap:2px; padding:4px; max-height:132px; overflow:auto;\r
-  border-radius:var(--studio-radius-control); border:1px solid color-mix(in srgb, var(--color-white) 9%, transparent);\r
-  background:var(--icnw-panel, #262729); box-shadow:0 12px 32px color-mix(in srgb, var(--color-black) 55%, transparent); }\r
-.icn__gpv-atitem { display:flex; align-items:center; gap:8px; width:100%; min-height:28px;\r
-  padding:0 6px; border:0; border-radius:4px; background:transparent;\r
-  color:var(--ic-soft, #8a8a8a); font:inherit; font-size:var(--text-xs, 12px); font-weight:var(--font-weight-normal, 400); line-height:1;\r
-  text-align:left; white-space:nowrap; cursor:pointer; }\r
-.icn__gpv-atitem.is-on { background:var(--icnw-bg, #313235); color:var(--ic-text, #ffffff); }\r
-.icn__gpv-atthumb { flex:0 0 20px; width:20px; height:20px; display:inline-flex;\r
-  align-items:center; justify-content:center; overflow:hidden; border-radius:4px;\r
-  background:var(--color-charcoal-700, #1c1d1f); color:var(--ic-soft, #8a8a8a); }\r
+/* "@" quick-reference picker: opts into the shared .icn__st-pop card skin\r
+   and single-line menu rows; only its inline anchor/scroll cap, thumbnail\r
+   and secondary name text stay local. */\r
+.icn__gpv-atmenu { left:0; right:0; bottom:calc(100% + 6px); z-index:8; max-height:132px; overflow:auto; }\r
+.icn__gpv-atitem { white-space:nowrap; }\r
+.icn__gpv-atitem.is-on { color:var(--ic-text, var(--studio-foreground)); }\r
+.icn__gpv-atthumb { flex:0 0 22px; width:22px; height:22px; display:inline-flex;\r
+  align-items:center; justify-content:center; overflow:hidden; border-radius:6px;\r
+  background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); color:var(--ic-soft, #8a8a8a); }\r
 .icn__gpv-atthumb img { display:block; width:100%; height:100%; object-fit:cover; }\r
 .icn__gpv-atlabel { flex:0 0 auto; color:inherit; font-weight:var(--font-weight-medium, 500); }\r
 .icn__gpv-atname { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;\r
-  white-space:nowrap; color:var(--ic-soft, #8a8a8a); font-size:var(--text-2xs, 10px); }\r
-.icn__gpv-atitem.is-on .icn__gpv-atname { color:var(--muted-foreground, rgba(255,255,255,.62)); }\r
+  white-space:nowrap; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
 /* Prompt EDITOR: contenteditable, so a reference can be an atomic chip.\r
    Same box as the other prompt areas (input surface) and the SAME type as the\r
    rest of the node: inherited sans, 12px, 1.55 \u2014 no monospace. 104px \u2248 5 lines\r
@@ -1672,21 +1606,32 @@ var infcanvas_vueflow_default = `\r
 .icn__gpv--studio .icn__gp-send { height:32px; border-radius:var(--studio-radius-control); background:var(--studio-foreground); color:var(--studio-window); }\r
 .icn__gpv--studio .icn__gp-send:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground) 88%, var(--studio-card-hover)); }\r
 \r
-/* ---- Studio popovers: real children of the Studio button row\r
-   (.icn__st-rowbox, position:relative), so they move with the node and\r
-   follow canvas zoom. Absolute in rowbox-local px; the generator panel\r
-   inverse-scales as a whole, so these px equal screen px. Native\r
-   .model-pop / .chip-pop cards: 6px padding, 12px radius, card surface,\r
-   popover shadow. */\r
-.icn__st-pop { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
+/* ---- Shared node popover skin (single source) ----\r
+   Bottom Studio popovers (.icn__st-pop) are the reference. Every node\r
+   popover/menu root opts into the SAME card declaration list (see the comma\r
+   group below) instead of re-declaring its own card tokens: 6px padding,\r
+   2px list gap, 12px radius, card surface, popover shadow, 14px/1.5 body\r
+   type and the Studio token aliases its contents read. Individual blocks\r
+   keep only their positioning, width and scroll rules. */\r
+.icn__st-pop,\r
+.icn__tagmenu,\r
+.icn__selmenu,\r
+.icn__lora-menu,\r
+.icn__gpa-pop,\r
+.icn__gpa-fsel,\r
+.icn__gpa-modes,\r
+.icn__gpv-atmenu,\r
+.icn__st-fe-menu,\r
+.icn__histpop {\r
+  --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
   --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
   --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
-  position:absolute; z-index:2400; display:flex; flex-direction:column; gap:var(--ic-list-gap); box-sizing:border-box;\r
+  position:absolute; display:flex; flex-direction:column; gap:var(--ic-list-gap); box-sizing:border-box;\r
   margin:0; padding:6px; border:1px solid var(--border); border-radius:var(--studio-radius-card);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
+  box-shadow:var(--studio-shadow-popover, 0 12px 32px oklch(0 0 0 / 0.45));\r
   color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
-  overflow-y:auto; scrollbar-width:thin; }\r
+  text-align:left; scrollbar-width:thin; }\r
 /* Single-line choice lists size themselves from their content (one shared\r
    rhythm for height/gap/padding); the modest min keeps short lists visually\r
    consistent and the viewport cap prevents long labels overflowing. */\r
@@ -1734,11 +1679,27 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
 .icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r
-.icn__st-pop .ds-input { display:block; box-sizing:border-box; width:100%; min-width:0; height:32px;\r
-  padding:0 12px; border:0; border-radius:8px; outline:none;\r
+/* Popover search inputs share one skin (32px, 6% foreground fill, 12px\r
+   inset, 14px type): bottom .ds-input, select-menu search rows and LoRA. */\r
+.icn__st-pop .ds-input,\r
+.icn__sel-search,\r
+.icn__lora-menu .lora-search {\r
+  box-sizing:border-box; width:100%; min-width:0; height:32px; padding:0 12px;\r
+  border:0; border-radius:8px; outline:none;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
   font:inherit; font-size:14px; }\r
-.icn__st-pop .ds-input::placeholder { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__st-pop .ds-input { display:block; }\r
+.icn__sel-search,\r
+.icn__lora-menu .lora-search { flex:0 0 auto; display:flex; align-items:center; gap:8px;\r
+  position:sticky; top:0; z-index:1; margin:0;\r
+  color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__sel-searchinput,\r
+.icn__lora-menu .lora-search-input { flex:1 1 auto; min-width:0; height:100%; padding:0;\r
+  border:0; outline:none; background:transparent; color:var(--ic-text, var(--studio-foreground));\r
+  font:inherit; font-size:14px; }\r
+.icn__st-pop .ds-input::placeholder,\r
+.icn__sel-searchinput::placeholder,\r
+.icn__lora-menu .lora-search-input::placeholder { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__st-pop .ds-input:focus-visible { box-shadow:0 0 0 1px var(--studio-ring, var(--ring)); }\r
 .icn__st-pop--seed .ds-input { width:calc(100% - 20px); margin:2px 10px 8px; }\r
 .icn__st-pop--maxLength { gap:0; }\r
@@ -1755,8 +1716,16 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
 .icn__st-pop .model-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; min-height:40px; padding:6px var(--ic-list-row-pad-x);\r
   border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
+/* Shared menu-row hover/selected tint (6% foreground) for every node menu. */\r
 .icn__st-pop .model-item:hover,\r
-.icn__st-pop .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
+.icn__st-pop .model-item[aria-selected="true"],\r
+.icn__tagmenu-item:hover,\r
+.icn__selitem:hover,\r
+.icn__lora-menu .model-item:hover,\r
+.icn__gpv-atitem:hover,\r
+.icn__selitem.is-on,\r
+.icn__lora-menu .model-item.is-on,\r
+.icn__gpv-atitem.is-on { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
 .icn__st-pop.icn__st-pop--seed .model-item,\r
 .icn__st-pop.icn__st-pop--size .model-item,\r
 .icn__st-pop.icn__st-pop--ratio .model-item,\r
@@ -1768,6 +1737,15 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop.icn__st-pop--tune .model-item,\r
 .icn__st-pop.icn__st-pop--role .model-item,\r
 .icn__st-pop .lora-list .model-item { flex:none; height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); }\r
+/* Shared single-line menu row (34px, 8px gap, 10px inset, 8px radius) used\r
+   by the tag palette, select menus, LoRA name picker and "@" reference menu. */\r
+.icn__tagmenu-item,\r
+.icn__selitem,\r
+.icn__lora-menu .model-item,\r
+.icn__gpv-atitem { flex:none; display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%;\r
+  height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); box-sizing:border-box;\r
+  border:0; border-radius:var(--studio-radius-control, 8px); background:transparent; color:inherit; font:inherit;\r
+  text-align:left; cursor:pointer; }\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
   color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
@@ -1910,53 +1888,22 @@ var infcanvas_vueflow_default = `\r
    footer band uses the host's bg-node-header (#202121), which is DARKER than\r
    the body -- on a #171718 card the same band reads as a bright stripe, i.e.\r
    the opposite of the real node. */\r
-/* Same native card frame as the API config dialog's .ac-params card\r
-   (rounded-xl / border border-border / bg-card / shadow-sm). Earlier this\r
-   cloned the Nodes 2.0 node shell (bg --ic-head-bg, no border, no shadow);\r
-   those private tokens are unset on :root so it fell back to dark values and\r
-   read as a different surface. Now every colour comes from a host token. */\r
-.icn__gpa-pop { position:absolute; left:0; bottom:calc(100% + 8px); z-index:62;\r
-  box-sizing:border-box; width:348px; padding:0;\r
-  /* Every exposed parameter is shown at once \u2014 no height cap, no scroll bar.\r
-     The card grows upward from its anchor so all rows stay visible. */\r
-  text-align:left;\r
-  border-radius:var(--studio-radius-card, 12px); background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  border:1px solid var(--studio-border, var(--border, #494a50));\r
-  color:var(--studio-foreground, var(--foreground, #ffffff));\r
-  box-shadow:var(--studio-shadow-popover, 0 1px 4px 0 var(--shadow-color, rgb(0 0 0 / .4))); }\r
-/* Native card header: h-9 + border-b border-border + px-3, minus the pill row. */\r
-.icn__gpa-pophead { display:flex; align-items:center; gap:6px; box-sizing:border-box;\r
-  height:36px; padding:0 12px; border-bottom:1px solid var(--studio-border, var(--border, #494a50)); }\r
-.icn__gpa-popt { font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1.35; color:var(--studio-foreground, var(--foreground, #ffffff)); }\r
+/* API parameter popover: opts into the shared node popover skin (.icn__st-pop\r
+   group above). Its native WidgetGrid body brings its own edges, so the frame\r
+   only drops the shared padding/gap and keeps anchor + width here. */\r
+.icn__gpa-pop { left:0; bottom:calc(100% + 8px); z-index:62; width:348px; padding:0; gap:0; overflow:visible; }\r
+/* Header reuses .pop-title; only flex layout and the count badge stay here. */\r
+.icn__gpa-pophead { display:flex; align-items:center; gap:6px; }\r
 /* The card is now one flat surface: no node-style band for the body to cover. */\r
 .icn__gpa-body { position:relative; z-index:1; }\r
 .icn__gpa-popcnt { padding:0 5px; border-radius:999px; background:var(--studio-secondary, var(--muted, #3c3d42));\r
-  color:var(--studio-muted-foreground, var(--muted-foreground, #8a8a8a)); font-size:var(--text-2xs, 10px); line-height:14px; }\r
-.icn__gpa-popempty { padding:4px 12px 12px; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:var(--text-base--line-height, 1.5);\r
-  color:var(--studio-muted-foreground, var(--muted-foreground, #8a8a8a)); }\r
-/* The exposed-parameter listbox: same card skin as the settings popover. */\r
-.icn__gpa-fsel { position:absolute; z-index:66; box-sizing:border-box;\r
-  display:flex; flex-direction:column; overflow:hidden; text-align:left;\r
-  border-radius:var(--studio-radius-card, 12px); background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  border:1px solid var(--studio-border, var(--border, #494a50));\r
-  box-shadow:var(--studio-shadow-popover, 0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent)); }\r
-/* The API field list no longer inverse-scales itself: it lives inside\r
-   .icn__gpa-pop, which inherits the generator panel's whole-panel --ic-iz,\r
-   so CSS px here are already 1:1 with screen px at any canvas zoom. */\r
-/* The field dropdown has no padding of its own (unlike icn__selmenu), so give\r
-   its pinned search row the same inset the LoRA picker uses. */\r
-.icn__gpa-fsel > .icn__sel-search { margin:5px 5px 4px; }\r
+  color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:var(--text-2xs, 10px); line-height:14px; }\r
+/* The exposed-parameter listbox / value-mode chooser share the popover skin. */\r
+.icn__gpa-fsel { z-index:66; overflow:hidden; }\r
 /* ValueControlPopover is w-113 (452px) upstream, but next to a 348px settings\r
    card that reads as a blown-up dialog for four rows. The chooser is the card's\r
-   own size, so it looks like the card grew a section rather than a second window.\r
-   It is a child of .icn__gpa-pop now and inherits the panel's whole-panel\r
-   --ic-iz, so it needs no transform of its own; inline top is a card CSS px,\r
-   and inline left/right stretch it to the card's final width. */\r
-.icn__gpa-modes { position:absolute; z-index:66; box-sizing:border-box;\r
-  width:348px; overflow:hidden; text-align:left; border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
-  border:1px solid var(--studio-border, var(--border, #494a50));\r
-  box-shadow:var(--studio-shadow-popover, 0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent)); }\r
+   own size, so it looks like the card grew a section rather than a second window. */\r
+.icn__gpa-modes { z-index:66; width:348px; overflow:hidden; }\r
 \r
 /* Four corner resize grips \u2014 verbatim port of ComfyUI's vueNodes renderer\r
    (LGraphNode.vue + resize/resizeHandleConfig.ts). The glyph is the upstream\r
@@ -2205,33 +2152,14 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop--frame .ratio-shape > svg { display:block; }\r
 .icn__st-fe-tools { display:inline-flex; align-items:center; gap:6px; min-width:0; }\r
 .icn__st-fe-tool { position:relative; display:inline-flex; }\r
-/* Frame menus copy the studio popover skin verbatim from the .icn__st-pop\r
-   rules above (container gap, pop-title pad, model-item gap/radius/hover,\r
-   pop-grid gap, ratio-shape/ratio-value sizing and selected colours). Every\r
-   value here is copied from there so the frame ratio/scale popovers match\r
-   the main studio menus exactly. Widths mirror stPopSize(): ratio =\r
-   16 + 2*92 = 200px, size = 180px; hard-coded because the menu is absolute\r
-   inside a narrow tool where an intrinsic width collapses. */\r
-.icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10;\r
-  box-sizing:border-box; display:flex; flex-direction:column; gap:var(--ic-list-gap); margin:0; padding:6px;\r
-  border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
-  background:var(--studio-card, var(--icn-menu-bg, #1d1d1d)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
-  color:var(--ic-text, var(--studio-foreground)); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5; }\r
-.icn__st-fe-menu .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
-.icn__st-fe-menu .model-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x);\r
-  border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
-.icn__st-fe-menu .model-item:hover,\r
-.icn__st-fe-menu .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
-.icn__st-fe-menu .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:var(--ic-list-gap); }\r
-.icn__st-fe-menu .pop-grid .model-item { gap:var(--ic-list-row-gap); padding:0 var(--ic-list-row-pad-x); }\r
-.icn__st-fe-menu .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
-.icn__st-fe-menu .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
-  color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
-.icn__st-fe-menu .ratio-shape > svg { display:block; }\r
-.icn__st-fe-menu .ratio-value { flex:none; min-width:40px; font-weight:600; }\r
-.icn__st-fe-menu .pop-grid .ratio-value { min-width:0; }\r
-.icn__st-fe-menu .pop-grid .model-item[aria-selected="true"] .ratio-shape { color:var(--ic-text, var(--studio-foreground)); }\r
-.icn__st-fe-menu .pop-grid .model-item:not([aria-selected="true"]) .ratio-value { color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+/* Frame menus opt into the shared .icn__st-pop skin and its pop-title /\r
+   model-item / pop-grid / ratio rules; only the anchor, widths and compact\r
+   single-line row height (buttons sit inside a 32px toolbar) stay here.\r
+   Widths mirror stPopSize(): ratio = 16 + 2*92 = 200px, size = 180px;\r
+   hard-coded because the menu is absolute inside a narrow tool where an\r
+   intrinsic width collapses. */\r
+.icn__st-fe-menu { bottom:calc(100% + 4px); left:0; z-index:10; }\r
+.icn__st-pop .icn__st-fe-menu .model-item { height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); }\r
 .icn__st-fe-menu:has(.pop-grid) { width:200px; max-width:calc(100vw - 32px); }\r
 .icn__st-fe-menu:not(:has(.pop-grid)) { width:180px; max-width:calc(100vw - 32px); max-height:220px; overflow-y:auto; }\r
 .icn__st-fe-note { margin:0; text-align:center; color:var(--studio-foreground, var(--foreground)); line-height:1.4; }\r

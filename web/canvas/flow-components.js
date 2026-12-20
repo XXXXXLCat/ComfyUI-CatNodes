@@ -20,7 +20,7 @@ const { ref, reactive } = VueNS;
     },
     emits: ["pick"],
     template: `
-      <div class="icn__tagmenu nodrag nopan" data-node-tag
+      <div class="icn__st-pop icn__tagmenu nodrag nopan" data-node-tag
            @pointerdown.stop @mousedown.stop @dblclick.stop>
         <button v-for="tg in tags" :key="tg.name" type="button" class="icn__tagmenu-item"
                 @click.stop="$emit('pick', tg.name)">
