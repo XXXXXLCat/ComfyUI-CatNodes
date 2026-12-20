@@ -18,28 +18,37 @@ import {
   OPEN_IMAGE_ORDER as IMAGE_MODEL_ORDER,
   READER_FILES as IMAGE_READER_FILES,
   DEFAULT_MODEL as IMAGE_DEFAULT_MODEL,
+  tuneOf as IMAGE_TUNE_OF,
 } from "./studio-image.js";
 import {
   MODELS as IMAGE_EXTEND_MODEL_SPECS,
   OPEN_IMAGE_ORDER as IMAGE_EXTEND_MODEL_ORDER,
   READER_FILES as IMAGE_EXTEND_READER_FILES,
   DEFAULT_MODEL as IMAGE_EXTEND_DEFAULT_MODEL,
+  tuneOf as IMAGE_EXTEND_TUNE_OF,
 } from "./studio-image-extend.js";
 import {
   MODELS as VIDEO_MODEL_SPECS,
   DEFAULT_MODEL as VIDEO_DEFAULT_MODEL,
   secondsRange as VIDEO_SECONDS_RANGE,
+  tuneOf as VIDEO_TUNE_OF,
+  refImageSizeOf as VIDEO_REF_IMAGE_SIZE_OF,
+  schedulersOf as VIDEO_SCHEDULERS_OF,
 } from "./studio-video.js";
 import {
   MODELS as VIDEO_EXTEND_MODEL_SPECS,
   OPEN_VIDEO_ORDER as VIDEO_EXTEND_MODEL_ORDER,
   DEFAULT_MODEL as VIDEO_EXTEND_DEFAULT_MODEL,
   addRange as VIDEO_EXTEND_ADD_RANGE,
+  ADD_DEFAULT as VIDEO_EXTEND_ADD_DEFAULT,
+  tuneOf as VIDEO_EXTEND_TUNE_OF,
+  schedulersOf as VIDEO_EXTEND_SCHEDULERS_OF,
 } from "./studio-video-extend.js";
 import {
   MODELS as AUDIO_MODEL_SPECS,
   DEFAULT_MODEL as AUDIO_DEFAULT_MODEL,
   secondsRange as AUDIO_SECONDS_RANGE,
+  formatOf as AUDIO_FORMAT_OF,
 } from "./studio-audio.js";
 import {
   MODELS as TEXT_MODEL_SPECS,
@@ -50,10 +59,28 @@ import {
   MODELS as REMOVE_BACKGROUND_MODEL_SPECS,
   advancedOf as REMOVE_BACKGROUND_ADVANCED_OF,
   DEFAULT_MODEL as REMOVE_BACKGROUND_DEFAULT_MODEL,
+  tuneOf as REMOVE_BACKGROUND_TUNE_OF,
 } from "./studio-remove-background.js";
-import { MODELS as IMAGE_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as IMAGE_UPSCALE_DEFAULT_MODEL } from "./studio-image-upscale.js";
-import { MODELS as VIDEO_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_UPSCALE_DEFAULT_MODEL } from "./studio-video-upscale.js";
-import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPOLATE_DEFAULT_MODEL } from "./studio-video-interpolate.js";
+import {
+  MODELS as IMAGE_UPSCALE_MODEL_SPECS,
+  DEFAULT_MODEL as IMAGE_UPSCALE_DEFAULT_MODEL,
+  variantIdOf as IMAGE_UPSCALE_VARIANT_ID_OF,
+  scaleOf as IMAGE_UPSCALE_SCALE_OF,
+  colorMethodOf as IMAGE_UPSCALE_COLOR_METHOD_OF,
+} from "./studio-image-upscale.js";
+import {
+  MODELS as VIDEO_UPSCALE_MODEL_SPECS,
+  DEFAULT_MODEL as VIDEO_UPSCALE_DEFAULT_MODEL,
+  variantIdOf as VIDEO_UPSCALE_VARIANT_ID_OF,
+  scaleOf as VIDEO_UPSCALE_SCALE_OF,
+  colorMethodOf as VIDEO_UPSCALE_COLOR_METHOD_OF,
+} from "./studio-video-upscale.js";
+import {
+  MODELS as VIDEO_INTERPOLATE_MODEL_SPECS,
+  DEFAULT_MODEL as VIDEO_INTERPOLATE_DEFAULT_MODEL,
+  variantIdOf as VIDEO_INTERPOLATE_VARIANT_ID_OF,
+  scaleOf as VIDEO_INTERPOLATE_SCALE_OF,
+} from "./studio-video-interpolate.js";
 
 (() => {
   const NS = (window.InfCanvas = window.InfCanvas || {});
@@ -597,10 +624,13 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     video_extend: VIDEO_EXTEND_MODEL_SPECS, video_upscale: VIDEO_UPSCALE_MODEL_SPECS,
     video_interpolate: VIDEO_INTERPOLATE_MODEL_SPECS,
   };
-  const SAMPLER_OPTIONS = ["euler", "euler_ancestral", "heun", "dpmpp_2m", "dpmpp_2m_sde",
-    "dpmpp_3m_sde", "dpmpp_sde", "ddim", "uni_pc", "lcm", "res_multistep", "flowmatch"];
+  /* Mirrors the node's sampler/scheduler lists (studio-image.js SAMPLERS /
+     SCHEDULERS). flowmatch is not offered by any node sample node. */
+  const SAMPLER_OPTIONS = ["euler", "euler_ancestral", "er_sde", "dpmpp_2m", "dpmpp_2m_sde",
+    "dpmpp_sde", "res_multistep", "lcm", "uni_pc", "heun", "dpmpp_2s_ancestral", "dpmpp_3m_sde",
+    "ddim", "deis", "sa_solver"];
   const SCHEDULER_OPTIONS = ["simple", "normal", "karras", "exponential", "sgm_uniform", "beta",
-    "linear_quadratic", "ddim_uniform"];
+    "linear_quadratic", "kl_optimal", "ddim_uniform"];
   const SIZE_RATIO_KINDS = new Set(["image", "video", "image_extend"]);
   const SECONDS_KINDS = new Set(["video", "audio", "video_extend"]);
   const SEED_MODE_OPTIONS = ["random", "fixed", "up", "down"];
@@ -620,7 +650,8 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   const UPSCALE_SCALES_OF = {
     image_upscale: () => [2, 4],
     video_upscale: (spec) => (spec.scales || []).slice(),
-    video_interpolate: (spec) => (spec.scales || []).slice(),
+    /* Interpolate specs omit `scales`; the node falls back to SCALES [2,4,8]. */
+    video_interpolate: (spec) => ((spec.scales && spec.scales.length) ? spec.scales : [2, 4, 8]).slice(),
   };
   /* Every node exposes a seed-mode control; cleanup is on every studio node.
      PARAM_ORDER drives display order; unknown keys sort last. */
@@ -636,17 +667,53 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
      ["sampler","scheduler","steps"] with no CFG, which used to surface a
      phantom CFG control in Settings. brightness has no node control at all. */
   const TUNE_KINDS = new Set(["image", "video", "image_extend", "remove_background", "video_extend"]);
+  /* Shipped defaults for the tune params (steps / cfg / sampler / scheduler),
+     read through the same tuneOf() the node uses, with user overrides masked
+     so an unset control always displays the model's shipped value. Image uses
+     the non-turbo baseline: its maximal control set comes from advanced(false),
+     and the turbo-only sigma plans omit fields (e.g. scheduler = null). */
+  function shippedTune(kind, modelId) {
+    const prefs = NS.prefs;
+    const original = prefs?.modelParamOverride;
+    try {
+      if (prefs && typeof prefs === "object") prefs.modelParamOverride = () => undefined;
+      const spec = SPECS_BY_KIND[kind]?.[modelId];
+      if (kind === "image") return IMAGE_TUNE_OF(modelId, { turbo: false, refs: false }) || {};
+      if (kind === "video") {
+        return VIDEO_TUNE_OF(modelId, { fast: shippedBool(kind, "turbo", spec), refs: false }) || {};
+      }
+      if (kind === "video_extend") {
+        return VIDEO_EXTEND_TUNE_OF(modelId, { turbo: shippedBool(kind, "turbo", spec) }) || {};
+      }
+      if (kind === "image_extend") return IMAGE_EXTEND_TUNE_OF(modelId) || {};
+      if (kind === "remove_background") return REMOVE_BACKGROUND_TUNE_OF(modelId) || {};
+    } catch (error) { /* keep whatever defaults we can derive */ }
+    finally {
+      if (prefs && typeof prefs === "object") prefs.modelParamOverride = original;
+    }
+    return {};
+  }
   function modelParams(kind, modelId) {
     const spec = SPECS_BY_KIND[kind]?.[modelId];
     if (!spec) return [];
     const out = [];
+    const tune = shippedTune(kind, modelId);
+    const pickShipped = (value, options) => (options.includes(value) ? value : options[0]);
     if (SIZE_RATIO_KINDS.has(kind)) {
-      if (Array.isArray(spec.sizes) && spec.sizes.length > 1)
-        out.push({ key: "size", type: "select", options: spec.sizes.slice() });
-      if (Array.isArray(spec.ratios) && spec.ratios.length > 1)
-        out.push({ key: "ratio", type: "select", options: spec.ratios.slice() });
-      else if (SIZE_RATIO_KINDS.has(kind))
-        out.push({ key: "ratio", type: "select", options: ["1:1", "16:9", "9:16", "4:3", "3:4"] });
+      if (Array.isArray(spec.sizes) && spec.sizes.length > 1) {
+        const sizes = spec.sizes.slice();
+        out.push({ key: "size", type: "select", options: sizes,
+          shipped: sizes.includes(spec.size) ? spec.size : sizes[0] });
+      }
+      if (Array.isArray(spec.ratios) && spec.ratios.length > 1) {
+        const ratios = spec.ratios.slice();
+        out.push({ key: "ratio", type: "select", options: ratios,
+          shipped: ratios.includes(spec.ratio) ? spec.ratio : ratios[0] });
+      } else if (SIZE_RATIO_KINDS.has(kind)) {
+        const ratios = ["1:1", "16:9", "9:16", "4:3", "3:4"];
+        out.push({ key: "ratio", type: "select", options: ratios,
+          shipped: ratios.includes(spec.ratio) ? spec.ratio : ratios[0] });
+      }
     }
     if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds)) {
       /* Same range / shipped default the node's duration slider uses
@@ -662,7 +729,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           shipped = Number(spec.defaultSeconds) > 0 ? Number(spec.defaultSeconds) : Number(range[0]) || 1;
         } else if (kind === "video_extend") {
           range = VIDEO_EXTEND_ADD_RANGE() || range;
-          shipped = Number(range[0]) || 1;
+          shipped = Number(VIDEO_EXTEND_ADD_DEFAULT) > 0 ? Number(VIDEO_EXTEND_ADD_DEFAULT) : Number(range[0]) || 1;
         }
       } catch (error) { /* fall back to generic bounds */ }
       const min = Number(range?.[0]) > 0 ? Number(range[0]) : 1;
@@ -690,18 +757,32 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
         advanced = ["sampler", "scheduler", "steps"];
       }
     }
-    if (advanced.includes("steps"))
-      out.push({ key: "steps", type: "number", min: 1, max: 100, step: 1 });
-    if (advanced.includes("cfg"))
-      out.push({ key: "cfg", type: "number", min: 0.1, max: 100, step: 0.1 });
+    if (advanced.includes("steps")) {
+      const shipped = Number(tune?.steps) > 0 ? Math.round(Number(tune.steps)) : 20;
+      out.push({ key: "steps", type: "number", min: 1, max: 100, step: 1, shipped });
+    }
+    if (advanced.includes("cfg")) {
+      const shipped = Number(tune?.cfg) > 0 ? Math.round(Number(tune.cfg) * 10) / 10 : 1;
+      out.push({ key: "cfg", type: "number", min: 0.1, max: 100, step: 0.1, shipped });
+    }
     if (advanced.includes("sampler"))
-      out.push({ key: "sampler", type: "select", options: SAMPLER_OPTIONS });
-    if (advanced.includes("scheduler"))
-      out.push({ key: "scheduler", type: "select", options: SCHEDULER_OPTIONS });
+      out.push({ key: "sampler", type: "select", options: SAMPLER_OPTIONS,
+        shipped: pickShipped(tune?.sampler, SAMPLER_OPTIONS) });
+    if (advanced.includes("scheduler")) {
+      /* Video / Extend add fixed-sigma schedulers ("default" / "pika") to the
+         standard list; mirror schedulersOf() so the shipped value exists. */
+      let schedulerOptions = SCHEDULER_OPTIONS;
+      try {
+        if (kind === "video") schedulerOptions = VIDEO_SCHEDULERS_OF(modelId) || schedulerOptions;
+        else if (kind === "video_extend") schedulerOptions = VIDEO_EXTEND_SCHEDULERS_OF(modelId) || schedulerOptions;
+      } catch (error) { /* fall back to the standard list */ }
+      out.push({ key: "scheduler", type: "select", options: schedulerOptions,
+        shipped: pickShipped(tune?.scheduler, schedulerOptions) });
+    }
 
     /* ---- Config-style controls, mirroring the node toolbar -------------
        Every studio node has a seed-mode control and a cleanup switch. */
-    out.push({ key: "seedMode", type: "select", options: SEED_MODE_OPTIONS });
+    out.push({ key: "seedMode", type: "select", options: SEED_MODE_OPTIONS, shipped: "random" });
     out.push({ key: "cleanup", type: "bool" });
 
     /* Text: max length + thinking switch (only models that support thinking). */
@@ -716,10 +797,14 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     /* Turbo: only models the node marks as turbo-capable. */
     if (SPEC_SUPPORTS_TURBO[kind]?.(spec)) out.push({ key: "turbo", type: "bool" });
     /* Audio: output format. */
-    if (kind === "audio") out.push({ key: "format", type: "select", options: AUDIO_FORMAT_OPTIONS });
+    if (kind === "audio") {
+      const format = AUDIO_FORMAT_OF(undefined);
+      out.push({ key: "format", type: "select", options: AUDIO_FORMAT_OPTIONS,
+        shipped: AUDIO_FORMAT_OPTIONS.includes(format) ? format : AUDIO_FORMAT_OPTIONS[0] });
+    }
     /* Video extend: whole-clip vs new-clip, sound switch. */
     if (kind === "video_extend") {
-      out.push({ key: "extendOut", type: "select", options: ["join", "new"] });
+      out.push({ key: "extendOut", type: "select", options: ["join", "new"], shipped: "join" });
       out.push({ key: "extendSound", type: "bool" });
     }
     /* Video upscale: split-latent switch (seedvr2 only on the node). */
@@ -734,13 +819,43 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     }
     /* Upscale family: variant / scale / colour method (per available values). */
     const variants = UPSCALE_VARIANTS_OF[kind]?.(spec) || [];
-    if (variants.length) out.push({ key: "upscaleVariant", type: "select", options: variants });
+    if (variants.length) {
+      let shipped = variants[0];
+      try {
+        const picked = kind === "image_upscale" ? IMAGE_UPSCALE_VARIANT_ID_OF(undefined)
+          : kind === "video_upscale" ? VIDEO_UPSCALE_VARIANT_ID_OF(modelId, undefined)
+          : VIDEO_INTERPOLATE_VARIANT_ID_OF(modelId, undefined);
+        if (variants.includes(picked)) shipped = picked;
+      } catch (error) { /* fall back to first variant */ }
+      out.push({ key: "upscaleVariant", type: "select", options: variants, shipped });
+    }
     const scales = UPSCALE_SCALES_OF[kind]?.(spec) || [];
-    if (scales.length) out.push({ key: "scale", type: "select", options: scales.map(String) });
-    if (COLOR_METHOD_KINDS.has(kind))
-      out.push({ key: "colorCorrection", type: "select", options: COLOR_METHOD_OPTIONS });
+    if (scales.length) {
+      const options = scales.map(String);
+      let shipped = options[0];
+      try {
+        const picked = kind === "image_upscale" ? IMAGE_UPSCALE_SCALE_OF(undefined)
+          : kind === "video_upscale" ? VIDEO_UPSCALE_SCALE_OF(modelId, undefined)
+          : VIDEO_INTERPOLATE_SCALE_OF(undefined);
+        if (options.includes(String(picked))) shipped = String(picked);
+      } catch (error) { /* fall back to first scale */ }
+      out.push({ key: "scale", type: "select", options, shipped });
+    }
+    if (COLOR_METHOD_KINDS.has(kind)) {
+      let shipped = COLOR_METHOD_OPTIONS[0];
+      try {
+        const picked = kind === "image_upscale" ? IMAGE_UPSCALE_COLOR_METHOD_OF(undefined)
+          : VIDEO_UPSCALE_COLOR_METHOD_OF(undefined);
+        if (COLOR_METHOD_OPTIONS.includes(picked)) shipped = picked;
+      } catch (error) { /* fall back to none */ }
+      out.push({ key: "colorCorrection", type: "select", options: COLOR_METHOD_OPTIONS, shipped });
+    }
     /* Video ref-image size (match / max). */
-    if (kind === "video") out.push({ key: "refImageSize", type: "select", options: ["match", "max"] });
+    if (kind === "video") {
+      const shipped = VIDEO_REF_IMAGE_SIZE_OF(undefined);
+      out.push({ key: "refImageSize", type: "select", options: ["match", "max"],
+        shipped: shipped === "max" ? "max" : "match" });
+    }
 
     return out.sort((a, b) => PARAM_ORDER.indexOf(a.key) - PARAM_ORDER.indexOf(b.key));
   }
@@ -959,8 +1074,8 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
     /* Inline per-model default parameter area. Every control is a 1:1 DOM
        recreation of the node toolbar / its popovers (same .icn__st-btn pills,
-       icon switches, check lists and slider cards). Unset = shipped default
-       and carries the "默认" marker (no prefs key). */
+       icon switches, check lists and slider cards). An unset control shows the
+       model's shipped value itself (no prefs key behind it). */
     const params = modelParams(group.kind, model.id);
     if (params.length) {
       const paramBox = el("div", "icn__st-pop icn__model-params");
@@ -989,8 +1104,8 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
         if (p.type === "bool") {
           /* Node switch: icon-only button (data-size="icon") flipping the
-             inverted (on) skin. Unset follows the node's shipped value and is
-             marked "默认" so it is distinguishable from an explicit off. */
+             inverted (on) skin. Unset follows the node's shipped state, so the
+             switch simply shows that state; no "默认" marker. */
           const sw = el("button", "icn__st-btn");
           sw.type = "button";
           sw.setAttribute("role", "switch");
@@ -998,7 +1113,6 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           sw.setAttribute("aria-label", t("settings.param." + p.key));
           sw.appendChild(el("i", (PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5"));
           bindTip(sw, () => t("settings.param." + p.key));
-          const mark = el("span", "text-xs text-muted-foreground", t("settings.param.unset"));
           const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
           const sync = () => {
             const v = getVal();
@@ -1006,7 +1120,6 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
             sw.setAttribute("aria-checked", on ? "true" : "false");
             if (on) sw.setAttribute("data-variant", "inverted");
             else sw.removeAttribute("data-variant");
-            mark.style.display = v === undefined ? "" : "none";
           };
           sync();
           sw.addEventListener("click", () => {
@@ -1014,11 +1127,11 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
             setVal(!(v === undefined ? shipped : !!v));
             sync();
           });
-          row.append(sw, mark);
+          row.appendChild(sw);
         } else if (p.type === "select") {
           /* Node pill: leading glyph (seed mark / ratio outline / lucide icon),
              current label and trailing chevron; opens the node's listbox
-             popover with check marks. */
+             popover with check marks. Unset displays the shipped option. */
           const btn = el("button", "icn__st-btn icn__param-select");
           btn.type = "button";
           btn.setAttribute("aria-haspopup", "listbox");
@@ -1040,15 +1153,19 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           btn.appendChild(face);
           const sync = () => {
             const v = getVal();
-            label.textContent = v == null ? t("settings.param.unset")
-              : paramOptionLabel(p.key, String(v));
-            if (p.key === "ratio") fillRatioShape(lead, v == null ? "1:1" : String(v));
-            if (p.key === "seedMode") fillSeedMark(lead, v == null ? "random" : String(v));
+            const eff = v == null ? p.shipped : v;
+            label.textContent = eff == null ? "" : paramOptionLabel(p.key, String(eff));
+            if (p.key === "ratio") fillRatioShape(lead, eff == null ? "1:1" : String(eff));
+            if (p.key === "seedMode") fillSeedMark(lead, eff == null ? "random" : String(eff));
           };
           sync();
+          const getEffective = () => {
+            const v = getVal();
+            return v == null ? p.shipped : v;
+          };
           btn.addEventListener("click", () => {
             if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
-            openParamMenu(btn, p, getVal, (value) => { setVal(value); sync(); });
+            openParamMenu(btn, p, getEffective, (value) => { setVal(value); sync(); });
           });
           row.appendChild(btn);
         } else if (p.slider) {
@@ -1065,33 +1182,45 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           const label = el("span", "model-name");
           face.appendChild(label);
           btn.appendChild(face);
-          const mark = el("span", "text-xs text-muted-foreground", t("settings.param.unset"));
           const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
           const sync = () => {
             const v = getVal();
             label.textContent = String(numberOf(v));
-            mark.style.display = v == null ? "" : "none";
           };
           sync();
           btn.addEventListener("click", () => {
             if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
             openParamMenu(btn, p, getVal, (value) => { setVal(value); sync(); });
           });
-          row.append(btn, mark);
+          row.appendChild(btn);
         } else {
           /* Node tune-card inputs (steps / CFG): ds-input with the node skin,
-             not a full-width settings input. */
+             not a full-width settings input. Unset shows the shipped number. */
           const input = el("input", "ds-input icn__param-number");
           input.type = "text";
           input.inputMode = "decimal";
-          input.value = cur == null ? "" : String(cur);
-          input.placeholder = t("settings.param.unset");
+          const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
+          input.value = String(numberOf(cur));
           input.setAttribute("aria-label", t("settings.param." + p.key));
+          /* Rewriting the field to an echoed shipped/invalid value must not be
+             re-committed by the blur that follows change. */
+          let echoed = false;
+          input.addEventListener("input", () => { echoed = false; });
           const commit = () => {
+            if (echoed) { echoed = false; return; }
             const raw = input.value.trim();
-            if (raw === "") { setVal(null); return; }
+            if (raw === "") {
+              setVal(null);
+              input.value = String(numberOf(getVal()));
+              echoed = true;
+              return;
+            }
             const n = Number(raw);
-            if (!Number.isFinite(n)) { input.value = cur == null ? "" : String(cur); return; }
+            if (!Number.isFinite(n)) {
+              input.value = String(numberOf(getVal()));
+              echoed = true;
+              return;
+            }
             const v = Math.max(p.min, Math.min(p.max, p.step && p.step < 1 ? Math.round(n * 10) / 10 : Math.round(n)));
             input.value = String(v);
             setVal(v);
@@ -1198,7 +1327,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
         syncNow();
         choose(preview);
       });
-      const reset = el("button", "icn__st-btn", t("settings.param.unset"));
+      const reset = el("button", "icn__st-btn", t("settings.modelParamReset"));
       reset.type = "button";
       reset.style.width = "calc(100% - 20px)";
       reset.style.margin = "2px 10px 8px";
@@ -1249,7 +1378,6 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
         });
         list.appendChild(b);
       };
-      item(null, t("settings.param.unset"));
       for (const option of param.options || []) item(option, paramOptionLabel(param.key, String(option)));
       node.appendChild(list);
     }
