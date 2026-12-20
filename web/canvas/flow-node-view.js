@@ -1586,7 +1586,7 @@ const IcNode = {
       if (AUTO_WIDTH_POPS.has(id)) return null;
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
       if (id === "duration") return 260;
-      if (id === "frame") return Math.min(620, Math.max(300, window.innerWidth - 16));
+      if (id === "frame") return Math.min(480, Math.max(300, window.innerWidth - 16));
       if (id === "tune") return 250;
       if (id === "maxLength") return 200;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
