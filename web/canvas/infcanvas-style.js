@@ -3045,11 +3045,16 @@ var infcanvas_tools_default = `\r
   width:100%; aspect-ratio:1 / 1; padding:var(--ict-sp-16); min-height:0; border-radius:var(--ict-r-card); overflow:hidden;\r
   background:var(--studio-window, var(--studio-surface, var(--background, #0b0b0c))); }\r
 .ict-cropfe-bar { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-8); min-width:0; }\r
-.ict-cropfe-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
-.ict-cropfe-tools, .ict-cropfe-dock { display:inline-flex; align-items:center; gap:var(--ict-sp-6); min-width:0; }\r
+.ict-cropfe-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--ict-sp-6); width:100%; max-width:100%; }\r
+/* The pill row wraps instead of squeezing: in English the four controls\r
+   (Original / Width / Height / Select All) are wider than the 478px content\r
+   box, and flex-shrink only made them overlap. Every pill keeps its natural\r
+   width and Select All drops to a second centred row when space runs out. */\r
+.ict-cropfe-tools, .ict-cropfe-dock { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-6); min-width:0; }\r
+.ict-cropfe-tools { flex:none; max-width:100%; flex-wrap:wrap; row-gap:var(--ict-sp-6); }\r
 .ict-cropfe-dock { flex:none; }\r
-.ict-cropfe-tool { position:relative; display:inline-flex; }\r
-.ict-cropfe-btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
+.ict-cropfe-tool { position:relative; display:inline-flex; flex:none; }\r
+.ict-cropfe-btn { display:inline-flex; flex:none; align-items:center; justify-content:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
   height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); border:0; border-radius:var(--ict-r);\r
   background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
   color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, 12px);\r
@@ -3063,7 +3068,7 @@ var infcanvas_tools_default = `\r
 .ict-cropfe-ico > svg, .ict-cropfe-caret > svg { display:block; }\r
 .ict-cropfe-caret { color:var(--studio-muted-foreground, #8a8a8a); }\r
 .ict-cropfe-ratio-label { flex:none; }\r
-.ict-cropfe-field { display:inline-flex; align-items:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
+.ict-cropfe-field { display:inline-flex; flex:none; align-items:center; gap:var(--ict-sp-6); box-sizing:border-box;\r
   height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); border-radius:var(--ict-r);\r
   background:color-mix(in srgb, var(--studio-foreground, #ffffff) 6%, transparent);\r
   color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px); font-weight:500; line-height:16px; }\r
