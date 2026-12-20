@@ -1689,6 +1689,10 @@ var infcanvas_vueflow_default = `\r
 .icn__model-params .icn__st-seed .model-name { font-variant-numeric:tabular-nums; }\r
 .icn__model-params .icn__st-btn[data-variant="inverted"] { background:var(--foreground, var(--ic-text, var(--studio-foreground))); color:var(--on-primary, var(--studio-window)); }\r
 .icn__model-params .icn__st-btn[data-variant="inverted"]:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, var(--studio-card-hover))); }\r
+/* Leading reset-to-defaults icon: bare glyph, no pill background (the\r
+   node's own textonly variant), hover lifts like the other controls. */\r
+.icn__model-params .icn__st-btn[data-variant="textonly"] { background:transparent; }\r
+.icn__model-params .icn__st-btn[data-variant="textonly"]:hover:not(:disabled) { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
 .icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r

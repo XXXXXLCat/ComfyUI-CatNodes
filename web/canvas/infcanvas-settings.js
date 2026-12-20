@@ -1147,6 +1147,9 @@ import {
       paramBox.style.overflow = "visible";
       const row = el("div", "icn__st-row");
       const byKey = new Map(params.map((p) => [p.key, p]));
+      /* Every control registers its refresh hook here so the leading
+         reset button can repaint the whole row after clearing prefs. */
+      const syncers = [];
       /* Sampler / scheduler / steps / CFG are not separate node controls: the
          node shows them inside one "tune" card opened by a single settings-2
          icon button. Keep the same grouping here (same DOM/order as the node
@@ -1221,6 +1224,7 @@ import {
           }
         };
         sync();
+        syncers.push(sync);
         btn.addEventListener("click", () => {
           /* Inverted (SFT) switch: flipping the visible state stores the
              negated raw flag so the node sees the same Base/SFT value. */
@@ -1269,6 +1273,7 @@ import {
           if (p.key === "seedMode") fillSeedMark(lead, eff == null ? "random" : String(eff));
         };
         sync();
+        syncers.push(sync);
         const getEffective = () => {
           const v = getVal();
           return v == null ? p.shipped : v;
@@ -1295,6 +1300,29 @@ import {
         });
         return btn;
       };
+      const resetButton = () => {
+        /* Front-most reset control: bare refresh-cw glyph with NO pill
+           skin (node-native data-variant="textonly" unboxed variant),
+           clearing every default override stored for this model. */
+        const btn = el("button", "icn__st-btn icn__param-reset");
+        btn.type = "button";
+        btn.setAttribute("data-param", "resetAll");
+        btn.setAttribute("data-size", "icon");
+        btn.setAttribute("data-variant", "textonly");
+        btn.setAttribute("aria-label", t("settings.modelParamResetAll"));
+        btn.appendChild(makeParamIcon("refresh-cw", 14));
+        bindTip(btn, () => t("settings.modelParamResetAll"));
+        btn.addEventListener("click", () => {
+          closeParamMenu();
+          const stored = NS.prefs?.modelParamDefaults?.()?.[group.kind]?.[model.id] || {};
+          for (const key of Object.keys(stored)) {
+            NS.prefs?.setModelParam?.(group.kind, model.id, key, null);
+          }
+          for (const sync of syncers) sync();
+        });
+        return btn;
+      };
+      row.appendChild(resetButton());
       for (const key of NODE_ROW_ORDER) {
         if (key === "tune") {
           if (tuneParams.length) row.appendChild(tuneButton());
