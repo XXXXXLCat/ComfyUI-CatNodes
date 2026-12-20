@@ -1317,6 +1317,8 @@ def tool_canvas_live_state(args):
     status = _bridge_status()
     return {"ok": True, "canvas": r.get("canvas") or "",
             "saved": bool(r.get("saved")), "dirty": bool(r.get("dirty")),
+            "resultHistoryCount": int(r.get("resultHistoryCount") or 0),
+            "historyIndex": int(r.get("historyIndex") if r.get("historyIndex") is not None else -1),
             "stale_clients": int(status.get("stale_clients") or 0),
             "nodes": r.get("nodes") or []}
 

@@ -581,6 +581,9 @@ function hydrate(doc, data) {
   }
   for (const node of doc.nodes) normalizeNodeData(node?.data);
   doc.viewport = normalizeViewport(data.viewport);
+  /* Revision this tab read from disk. Browser saves pass it as baseSavedAt so
+     the backend can reject a write if another tab saved a newer copy first. */
+  doc._savedAt = typeof data.savedAt === "string" ? data.savedAt : "";
 }
 
 /* Mirrors workflowStore.getUnconflictedPath(). */
@@ -758,6 +761,56 @@ function buildSavePayload(doc, name) {
   };
 }
 
+/* A browser save lost the race to another tab (backend returned 409 with the
+   newer disk copy). Offer the same three ways native ComfyUI resolves an
+   out-of-date workflow: overwrite with ours, discard ours and reload theirs,
+   or cancel and keep editing. Silent autosave never reaches this — it toasts
+   and leaves the doc dirty for the next manual save. */
+async function resolveSaveConflict(doc, name, detail) {
+  const diskSavedAt = String(detail?.diskSavedAt || "");
+  const choice = await confirmDialog({
+    key: "infcanvas-save-conflict",
+    title: tr("core.saveConflictTitle"),
+    message: tr("core.saveConflictMessage", { name, savedAt: diskSavedAt }),
+    hint: tr("core.saveConflictHint"),
+    threeWay: true,
+  });
+  if (choice === null) return false;                       // cancel: keep local edits
+  if (choice === false) {                                  // discard ours, load theirs
+    const disk = detail?.data;
+    if (disk && Array.isArray(disk.nodes)) {
+      hydrate(doc, disk);
+      doc.dirty = false;
+      doc._savedAt = String(disk.savedAt || "");
+      doc._saveConflict = false;
+      clearDraft(doc.id);
+      NS.ui?.renderTabs();
+      NS.ui?.refreshPanels();
+      toast("info", tr("core.saveConflictReloaded"), name);
+    } else {
+      await forceReloadByName(name);
+    }
+    return true;
+  }
+  /* true: force our version through — bypass baseSavedAt deliberately. Keep
+     the doc's revision chain intact by using the payload revision we already
+     built for this save. */
+  const payload = buildSavePayload(doc, name);
+  try {
+    await backend.save(name, payload);
+    doc._savedAt = payload.savedAt;
+    doc._saveConflict = false;
+    doc.dirty = false;
+    cancelAutosave(doc.id);
+    clearDraft(doc.id);
+    toast("info", tr("core.saveConflictOverwritten"), name);
+    return true;
+  } catch (error) {
+    toast("error", tr("core.failedSaveCanvas"), String(error?.message || error));
+    return false;
+  }
+}
+
 /* Write one existing doc to disk under `name` (native ComfyWorkflow.save).
    Marks clean only when no edit happened while the async write was in flight;
    a newer edit keeps dirty=true and keeps/updates the draft, mirroring
@@ -775,11 +828,24 @@ async function writeSavedDoc(doc, name, silent = false) {
   if (doc.id === state.activeId) syncDocFromFlow(doc);
   const gen = doc._autosaveGen || 0;
   const payload = buildSavePayload(doc, name);
-  const write = backend.save(name, payload);
+  const write = backend.save(name, payload, doc._savedAt || null);
   doc._saveInFlight = write;
   try {
     await write;
   } catch (error) {
+    if (error?.status === 409 && error?.detail?.conflict) {
+      /* Another tab saved a newer copy. Never auto-retry: that would either
+         loop forever or clobber the other tab. Keep our edits dirty and let
+         the user decide — reload theirs or force our version through. */
+      cancelAutosave(doc.id);
+      doc._saveConflict = true;
+      if (silent) {
+        toast("warn", tr("core.saveConflictTitle"), tr("core.saveConflictAutoHint"));
+      } else {
+        await resolveSaveConflict(doc, name, error.detail);
+      }
+      return false;
+    }
     if (!silent) {
       toast("error", tr("core.failedSaveCanvas"), String(error?.message || error));
     }
@@ -788,6 +854,8 @@ async function writeSavedDoc(doc, name, silent = false) {
     if (doc._saveInFlight === write) doc._saveInFlight = null;
   }
   if (!state.docs.includes(doc)) return false;
+  doc._savedAt = payload.savedAt;         // advance revision to the copy we just wrote
+  doc._saveConflict = false;
   const modified = (doc._autosaveGen || 0) !== gen;
   doc.name = name;
   doc.saved = true;

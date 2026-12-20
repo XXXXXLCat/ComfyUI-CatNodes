@@ -133,16 +133,30 @@ const backend = NS.backend = {
     const api = API();
     if (!api?.fetchApi) throw new Error("ComfyUI API is not available");
     const response = await api.fetchApi("/infcanvas" + route, options);
-    if (!response.ok) throw new Error(route + " → HTTP " + response.status);
+    if (!response.ok) {
+      /* Attach status + parsed body to the error so callers can act on
+         structured failures (e.g. a 409 save conflict carrying the disk copy)
+         without breaking the many callers that only read `error.message`. */
+      let detail = null;
+      try { detail = await response.json(); } catch (error) { /* non-JSON body */ }
+      const error = new Error(route + " → HTTP " + response.status);
+      error.status = response.status;
+      error.detail = detail;
+      throw error;
+    }
     return await response.json();
   },
   health: () => backend.call("/health"),
   canvases: () => backend.call("/canvases"),
   canvas: (name) => backend.call("/canvas?name=" + encodeURIComponent(name)),
-  save: (name, data) => backend.call("/canvas", {
+  /* baseSavedAt = the revision this tab read from disk. When present the
+     backend refuses to overwrite a newer copy (409 + disk data), so two tabs
+     on the same canvas cannot silently clobber each other. Omitted for new
+     docs and explicit overwrite-after-conflict. */
+  save: (name, data, baseSavedAt = null) => backend.call("/canvas", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, data }),
+    body: JSON.stringify(baseSavedAt ? { name, data, baseSavedAt } : { name, data }),
   }),
   remove: (name) => backend.call("/canvas?name=" + encodeURIComponent(name), { method: "DELETE" }),
   assets: () => backend.call("/assets"),
