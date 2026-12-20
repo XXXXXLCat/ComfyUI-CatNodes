@@ -223,27 +223,28 @@ function nodeFromSpec(spec, position, asset = null) {
     const imageUpscale = spec.studioKind === "image_upscale";
     const videoUpscale = spec.studioKind === "video_upscale";
     const videoInterpolate = spec.studioKind === "video_interpolate";
+    /* 模型管理里按节点分组选定的默认模型（InfCanvas.Models.Default），
+       未设置时退回各节点模块内置的 DEFAULT_MODEL。 */
+    const defaultModel = (() => {
+      const defaults = NS?.prefs?.get?.("InfCanvas.Models.Default", {}) || {};
+      const picked = defaults && typeof defaults === "object"
+        ? defaults[spec.studioKind || "image"] : "";
+      if (typeof picked === "string" && picked) return picked;
+      if (extend) return STUDIO_VIDEO_EXTEND_DEFAULT_MODEL;
+      if (imageExtend) return STUDIO_IMAGE_EXTEND_DEFAULT_MODEL;
+      if (removeBackground) return STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL;
+      if (imageUpscale) return STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL;
+      if (videoUpscale) return STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL;
+      if (videoInterpolate) return STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL;
+      if (spec.studioKind === "video") return STUDIO_VIDEO_DEFAULT_MODEL;
+      if (spec.studioKind === "audio") return STUDIO_AUDIO_DEFAULT_MODEL;
+      if (spec.studioKind === "text") return STUDIO_TEXT_DEFAULT_MODEL;
+      return STUDIO_DEFAULT_MODEL;
+    })();
     Object.assign(data, {
       studio: true,
       studioKind: spec.studioKind || "image",
-      /* 模型管理里按节点分组选定的默认模型（InfCanvas.Models.Default），
-         未设置时退回各节点模块内置的 DEFAULT_MODEL。 */
-      studioModel: (() => {
-        const defaults = NS?.prefs?.get?.("InfCanvas.Models.Default", {}) || {};
-        const picked = defaults && typeof defaults === "object"
-          ? defaults[spec.studioKind || "image"] : "";
-        if (typeof picked === "string" && picked) return picked;
-        if (extend) return STUDIO_VIDEO_EXTEND_DEFAULT_MODEL;
-        if (imageExtend) return STUDIO_IMAGE_EXTEND_DEFAULT_MODEL;
-        if (removeBackground) return STUDIO_REMOVE_BACKGROUND_DEFAULT_MODEL;
-        if (imageUpscale) return STUDIO_IMAGE_UPSCALE_DEFAULT_MODEL;
-        if (videoUpscale) return STUDIO_VIDEO_UPSCALE_DEFAULT_MODEL;
-        if (videoInterpolate) return STUDIO_VIDEO_INTERPOLATE_DEFAULT_MODEL;
-        if (spec.studioKind === "video") return STUDIO_VIDEO_DEFAULT_MODEL;
-        if (spec.studioKind === "audio") return STUDIO_AUDIO_DEFAULT_MODEL;
-        if (spec.studioKind === "text") return STUDIO_TEXT_DEFAULT_MODEL;
-        return STUDIO_DEFAULT_MODEL;
-      })(),
+      studioModel: defaultModel,
       studioRatio: extend || spec.studioKind === "video" ? "16:9" : (imageExtend || removeBackground || imageUpscale || videoUpscale || videoInterpolate ? "" : "1:1"),
       studioSize: "",
       studioCount: 1,
@@ -323,6 +324,19 @@ function nodeFromSpec(spec, position, asset = null) {
           }
         : {}),
     });
+    /* Global per-model default overrides (Settings → Model Manager). Only
+       size/ratio/seconds are written here as explicit node data; sampling
+       params stay at 0/"" so tuneOf() re-applies its override on every render.
+       A fresh node has no hand-set value, so the override is the new default. */
+    const kind = spec.studioKind || "image";
+    const override = (param) => NS?.prefs?.modelParamOverride?.(kind, defaultModel, param);
+    const defSize = override("size");
+    if (typeof defSize === "string" && defSize) data.studioSize = defSize;
+    const defRatio = override("ratio");
+    if (typeof defRatio === "string" && defRatio) data.studioRatio = defRatio;
+    const defSeconds = override("seconds");
+    const secs = Number(defSeconds);
+    if (Number.isFinite(secs) && secs > 0) data.studioSeconds = secs;
   }
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
 }

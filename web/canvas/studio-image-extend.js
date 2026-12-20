@@ -4,6 +4,11 @@
    resolution ladder, auto-describe/Enhance reader and both API graphs match
    the shipped page; nothing here touches the workflow store. */
 
+/* Global per-model default overrides (Settings → Model Manager), read lazily. */
+const paramOverride = (id, param) =>
+  (typeof window !== "undefined" && window.InfCanvas?.prefs?.modelParamOverride)
+    ? window.InfCanvas.prefs.modelParamOverride("image_extend", id, param) : undefined;
+
 import { SAMPLERS, SCHEDULERS } from "./studio-image.js";
 import { outPrefix } from "./studio-output-paths.js";
 
@@ -603,12 +608,20 @@ export function pickRulesOf(id) {
 export function tuneOf(engine, { sampler, scheduler, steps } = {}) {
   const base = RECIPE[specOf(engine).where];
   if (!base) return null;
+  /* Shipped defaults → global overrides → node's explicit values. */
+  const defSampler = paramOverride(engine, "sampler");
+  const defScheduler = paramOverride(engine, "scheduler");
+  const defSteps = Number(paramOverride(engine, "steps"));
+  const defaultSampler = SAMPLERS.includes(defSampler) ? defSampler : "euler";
+  const defaultScheduler = SCHEDULERS.includes(defScheduler) ? defScheduler : "simple";
+  const defaultSteps = Number.isFinite(defSteps) && defSteps > 0
+    ? Math.min(100, Math.max(1, Math.round(defSteps))) : base.steps;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? "").trim() !== "" && n > 0;
   return {
-    sampler: SAMPLERS.includes(sampler) ? sampler : "euler",
-    scheduler: SCHEDULERS.includes(scheduler) ? scheduler : "simple",
-    steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : base.steps
+    sampler: SAMPLERS.includes(sampler) ? sampler : defaultSampler,
+    scheduler: SCHEDULERS.includes(scheduler) ? scheduler : defaultScheduler,
+    steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : defaultSteps
   };
 }
 

@@ -144,8 +144,20 @@ export const schedulersOf = (model) => (model === "pika" ? [PIKA_STEPS, ...SCHED
 /* Official tuneOf(): an unknown sampler/scheduler falls back to the tuned
    base; a Pika-scheduler plan always runs its fixed 6-step sigma ladder. */
 export function tuneOf(model, { turbo, variant, sampler, scheduler, steps } = {}) {
-  const base = settingsOf(model, turbo, variant);
-  if (!base) return null;
+  const shipped = settingsOf(model, turbo, variant);
+  if (!shipped) return null;
+  /* Shipped defaults → global overrides → node's explicit values. */
+  const override = (param) => (typeof window !== "undefined" && window.InfCanvas?.prefs?.modelParamOverride)
+    ? window.InfCanvas.prefs.modelParamOverride("video_extend", model, param) : undefined;
+  const defSampler = override("sampler");
+  const defScheduler = override("scheduler");
+  const defSteps = Number(override("steps"));
+  const base = {
+    sampler: SAMPLERS.includes(defSampler) ? defSampler : shipped.sampler,
+    scheduler: schedulersOf(model).includes(defScheduler) ? defScheduler : shipped.scheduler,
+    steps: Number.isFinite(defSteps) && defSteps > 0
+      ? Math.min(100, Math.max(1, Math.round(defSteps))) : shipped.steps,
+  };
   const plan = schedulersOf(model).includes(scheduler) ? scheduler : base.scheduler;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? "").trim() !== "" && n > 0;

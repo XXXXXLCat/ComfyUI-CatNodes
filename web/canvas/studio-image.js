@@ -1,6 +1,12 @@
 import { FIBO_EDIT_SYSTEM, FIBO_NEGATIVE } from "./fibo-guides.js";
 import { outPrefix } from "./studio-output-paths.js";
 
+/* Global per-model default overrides (set in Settings → Model Manager).
+   Reads NS.prefs lazily so the module never touches prefs at import time. */
+const paramOverride = (id, param) =>
+  (typeof window !== "undefined" && window.InfCanvas?.prefs?.modelParamOverride)
+    ? window.InfCanvas.prefs.modelParamOverride("image", id, param) : undefined;
+
 /* Studio image generator: faithful port of the official Image and Video
    Studio "Open weight models" image engine (desktop app source).
 
@@ -1116,15 +1122,31 @@ export function tuneOf(id, { turbo, refs, sampler, scheduler, steps, cfg } = {})
   const fast = spec.turbo && !!turbo;
   const base = spec.settings(fast, !!refs);
   const adv = spec.advanced(fast);
+  /* Shipped defaults, then global per-model overrides (Settings → Model
+     Manager), then the node's own explicit values. An override is only used
+     for params this model exposes in `advanced`, so a hidden field can never
+     be forced in by a stale setting. */
+  const defSampler = paramOverride(id, "sampler");
+  const defScheduler = paramOverride(id, "scheduler");
+  const defSteps = paramOverride(id, "steps");
+  const defCfg = paramOverride(id, "cfg");
+  const baseSampler = adv.includes('sampler') && SAMPLERS.includes(defSampler) ? defSampler : base.sampler;
+  const baseScheduler = adv.includes('scheduler') && SCHEDULERS.includes(defScheduler) ? defScheduler : base.scheduler;
+  const numOverride = (v, lo, hi) => {
+    const n = Number(v);
+    return Number.isFinite(n) && String(v ?? '').trim() !== '' && n > 0 ? Math.min(hi, Math.max(lo, n)) : null;
+  };
+  const baseSteps = adv.includes('steps') ? (numOverride(defSteps, 1, 100) ?? base.steps) : base.steps;
+  const baseCfg = adv.includes('cfg') ? (numOverride(defCfg, 0.1, 100) ?? base.cfg) : base.cfg;
   const n = Number(steps);
   const c = Number(cfg);
   const customSteps = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;
   const customCfg = Number.isFinite(c) && String(cfg ?? '').trim() !== '' && c > 0;
   return {
-    sampler: adv.includes('sampler') && SAMPLERS.includes(sampler) ? sampler : base.sampler,
-    scheduler: adv.includes('scheduler') && SCHEDULERS.includes(scheduler) ? scheduler : base.scheduler,
-    steps: adv.includes('steps') && customSteps ? Math.min(100, Math.max(1, Math.round(n))) : base.steps,
-    cfg: adv.includes('cfg') && customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : base.cfg,
+    sampler: adv.includes('sampler') && SAMPLERS.includes(sampler) ? sampler : baseSampler,
+    scheduler: adv.includes('scheduler') && SCHEDULERS.includes(scheduler) ? scheduler : baseScheduler,
+    steps: adv.includes('steps') && customSteps ? Math.min(100, Math.max(1, Math.round(n))) : baseSteps,
+    cfg: adv.includes('cfg') && customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : baseCfg,
   };
 }
 

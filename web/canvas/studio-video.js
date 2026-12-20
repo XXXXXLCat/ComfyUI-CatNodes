@@ -4,6 +4,11 @@
    local ComfyUI execution is targeted; file names are matched against the
    installed model folders. Nothing here touches the workflow store. */
 
+/* Global per-model default overrides (Settings → Model Manager), read lazily. */
+const paramOverride = (id, param) =>
+  (typeof window !== "undefined" && window.InfCanvas?.prefs?.modelParamOverride)
+    ? window.InfCanvas.prefs.modelParamOverride("video", id, param) : undefined;
+
 /* Official H3 director guides, kept verbatim in a sibling module (matching
    the native source layout) so Enhance produces the same structured caption
    as the shipped Image and Video Studio app. */
@@ -1456,7 +1461,17 @@ export function refsFor(data) {
    accepted, scheduler only inside the model's allowed set, steps only while a
    named scheduler (not the fixed-sigma TUNED plan) is active. */
 export function tuneOf(id, { fast, refs, sampler, scheduler, steps, variant } = {}) {
-  const base = specOf(id).settings({ fast: !!fast, refs: !!refs, variant });
+  const shipped = specOf(id).settings({ fast: !!fast, refs: !!refs, variant });
+  /* Shipped defaults → global overrides → node's explicit values. */
+  const defSampler = paramOverride(id, "sampler");
+  const defScheduler = paramOverride(id, "scheduler");
+  const defSteps = Number(paramOverride(id, "steps"));
+  const base = {
+    sampler: SAMPLERS.includes(defSampler) ? defSampler : shipped.sampler,
+    scheduler: schedulersOf(id).includes(defScheduler) ? defScheduler : shipped.scheduler,
+    steps: Number.isFinite(defSteps) && defSteps > 0
+      ? Math.min(100, Math.max(1, Math.round(defSteps))) : shipped.steps,
+  };
   const plan = schedulersOf(id).includes(scheduler) ? scheduler : base.scheduler;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;

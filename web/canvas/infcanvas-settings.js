@@ -490,6 +490,56 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     if (typeof picked === "string" && group.models.some((m) => m.id === picked)) return picked;
     return MODEL_DEFAULTS[group.kind] || "";
   };
+
+  /* ---- Per-model default parameter overrides ----------------------------
+     Which tunable params a model exposes, used by the model card's inline
+     "default parameters" area. Only what the node can actually change is
+     shown. Specs differ per generator, so probe defensively. */
+  const SPECS_BY_KIND = {
+    text: TEXT_MODEL_SPECS, image: IMAGE_MODEL_SPECS, video: VIDEO_MODEL_SPECS,
+    audio: AUDIO_MODEL_SPECS, image_extend: IMAGE_EXTEND_MODEL_SPECS,
+    image_upscale: IMAGE_UPSCALE_MODEL_SPECS, remove_background: REMOVE_BACKGROUND_MODEL_SPECS,
+    video_extend: VIDEO_EXTEND_MODEL_SPECS, video_upscale: VIDEO_UPSCALE_MODEL_SPECS,
+    video_interpolate: VIDEO_INTERPOLATE_MODEL_SPECS,
+  };
+  const SAMPLER_OPTIONS = ["euler", "euler_ancestral", "heun", "dpmpp_2m", "dpmpp_2m_sde",
+    "dpmpp_3m_sde", "dpmpp_sde", "ddim", "uni_pc", "lcm", "res_multistep", "flowmatch"];
+  const SCHEDULER_OPTIONS = ["simple", "normal", "karras", "exponential", "sgm_uniform", "beta",
+    "linear_quadratic", "ddim_uniform"];
+  const SIZE_RATIO_KINDS = new Set(["image", "video", "image_extend"]);
+  const SECONDS_KINDS = new Set(["video", "audio", "video_extend"]);
+  const PARAM_ORDER = ["size", "ratio", "seconds", "steps", "cfg", "sampler", "scheduler", "brightness"];
+
+  function modelParams(kind, modelId) {
+    const spec = SPECS_BY_KIND[kind]?.[modelId];
+    if (!spec) return [];
+    const out = [];
+    if (SIZE_RATIO_KINDS.has(kind)) {
+      if (Array.isArray(spec.sizes) && spec.sizes.length > 1)
+        out.push({ key: "size", type: "select", options: spec.sizes.slice() });
+      if (Array.isArray(spec.ratios) && spec.ratios.length > 1)
+        out.push({ key: "ratio", type: "select", options: spec.ratios.slice() });
+      else if (SIZE_RATIO_KINDS.has(kind))
+        out.push({ key: "ratio", type: "select", options: ["1:1", "16:9", "9:16", "4:3", "3:4"] });
+    }
+    if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds))
+      out.push({ key: "seconds", type: "number", min: 1, max: 30, step: 1 });
+    /* Advanced sampling params: probe the spec's advanced() list when present. */
+    let advanced = [];
+    try { advanced = typeof spec.advanced === "function" ? (spec.advanced() || []) : []; }
+    catch (error) { advanced = []; }
+    if (advanced.includes("steps") || (spec.settings && !advanced.length))
+      out.push({ key: "steps", type: "number", min: 1, max: 100, step: 1 });
+    if (advanced.includes("cfg") || (spec.settings && !advanced.length))
+      out.push({ key: "cfg", type: "number", min: 0.1, max: 100, step: 0.1 });
+    if (advanced.includes("sampler") || (spec.settings && !advanced.length))
+      out.push({ key: "sampler", type: "select", options: SAMPLER_OPTIONS });
+    if (advanced.includes("scheduler") || (spec.settings && !advanced.length))
+      out.push({ key: "scheduler", type: "select", options: SCHEDULER_OPTIONS });
+    if (kind === "remove_background" && spec.id === "fibo2")
+      out.push({ key: "brightness", type: "number", min: 0.1, max: 2, step: 0.1 });
+    return out.sort((a, b) => PARAM_ORDER.indexOf(a.key) - PARAM_ORDER.indexOf(b.key));
+  }
   /* 某个节点分组下的模型是否全部被关闭：全关时该节点本身也从节点库/
      添加菜单/连线候选里隐藏。 */
   const modelGroupHidden = (kind) => {
@@ -692,6 +742,60 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     }
     syncCollapse();
     card.appendChild(filesBox);
+
+    /* Inline per-model default parameter area. Shows only the params this
+       model's node can actually change. Unset = shipped default (no prefs key). */
+    const params = modelParams(group.kind, model.id);
+    if (params.length) {
+      const paramBox = el("div", "border-t px-3 py-2");
+      const paramHead = el("div", "flex min-h-8 items-center gap-2");
+      const paramTitle = el("span", "text-xs text-muted-foreground", t("settings.modelParamDefaults"));
+      paramHead.appendChild(paramTitle);
+      bindTip(paramTitle, () => t("settings.modelParamDefaultsHint"));
+      paramBox.appendChild(paramHead);
+      const grid = el("div", "flex flex-wrap gap-x-4 gap-y-2");
+      for (const p of params) {
+        const row = el("div", "flex items-center gap-2");
+        row.appendChild(el("span", "w-20 shrink-0 text-xs text-foreground", t("settings.param." + p.key)));
+        const getVal = () => NS.prefs?.modelParamOverride?.(group.kind, model.id, p.key);
+        const setVal = (v) => NS.prefs?.setModelParam?.(group.kind, model.id, p.key, v);
+        if (p.type === "select") {
+          const sel = el("select", "h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground");
+          const blank = el("option", "", t("settings.param.unset"));
+          blank.value = "";
+          sel.appendChild(blank);
+          for (const opt of p.options) {
+            const o = el("option", "", optLabel(opt));
+            o.value = opt;
+            sel.appendChild(o);
+          }
+          const cur = getVal();
+          sel.value = cur == null ? "" : String(cur);
+          sel.addEventListener("change", () => setVal(sel.value === "" ? null : sel.value));
+          row.appendChild(sel);
+        } else {
+          const input = el("input", "h-8 w-20 rounded-md border border-border bg-background px-2 text-xs text-foreground");
+          input.type = "text";
+          input.inputMode = "decimal";
+          const cur = getVal();
+          input.value = cur == null ? "" : String(cur);
+          input.placeholder = t("settings.param.unset");
+          const commit = () => {
+            const raw = input.value.trim();
+            if (raw === "") { setVal(null); return; }
+            const n = Number(raw);
+            if (!Number.isFinite(n)) { input.value = cur == null ? "" : String(cur); return; }
+            setVal(Math.max(p.min, Math.min(p.max, n)));
+          };
+          input.addEventListener("change", commit);
+          input.addEventListener("blur", commit);
+          row.appendChild(input);
+        }
+        grid.appendChild(row);
+      }
+      paramBox.appendChild(grid);
+      card.appendChild(paramBox);
+    }
     return card;
   }
 

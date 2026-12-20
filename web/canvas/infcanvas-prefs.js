@@ -147,7 +147,51 @@
     return new Promise((resolve) => waiters.push(() => resolve(cache)));
   }
 
+  /* ---- Per-model default parameter overrides ----------------------------
+     Global defaults for the tunable params of each studio model. Shape:
+       { [kind]: { [modelId]: { steps, cfg, sampler, scheduler, size, ratio, seconds } } }
+     Only values the user actually changed are stored; anything absent falls
+     back to the model spec's shipped default. Kept here (not in a studio
+     module) so every generator can read the same override through NS.prefs. */
+  const MODEL_PARAM_DEFAULTS_KEY = "InfCanvas.ModelParamDefaults";
+  const PARAM_KINDS = new Set(["text", "image", "video", "audio", "image_extend",
+    "image_upscale", "remove_background", "video_extend", "video_upscale",
+    "video_interpolate"]);
+
+  function modelParamDefaults() {
+    const value = get(MODEL_PARAM_DEFAULTS_KEY, {});
+    return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+  }
+
+  function setModelParamDefaults(all) {
+    set(MODEL_PARAM_DEFAULTS_KEY, all);
+  }
+
+  /* Set one param for one model; null removes that param (revert to shipped). */
+  function setModelParam(kind, modelId, param, value) {
+    if (!PARAM_KINDS.has(kind) || !modelId || !param) return;
+    const all = modelParamDefaults();
+    const byKind = (all[kind] && typeof all[kind] === "object") ? all[kind] : {};
+    const byModel = (byKind[modelId] && typeof byKind[modelId] === "object") ? byKind[modelId] : {};
+    if (value === null || value === undefined || value === "") delete byModel[param];
+    else byModel[param] = value;
+    if (Object.keys(byModel).length) byKind[modelId] = byModel;
+    else delete byKind[modelId];
+    if (Object.keys(byKind).length) all[kind] = byKind;
+    else delete all[kind];
+    setModelParamDefaults(all);
+  }
+
+  /* Read one override. Returns undefined when unset so callers can fall back
+     to spec defaults. */
+  function modelParamOverride(kind, modelId, param) {
+    if (!PARAM_KINDS.has(kind) || !modelId || !param) return undefined;
+    const byModel = modelParamDefaults()[kind]?.[modelId];
+    return (byModel && OWN(byModel, param)) ? byModel[param] : undefined;
+  }
+
   NS.prefs = { get, set, remove, load, ready, flush, isOurKey,
+               modelParamDefaults, setModelParamDefaults, setModelParam, modelParamOverride,
                all: () => Object.assign({}, cache) };
   load();
 })();

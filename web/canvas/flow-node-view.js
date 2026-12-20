@@ -1843,6 +1843,19 @@ const IcNode = {
       if (JSON.stringify(kept) !== JSON.stringify(studioRefs.value.map(cleanPick))) {
         fields.studioRefs = kept;
       }
+      /* Global per-model default overrides (Settings → Model Manager).
+         Switching model resets the tuned plan to the new model's recipe, so
+         apply that model's overridden size/ratio/seconds here too. Sampling
+         params stay reset (0/"") and tuneOf() re-applies its own override. */
+      const kind = data.studioKind || "image";
+      const paramOverride = (param) => window.InfCanvas?.prefs?.modelParamOverride?.(kind, id, param);
+      const defSize = paramOverride("size");
+      if (typeof defSize === "string" && defSize) fields.studioSize = defSize;
+      const defRatio = paramOverride("ratio");
+      if (typeof defRatio === "string" && defRatio) fields.studioRatio = defRatio;
+      const defSeconds = paramOverride("seconds");
+      const secs = Number(defSeconds);
+      if (Number.isFinite(secs) && secs > 0) fields.studioSeconds = secs;
       patch(fields);
       closeStPop();
       setStudioStatus("");

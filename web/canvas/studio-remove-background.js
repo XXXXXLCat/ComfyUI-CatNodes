@@ -121,6 +121,16 @@ export const isStudioRemoveBackground = (data) =>
 export function tuneOf(engine, { sampler, scheduler, steps, cfg, brightness } = {}) {
   const base = RECIPE[specOf(engine).id];
   if (!base) return null;
+  /* Shipped defaults → global overrides → node's explicit values. */
+  const override = (param) => (typeof window !== "undefined" && window.InfCanvas?.prefs?.modelParamOverride)
+    ? window.InfCanvas.prefs.modelParamOverride("remove_background", engine, param) : undefined;
+  const defSampler = override("sampler");
+  const defScheduler = override("scheduler");
+  const defSteps = Number(override("steps"));
+  const defaultSampler = SAMPLERS.includes(defSampler) ? defSampler : "euler";
+  const defaultScheduler = SCHEDULERS.includes(defScheduler) ? defScheduler : "simple";
+  const defaultSteps = Number.isFinite(defSteps) && defSteps > 0
+    ? Math.min(100, Math.max(1, Math.round(defSteps))) : base.steps;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? "").trim() !== "" && n > 0;
   const c = Number(cfg);
@@ -128,17 +138,21 @@ export function tuneOf(engine, { sampler, scheduler, steps, cfg, brightness } = 
   const b = Number(brightness);
   const customBright = Number.isFinite(b) && String(brightness ?? "").trim() !== "" && b > 0;
   const out = {
-    sampler: SAMPLERS.includes(sampler) ? sampler : "euler",
-    scheduler: SCHEDULERS.includes(scheduler) ? scheduler : "simple",
-    steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : base.steps
+    sampler: SAMPLERS.includes(sampler) ? sampler : defaultSampler,
+    scheduler: SCHEDULERS.includes(scheduler) ? scheduler : defaultScheduler,
+    steps: custom ? Math.min(100, Math.max(1, Math.round(n))) : defaultSteps
   };
   if ("cfg" in base) {
-    out.cfg = customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : base.cfg;
+    const defCfg = Number(override("cfg"));
+    const defaultCfg = Number.isFinite(defCfg) && defCfg > 0 ? defCfg : base.cfg;
+    out.cfg = customCfg ? Math.min(100, Math.max(0.1, Math.round(c * 10) / 10)) : defaultCfg;
   }
   if ("brightness" in base) {
     /* AdjustBrightness factor is bounded to 0.0-2.0 by the node itself;
        0.1 is the lowest useful setting and the unset sentinel is 0. */
-    out.brightness = customBright ? Math.min(2, Math.max(0.1, Math.round(b * 100) / 100)) : base.brightness;
+    const defBright = Number(override("brightness"));
+    const defaultBright = Number.isFinite(defBright) && defBright > 0 ? defBright : base.brightness;
+    out.brightness = customBright ? Math.min(2, Math.max(0.1, Math.round(b * 100) / 100)) : defaultBright;
   }
   return out;
 }
