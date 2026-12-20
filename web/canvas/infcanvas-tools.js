@@ -1684,6 +1684,18 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     { key: "dusk", labelKey: "image.filterDusk", params: { temperature: 0.35, tint: -0.12, exposure: -0.08, contrast: 0.12, saturation: 0.08, highlights: -0.08, vignette: 0.3 } },
     { key: "forest", labelKey: "image.filterForest", params: { temperature: -0.05, tint: 0.28, saturation: -0.08, contrast: 0.08, shadows: 0.1 } },
     { key: "dramatic", labelKey: "image.filterDramatic", params: { contrast: 0.4, clarity: 0.3, shadows: -0.15, highlights: -0.15, saturation: -0.05, vignette: 0.45 } },
+    { key: "golden", labelKey: "image.filterGolden", params: { temperature: 0.32, highlights: 0.1, exposure: 0.06, vibrance: 0.15, contrast: 0.08, shadows: 0.06 } },
+    { key: "sunset", labelKey: "image.filterSunset", params: { temperature: 0.42, contrast: 0.16, highlights: -0.12, shadows: 0.12, vibrance: 0.32, vignette: 0.28 } },
+    { key: "autumn", labelKey: "image.filterAutumn", params: { temperature: 0.38, tint: -0.08, saturation: -0.18, vibrance: 0.18, contrast: 0.1, shadows: 0.1, vignette: 0.22 } },
+    { key: "rose", labelKey: "image.filterRose", params: { temperature: 0.16, tint: 0.22, saturation: 0.08, vibrance: 0.12, highlights: 0.12, contrast: 0.06 } },
+    { key: "pastel", labelKey: "image.filterPastel", params: { exposure: 0.14, contrast: -0.18, saturation: -0.14, vibrance: 0.12, tint: 0.14, temperature: 0.06 } },
+    { key: "polaroid", labelKey: "image.filterPolaroid", params: { temperature: 0.2, contrast: -0.12, saturation: -0.1, brightness: 0.08, exposure: 0.06, vignette: 0.18, tint: 0.06 } },
+    { key: "neon", labelKey: "image.filterNeon", params: { saturation: 0.3, vibrance: 0.35, contrast: 0.22, clarity: 0.18, shadows: -0.12, highlights: 0.08 } },
+    { key: "night", labelKey: "image.filterNight", params: { temperature: -0.4, tint: -0.08, exposure: -0.14, brightness: -0.06, contrast: 0.18, saturation: -0.12, vignette: 0.32 } },
+    { key: "arctic", labelKey: "image.filterArctic", params: { temperature: -0.34, tint: 0.08, exposure: 0.08, contrast: 0.12, saturation: -0.12, clarity: 0.16 } },
+    { key: "mist", labelKey: "image.filterMist", params: { temperature: -0.12, exposure: 0.12, brightness: 0.08, contrast: -0.28, saturation: -0.22, shadows: 0.16 } },
+    { key: "lomo", labelKey: "image.filterLomo", params: { saturation: 0.26, vibrance: 0.25, contrast: 0.3, clarity: 0.15, vignette: 0.52 } },
+    { key: "soft", labelKey: "image.filterSoft", params: { exposure: 0.1, contrast: -0.12, clarity: -0.18, temperature: 0.14, tint: 0.12, highlights: 0.08, vibrance: 0.08 } },
   ];
   const filterParams = (preset, strength) => {
     const params = defaultParams();
