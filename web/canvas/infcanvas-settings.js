@@ -22,6 +22,7 @@ import {
   READER_FILES as IMAGE_READER_FILES,
   DEFAULT_MODEL as IMAGE_DEFAULT_MODEL,
   tuneOf as IMAGE_TUNE_OF,
+  IMAGE_RATIOS as IMAGE_RATIO_OPTIONS,
 } from "./studio-image.js";
 import {
   MODELS as IMAGE_EXTEND_MODEL_SPECS,
@@ -37,6 +38,7 @@ import {
   tuneOf as VIDEO_TUNE_OF,
   refImageSizeOf as VIDEO_REF_IMAGE_SIZE_OF,
   schedulersOf as VIDEO_SCHEDULERS_OF,
+  VIDEO_RATIOS as VIDEO_RATIO_OPTIONS,
 } from "./studio-video.js";
 import {
   MODELS as VIDEO_EXTEND_MODEL_SPECS,
@@ -74,7 +76,6 @@ import {
 import {
   MODELS as VIDEO_UPSCALE_MODEL_SPECS,
   DEFAULT_MODEL as VIDEO_UPSCALE_DEFAULT_MODEL,
-  variantIdOf as VIDEO_UPSCALE_VARIANT_ID_OF,
   scaleOf as VIDEO_UPSCALE_SCALE_OF,
   colorMethodOf as VIDEO_UPSCALE_COLOR_METHOD_OF,
 } from "./studio-video-upscale.js";
@@ -107,6 +108,10 @@ import {
     if (key === "scale") return raw + "x";
     if (key === "ratio") return raw === "auto" ? t("studio.ratioAuto") : raw;
     if (key === "upscaleVariant" && labels && labels[raw]) return labels[raw];
+    /* Fixed-sigma schedulers render as Default on the node too
+       (flow-node-view.js studioSchedulerLabel). */
+    if (key === "scheduler" && (raw === "default" || raw === "pika"))
+      return t("studio.extendSchedulerDefault");
     const map = PARAM_OPTION_I18N[key];
     return map && map[raw] ? t(map[raw]) : raw;
   };
@@ -657,27 +662,38 @@ import {
     "ddim", "deis", "sa_solver"];
   const SCHEDULER_OPTIONS = ["simple", "normal", "karras", "exponential", "sgm_uniform", "beta",
     "linear_quadratic", "kl_optimal", "ddim_uniform"];
-  const SIZE_RATIO_KINDS = new Set(["image", "video", "image_extend"]);
+  /* Node size button (v-if studioSizes.length > 1): image, video,
+     image-extend and video-extend. Node ratio button excludes
+     studioImageExtend / studioExtend and the upscale / audio / text kinds,
+     so ratio is image + video only. */
+  const SIZE_KINDS = new Set(["image", "video", "image_extend", "video_extend"]);
+  const RATIO_KINDS = new Set(["image", "video"]);
   const SECONDS_KINDS = new Set(["video", "audio", "video_extend"]);
   const SEED_MODE_OPTIONS = ["random", "fixed", "up", "down"];
   const AUDIO_FORMAT_OPTIONS = ["flac", "mp3", "opus"];
   const COLOR_METHOD_OPTIONS = ["none", "lab", "wavelet", "adain"];
-  const COLOR_METHOD_KINDS = new Set(["image_upscale", "video_upscale"]);
   const SPEC_SUPPORTS_TURBO = {
     image: (spec) => !!spec.turbo,
     video: (spec) => !!spec.fast,
     video_extend: (spec) => !!spec.fast,
   };
+  /* Variant pill origins mirror flow-node-template.js: image upscale always;
+     DMAD for video / video-extend; RIFE for interpolate only. Video upscale
+     (SeedVR2 / RelayVSR) renders no variant button and FILM Net has a single
+     checkpoint, so neither gets a pill in Settings. */
   const UPSCALE_VARIANTS_OF = {
     image_upscale: () => ["3b", "7b"],
-    video_upscale: (spec) => (spec.variants || []).map((v) => v.id),
-    video_interpolate: (spec) => (spec.variants || []).map((v) => v.id),
+    video: (spec) => (spec.dmad ? (spec.variants || []).map((v) => v.id) : []),
+    video_extend: (spec) => (spec.dmad ? (spec.variants || []).map((v) => v.id) : []),
+    video_interpolate: (spec) => (spec.id === "rife" ? (spec.variants || []).map((v) => v.id) : []),
   };
   /* Node shows each variant's own label (3B / 7B / fp16 / v4.25 ...), not the
      raw id; the settings row and its listbox display the same word. */
   const UPSCALE_VARIANT_LABELS_OF = {
     image_upscale: () => ({ "3b": "3B", "7b": "7B" }),
-    video_upscale: (spec) => Object.fromEntries(
+    video: (spec) => Object.fromEntries(
+      (spec.variants || []).map((v) => [v.id, v.label || v.id])),
+    video_extend: (spec) => Object.fromEntries(
       (spec.variants || []).map((v) => [v.id, v.label || v.id])),
     video_interpolate: (spec) => Object.fromEntries(
       (spec.variants || []).map((v) => [v.id, v.label || v.id])),
@@ -734,20 +750,22 @@ import {
     const out = [];
     const tune = shippedTune(kind, modelId);
     const pickShipped = (value, options) => (options.includes(value) ? value : options[0]);
-    if (SIZE_RATIO_KINDS.has(kind)) {
+    if (SIZE_KINDS.has(kind)) {
       if (Array.isArray(spec.sizes) && spec.sizes.length > 1) {
         const sizes = spec.sizes.slice();
         out.push({ key: "size", type: "select", options: sizes,
           shipped: sizes.includes(spec.size) ? spec.size : sizes[0] });
       }
-      if (Array.isArray(spec.ratios) && spec.ratios.length > 1) {
-        const ratios = spec.ratios.slice();
+      if (RATIO_KINDS.has(kind)) {
+        /* Same list and order as the node (flow-node-view.js studioRatios:
+           video -> VIDEO_RATIOS, image -> IMAGE_RATIOS). Video ships "16:9"
+           as the node's fallback; image starts at its catalog ratio. */
+        const ratios = (kind === "video" ? VIDEO_RATIO_OPTIONS : IMAGE_RATIO_OPTIONS).slice();
+        const start = kind === "video"
+          ? "16:9"
+          : (IMAGE_RATIO_OPTIONS.includes(spec.ratio) ? spec.ratio : "1:1");
         out.push({ key: "ratio", type: "select", options: ratios,
-          shipped: ratios.includes(spec.ratio) ? spec.ratio : ratios[0] });
-      } else if (SIZE_RATIO_KINDS.has(kind)) {
-        const ratios = ["1:1", "16:9", "9:16", "4:3", "3:4"];
-        out.push({ key: "ratio", type: "select", options: ratios,
-          shipped: ratios.includes(spec.ratio) ? spec.ratio : ratios[0] });
+          shipped: ratios.includes(start) ? start : ratios[0] });
       }
     }
     if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds)) {
@@ -858,8 +876,8 @@ import {
       let shipped = variants[0];
       try {
         const picked = kind === "image_upscale" ? IMAGE_UPSCALE_VARIANT_ID_OF(undefined)
-          : kind === "video_upscale" ? VIDEO_UPSCALE_VARIANT_ID_OF(modelId, undefined)
-          : VIDEO_INTERPOLATE_VARIANT_ID_OF(modelId, undefined);
+          : kind === "video_interpolate" ? VIDEO_INTERPOLATE_VARIANT_ID_OF(modelId, undefined)
+          : variants[0];
         if (variants.includes(picked)) shipped = picked;
       } catch (error) { /* fall back to first variant */ }
       out.push({ key: "upscaleVariant", type: "select", options: variants,
@@ -877,7 +895,7 @@ import {
       } catch (error) { /* fall back to first scale */ }
       out.push({ key: "scale", type: "select", options, shipped });
     }
-    if (COLOR_METHOD_KINDS.has(kind)) {
+    if (kind === "image_upscale" || (kind === "video_upscale" && spec.id === "seedvr2")) {
       let shipped = COLOR_METHOD_OPTIONS[0];
       try {
         const picked = kind === "image_upscale" ? IMAGE_UPSCALE_COLOR_METHOD_OF(undefined)
@@ -1139,7 +1157,10 @@ import {
         .filter(Boolean);
       const getOf = (key) => () => NS.prefs?.modelParamOverride?.(group.kind, model.id, key);
       const setOf = (key) => (v) => NS.prefs?.setModelParam?.(group.kind, model.id, key, v);
-      const tipOf = (key) => t("settings.param." + key);
+      /* MOSS SFT/Base switch: the settings override stores the raw
+         studioMossBase boolean, but the node switch and its tooltip read
+         "On: SFT | Off: Base", so mirror the node's wording. */
+      const tipOf = (key) => t(key === "mossBase" ? "studio.mossVariantTip" : "settings.param." + key);
       const numberOf = (p, v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
       const displayOf = (p, v) => {
         const eff = v == null ? p.shipped : v;
@@ -1172,7 +1193,14 @@ import {
         const getVal = getOf(p.key);
         const setVal = setOf(p.key);
         const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
-        const isOn = () => { const v = getVal(); return v === undefined ? shipped : !!v; };
+        /* Node MOSS switch is ON for SFT, i.e. the negation of the stored
+           studioMossBase flag; its shipped state is SFT (on), not off. */
+        const inverted = p.key === "mossBase";
+        const isOn = () => {
+          const v = getVal();
+          if (v === undefined) return inverted ? true : shipped;
+          return inverted ? !v : !!v;
+        };
         if (p.key === "splitLatent") {
           const face = el("span", "model-face");
           face.appendChild(makeParamIcon(PARAM_BOOL_ICON[p.key], 14));
@@ -1193,7 +1221,12 @@ import {
           }
         };
         sync();
-        btn.addEventListener("click", () => { setVal(!isOn()); sync(); });
+        btn.addEventListener("click", () => {
+          /* Inverted (SFT) switch: flipping the visible state stores the
+             negated raw flag so the node sees the same Base/SFT value. */
+          setVal(inverted ? isOn() : !isOn());
+          sync();
+        });
         return btn;
       };
       const pillButton = (p) => {
