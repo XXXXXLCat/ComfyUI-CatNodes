@@ -887,7 +887,7 @@ import {
       out.push({ key: "colorCorrection", type: "select", options: COLOR_METHOD_OPTIONS, shipped });
     }
     /* Video ref-image size (match / max). */
-    if (kind === "video") {
+    if (kind === "video" && spec.refs) {
       const shipped = VIDEO_REF_IMAGE_SIZE_OF(undefined);
       out.push({ key: "refImageSize", type: "select", options: ["match", "max"],
         shipped: shipped === "max" ? "max" : "match" });
