@@ -924,7 +924,7 @@ var infcanvas_vueflow_default = `\r
    a floating toolbar over its neighbours. Selecting is one click on the node\r
    itself (or a Ctrl box-select), so the row is still one click away. */\r
 .icn.is-selected .icn__tools {\r
-  opacity:1; visibility:visible; transform:translate(-50%, 0) scale(var(--ic-iz, 1));\r
+  opacity:1; visibility:visible; z-index:36; transform:translate(-50%, 0) scale(var(--ic-iz, 1));\r
   transition:opacity .12s ease, visibility 0s; }\r
 /* Toolbar buttons reuse the Studio bottom main-menu button skin\r
    (.icn__gpv--studio .icn__st-btn): 6% foreground pill, 8px radius, 12px/500\r
@@ -943,19 +943,21 @@ var infcanvas_vueflow_default = `\r
    and clicking the canvas behave exactly like the reference .vp-video. */\r
 .icn__media { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;\r
   background:var(--ic-node-bg, #262729); display:block; pointer-events:none; }\r
-/* Generation history popover: opened from the node toolbar \u5386\u53F2 button.\r
-   Lists every snapshot in resultHistory newest-first; each row previews on\r
-   click and ends with its own rerun button. Chrome uses the same Studio card\r
-   tokens as .icn__tagmenu (card / border / radius / popover shadow). */\r
-.icn__histpop { position:absolute; right:6px; top:calc(var(--ic-head-h, 28px) + 4px); z-index:75;\r
-  box-sizing:border-box; width:340px; max-width:calc(100% - 12px); max-height:min(320px, 60vh);\r
-  display:flex; flex-direction:column; gap:6px; padding:8px;\r
+/* Generation history popover: mounted INSIDE the node toolbar (.icn__tools),\r
+   so it moves with the toolbar and inherits its inverse scale (1:1 screen\r
+   pixels). Anchored below the toolbar, left-aligned with the \u5386\u53F2 button\r
+   (toolbar padding 4px). Lists every snapshot in resultHistory newest-first;\r
+   each row previews on click and ends with its own rerun button. Chrome uses\r
+   the same Studio card tokens as .icn__tagmenu (card / border / radius /\r
+   popover shadow). */\r
+.icn__histpop { position:absolute; left:4px; top:calc(100% + 6px); z-index:75;\r
+  box-sizing:border-box; width:340px; max-height:min(320px, 60vh);\r
+  display:flex; flex-direction:column; gap:6px; padding:8px; pointer-events:auto;\r
   border:1px solid var(--studio-border, var(--border, #494a50));\r
   border-radius:var(--studio-radius-card, 12px);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
   box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--studio-foreground, var(--ic-text, #fff)); text-align:left; }\r
-.icn--badge-title .icn__histpop { top:6px; }\r
 .icn__histhead { display:flex; align-items:center; justify-content:space-between; gap:8px;\r
   padding:0 4px; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:600; }\r
 .icn__histtitle { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r

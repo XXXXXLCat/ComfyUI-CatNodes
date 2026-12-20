@@ -37,44 +37,6 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <!-- Tag palette hangs off the node root: the header clips overflow, so
            the menu must be a sibling of .icn__head, not its child. -->
       <TagMenu v-if="tagOpen" :current="data.tag || ''" @pick="pickTag" />
-      <!-- Generation history list: the toolbar 历史 button toggles this
-           popover. It lists every snapshot in resultHistory newest-first;
-           clicking a row previews that frame in the body, and each row ends
-           with its own rerun button (restore params + generate). -->
-      <div v-if="historyOpen" class="icn__histpop nodrag nopan" role="dialog"
-           :aria-label="$t('history.title')" @dblclick.stop
-           @pointerdown.stop @mousedown.stop @wheel.stop>
-        <div class="icn__histhead">
-          <span class="icn__histtitle">{{ $t('history.title') }}</span>
-          <span class="icn__histcount">{{ resultHistory.length }}</span>
-        </div>
-        <div v-if="!resultHistory.length" class="icn__histempty">{{ $t('history.empty') }}</div>
-        <div v-else class="icn__histlist" role="list">
-          <div v-for="item in historyList" :key="item.index" class="icn__histrow"
-               :class="{ 'is-active': historyIndex === item.index || (historyIndex < 0 && item.index === resultHistory.length - 1) }"
-               role="button" tabindex="0" :aria-label="$t('history.frame', { n: item.index + 1 })"
-               @click.stop="pickHistory(item.index)"
-               @keydown.enter.stop.prevent="pickHistory(item.index)">
-            <span class="icn__hist-thumb">
-              <img v-if="item.entry.asset && (item.entry.asset.kind === 'image' || (item.entry.asset.url && !item.entry.asset.kind))" class="icn__history-thumb"
-                   :src="item.entry.asset.url" alt="" draggable="false" />
-              <span v-else class="icn__history-kind"><IcIcon :name="item.entry.asset && item.entry.asset.kind === 'video' ? 'video' : (item.entry.asset && item.entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="13" /></span>
-            </span>
-            <span class="icn__histmeta">
-              <span class="icn__histmeta-top">
-                <b class="icn__histframe">{{ $t('history.frame', { n: item.index + 1 }) }}</b>
-                <span class="icn__histtime">{{ historyTime(item.entry.at) }}</span>
-              </span>
-              <span class="icn__histprompt">{{ historyPrompt(item.entry) || '—' }}</span>
-            </span>
-            <button type="button" class="icn__hist-rerun"
-                    :aria-label="$t('history.rerun')" v-tip="$t('history.rerunTip')"
-                    @click.stop="rerunHistory(item.index)">
-              <IcIcon name="rewind" :size="14" /><span>{{ $t('history.rerunShort') }}</span>
-            </button>
-          </div>
-        </div>
-      </div>
       <div class="icn__body" :style="{ height: bodyH + 'px' }">
         <!-- Live generation progress (native ComfyUI WebSocket events, routed
              by prompt_id in core.js genProgress). The card frame carries the
@@ -1319,6 +1281,43 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <button class="icn__tool" type="button" data-action="history" :aria-label="$t('history.title')"
                 v-tip="$t('history.buttonTip')" @pointerdown.stop @mousedown.stop @dblclick.stop
                 @click.stop="toggleHistory()"><IcIcon class="icn__tool-icon" :local="true" name="history" :size="14" /><span>{{ $t('history.button') }}</span></button>
+        <!-- Generation history list: mounted on the toolbar so it follows the
+             toolbar's inverse scale (1:1 screen size) and stays attached to
+             the 历史 button. Rows preview on click and rerun per row. -->
+        <div v-if="historyOpen" class="icn__histpop nodrag nopan" role="dialog"
+             :aria-label="$t('history.title')" @dblclick.stop
+             @pointerdown.stop @mousedown.stop @wheel.stop>
+          <div class="icn__histhead">
+            <span class="icn__histtitle">{{ $t('history.title') }}</span>
+            <span class="icn__histcount">{{ resultHistory.length }}</span>
+          </div>
+          <div v-if="!resultHistory.length" class="icn__histempty">{{ $t('history.empty') }}</div>
+          <div v-else class="icn__histlist" role="list">
+            <div v-for="item in historyList" :key="item.index" class="icn__histrow"
+                 :class="{ 'is-active': historyIndex === item.index || (historyIndex < 0 && item.index === resultHistory.length - 1) }"
+                 role="button" tabindex="0" :aria-label="$t('history.frame', { n: item.index + 1 })"
+                 @click.stop="pickHistory(item.index)"
+                 @keydown.enter.stop.prevent="pickHistory(item.index)">
+              <span class="icn__hist-thumb">
+                <img v-if="item.entry.asset && (item.entry.asset.kind === 'image' || (item.entry.asset.url && !item.entry.asset.kind))" class="icn__history-thumb"
+                     :src="item.entry.asset.url" alt="" draggable="false" />
+                <span v-else class="icn__history-kind"><IcIcon :name="item.entry.asset && item.entry.asset.kind === 'video' ? 'video' : (item.entry.asset && item.entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="13" /></span>
+              </span>
+              <span class="icn__histmeta">
+                <span class="icn__histmeta-top">
+                  <b class="icn__histframe">{{ $t('history.frame', { n: item.index + 1 }) }}</b>
+                  <span class="icn__histtime">{{ historyTime(item.entry.at) }}</span>
+                </span>
+                <span class="icn__histprompt">{{ historyPrompt(item.entry) || '—' }}</span>
+              </span>
+              <button type="button" class="icn__hist-rerun"
+                      :aria-label="$t('history.rerun')" v-tip="$t('history.rerunTip')"
+                      @click.stop="rerunHistory(item.index)">
+                <IcIcon name="rewind" :size="14" /><span>{{ $t('history.rerunShort') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
         <button v-for="action in actions" :key="action.key" class="icn__tool" type="button"
                 :data-action="action.key" :class="{ 'icn__tool--danger': action.key === 'delete' }"
                 v-tip="action.tip || action.label" :aria-label="action.tip || action.label"
