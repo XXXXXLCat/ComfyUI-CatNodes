@@ -338,8 +338,9 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   /* Place a floating layer (tool popover / tool menu) inside the node's
      inverse-scaled toolbar: it moves with the node, renders 1:1 screen pixels,
-     centres on the clicked button and stays clamped to the viewport. Flips
-     above the toolbar only when below has no room. Returns a cleanup fn. */
+     left-aligns its left edge with the clicked button and stays clamped to
+     the viewport. Flips above the toolbar only when below has no room.
+     Returns a cleanup fn. */
   function placeFloating(el, toolbar, anchor, opts = {}) {
     const edge = 8, gap = 6;
     const minSide = Number(opts.minSide) || 220;
@@ -352,8 +353,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       const w = el.offsetWidth || Number(opts.width) || 240;
       const minLeft = edge - tr.left;
       const maxLeft = vw - edge - w - tr.left;
-      const centered = (ar.left + ar.width / 2) - (tr.left + w / 2);
-      el.style.left = Math.round(Math.max(minLeft, Math.min(centered, maxLeft))) + "px";
+      const aligned = ar.left - tr.left;
+      el.style.left = Math.round(Math.max(minLeft, Math.min(aligned, maxLeft))) + "px";
       const below = vh - tr.bottom - gap - edge;
       const above = tr.top - gap - edge;
       const natural = el.scrollHeight;
