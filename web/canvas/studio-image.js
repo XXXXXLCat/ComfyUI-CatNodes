@@ -1,4 +1,5 @@
 import { FIBO_EDIT_SYSTEM, FIBO_NEGATIVE } from "./fibo-guides.js";
+import { outPrefix } from "./studio-output-paths.js";
 
 /* Studio image generator: faithful port of the official Image and Video
    Studio "Open weight models" image engine (desktop app source).
@@ -44,15 +45,15 @@ const FILES = {
   krea: fileOf("unet", "krea2_turbo_int8_convrot.safetensors", "Krea 2", 13492686496),
   kreaText: fileOf("text", "qwen3vl_4b_fp8_scaled.safetensors", "its text encoder", 5242467968),
   kreaVae: fileOf("vae", "qwen_image_vae.safetensors", "its VAE", 253806246),
-  /* Klein weights use the local underscore spelling. Matches the official
+  /* Klein weights use the installed hyphen spelling. Matches the official
      Image and Video Studio templates: the regular build points at the *base*
      weights (image_flux3_klein_t2i / _image_edit), the distilled/Turbo build
      at the non-base weights (image_flux3_klein_distilled_*). Two distinct
      files — giving both the same name collapsed the Turbo row in the
      model manager's filename-keyed unionFiles() and loaded the wrong unet.
      The model catalog lists both regardless of what is installed locally. */
-  flux: fileOf("unet", "flux3_image_klein_base_int8_convrot.safetensors", "FLUX 3 Klein", 5807427339),
-  fluxTurbo: fileOf("unet", "flux3_image_klein_int8_convrot.safetensors", "FLUX 3 Klein Turbo", 5827874779),
+  flux: fileOf("unet", "flux3-image-klein-base-int8-convrot.safetensors", "FLUX 3 Klein", 5807427339),
+  fluxTurbo: fileOf("unet", "flux3-image-klein-int8-convrot.safetensors", "FLUX 3 Klein Turbo", 5827874779),
   fluxText: fileOf("text", "qwen3vl_4b_int8_convrot.safetensors", "its text encoder", 4858559240),
   fluxVae: fileOf("vae", "flux2-vae.safetensors", "its VAE", 336211292),
   sensenova: fileOf("ckpt", "sensenova_u1.6_8b_mot_int8_convrot.safetensors", "SenseNova U1.6", 17628895236),
@@ -248,15 +249,17 @@ export const RATIO_NAMES = {
   "4:3": "Classic", "3:4": "Traditional", "3:2": "Standard", "2:3": "Portrait",
   "5:4": "Landscape", "4:5": "Portrait",
   "21:9": "Ultrawide", "9:21": "Tall", "2:1": "Horizontal", "1:2": "Vertical",
+  "32:9": "Super Ultrawide",
 };
 
 export const IMAGE_RATIOS = [
-  "1:1", "21:9",
+  "1:1", "32:9",
   "1:2", "2:1",
   "2:3", "3:2",
   "3:4", "4:3",
   "4:5", "5:4",
   "9:16", "16:9",
+  "9:21", "21:9",
 ];
 export const RATIOS = IMAGE_RATIOS;
 
@@ -461,8 +464,6 @@ const o = (id, i = 0) => [id, i];
 const MOSS_NEGATIVE = "nsfw, worst quality, bad anatomy, watermark, jpeg artifact";
 const QWEN_TURBO_SIGMAS =
   "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0";
-const PREFIX = "apps/image-and-video-studio/image";
-
 const DESCRIBE_ASK =
   "Describe this image as one detailed text-to-image prompt that would recreate it. Cover the subject, the setting, the style or medium, the lighting, the colors and the composition. Write a single paragraph. Return only the prompt itself, with no preamble, no labels and no quotation marks around it.";
 
@@ -941,8 +942,15 @@ export function buildGraph({
   const shown = refs.slice(0, spec.refs?.max ?? 0);
   const set = spec.settings(fast, shown.length > 0);
   for (const key of spec.advanced(fast)) {
-    if (asked[key] !== undefined && asked[key] !== null && asked[key] !== "")
-      set[key] = asked[key];
+    const v = asked[key];
+    if (v === undefined || v === null || v === "") continue;
+    /* 0 is the "follow the model recipe" sentinel (data.studioSteps / studioCfg
+       start at 0 until the user edits the Advanced card, and tuneOf() already
+       treats them as "use base"). Never let it override the shipped defaults:
+       a KSampler with steps=0 fails ComfyUI validation ("smaller than min of 1").
+       sampler/scheduler are strings, so the numeric guard never touches them. */
+    if ((key === "steps" || key === "cfg") && !(Number(v) > 0)) continue;
+    set[key] = v;
   }
   const g = {};
   const included = includedLoras(model, fast, shown.length > 0, mossBase);
@@ -1021,7 +1029,7 @@ export function buildGraph({
       class_type: "SaveImage",
       inputs: {
         images: o(part.finish ? `fix${n}` : `img${n}`),
-        filename_prefix: PREFIX,
+        filename_prefix: outPrefix(spec.name, shown.length ? "Edit" : ""),
       },
     };
   });

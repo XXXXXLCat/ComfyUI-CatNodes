@@ -6,6 +6,7 @@
    re-applied) and SaveImage. One wired picture goes in, a scaled PNG comes
    out. Local
    ComfyUI only — nothing here touches the workflow store. */
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -98,7 +99,6 @@ export const isStudioImageUpscale = (data) =>
 /* ---- graph ------------------------------------------------------------ */
 
 const o = (id, i = 0) => [id, i];
-const PREFIX = "apps/image-upscale/image";
 const MAX_SEED = 2 ** 31;
 
 export function buildGraph({
@@ -169,7 +169,7 @@ export function buildGraph({
     },
     save: {
       class_type: "SaveImage",
-      inputs: { filename_prefix: PREFIX, images: o("post") }
+      inputs: { filename_prefix: outPrefix(specOf(DEFAULT_MODEL).name, "ImageUpscale"), images: o("post") }
     }
   };
 }

@@ -6,6 +6,23 @@
 export function createKeys({ NS, tr, backend, toast, confirmDialog, suppressPreexistingDialogs, state, TABS_KEY, META_KEY, storageRead, flow, absorbReason, absorbFiles, collectFiles, rememberPointer, setGraphClipboard, onCopy, onPaste, loraFromTransfer, hasLoraInTransfer, appendLoraToNode, onDrop, readDraft, sameCanvasGraph, writeDraft, persistTabs, createDoc, saveActive, markDirty, switchDoc, baseName, genProgress, syncDocFromFlow, importCanvasFile, refreshNodeDefinitions, runSelected, interruptSelected, toggleNodeFlag }) {
 /* --------------------------- enter / exit ---------------------------- */
 
+/* A full page refresh (F5 / ComfyUI's own refresh) tears down the SPA and
+   lands on the bare ComfyUI graph page. Remember "the user was in canvas mode"
+   in a session-scoped flag so init() can drop them straight back in. This is
+   transient UI state, NOT a canvas parameter: sessionStorage survives reloads
+   of the same tab but not a new tab/session, so a fresh visit still opens on
+   the native graph. Written on a successful enter(), cleared on exit(). */
+const REOPEN_KEY = "InfCanvas.ReopenOnRefresh";
+const markReopen = () => {
+  try { sessionStorage.setItem(REOPEN_KEY, "1"); } catch (error) { /* storage unavailable */ }
+};
+const clearReopen = () => {
+  try { sessionStorage.removeItem(REOPEN_KEY); } catch (error) { /* storage unavailable */ }
+};
+const wantsReopen = () => {
+  try { return sessionStorage.getItem(REOPEN_KEY) === "1"; } catch (error) { return false; }
+};
+
 function ensureSurface(stage) {
   const host = flow().init(stage);
   /* The host element survives exit/re-enter (the Vue app stays mounted), so
@@ -202,6 +219,7 @@ async function enter() {
     state.activeId = state.docs[wanted]?.id || state.docs[0].id;
   }
   switchDoc(state.activeId || state.docs[0].id);
+  markReopen();
 }
 
 async function exit() {
@@ -211,6 +229,7 @@ async function exit() {
     suppressPreexistingDialogs(false);
     NS.ui?.unmountShell();
     flow()?.unmount?.();
+    clearReopen();
     return;
   }
   state.exiting = true;
@@ -234,6 +253,7 @@ async function exit() {
     }
     persistTabs();
     state.active = false;
+    clearReopen();
     try { flow()?.pauseAll?.(); } catch (error) { /* optional */ }
     document.documentElement.classList.remove("infcanvas-mode");
     suppressPreexistingDialogs(false);
@@ -432,6 +452,13 @@ async function init(app) {
   document.addEventListener("pointermove", rememberPointer, true);
   document.addEventListener("pointerdown", rememberPointer, true);
   NS.ready = true;
+  /* Restore canvas mode after a full page refresh: if the previous tab was
+     showing the canvas, enter() it again once the flow engine exists. Guarded
+     so it never double-enters and never fires on a plain ComfyUI startup. */
+  const autoReenter = () => {
+    if (!wantsReopen() || state.active || state.exiting) return;
+    enter();
+  };
   // core.js may load before infcanvas-flow.js; wire the dirty hook once both exist.
   if (!NS.flow) {
     let tries = 0;
@@ -441,8 +468,11 @@ async function init(app) {
         NS.flow.state.onDirty = () => markDirty();
         NS.flow.onViewport = () => NS.controls?.tick?.();
         clearInterval(timer);
+        autoReenter();
       } else if (tries > 100) clearInterval(timer);
     }, 50);
+  } else {
+    autoReenter();
   }
 }
 

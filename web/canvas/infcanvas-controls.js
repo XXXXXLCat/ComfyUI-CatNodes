@@ -1017,7 +1017,12 @@
     }
   }
 
-  /* QueueOverlayHeader.vue: h-12 flex items-center gap-2 border-b px-2,
+  /* QueueOverlayHeader.vue: h-12 flex items-center gap-2 border-b px-2.
+     Native header is 48px tall (h-12): a 14px title centred with an even
+     top/bottom inset. UnoCSS does not emit `.h-12` for our runtime-created
+     header, so the flex row collapsed to the button height (~33px) and the
+     title lost its vertical inset. Pin the native 48px inline (same pattern
+     as pop.style.zIndex/minWidth) to reproduce the native header exactly.
      title (min-w-0 flex-1 px-2 text-[14px] font-normal), then an inline-flex
      h-6 gap-2 text-[12px] group holding the "core.clearQueue" label + destructive
      list-x Button, then the muted-textonly ellipsis. Native truth (1.59.6):
@@ -1025,7 +1030,10 @@
      the Button is :disabled. BTN_BASE already carries disabled:pointer-events-none
      disabled:opacity-50, so setting .disabled is enough to match natively. */
   function buildQueueHeader(tasks, side) {
-    const head = el("div", "flex h-12 items-center gap-2 border-b px-2");
+    const head = el("div", "flex h-12 shrink-0 items-center gap-2 border-b px-2");
+    /* Native h-12 = 48px; UnoCSS skips it for this runtime-built node, so pin
+       it inline (+ shrink-0 above) to restore the title's top/bottom inset. */
+    head.style.height = "48px";
     const title = el("div", "min-w-0 flex-1 px-2 text-[14px] font-normal");
     const titleSpan = el("span");
     /* Native JobHistorySidebarTab gets its title from SidebarTabTemplate
@@ -1596,10 +1604,32 @@
     /* JobAssetsList.vue: h-full overflow-y-auto pb-4. The floating overlay
        gets its bounded height from pop(max-h-[60vh]) -> expanded(min-h-0
        flex-1) -> listWrap(min-h-0 flex-1), NOT from a body max-height; an
-       explicit max-h here broke the flex chain and killed native scrolling. */
+       explicit max-h here broke the flex chain and killed native scrolling.
+       Both branches carry scrollbar-custom (the host's thin-styled scrollbar
+       utility) — the floating overlay had omitted it, so its scrollbar stayed
+       invisible while the native panel always shows the muted-grey thumb. */
     const body = el("div", side
       ? "h-full min-h-0 flex-1 scrollbar-custom overflow-y-auto pb-4"
-      : "h-full overflow-y-auto pb-4");
+      : "h-full scrollbar-custom overflow-y-auto pb-4");
+    /* Pin the thin scrollbar inline: the host's .scrollbar-custom thumb uses
+       --muted (#3c3d42), which is nearly invisible on the dark list surface.
+       The native panel shows a light grey (#9f9f9f) thumb; force it here so it
+       stays visible regardless of the token value or cached CSS. */
+    body.style.scrollbarWidth = "thin";
+    body.style.scrollbarColor = "#9f9f9f transparent";
+    /* ROOT CAUSE of "no scrollbar": body carried h-full (height:100%), but its
+       ancestors get their height from flex distribution (flex-1), NOT from an
+       explicit CSS height. A percentage height against a flex-sized parent
+       resolves to auto, so body grew to the FULL content height, never
+       overflowed, and the pop's overflow-hidden just clipped it — no scrollbar
+       was ever painted. Pin body as a real flex item instead: flex:1 1 0% +
+       min-height:0 + height:auto (overriding h-full) locks it to the available
+       height so tall lists genuinely overflow and the thumb renders. Verified
+       live in the mounted canvas: before = bodyH 688 / gutter 0, after =
+       bodyH 459 / scrollH 688 / gutter 10. */
+    body.style.flex = "1 1 0%";
+    body.style.minHeight = "0px";
+    body.style.height = "auto";
     if (ui.taskTab !== "done") ui.taskTab = "all";
     if (side) {
       /* Native JobHistorySidebarTab.vue: #header (tabs + filters + summary)
@@ -1612,7 +1642,15 @@
       ui.taskToolSlot = (opts && opts.toolSlot) || null;
       ui.taskListSide = true;
       const contentRoot = el("div", "flex h-full min-h-0 flex-col");
+      contentRoot.style.display = "flex";
+      contentRoot.style.flexDirection = "column";
+      contentRoot.style.minHeight = "0px";
+      contentRoot.style.height = "100%";
       const tabPanel = el("div", "flex min-h-0 flex-1 flex-col");
+      tabPanel.style.display = "flex";
+      tabPanel.style.flexDirection = "column";
+      tabPanel.style.minHeight = "0px";
+      tabPanel.style.flex = "1 1 0%";
       tabPanel.id = "tabpanel-All";
       tabPanel.setAttribute("role", "tabpanel");
       tabPanel.setAttribute("aria-labelledby", "tab-All");
@@ -1630,8 +1668,20 @@
          min-h-0 lets it shrink below content size so the inner
          overflow-y-auto list actually scrolls. */
       const expanded = el("div", "flex min-h-0 w-full flex-1 flex-col gap-4");
+      /* Pin the flex chain inline: UnoCSS runtime classes on these dynamically
+         built nodes are unreliable (same class of bug as h-12). Without an
+         explicit flex column + min-height:0, `flex-1` cannot shrink the branch
+         below content height, so body never overflows and no scrollbar shows. */
+      expanded.style.display = "flex";
+      expanded.style.flexDirection = "column";
+      expanded.style.minHeight = "0px";
+      expanded.style.flex = "1 1 0%";
       expanded.append(buildQueueHeader(tasks, side), buildQueueFilters(tasks, side));
       const listWrap = el("div", "min-h-0 flex-1");
+      listWrap.style.display = "flex";
+      listWrap.style.flexDirection = "column";
+      listWrap.style.minHeight = "0px";
+      listWrap.style.flex = "1 1 0%";
       listWrap.appendChild(body);
       expanded.appendChild(listWrap);
       pop.appendChild(expanded);

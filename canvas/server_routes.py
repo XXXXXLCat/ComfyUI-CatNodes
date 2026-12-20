@@ -249,11 +249,29 @@ async def save_canvas(request: web.Request) -> web.Response:
     if not isinstance(data, (dict, list)):
         raise web.HTTPBadRequest(reason="Invalid canvas data")
     path = _canvas_path(name)
+    # Optimistic concurrency: when the caller supplies the revision it read
+    # (baseSavedAt), refuse to overwrite a newer on-disk copy. The browser's
+    # own autosave never sends baseSavedAt, so it is unaffected: only external
+    # writers (the MCP agent) opt into conflict detection.
+    base = body.get("baseSavedAt")
+    if base and os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                disk = json.load(handle)
+            disk_saved = disk.get("savedAt") if isinstance(disk, dict) else None
+        except (OSError, ValueError):
+            disk_saved = None
+        if disk_saved and str(disk_saved) != str(base):
+            return web.json_response({
+                "ok": False, "conflict": True,
+                "detail": "磁盘版本较新（disk=%s, base=%s）" % (disk_saved, base),
+                "diskSavedAt": disk_saved, "data": disk,
+            }, status=409)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, path)
-    return web.json_response({"ok": True, "name": name})
+    return web.json_response({"ok": True, "name": name, "savedAt": data.get("savedAt") if isinstance(data, dict) else None})
 
 
 async def delete_canvas(request: web.Request) -> web.Response:

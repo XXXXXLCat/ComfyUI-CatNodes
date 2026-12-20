@@ -10,6 +10,7 @@
    on, the output fps is multiplied so the clip keeps its duration; off, the
    source fps is kept. Local ComfyUI only — nothing here touches the workflow
    store. */
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -157,7 +158,6 @@ export function clipOf(data) {
 /* ---- graph ------------------------------------------------------------ */
 
 const o = (id, i = 0) => [id, i];
-const PREFIX = "apps/video-interpolate/video";
 const SAVE_AUTO = { format: "auto", codec: "auto", "format.codec": "auto" };
 
 /* The official frame-interpolation chain. ComfySwitchNode picks the source
@@ -224,7 +224,7 @@ export function buildGraph({
     },
     save: {
       class_type: "SaveVideo",
-      inputs: { video: o("composite"), filename_prefix: PREFIX, ...SAVE_AUTO }
+      inputs: { video: o("composite"), filename_prefix: outPrefix(modelOf(model).name, "Interpolate"), ...SAVE_AUTO }
     }
   };
   return g;

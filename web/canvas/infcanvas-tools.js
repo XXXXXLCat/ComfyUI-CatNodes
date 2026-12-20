@@ -432,7 +432,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           apply.disabled = busy || !applyEnabled || !apiReady;
           apply.textContent = busy ? t("image.processing") : applyLabel;
         }
-        cancel.textContent = busy ? t("media.cancelProcessing") : cancelLabel;
+        cancel.textContent = cancelLabel;
         for (const button of extraButtons) button.disabled = busy;
       },
       setApplyEnabled(enabled) { applyEnabled = !!enabled; refreshApply(); },
@@ -1058,7 +1058,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
     openModal({
       title: t("image.crop"), size: "split",
-      applyLabel: t("image.cropCreateNode"), applyDisabled: true,
+      applyLabel: t("image.apply"), applyDisabled: true,
       extraFoot: [{ label: t("shortcuts.selectAll"), onClick: () => {
         const r = ratioValue();
         if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
@@ -1247,7 +1247,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     let uiRef = null;
     openModal({
       title: t("image.gridCrop"), size: "split",
-      applyLabel: t("image.splitIntoImageNodes"), applyDisabled: true,
+      applyLabel: t("image.apply"), applyDisabled: true,
       build(body, ui) {
         uiRef = ui;
         body.innerHTML = `
@@ -1384,7 +1384,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     let current = MIRRORS[0];
     openModal({
       title: t("image.mirrorRotate"), size: "split",
-      applyLabel: null, cancelLabel: t("settings.close"),
+      applyLabel: null, cancelLabel: t("api.cancel"),
       build(body, ui) {
         body.innerHTML = `
           <div class="ict-split">

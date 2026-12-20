@@ -5,6 +5,7 @@
    the shipped page; nothing here touches the workflow store. */
 
 import { SAMPLERS, SCHEDULERS } from "./studio-image.js";
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -77,8 +78,6 @@ const MIN_BAND = 24;
 const FADE = 36;
 const MAX_PAD = 2;
 export const COUNT_RANGE = [1, 4];
-const PREFIX = "apps/extend-picture";
-
 const TRIGGER = "Outpaint the image: replace the solid gray areas with a seamless continuation of the scene, keeping the existing picture unchanged.";
 const H3_TRIGGER = "Outpaint <Picture 1>: replace the solid gray areas with a seamless continuation of the scene, keeping the existing picture unchanged.";
 const ASK = "Write the text-to-image prompt that would generate this exact picture. One paragraph of 50 to 90 words. Begin with the medium and style in a few words, such as \"Photograph\", \"Smartphone photo\", \"Anime illustration\", \"Oil painting\" or \"3D render\". Then describe the subject, the setting, and what fills every part of the frame from edge to edge, including the background and the areas near the borders. Any flat mid-gray parts, such as corners or a background, are blank space that will be painted to continue the scene: describe the scene as if it filled the whole frame, and don't describe a border, frame or vignette around it. Include materials, colours, lighting, time of day, camera angle and framing. Quote any readable text exactly. Use plain factual language; do not start with 'The image' or 'This picture' and do not give opinions. Output only the prompt.";
@@ -564,7 +563,7 @@ export function buildGraph({
     class_type: "ImageCompositeMasked",
     inputs: { destination: o("size"), source: src, x: f.x, y: f.y, resize_source: false, mask: o("edge") }
   };
-  g.save = { class_type: "SaveImage", inputs: { images: o("put"), filename_prefix: `${PREFIX}/picture` } };
+  g.save = { class_type: "SaveImage", inputs: { images: o("put"), filename_prefix: outPrefix(spec.name, "Extend") } };
   return g;
 }
 
