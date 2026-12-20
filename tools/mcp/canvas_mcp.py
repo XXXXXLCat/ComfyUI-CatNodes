@@ -305,6 +305,14 @@ def _refresh_open_canvas(name):
         status = _bridge_status()
         if not status.get("bridge_connected"):
             return False
+        clients = [c for c in (status.get("clients") or []) if isinstance(c, dict)]
+        if clients and not any(not c.get("stale") for c in clients):
+            # Only old-script tabs are polling: their `refresh` handler is the
+            # old openByName no-op. Sending it would silently do nothing (or
+            # claim a write command with stale data), so refuse and let the
+            # caller see browser_reloaded=false.
+            _log("canvas refresh skipped: only stale (old-script) pages are polling")
+            return False
         out = _bridge_cmd("refresh", {"name": name}, 8)
         return bool(out.get("reloaded"))
     except ToolError:
@@ -1306,8 +1314,10 @@ def tool_canvas_live_state(args):
     if isinstance(node_ids, list) and node_ids:
         payload["nodeIds"] = [str(x) for x in node_ids]
     r = _bridge_cmd("state", payload, 15)
+    status = _bridge_status()
     return {"ok": True, "canvas": r.get("canvas") or "",
             "saved": bool(r.get("saved")), "dirty": bool(r.get("dirty")),
+            "stale_clients": int(status.get("stale_clients") or 0),
             "nodes": r.get("nodes") or []}
 
 

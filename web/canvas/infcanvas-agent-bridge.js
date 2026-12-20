@@ -24,7 +24,7 @@
      otherwise an agent edit would wipe a live progress/result. */
   const LIVE_DATA_KEYS = new Set([
     "status", "error", "genPromptId", "genPhase", "genProgress", "progress",
-    "result", "resultNodes", "resultHistory", "busy", "preview", "thumbs",
+    "result", "resultNodes", "resultHistory", "historyIndex", "busy", "preview", "thumbs",
   ]);
 
   const post = async (path, body) => {
@@ -74,6 +74,11 @@
         asset: fileRef(d.asset),
         result: fileRef(d.result),
         resultNodes: Array.isArray(d.resultNodes) ? d.resultNodes.slice() : [],
+        /* Generation history: count + currently selected frame so an agent can
+           verify a rerun landed and which thumbnail the canvas is showing.
+           -1 means the live/latest result (no historical frame selected). */
+        resultHistoryCount: Array.isArray(d.resultHistory) ? d.resultHistory.length : 0,
+        historyIndex: typeof d.historyIndex === "number" ? d.historyIndex : -1,
         /* Studio params: let an agent verify what it wrote without reading
            disk or scraping the UI. prompt is exposed as length only so large
            captions don't bloat every state poll. */

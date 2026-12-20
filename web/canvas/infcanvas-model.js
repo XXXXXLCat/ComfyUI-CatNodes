@@ -1101,7 +1101,10 @@ async function forceReloadByName(name) {
     }
     const response = await backend.canvas(name);
     if (!response.exists) { toast("error", tr("core.failedOpenCanvas"), tr("core.canvasDoesNotExist") + name); return false; }
-    const existing = state.docs.find((doc) => doc.name === name && doc.saved);
+    /* Match by name only: a dirty doc is still the same tab. Requiring
+       `doc.saved` here would create a second tab with the same name while the
+       unsaved one stays open. Its edits are already in the draft slot. */
+    const existing = state.docs.find((doc) => doc.name === name);
     if (existing) {
       hydrate(existing, response.data);
       existing.dirty = false;

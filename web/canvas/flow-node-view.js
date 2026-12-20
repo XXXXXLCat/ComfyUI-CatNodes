@@ -356,7 +356,9 @@ const IcNode = {
        (asset + prompt + params + seed) to data.resultHistory. The thumbnail
        strip lets the user flip the body back to any earlier frame without
        losing the newest result — data.result always stays the latest. */
-    const historyIndex = ref(-1); // -1 = show the live/latest result
+    /* -1 = show the live/latest result. Seed from node.data so the visible
+       thumbnail and the agent's state snapshot agree after a reload. */
+    const historyIndex = ref(typeof data.historyIndex === "number" ? data.historyIndex : -1);
     const resultHistory = computed(() => Array.isArray(data.resultHistory) ? data.resultHistory : []);
     const assetOf = computed(() => {
       if (data.asset) return data.asset; // material always wins
@@ -373,6 +375,10 @@ const IcNode = {
       const n = resultHistory.value.length;
       if (!n) return;
       historyIndex.value = (i < 0 || i >= n) ? -1 : i;
+      /* Persist the selection on node.data so the agent bridge can report
+         which history frame is currently shown (the ref is component-local). */
+      data.historyIndex = historyIndex.value;
+      NS.flow?.updateNodeData?.(props.id, { historyIndex: historyIndex.value });
     };
     /* Re-run with the exact parameters captured in a history frame. Restore
        the snapshot fields into the node, then hand off to the normal generator
@@ -391,6 +397,7 @@ const IcNode = {
       delete patch.resultNodes; delete patch.resultHistory;
       NS.flow?.updateNodeData?.(props.id, patch);
       historyIndex.value = -1;
+      data.historyIndex = -1;
       setStudioStatus("");
       NS.generate?.run?.(props.id);
     };

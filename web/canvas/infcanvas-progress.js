@@ -70,9 +70,18 @@ import { picturesIssue, normalizePick } from "./studio-refs.js";
 export function friendlyError(raw, tr = (s) => s) {
   const text = String(raw ?? "");
   if (!text) return "";
-  /* "Value not in list: <field>: '<value>' not in [...]" (ComfyUI validation). */
-  const listMatch = text.match(/not in list[:\s]+([A-Za-z0-9_]+)\s*:\s*['"]([^'"]+)['"]/i)
-    || text.match(/Value not in list:\s*([A-Za-z0-9_]+)/i);
+  /* ComfyUI validation comes in several shapes; match the value-bearing one
+     first, then progressively looser forms so a bare "lora_name not in list"
+     still becomes an actionable hint instead of raw backend text. */
+  const listMatch =
+    /* "Value not in list: lora_name: 'x.safetensors' not in [...]" */
+    text.match(/not in list[:\s]+([A-Za-z0-9_]+)\s*:\s*['"]([^'"]+)['"]/i)
+    /* "lora_name: 'x.safetensors' not in [...]" */
+    || text.match(/\b([A-Za-z0-9_]+)\s*:\s*['"]([^'"]+)['"]\s+not in\s*\[/i)
+    /* "Value not in list: lora_name" (no quoted value) */
+    || text.match(/Value not in list:\s*([A-Za-z0-9_]+)/i)
+    /* "lora_name not in list" / "LoRA not in [...]" */
+    || text.match(/\b([A-Za-z0-9_]+)\s+not in\s+(?:list|\[)/i);
   if (listMatch) {
     const field = listMatch[1];
     const value = listMatch[2] || "";
