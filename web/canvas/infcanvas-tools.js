@@ -4,7 +4,7 @@
    project's per-kind tool set (NodeActions.vue + xcat-image-tools.js /
    xcat-video-edit.js / xcat-audio-edit.js):
 
-     image : crop / grid split / mirror / adjust / download / delete
+     image : crop / mirror / grid split / adjust / download / delete
      video : split audio / trim / grab frame / download / delete
      audio : clip / speed / download / delete
      text  : download / delete (+ double click to edit)
@@ -1884,8 +1884,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   R.upload = (ctx) => ctx.pickFile?.();
 
   const TOOL_SETS = {
-    image: [["crop", "image.crop"], ["grid", "image.gridCrop"], ["mirror", "image.rotate"], ["adjust", "image.colorAdjust"]],
-    video: [["videoCrop", "image.crop"], ["videoSpeed", "image.speed"], ["reverse", "media.reverse"], ["rotate", "image.rotate"],
+    image: [["crop", "image.crop"], ["mirror", "image.rotate"], ["grid", "image.gridCrop"], ["adjust", "image.colorAdjust"]],
+    video: [["videoCrop", "image.crop"], ["rotate", "image.rotate"], ["videoSpeed", "image.speed"], ["reverse", "media.reverse"],
             ["extractAudio", "image.splitAudio"], ["trim", "media.trim"], ["splitScenes", "media.sceneSplit"], ["frame", "image.captureFrame"]],
     audio: [["clip", "media.trim"], ["speed", "image.speed"]],
   };
