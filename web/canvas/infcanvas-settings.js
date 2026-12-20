@@ -48,6 +48,26 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   /* Model names are literal file names, not i18n keys: route them through
      optLabel() so the i18n layer never logs a "missing key" warning. */
   const optLabel = (opt) => (opt && opt.labelKey ? t(opt.labelKey) : String(opt?.label ?? opt?.value ?? ""));
+  /* Default-parameter option values: map the node's literal values to the
+     same localized wording the node shows, without inventing new labels. */
+  const PARAM_OPTION_I18N = {
+    seedMode: { random: "settings.param.seedRandom", fixed: "settings.param.seedFixed",
+      up: "settings.param.seedUp", down: "settings.param.seedDown" },
+    extendOut: { join: "settings.param.outJoin", new: "settings.param.outNew" },
+    refImageSize: { match: "settings.param.refMatch", max: "settings.param.refMax" },
+  };
+  /* Same glyphs the node toolbar uses for its boolean switches, expressed as
+     the host's UnoCSS lucide classes (native glyphs, no invented icons). */
+  const PARAM_BOOL_ICON = {
+    cleanup: "icon-[lucide--brush-cleaning]", thinking: "icon-[lucide--brain]",
+    turbo: "icon-[lucide--zap]", extendSound: "icon-[lucide--volume-2]",
+    splitLatent: "icon-[lucide--blocks]", fpsMultiplier: "icon-[lucide--gauge]",
+    mossBase: "icon-[lucide--sparkles]", mossSlg: "icon-[lucide--layers]",
+  };
+  const paramOptionLabel = (key, value) => {
+    const map = PARAM_OPTION_I18N[key];
+    return map && map[value] ? t(map[value]) : value;
+  };
   /* Native ComfyUI tooltip (shared engine in native-tip.js). */
   const bindTip = (el, text, side) => {
     if (!el) return el;
@@ -512,7 +532,31 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     "linear_quadratic", "ddim_uniform"];
   const SIZE_RATIO_KINDS = new Set(["image", "video", "image_extend"]);
   const SECONDS_KINDS = new Set(["video", "audio", "video_extend"]);
-  const PARAM_ORDER = ["size", "ratio", "seconds", "steps", "cfg", "sampler", "scheduler", "brightness"];
+  const SEED_MODE_OPTIONS = ["random", "fixed", "up", "down"];
+  const AUDIO_FORMAT_OPTIONS = ["flac", "mp3", "opus"];
+  const COLOR_METHOD_OPTIONS = ["none", "lab", "wavelet", "adain"];
+  const COLOR_METHOD_KINDS = new Set(["image_upscale", "video_upscale"]);
+  const SPEC_SUPPORTS_TURBO = {
+    image: (spec) => !!spec.turbo,
+    video: (spec) => !!spec.fast,
+    video_extend: (spec) => !!spec.fast,
+  };
+  const UPSCALE_VARIANTS_OF = {
+    image_upscale: () => ["3b", "7b"],
+    video_upscale: (spec) => (spec.variants || []).map((v) => v.id),
+    video_interpolate: (spec) => (spec.variants || []).map((v) => v.id),
+  };
+  const UPSCALE_SCALES_OF = {
+    image_upscale: () => [2, 4],
+    video_upscale: (spec) => (spec.scales || []).slice(),
+    video_interpolate: (spec) => (spec.scales || []).slice(),
+  };
+  /* Every node exposes a seed-mode control; cleanup is on every studio node.
+     PARAM_ORDER drives display order; unknown keys sort last. */
+  const PARAM_ORDER = ["size", "ratio", "seconds", "maxLength", "steps", "cfg", "sampler",
+    "scheduler", "seedMode", "turbo", "thinking", "format", "cleanup", "extendOut", "extendSound",
+    "splitLatent", "fpsMultiplier", "mossBase", "mossSlg", "upscaleVariant", "scale",
+    "colorCorrection", "refImageSize"];
 
   /* The node's Advanced card (flow-node-view.js::studioAdvanced) is the
      single source of truth for which sampling fields are user-editable.
@@ -534,7 +578,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
         out.push({ key: "ratio", type: "select", options: ["1:1", "16:9", "9:16", "4:3", "3:4"] });
     }
     if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds))
-      out.push({ key: "seconds", type: "number", min: 1, max: 30, step: 1 });
+      out.push({ key: "seconds", type: "number", min: 1, max: 600, step: 1 });
     let advanced = [];
     if (TUNE_KINDS.has(kind)) {
       if (kind === "remove_background") {
@@ -563,6 +607,46 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
       out.push({ key: "sampler", type: "select", options: SAMPLER_OPTIONS });
     if (advanced.includes("scheduler"))
       out.push({ key: "scheduler", type: "select", options: SCHEDULER_OPTIONS });
+
+    /* ---- Config-style controls, mirroring the node toolbar -------------
+       Every studio node has a seed-mode control and a cleanup switch. */
+    out.push({ key: "seedMode", type: "select", options: SEED_MODE_OPTIONS });
+    out.push({ key: "cleanup", type: "bool" });
+
+    /* Text: max length + thinking switch (only models that support thinking). */
+    if (kind === "text") {
+      out.push({ key: "maxLength", type: "number", min: 1, max: 32768, step: 1 });
+      if (spec.thinking) out.push({ key: "thinking", type: "bool" });
+    }
+    /* Turbo: only models the node marks as turbo-capable. */
+    if (SPEC_SUPPORTS_TURBO[kind]?.(spec)) out.push({ key: "turbo", type: "bool" });
+    /* Audio: output format. */
+    if (kind === "audio") out.push({ key: "format", type: "select", options: AUDIO_FORMAT_OPTIONS });
+    /* Video extend: whole-clip vs new-clip, sound switch. */
+    if (kind === "video_extend") {
+      out.push({ key: "extendOut", type: "select", options: ["join", "new"] });
+      out.push({ key: "extendSound", type: "bool" });
+    }
+    /* Video upscale: split-latent switch (seedvr2 only on the node). */
+    if (kind === "video_upscale" && spec.id === "seedvr2")
+      out.push({ key: "splitLatent", type: "bool" });
+    /* Video interpolate: fps-multiplier switch. */
+    if (kind === "video_interpolate") out.push({ key: "fpsMultiplier", type: "bool" });
+    /* MOSS image: SFT/base and manual SLG switches. */
+    if (kind === "image" && spec.id === "moss") {
+      out.push({ key: "mossBase", type: "bool" });
+      out.push({ key: "mossSlg", type: "bool" });
+    }
+    /* Upscale family: variant / scale / colour method (per available values). */
+    const variants = UPSCALE_VARIANTS_OF[kind]?.(spec) || [];
+    if (variants.length) out.push({ key: "upscaleVariant", type: "select", options: variants });
+    const scales = UPSCALE_SCALES_OF[kind]?.(spec) || [];
+    if (scales.length) out.push({ key: "scale", type: "select", options: scales.map(String) });
+    if (COLOR_METHOD_KINDS.has(kind))
+      out.push({ key: "colorCorrection", type: "select", options: COLOR_METHOD_OPTIONS });
+    /* Video ref-image size (match / max). */
+    if (kind === "video") out.push({ key: "refImageSize", type: "select", options: ["match", "max"] });
+
     return out.sort((a, b) => PARAM_ORDER.indexOf(a.key) - PARAM_ORDER.indexOf(b.key));
   }
   /* 某个节点分组下的模型是否全部被关闭：全关时该节点本身也从节点库/
@@ -769,10 +853,21 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     card.appendChild(filesBox);
 
     /* Inline per-model default parameter area. Shows only the params this
-       model's node can actually change. Unset = shipped default (no prefs key). */
+       model's node can actually change, with the node's own button/switch
+       skin (studio tokens come from the .icn__st-pop wrapper). Unset = shipped
+       default (no prefs key). */
     const params = modelParams(group.kind, model.id);
     if (params.length) {
-      const paramBox = el("div", "border-t px-3 py-2");
+      const paramBox = el("div", "icn__st-pop icn__model-params");
+      paramBox.style.position = "static";
+      paramBox.style.zIndex = "auto";
+      paramBox.style.width = "auto";
+      paramBox.style.maxWidth = "none";
+      paramBox.style.border = "0";
+      paramBox.style.borderTop = "1px solid var(--studio-border, var(--border))";
+      paramBox.style.borderRadius = "0";
+      paramBox.style.boxShadow = "none";
+      paramBox.style.padding = "8px 12px";
       const paramHead = el("div", "flex min-h-8 items-center gap-2");
       const paramTitle = el("span", "text-xs text-muted-foreground", t("settings.modelParamDefaults"));
       paramHead.appendChild(paramTitle);
@@ -781,28 +876,70 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
       const grid = el("div", "flex flex-wrap gap-x-4 gap-y-2");
       for (const p of params) {
         const row = el("div", "flex items-center gap-2");
-        row.appendChild(el("span", "w-20 shrink-0 text-xs text-foreground", t("settings.param." + p.key)));
+        row.appendChild(el("span", "w-24 shrink-0 text-xs", t("settings.param." + p.key)));
         const getVal = () => NS.prefs?.modelParamOverride?.(group.kind, model.id, p.key);
         const setVal = (v) => NS.prefs?.setModelParam?.(group.kind, model.id, p.key, v);
-        if (p.type === "select") {
-          const sel = el("select", "h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground");
-          const blank = el("option", "", t("settings.param.unset"));
-          blank.value = "";
-          sel.appendChild(blank);
-          for (const opt of p.options) {
-            const o = el("option", "", optLabel(opt));
-            o.value = opt;
-            sel.appendChild(o);
-          }
-          const cur = getVal();
-          sel.value = cur == null ? "" : String(cur);
-          sel.addEventListener("change", () => setVal(sel.value === "" ? null : sel.value));
-          row.appendChild(sel);
+        const cur = getVal();
+
+        if (p.type === "bool") {
+          /* Node switch: icon button that flips the inverted (on) skin. */
+          const sw = el("button", "icn__st-btn");
+          sw.type = "button";
+          sw.appendChild(el("i", PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]"));
+          sw.setAttribute("role", "switch");
+          const sync = () => {
+            const on = !!getVal();
+            sw.setAttribute("aria-checked", on ? "true" : "false");
+            if (on) sw.setAttribute("data-variant", "inverted");
+            else sw.removeAttribute("data-variant");
+          };
+          sync();
+          sw.addEventListener("click", () => {
+            const next = !getVal();
+            setVal(next);
+            sync();
+          });
+          row.appendChild(sw);
+        } else if (p.type === "select") {
+          /* Node pill button: shows current value, cycles to next on click;
+             right-click / shift-click clears back to shipped default. */
+          const btn = el("button", "icn__st-btn icn__param-select");
+          btn.type = "button";
+          const face = el("span", "model-face");
+          const label = el("span", "model-name");
+          face.appendChild(label);
+          btn.appendChild(face);
+          const sync = () => {
+            const v = getVal();
+            label.textContent = v == null ? t("settings.param.unset")
+              : paramOptionLabel(p.key, String(v));
+            if (v == null) btn.removeAttribute("data-variant");
+            else btn.setAttribute("data-variant", "inverted");
+          };
+          sync();
+          let menu = null;
+          const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+          btn.addEventListener("click", () => {
+            if (menu) { closeMenu(); return; }
+            menu = el("div", "icn__st-pop icn__st-pop--param");
+            menu.style.position = "absolute";
+            menu.style.zIndex = "2600";
+            const opt = (value, text) => {
+              const b = el("button", "icn__st-btn", text);
+              b.type = "button";
+              b.style.width = "100%";
+              b.addEventListener("click", () => { setVal(value); sync(); closeMenu(); });
+              menu.appendChild(b);
+            };
+            opt(null, t("settings.param.unset"));
+            for (const o of p.options) opt(o, paramOptionLabel(p.key, String(o)));
+            btn.appendChild(menu);
+          });
+          row.appendChild(btn);
         } else {
-          const input = el("input", "h-8 w-20 rounded-md border border-border bg-background px-2 text-xs text-foreground");
+          const input = el("input", "ds-input icn__param-number");
           input.type = "text";
           input.inputMode = "decimal";
-          const cur = getVal();
           input.value = cur == null ? "" : String(cur);
           input.placeholder = t("settings.param.unset");
           const commit = () => {
@@ -810,7 +947,9 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
             if (raw === "") { setVal(null); return; }
             const n = Number(raw);
             if (!Number.isFinite(n)) { input.value = cur == null ? "" : String(cur); return; }
-            setVal(Math.max(p.min, Math.min(p.max, n)));
+            const v = Math.max(p.min, Math.min(p.max, p.step && p.step < 1 ? Math.round(n * 10) / 10 : Math.round(n)));
+            input.value = String(v);
+            setVal(v);
           };
           input.addEventListener("change", commit);
           input.addEventListener("blur", commit);

@@ -190,8 +190,42 @@
     return (byModel && OWN(byModel, param)) ? byModel[param] : undefined;
   }
 
+  /* Config-style params mirror a node control directly into a data field.
+     Sampling params (steps/cfg/sampler/scheduler/brightness) are NOT here —
+     those are re-derived by tuneOf() on each render and injected there.
+     One table, shared by new-node creation and model switching. */
+  const PARAM_DATA_FIELD = {
+    size: "studioSize", ratio: "studioRatio", seconds: "studioSeconds",
+    maxLength: "studioMaxLength", thinking: "studioThinking",
+    seedMode: "studioSeedMode", turbo: "studioTurbo", format: "studioFormat",
+    cleanup: "studioCleanup", extendOut: "studioExtendOut", extendSound: "studioExtendSound",
+    splitLatent: "studioSplitLatent", fpsMultiplier: "studioFpsMultiplier",
+    mossBase: "studioMossBase", mossSlg: "studioMossSlg",
+    upscaleVariant: "studioUpscaleVariant", scale: "studioScale",
+    colorCorrection: "studioColorCorrection", refImageSize: "studioRefImageSize",
+  };
+
+  /* Apply every config override for a model to a target node-data object.
+     Only params whose field is initialized on the node are written — a kind
+     never gains a control its node cannot show. `fieldSource` is the full
+     node data when `target` is a partial patch object (model switch). */
+  function applyModelParamOverrides(kind, modelId, target, fieldSource) {
+    if (!PARAM_KINDS.has(kind) || !modelId || !target) return target;
+    const byModel = modelParamDefaults()[kind]?.[modelId];
+    if (!byModel) return target;
+    const source = fieldSource || target;
+    for (const param of Object.keys(PARAM_DATA_FIELD)) {
+      if (!OWN(byModel, param)) continue;
+      const field = PARAM_DATA_FIELD[param];
+      if (!OWN(source, field)) continue;
+      target[field] = byModel[param];
+    }
+    return target;
+  }
+
   NS.prefs = { get, set, remove, load, ready, flush, isOurKey,
                modelParamDefaults, setModelParamDefaults, setModelParam, modelParamOverride,
+               applyModelParamOverrides,
                all: () => Object.assign({}, cache) };
   load();
 })();

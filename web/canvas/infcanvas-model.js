@@ -324,19 +324,12 @@ function nodeFromSpec(spec, position, asset = null) {
           }
         : {}),
     });
-    /* Global per-model default overrides (Settings → Model Manager). Only
-       size/ratio/seconds are written here as explicit node data; sampling
+    /* Global per-model default overrides (Settings → Model Manager). Every
+       config-style control is written here as explicit node data; sampling
        params stay at 0/"" so tuneOf() re-applies its override on every render.
        A fresh node has no hand-set value, so the override is the new default. */
     const kind = spec.studioKind || "image";
-    const override = (param) => NS?.prefs?.modelParamOverride?.(kind, defaultModel, param);
-    const defSize = override("size");
-    if (typeof defSize === "string" && defSize) data.studioSize = defSize;
-    const defRatio = override("ratio");
-    if (typeof defRatio === "string" && defRatio) data.studioRatio = defRatio;
-    const defSeconds = override("seconds");
-    const secs = Number(defSeconds);
-    if (Number.isFinite(secs) && secs > 0) data.studioSeconds = secs;
+    NS?.prefs?.applyModelParamOverrides?.(kind, defaultModel, data);
   }
   return { id: newNodeId(), type: "ic", position: { x: position[0], y: position[1] }, data };
 }
