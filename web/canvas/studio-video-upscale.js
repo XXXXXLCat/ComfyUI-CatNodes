@@ -6,6 +6,7 @@
    pair). One wired video clip goes in and the full clip's frames come back
    scaled with its audio, frame rate and bit depth preserved. Local ComfyUI
    only — nothing here touches the workflow store. */
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -163,7 +164,6 @@ export function clipOf(data) {
 /* ---- graph ------------------------------------------------------------ */
 
 const o = (id, i = 0) => [id, i];
-const PREFIX = "apps/video-upscale/video";
 const MAX_SEED = 2 ** 31;
 const SAVE_AUTO = { format: "auto", codec: "auto", "format.codec": "auto" };
 
@@ -189,7 +189,8 @@ function buildSeedVR2Graph({
   scale,
   colorCorrection,
   splitLatent,
-  sound
+  sound,
+  name = ""
 }) {
   const picked = variant || variantOf("seedvr2", "");
   const method = colorMethodOf(colorCorrection);
@@ -273,7 +274,7 @@ function buildSeedVR2Graph({
     },
     save: {
       class_type: "SaveVideo",
-      inputs: { video: o("composite"), filename_prefix: PREFIX, ...SAVE_AUTO }
+      inputs: { video: o("composite"), filename_prefix: outPrefix(name, "VideoUpscale"), ...SAVE_AUTO }
     }
   });
   return g;
@@ -282,7 +283,7 @@ function buildSeedVR2Graph({
 /* RelayVSR video: keyframe conditioning + one-step KSampler over that
    latent, VSRDecode fills the frames between keyframes using the same
    source frames and the matching Flash VAE pair picked by the multiplier. */
-function buildRelayGraph({ variant, clipName, seed, sound }) {
+function buildRelayGraph({ variant, clipName, seed, sound, name = "" }) {
   const picked = variant || variantOf("relayvsr", "");
   const g = head(clipName);
   Object.assign(g, {
@@ -333,7 +334,7 @@ function buildRelayGraph({ variant, clipName, seed, sound }) {
     },
     save: {
       class_type: "SaveVideo",
-      inputs: { video: o("composite"), filename_prefix: PREFIX, ...SAVE_AUTO }
+      inputs: { video: o("composite"), filename_prefix: outPrefix(name, "VideoUpscale"), ...SAVE_AUTO }
     }
   });
   return g;
@@ -350,13 +351,15 @@ export function buildGraph({
   sound = true
 } = {}) {
   const id = modelOf(engine).id;
+  const name = modelOf(engine).name;
   const factor = scaleOf(id, scale);
   if (id === "relayvsr") {
     return buildRelayGraph({
       variant: variantOf(id, `x${factor}`),
       clipName: file,
       seed,
-      sound
+      sound,
+      name
     });
   }
   const picked = typeof variant === "string"
@@ -369,7 +372,8 @@ export function buildGraph({
     scale: factor,
     colorCorrection,
     splitLatent,
-    sound
+    sound,
+    name
   });
 }
 

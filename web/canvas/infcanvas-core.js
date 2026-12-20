@@ -247,7 +247,7 @@ import { createKeys } from "./infcanvas-keys.js";
     toggleNodeFlag, runSelected, interruptSelected, newCanvas, duplicateDoc, reorderDoc,
     readBookmarks, writeBookmarks, isBookmarked, toggleBookmark, renameCanvas,
     duplicateCanvas, normalizeCanvasName, refreshNodeDefinitions, renameDoc, openByName,
-    saveActive, closeDoc, closeDocsAt, showsUnsavedIndicator } = _model;
+    forceReloadByName, saveActive, closeDoc, closeDocsAt, showsUnsavedIndicator } = _model;
 
   /* ----------------------------- placement ----------------------------- */
 
@@ -573,7 +573,7 @@ import { createKeys } from "./infcanvas-keys.js";
 
   NS.api = {
     init, enter, exit, toast, confirmDialog, promptDialog, viewUrl, resolveMediaUrl,
-    markDirty, saveActive, closeDoc, closeDocsAt, openByName, newCanvas,
+    markDirty, saveActive, closeDoc, closeDocsAt, openByName, forceReloadByName, newCanvas,
     showsUnsavedIndicator, normalizeCanvasName,
     copySelection: copyGraphSelection,
     copyLora: setLoraClipboard,

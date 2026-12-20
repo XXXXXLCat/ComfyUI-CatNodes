@@ -62,6 +62,35 @@ import { picturesIssue, normalizePick } from "./studio-refs.js";
    node's frozen fieldSnapshot.list (same source as the panel), read in the same order as
    the panel's textAreaValue: box one from data.prompt, audio box two from data.lyrics,
    the rest from data.apiValues (falling back to field defaults). Empty after trim = unfilled. */
+/* Map raw ComfyUI validation errors to a plain-language hint. The backend
+   says things like "Value not in list: lora_name: 'x.safetensors' not in [...]",
+   which tells the user neither what is missing nor where to put it. Recognise
+   the common field names, name the missing asset and point at its folder.
+   The original text is always appended so nothing is hidden for debugging. */
+export function friendlyError(raw, tr = (s) => s) {
+  const text = String(raw ?? "");
+  if (!text) return "";
+  /* "Value not in list: <field>: '<value>' not in [...]" (ComfyUI validation). */
+  const listMatch = text.match(/not in list[:\s]+([A-Za-z0-9_]+)\s*:\s*['"]([^'"]+)['"]/i)
+    || text.match(/Value not in list:\s*([A-Za-z0-9_]+)/i);
+  if (listMatch) {
+    const field = listMatch[1];
+    const value = listMatch[2] || "";
+    const loraFields = /lora/i.test(field);
+    const label = loraFields ? tr("error.missingLora", { name: value })
+      : (value ? tr("error.missingModel", { name: value })
+        : tr("error.notInList", { name: field }));
+    const hint = loraFields ? "ComfyUI/models/loras" : "ComfyUI/models";
+    return label + "（" + hint + "）\n" + text;
+  }
+  /* Generic "not found in <folder>" style errors from custom loaders. */
+  const missing = text.match(/([A-Za-z0-9_.-]+\.(?:safetensors|ckpt|gguf|bin|pt|pth|onnx))\s+not found/i);
+  if (missing) {
+    return tr("error.missingModel", { name: missing[1] }) + "（ComfyUI/models）\n" + text;
+  }
+  return text;
+}
+
 export function missingRequiredTexts(data, tr = (s) => s) {
   const list = data?.fieldSnapshot?.list || [];
   /* Only multiline text boxes are required-input boxes. Single-line `text`
@@ -85,6 +114,78 @@ export function missingRequiredTexts(data, tr = (s) => s) {
     }
   });
   return missing;
+}
+
+/* Studio graph builders carry stable *logical* model names (studio-image.js
+   FILES). A real ComfyUI install may expose the same file under a subfolder
+   ("SenseNova-U1\\x.safetensors") or with a different separator
+   ("flux3-image-..." vs "flux3_image_..."), so the literal name is rejected by
+   the backend's combo validation ("Value not in list"). Normalize by basename
+   with separators/extension stripped, then map back to the exact installed
+   name from object_info. This is fail-open: if object_info is unavailable or
+   no match exists, the original name is kept and the backend behaves as before. */
+const MODEL_NAME_FIELDS = new Set([
+  "lora_name", "unet_name", "ckpt_name", "clip_name", "vae_name",
+  "model_name", "gligen_name", "control_net_name", "style_model_name",
+  "clip_vision_name", "audio_encoder_name", "pixart_model_name",
+  // LTX video's dedicated text encoder + background-removal models also carry
+  // bare filenames that ComfyUI exposes under subfolders in object_info.
+  "text_encoder", "bg_removal_name",
+]);
+
+export function normalizeModelKey(name) {
+  return String(name || "")
+    .split(/[\\/]/).pop()                 // drop subfolder prefix
+    .replace(/\.(safetensors|ckpt|gguf|bin|pt|pth)$/i, "")
+    .replace(/[_-]/g, "").toLowerCase();  // unify separators + case
+}
+
+/* Pure resolver: `defs` is object_info (map of class -> input defs). Build one
+   normalized-name -> real-name map per field across every loader class, then
+   rewrite each graph node's model-name input that fails the exact check. */
+export function resolveGraphModelNames(graph, defs) {
+  if (!defs || typeof defs !== "object") return graph;
+  const byField = new Map(); // field -> { exact:Set, norm:Map }
+  for (const cls of Object.keys(defs)) {
+    const required = defs[cls]?.input?.required || {};
+    const optional = defs[cls]?.input?.optional || {};
+    for (const [field, spec] of Object.entries({ ...required, ...optional })) {
+      if (!MODEL_NAME_FIELDS.has(field)) continue;
+      /* Three combo shapes occur in object_info:
+           [["a","b"], {...}]            legacy: options at spec[0]
+           ["COMBO", {options:[...]}]    newer: marker + options at spec[1]
+           {options:[...]}               bare object
+         Without the COMBO branch, text_encoder/bg_removal_name resolve to the
+         literal "COMBO" string, fail Array.isArray, and are skipped entirely. */
+      let raw = null;
+      if (Array.isArray(spec)) {
+        if (Array.isArray(spec[0])) raw = spec[0];
+        else if (spec[0] === "COMBO" && Array.isArray(spec[1]?.options)) raw = spec[1].options;
+      } else if (Array.isArray(spec?.options)) raw = spec.options;
+      if (!Array.isArray(raw)) continue;
+      let slot = byField.get(field);
+      if (!slot) { slot = { exact: new Set(), norm: new Map() }; byField.set(field, slot); }
+      for (const item of raw) {
+        if (typeof item !== "string" || !item.trim()) continue;
+        slot.exact.add(item);
+        const key = normalizeModelKey(item);
+        if (!slot.norm.has(key)) slot.norm.set(key, item);
+      }
+    }
+  }
+  if (!byField.size) return graph;
+  for (const node of Object.values(graph || {})) {
+    const inputs = node?.inputs;
+    if (!inputs || typeof inputs !== "object") continue;
+    for (const [field, value] of Object.entries(inputs)) {
+      if (!MODEL_NAME_FIELDS.has(field) || typeof value !== "string") continue;
+      const slot = byField.get(field);
+      if (!slot || slot.exact.has(value)) continue; // already an installed name
+      const real = slot.norm.get(normalizeModelKey(value));
+      if (real) inputs[field] = real;
+    }
+  }
+  return graph;
 }
 
 export function createProgress({ NS, tr, API, viewUrl, backend, sleep, TYPE_BY_KIND, SPEC_BY_TYPE, toast, state, JOBS_KEY, storageRead, storageWrite, flow, activeDoc, markDirty, addNodeByType, removeNode, collectInputs, collectLoras }) {
@@ -166,7 +267,29 @@ async function pollHistory(promptId, shouldStop) {
    picture. That echoed image can itself feed a downstream generator (the generator
    exposes result). Only a batch run with multiple outputs needs extra nodes for what
    the generator cannot hold; `resultNodes` tracks just those; `data.resultOf` points back. */
-function attachResults(node, assets) {
+/* Fields that are NOT part of a reproducible generation setup. When we
+   snapshot a node's params for resultHistory we keep everything else so a
+   "rerun from history" restores exactly the config that produced the frame;
+   runtime/UI state (progress, result, size, selection, ...) is excluded. */
+const HISTORY_SKIP_KEYS = new Set([
+  "status", "error", "genPromptId", "genPhase", "genPhaseText", "genProgress",
+  "genTotalProgress", "genCurrentNodeProgress", "genCurrentNodeName", "genStep",
+  "genSteps", "genStepText", "genPreviewUrl", "genPreviewMime", "genEtaText",
+  "progress", "result", "resultNodes", "resultHistory", "busy", "preview", "thumbs",
+  "size", "position", "selected", "dragging", "resizing", "asset",
+]);
+
+function snapshotParams(data) {
+  const params = {};
+  for (const [key, value] of Object.entries(data || {})) {
+    if (HISTORY_SKIP_KEYS.has(key)) continue;
+    if (value === undefined || value === null) continue;
+    params[key] = value;
+  }
+  return params;
+}
+
+function attachResults(node, assets, promptId = "") {
   const data = node.data;
   const list = (assets || []).filter(Boolean);
   if (!list.length) return;
@@ -203,7 +326,22 @@ function attachResults(node, assets) {
   data.resultNodes = next;
   /* Re-running overwrites the same frame — no extra image is added each time. */
   data.result = list[0];
-  NS.flow?.updateNodeData?.(node.id, { resultNodes: next, result: data.result });
+  /* Append an immutable generation snapshot BEFORE advancing the seed field
+     (seedAfterRun runs later), so the stored seed is the one actually used. */
+  const history = Array.isArray(data.resultHistory) ? data.resultHistory.slice() : [];
+  history.push({
+    asset: data.result,
+    promptId: String(promptId || data.genPromptId || ""),
+    prompt: String(data.prompt ?? ""),
+    params: snapshotParams(data),
+    seed: data.studioSeed ?? data.seed ?? "",
+    at: new Date().toISOString(),
+  });
+  if (history.length > 40) history.shift(); // bounded: keep the last 40 frames
+  data.resultHistory = history;
+  NS.flow?.updateNodeData?.(node.id, {
+    resultNodes: next, result: data.result, resultHistory: history,
+  });
 }
 
 function nextControlledValue(mode, spec, current) {
@@ -466,6 +604,8 @@ const genProgress = (() => {
          SAMPLING, not merely queued. onPreview uses it so a waiting job never
          renders a preview even if the cursor briefly points at it. */
       started: false,
+      /* First sampling-progress timestamp, used for the rough ETA estimate. */
+      firstProgressAt: 0,
       /* Source canvas for the "current canvas" queue filter. */
       docId: activeDoc()?.id || "",
       endedAt: 0,
@@ -520,6 +660,19 @@ const genProgress = (() => {
       const value = Number(d.value) || 0;
       const pct = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
       const nodeName = job.nodeTitles[String(d.node)] || String(d.node || "");
+      /* Rough ETA from the observed sampling rate: elapsed since the first
+         progress event / steps done * remaining steps. Recomputed each event;
+         shown on the node row and mirrored to agents via snap().genEtaText. */
+      let genEtaText = "";
+      if (value > 0 && max > value) {
+        const now = Date.now();
+        if (!job.firstProgressAt) job.firstProgressAt = now;
+        const elapsed = (now - job.firstProgressAt) / 1000;
+        if (elapsed > 0.2) {
+          const secs = Math.max(1, Math.round(elapsed / value * (max - value)));
+          genEtaText = tr("core.etaRemaining", { s: secs });
+        }
+      }
       writeNode(job, {
         genPhase: "sampling",
         genPhaseText: phaseText("sampling"),
@@ -528,6 +681,8 @@ const genProgress = (() => {
         genCurrentNodeName: nodeName,
         genStep: value,
         genSteps: max,
+        genStepText: max > 0 ? value + "/" + max : "",
+        genEtaText,
       });
     });
 
@@ -771,6 +926,31 @@ NS.genProgress = genProgress;
    500ms polling loop (and never surfaces a false "core.generationFailed" toast). */
 const cancelledJobs = new Set();
 
+/* object_info maps the stable logical model names in studio graphs to the exact
+   installed filenames, which may live in ANY subfolder ("MiniMax-H3\\pika...").
+   ComfyUI's api.getNodeDefs() caches the whole object_info at page load, so a
+   model installed/moved into a subfolder afterwards is invisible to it. That
+   makes the resolver fall back to the bare filename and ComfyUI rejects it with
+   "lora_name not in list". At generation time fetch the raw /object_info (no
+   host cache) so resolution always reflects the CURRENT install layout, whatever
+   subfolder a lora/unet/vae now lives in. Keep the cache only for callers that
+   do not need freshness; fail-open if the fetch is unavailable. */
+let _nodeDefsCache = null;
+async function loadNodeDefs(force = false) {
+  if (_nodeDefsCache && !force) return _nodeDefsCache;
+  try {
+    let defs = null;
+    if (force) {
+      /* Bypass api.getNodeDefs()'s own cache by hitting the raw endpoint. */
+      const res = await API()?.fetchApi?.("/object_info", { method: "GET" });
+      if (res?.ok) defs = await res.json();
+    }
+    if (!defs) defs = await API()?.getNodeDefs?.();
+    _nodeDefsCache = defs && typeof defs === "object" ? defs : {};
+  } catch (e) { _nodeDefsCache = {}; }
+  return _nodeDefsCache;
+}
+
 NS.generate = {
   async cancel(nodeId) {
     const node = (flow()?.nodesOf?.() || []).find((entry) => entry.id === nodeId);
@@ -1012,6 +1192,16 @@ NS.generate = {
       }
     }
     catch (error) { note("error", tr("core.failedBuildWorkflow"), String(error)); return; }
+    /* Studio graphs carry stable logical model names; the installed files may
+       live under subfolders or use a different separator. Map them to the exact
+       object_info names before queueing so ComfyUI's combo validation passes.
+       Non-studio workflows keep their prompt untouched. */
+    if (studio && prompt) {
+      /* force=true: re-read object_info so a lora living in a subfolder that was
+         installed/moved after page load still resolves to its exact combo value. */
+      try { resolveGraphModelNames(prompt, await loadNodeDefs(true)); }
+      catch (e) { /* fail-open: submit the original graph */ }
+    }
     data.status = "running";
     data.error = "";
     /* Show 等待中... from the moment we flip to running — even before
@@ -1059,7 +1249,7 @@ NS.generate = {
       const outputs = await pollHistory(promptId, () => cancelledJobs.has(promptId));
       if (cancelledJobs.has(promptId)) return;
       if (!outputs.length) throw new Error(window.InfCanvas.i18n.t("core.doneNoOutput"));
-      attachResults(node, outputs);
+      attachResults(node, outputs, promptId);
       data.status = "done";
       /* Native seedAfterRun: advance the seed field per its After each run
          mode (random clears, fixed keeps the used seed, up/down step by the
@@ -1078,8 +1268,11 @@ NS.generate = {
            the backend's cancelled error so no false 「生成失败」 toast. */
       } else {
         data.status = "error";
-        data.error = String(error);
-        note("error", tr("core.generationFailed"), String(error));
+        /* Show a plain-language hint (missing LoRA/model + folder) with the raw
+           ComfyUI error appended, so the node is actionable without hiding the
+           diagnostic detail. */
+        data.error = friendlyError(error, tr);
+        note("error", tr("core.generationFailed"), data.error);
       }
     } finally {
       /* ComfyUI keeps every settled job visible in the queue list. Freeze the
@@ -1103,6 +1296,18 @@ NS.generate = {
       }
     }
     markDirty();
+    /* Generation results are data, not an editing preference: persist them
+       regardless of the host's Auto Save setting (off by default). markDirty
+       alone only schedules autosave when Auto Save = "after delay", so an
+       agent-triggered run would keep result/status only in memory and lose
+       them on reload. Silent, fire-and-forget: never block the node or pop a
+       save dialog; only already-persisted canvases have a known file to write. */
+    try {
+      const doc = activeDoc();
+      if (doc?.saved && NS.api?.saveActive) {
+        Promise.resolve(NS.api.saveActive(false, doc, true)).catch(() => {});
+      }
+    } catch (error) { /* best effort — the in-memory result is still valid */ }
     NS.flow?.history?.absorb?.();
     NS.ui?.refreshPanels();
   },
@@ -1226,7 +1431,27 @@ async function removeBackgroundNotePrompt(file) {
   return runReaderGraph(buildStudioRemoveBackgroundNoteGraph(String(file || "")));
 }
 
-NS.studio = { enhance: enhancePrompt, describe: describePrompt, removeBackgroundNote: removeBackgroundNotePrompt };
+/* Per-node enhance target builders, registered by IcNode on mount. The
+   builder closes over the same Vue computed values the Enhance button uses,
+   so an agent-driven enhance computes exactly the same target as a click.
+   This is a registry (not a single slot) because every Studio node has its
+   own data/model/size/refs and can be enhanced independently. */
+const enhanceTargetBuilders = new Map();
+NS.studio = {
+  enhance: enhancePrompt,
+  describe: describePrompt,
+  removeBackgroundNote: removeBackgroundNotePrompt,
+  registerTargetBuilder: (id, fn) => enhanceTargetBuilders.set(String(id), fn),
+  unregisterTargetBuilder: (id) => enhanceTargetBuilders.delete(String(id)),
+  targetFor: async (id) => {
+    const fn = enhanceTargetBuilders.get(String(id));
+    if (typeof fn !== "function") {
+      return { ok: false, error: "no enhance target builder for node " + String(id) };
+    }
+    try { return { ok: true, ...(await fn()) }; }
+    catch (error) { return { ok: false, error: String(error?.message || error) }; }
+  },
+};
 
   return {
     extractOutputs,

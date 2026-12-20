@@ -3,7 +3,8 @@
 """CatNodes Canvas MCP server — let an external agent use the infinite canvas.
 
 Transport : MCP over stdio (newline-delimited JSON-RPC 2.0), stdlib only.
-Endpoint  : --url / CATNODES_URL / COMFYUI_URL, default http://127.0.0.1:8189
+Endpoint  : --url / CATNODES_URL / COMFYUI_URL; when omitted, auto-detects a
+            live local ComfyUI port (8188, 8189, ...). No port is hard-locked.
 
 What it covers
   * canvas documents  : list / read / create / save / delete / rename
@@ -32,9 +33,25 @@ from pathlib import Path
 SERVER_NAME = "catnodes-canvas"
 SERVER_VERSION = "0.1.0"
 PROTOCOL_VERSION = "2024-11-05"
-DEFAULT_URL = "http://127.0.0.1:8189"
+# No hard-locked port. When --url / env vars are absent, probe common local
+# ComfyUI ports in order and bind to the first one that answers.
+CANDIDATE_PORTS = (8188, 8189, 8187, 8190, 8000, 8001)
+PROBE_TIMEOUT_S = 0.6
 
-_BASE = DEFAULT_URL
+_BASE = None
+_BASE_ERROR = None
+# Canvas docs are stored per account (user/<uid>/Cat-Nodes/canvases). Requests
+# without Comfy-User fall back to the `default` account, which is wrong when the
+# page is logged in as someone else. `_USER` is resolved once: explicit --user /
+# env wins, otherwise it is discovered from the active canvas page via
+# /api/infcanvas/agent/status (the page reports its own uid on poll).
+_USER = None
+_USER_EXPLICIT = False
+_USER_RESOLVED = False
+# Last canvas name seen on a bridge command. Commands that carry only node ids
+# (run/state/cancel/enhance) inherit it so they are dispatched to the page that
+# actually holds that canvas, instead of whichever tab long-polls first.
+_LAST_CANVAS = None
 
 
 class ToolError(Exception):
@@ -56,10 +73,39 @@ def _maybe_json(text):
         return None
 
 
+def _probe_origin(base):
+    """Return True when `base` answers like a live ComfyUI server."""
+    req = urllib.request.Request(base + "/system_stats", method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as res:
+            body = res.read(65536)
+    except Exception:
+        return False
+    parsed = _maybe_json(body.decode("utf-8", "replace"))
+    return isinstance(parsed, dict) and ("system" in parsed or "devices" in parsed)
+
+
+def _detect_base():
+    """First listening ComfyUI among CANDIDATE_PORTS, or None if none answer."""
+    for port in CANDIDATE_PORTS:
+        base = "http://127.0.0.1:%d" % port
+        if _probe_origin(base):
+            _log("auto-detected ComfyUI at", base)
+            return base
+    return None
+
+
 def _http(method, path, payload=None, timeout=30.0, raw=None, headers=None):
+    if _BASE is None:
+        raise ToolError(
+            "未找到运行中的 ComfyUI：已探测端口 %s 均无响应。"
+            "请启动 ComfyUI，或在 MCP 配置中设置 --url / CATNODES_URL / COMFYUI_URL。"
+            % ", ".join(str(p) for p in CANDIDATE_PORTS))
     url = _BASE + path
     data = None
     hdrs = dict(headers or {})
+    if _USER:
+        hdrs.setdefault("Comfy-User", _USER)
     if raw is not None:
         data = raw
     elif payload is not None:
@@ -133,10 +179,35 @@ def _get_doc(name):
     return _normalize_doc(r.get("data"), name)
 
 
-def _save_doc(name, doc):
+def _save_doc(name, doc, base_saved_at=None):
+    """Persist a canvas document.
+
+    `base_saved_at` is the revision the caller read (the doc's own savedAt).
+    When supplied, the server refuses to overwrite a newer disk copy and
+    returns 409 with that copy — this is the optimistic-concurrency guard for
+    two tabs / two writers on the same canvas. Pass it for read-modify-write
+    flows; leave it None for a deliberate full overwrite (create / save_canvas
+    with an explicit doc).
+    """
     doc = _normalize_doc(doc, name)
+    if base_saved_at is None:
+        base_saved_at = doc.get("savedAt") or None
     doc["savedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    return _http("POST", "/api/infcanvas/canvas", {"name": name, "data": doc}, timeout=60)
+    body = {"name": name, "data": doc}
+    if base_saved_at:
+        body["baseSavedAt"] = base_saved_at
+    try:
+        return _http("POST", "/api/infcanvas/canvas", body, timeout=60)
+    except ToolError as exc:
+        # A 409 carries the newer disk copy in its JSON detail. Surface a
+        # dedicated, actionable conflict so the agent can re-read / apply_doc
+        # instead of blindly retrying (which would lose the other writer's data).
+        if "409" in str(exc):
+            raise ToolError(
+                "保存冲突：磁盘上的画布版本比本次读取的更新，已拒绝覆盖以保护另一端的修改。"
+                "请先 get_canvas 重新读取最新内容（或让画布页 apply_doc），基于新版本重试。"
+                "原始响应：%s" % str(exc))
+        raise
 
 
 def _bridge_status():
@@ -148,7 +219,45 @@ def _bridge_status():
                 "error": str(exc)}
 
 
-def _bridge_cmd(command, payload=None, timeout_s=60.0):
+def _ensure_user():
+    """Bind MCP requests to the account the canvas page is using.
+
+    Canvas docs are stored per account. Without a Comfy-User header the server
+    falls back to `default`, so an agent would silently edit a different
+    account's canvases. Resolution order: explicit --user / env (already set in
+    main) wins; otherwise read the uid reported by the actively-open canvas
+    page from /api/infcanvas/agent/status. Resolved once per process — the page
+    identity does not change mid-run, and this avoids a status call per request.
+    """
+    global _USER, _USER_RESOLVED
+    if _USER or _USER_RESOLVED:
+        return
+    _USER_RESOLVED = True  # set before the status call so a failure can't loop
+    try:
+        status = _bridge_status()
+        for client in (status.get("clients") or []):
+            if not isinstance(client, dict) or not client.get("active"):
+                continue
+            if client.get("stale"):
+                continue  # an old tab cannot be trusted for account scope
+            uid = str(client.get("user") or "").strip()
+            if uid and uid != "default":
+                _USER = uid
+                _log("bound canvas account from active page:", uid)
+                break
+    except ToolError:
+        pass  # no page yet — requests proceed with ComfyUI's default account
+
+
+def _bridge_cmd(command, payload=None, timeout_s=60.0,
+                target_canvas=None, target_client_id=None):
+    global _LAST_CANVAS
+    body_payload = payload or {}
+    named = str(body_payload.get("name") or body_payload.get("canvas") or "").strip()
+    if named:
+        _LAST_CANVAS = named
+    if target_canvas is None:
+        target_canvas = named or _LAST_CANVAS
     status = _bridge_status()
     if not status.get("bridge_connected"):
         hint = ("画布页面未连接：请先在浏览器打开 ComfyUI 并进入无限画布（或调用 open_canvas），"
@@ -156,16 +265,23 @@ def _bridge_cmd(command, payload=None, timeout_s=60.0):
         if status.get("error"):
             hint += "（桥接接口不可用，后端可能尚未重启：%s）" % status.get("error")
         raise ToolError(hint)
-    r = _http("POST", "/api/infcanvas/agent/command",
-              {"command": command, "payload": payload or {}, "timeout_s": timeout_s},
-              timeout=timeout_s + 15)
+    body = {"command": command, "payload": body_payload, "timeout_s": timeout_s}
+    if target_canvas:
+        body["target_canvas"] = str(target_canvas)
+    if target_client_id:
+        body["target_client_id"] = str(target_client_id)
+    r = _http("POST", "/api/infcanvas/agent/command", body, timeout=timeout_s + 15)
     if not isinstance(r, dict) or not r.get("ok"):
         err = ""
         if isinstance(r, dict):
             err = r.get("detail") or r.get("error") or ""
         raise ToolError("画布命令 %s 失败：%s" % (command, err or "unknown error"))
     result = r.get("result")
-    return result if isinstance(result, dict) else {}
+    out = dict(result) if isinstance(result, dict) else {}
+    # Which page actually ran the command — lets the caller confirm the target.
+    if r.get("client_id"):
+        out.setdefault("client_id", r["client_id"])
+    return out
 
 
 def _flush_open_canvas(name):
@@ -174,13 +290,17 @@ def _flush_open_canvas(name):
         status = _bridge_status()
         if not status.get("bridge_connected"):
             return
-        _bridge_cmd("save_active", {"name": name}, 8)
+        _bridge_cmd("save_active", {"name": name}, 15)
     except ToolError:
         pass
 
 
 def _refresh_open_canvas(name):
-    """Best effort: reload the canvas page if it is showing this canvas."""
+    """Best effort: reload the canvas page if it is showing this canvas.
+
+    Kept for explicit full reloads (rare). Normal edits use _apply_doc instead
+    so the agent's steps appear incrementally on the live canvas.
+    """
     try:
         status = _bridge_status()
         if not status.get("bridge_connected"):
@@ -191,13 +311,35 @@ def _refresh_open_canvas(name):
         return False
 
 
+def _apply_doc(name, doc, tick=90):
+    """Best effort: mirror the freshly saved doc into the open canvas page.
+
+    The disk write already happened in _mutate; the page's apply_doc handler
+    diffs the doc against the live flow and applies each change step by step,
+    so the user sees nodes/edges/params/prompts appear one at a time instead of
+    a full page reload. When no page is connected the disk stays authoritative
+    and the next open/refresh picks up the changes.
+    """
+    try:
+        status = _bridge_status()
+        if not status.get("bridge_connected"):
+            return {"applied": False, "steps": []}
+        out = _bridge_cmd("apply_doc", {"name": name, "doc": doc, "tick": tick}, 30)
+        return {"applied": bool(out.get("applied")), "steps": out.get("steps") or [],
+                "nodes": out.get("nodes"), "edges": out.get("edges")}
+    except ToolError:
+        return {"applied": False, "steps": []}
+
+
 def _mutate(name, fn):
     _flush_open_canvas(name)
     doc = _get_doc(name)
     extra = fn(doc)
     _save_doc(name, doc)
-    reloaded = _refresh_open_canvas(name)
-    out = {"ok": True, "canvas": name, "browser_reloaded": reloaded}
+    applied = _apply_doc(name, doc)
+    out = {"ok": True, "canvas": name, "browser_applied": applied["applied"]}
+    if applied["steps"]:
+        out["steps"] = applied["steps"]
     if isinstance(extra, dict):
         out.update(extra)
     return out
@@ -1164,7 +1306,9 @@ def tool_canvas_live_state(args):
     if isinstance(node_ids, list) and node_ids:
         payload["nodeIds"] = [str(x) for x in node_ids]
     r = _bridge_cmd("state", payload, 15)
-    return {"ok": True, "canvas": r.get("canvas") or "", "nodes": r.get("nodes") or []}
+    return {"ok": True, "canvas": r.get("canvas") or "",
+            "saved": bool(r.get("saved")), "dirty": bool(r.get("dirty")),
+            "nodes": r.get("nodes") or []}
 
 
 def tool_open_canvas(args):
@@ -1183,6 +1327,37 @@ def tool_save_open_canvas(args):
     r = _bridge_cmd("save_active", payload, 20)
     return {"ok": True, "saved": bool(r.get("ok")), "canvas": r.get("canvas") or
             (payload.get("name") or "")}
+
+
+def tool_enhance_prompt(args):
+    """Run the canvas prompt enhancer on the live canvas page.
+
+    Prefer node_id: the page reads the prompt/seed from that node and computes
+    the target with the SAME builder the Enhance button uses, so no manual
+    target shape is needed. A direct prompt (+ optional target) still works.
+    write:false returns the text without writing it back (dry run).
+    """
+    node_id = str(args["node_id"]) if args.get("node_id") else ""
+    prompt = str(args.get("prompt") or "")
+    if not node_id and not prompt.strip():
+        raise ToolError("node_id 或 prompt 至少给一个")
+    payload = {}
+    if prompt:
+        payload["prompt"] = prompt
+    if node_id:
+        payload["node_id"] = node_id
+    if args.get("seed") is not None:
+        payload["seed"] = int(_num(args.get("seed"), "seed"))
+    if args.get("target") and isinstance(args.get("target"), dict):
+        payload["target"] = args["target"]
+    if args.get("field"):
+        payload["field"] = str(args["field"])
+    if args.get("write") is not None:
+        payload["write"] = bool(args.get("write"))
+    r = _bridge_cmd("enhance", payload, 180)
+    return {"ok": bool(r.get("ok")), "text": r.get("text") or "",
+            "written": bool(r.get("written")), "target": r.get("target"),
+            "targetSource": r.get("targetSource") or "", "error": r.get("error") or ""}
 
 
 def _need(args, key):
@@ -1232,6 +1407,7 @@ HANDLERS = {
     "canvas_live_state": tool_canvas_live_state,
     "open_canvas": tool_open_canvas,
     "save_open_canvas": tool_save_open_canvas,
+    "enhance_prompt": tool_enhance_prompt,
 }
 
 
@@ -1440,7 +1616,9 @@ TOOLS = [
         "name": "canvas_generate",
         "description": ("触发生成：让打开的浏览器画布页运行指定节点（全部 10 类 studio 生成器，含放大/扩展/去背景/插帧/视频延长；素材节点须已绑定素材）。"
                         "默认阻塞等待到全部跑完或 timeout_s（默认 300 秒）。返回 started/not_started/skipped 与最终节点状态"
-                        "（status/result/error）。需要浏览器打开 ComfyUI 且画布页在线（先 canvas_health 或 open_canvas）。"
+                        "（status/result/error）。生成成功后节点的 result 就是产物对象 {kind, filename, subfolder, type, url}，"
+                        "url 可直接 HTTP GET 下载，filename/subfolder/type 可传给 import_asset 复用（详见 INSTRUCTIONS 第 6 步）。"
+                        "需要浏览器打开 ComfyUI 且画布页在线（先 canvas_health 或 open_canvas）。"
                         "生成前请确保节点 prompt 等必填内容已设置（与画布校验一致）。"),
         "inputSchema": _schema({
             "node_ids": A_STR,
@@ -1455,7 +1633,13 @@ TOOLS = [
     },
     {
         "name": "canvas_live_state",
-        "description": "读取打开页面中画布节点的实时状态（status/error/进度/结果/资产），不传 node_ids 则返回全部节点。",
+        "description": ("读取打开页面中画布节点的实时状态（status/error/进度/结果/资产），不传 node_ids 则返回全部节点。"
+                        "返回顶层 saved/dirty 表示画布是否已落盘/是否有未保存改动；每个节点有 studio 子对象"
+                        "（studioKind/studioModel/studioSize/studioRatio/studioSeconds/studioRefImageSize/promptLength/refCount），"
+                        "可用来自动校验参数是否写对，无需读磁盘或抓界面；prompt 只给长度。"
+                        "已完成的节点 result 字段就是产物对象 {kind, name, filename, subfolder, type, url}——"
+                        "取生成内容从这里读：url 可直接 HTTP GET 下载，filename/subfolder/type 可传给 import_asset 复用。"
+                        "文本类产物没有 url，内容在 text 字段（最多 2000 字）。"),
         "inputSchema": _schema({"node_ids": A_STR}),
     },
     {
@@ -1469,17 +1653,48 @@ TOOLS = [
         "description": "让浏览器页把当前正在编辑的画布静默保存到磁盘（agent 修改前会用同一机制防止丢编辑）。",
         "inputSchema": _schema({"canvas": S}),
     },
+    {
+        "name": "enhance_prompt",
+        "description": ("在浏览器画布页运行提示词增强（reader 图只在画布内，故走桥接）。"
+                        "【推荐】只传 node_id：页面从该节点读取 prompt/seed，并用与画布『增强』按钮"
+                        "完全相同的逻辑现算 target（图/视频/音频/扩展各按其模型、尺寸、参考图），"
+                        "无需手工拼 target，也不会因形状不对失败。"
+                        "返回增强文本，默认写回节点 prompt 字段，于是『写提示词→增强→生成』每一步实时可见；"
+                        "write=false 则只返回文本、不写回（试运行）。"
+                        "也可只传 prompt（+可选 target：{image:true}/{audio:true,seconds:n}/{extend:true,file:'...'}）"
+                        "走直接增强。node_id 与 prompt 至少给一个；需要画布页在线。"),
+        "inputSchema": _schema({
+            "node_id": {**NODE_ID_PROP, "description": "要增强的画布节点 id；给定时 prompt/seed/target 自动从节点取，推荐只传此项"},
+            "prompt": {"type": "string", "description": "直接增强的文本；给了 node_id 时可省略（自动读节点 prompt）"},
+            "seed": {"type": "number", "description": "随机种子；给了 node_id 时可省略（自动读节点 seed）"},
+            "field": {"type": "string", "description": "写回的节点字段名，默认 prompt"},
+            "write": {"type": "boolean", "description": "false=只返回增强文本不写回节点，默认 true"},
+            "target": {"type": "object", "description": "显式增强目标 image/audio/extend；通常不需要，给 node_id 时会自动计算"},
+        }),
+    },
 ]
 
 INSTRUCTIONS = (
     "CatNodes 无限画布 MCP。典型流程：\n"
     "1) canvas_health 确认实例与画布页面桥接状态；list_canvases / get_canvas 查看现有画布与节点。\n"
     "2) 用 add_node / update_node / connect_nodes / group_nodes / remove_node 搭建画布；"
-    "每次修改都会写盘，若浏览器正打开同名画布会自动热刷新（browser_reloaded）。\n"
-    "3) 生成：确保浏览器已打开 ComfyUI 并进入无限画布（必要时调用 open_canvas），"
-    "调 canvas_generate 运行目标生成器节点；返回结果里的 result 即生成的资产。\n"
-    "4) 媒体处理、素材上传/导入、翻译、LoRA 列表分别用对应工具。\n"
-    "注意：画布生成在浏览器页面里执行，页面关闭时 canvas_generate / canvas_live_state 会提示未连接。"
+    "每次修改都会写盘，若浏览器正打开同名画布会逐项增量应用到实时画布（browser_applied + steps），"
+    "你能看到节点、连线、参数、提示词一步步出现，而不是整页重载。没有页面在线时只写盘，下次打开生效。\n"
+    "3) 提示词增强：优先只传 node_id 给 enhance_prompt —— 页面会从该节点读 prompt/seed，"
+    "并用与画布『增强』按钮完全相同的逻辑现算 target（无需手工拼 target），增强文本默认写回节点，"
+    "这样「写提示词→增强→生成」全程可见；write=false 只返回文本不写回。\n"
+    "4) 生成：确保浏览器已打开 ComfyUI 并进入无限画布（必要时调用 open_canvas），"
+    "调 canvas_generate 运行目标生成器节点；采样进度与进度条在画布节点上实时显示，"
+    "返回结果里的 result 即生成的资产。\n"
+    "5) 媒体处理、素材上传/导入、翻译、LoRA 列表分别用对应工具。\n"
+    "6) 取生成内容：canvas_generate 的返回、以及 canvas_live_state 中已完成节点的 result 字段，"
+    "是一个产物对象 {kind, name, filename, subfolder, type, url}。取文件有两种方式："
+    "A) 用 url 直接 HTTP GET 下载（url 已拼好 ComfyUI 地址，可直接请求；图像/视频/音频都适用）；"
+    "B) 把 filename、subfolder、type 三个字段原样传给 import_asset，导入为素材供下一次生成复用。"
+    "产物在磁盘上的落点为 <ComfyUI根>/output/<subfolder>/<filename>（本画布的 subfolder 通常为 infcanvas，"
+    "文件名形如 模型名_功能后缀_日期_00001_.png/mp4）；若 agent 与 MCP 同机且需要绝对路径，可据此自行拼接，"
+    "否则一律用 A) 的 url 下载最稳妥。文本类结果没有 url，内容在 text 字段。\n"
+    "注意：增强、生成、实时可见都依赖浏览器画布页在线，页面关闭时相关工具会提示未连接。"
 )
 
 
@@ -1497,6 +1712,7 @@ def _call_tool(name, args):
         return None
     if not isinstance(args, dict):
         args = {}
+    _ensure_user()
     try:
         out = handler(args)
     except ToolError as exc:
@@ -1551,12 +1767,19 @@ def _send(obj):
 
 
 def main(argv=None):
-    global _BASE
+    global _BASE, _USER, _USER_EXPLICIT
     parser = argparse.ArgumentParser(description="CatNodes Canvas MCP server (stdio)")
-    parser.add_argument("--url", default=os.environ.get("CATNODES_URL") or os.environ.get("COMFYUI_URL") or DEFAULT_URL,
-                        help="ComfyUI origin, default http://127.0.0.1:8189")
+    parser.add_argument("--url", default=os.environ.get("CATNODES_URL") or os.environ.get("COMFYUI_URL"),
+                        help="ComfyUI origin; omitted = auto-detect a local ComfyUI port")
+    parser.add_argument("--user", default=os.environ.get("CATNODES_USER") or "",
+                        help="ComfyUI account uid for canvas storage; omitted = follow the active canvas page")
     args = parser.parse_args(argv)
-    _BASE = args.url.rstrip("/")
+    # Explicit --url / env wins; otherwise probe common local ports.
+    _BASE = args.url.rstrip("/") if args.url else _detect_base()
+    if args.user.strip():
+        _USER = args.user.strip()
+        _USER_EXPLICIT = True
+        _log("canvas account pinned via --user:", _USER)
     for stream in (sys.stdin, sys.stdout):
         try:
             stream.reconfigure(encoding="utf-8")

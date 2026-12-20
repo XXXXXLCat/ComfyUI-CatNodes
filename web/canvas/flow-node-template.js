@@ -4,9 +4,14 @@
 
 export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role, { 'is-selected': selected, 'is-running': isRunningFrame, 'is-waiting': isWaiting, 'is-error': isError, 'is-muted': !!data.muted, 'is-ignored': !!data.ignored, 'icn--badge-title': badgeTitle, 'icn--studio': studioNode || materialNode }]" :style="rootStyle"
          @dblclick.stop="startEdit" @contextmenu="openNodeMenu">
+      <!-- Generation progress runs once around the node frame. pathLength=100
+           maps the dash straight to the 0..1 genProgress value, so the ring
+           follows any node size without JS measuring the perimeter. -->
+      <svg v-if="isProgressing && data.status === 'running'" class="icn__frame-progress" aria-hidden="true">
+        <rect class="icn__frame-progress-fill" pathLength="100"
+              :style="{ strokeDashoffset: 100 - Math.round((data.genProgress || 0) * 100) }" />
+      </svg>
       <div class="icn__head" :class="{ 'is-generating': isProgressing && data.status === 'running' }">
-        <div v-if="isProgressing && data.status === 'running'" class="icn__head-progress"
-             :style="{ width: Math.round((data.genProgress || 0) * 100) + '%' }"></div>
         <span v-if="renaming" :ref="setNameBox" class="icn__name icn__name--edit nodrag"
               contenteditable="true" spellcheck="false"
               @keydown="onNameKey" @paste="onNamePaste" @blur="commitRename"
@@ -34,11 +39,11 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
       <TagMenu v-if="tagOpen" :current="data.tag || ''" @pick="pickTag" />
       <div class="icn__body" :style="{ height: bodyH + 'px' }">
         <!-- Live generation progress (native ComfyUI WebSocket events, routed
-             by prompt_id in core.js genProgress). The HEADER band carries the
-             full-width progress fill (.icn__head-progress); the body shows the
-             live sample preview (b_preview) with one text row floating on a
-             bottom shade — step + phase left, percentage right. No sample yet:
-             the body collapses to just that row (see bodyH / onGenPreviewLoad). -->
+             by prompt_id in core.js genProgress). The card frame carries the
+             ring (.icn__frame-progress); the body shows the live sample preview
+             (b_preview) with one text row floating on a bottom shade — step +
+             phase left, percentage right. No sample yet: the body collapses to
+             just that row (see bodyH / onGenPreviewLoad). -->
         <!-- Draggable like the rest of the node body: this card fills the whole
              body while generating, so keeping nodrag / pointerdown.stop here
              made the entire node un-draggable during generation. nopan stays
@@ -59,7 +64,9 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
             <span class="icn__gp-current">
               <span>{{ $t('core.currentNodeLabel') }}:</span>
               <span class="icn__gp-curname">{{ data.genCurrentNodeName || data.genPhaseText || $t('core.generating') }}</span>
-              <b>{{ Math.round((data.genCurrentNodeProgress || 0) * 100) }}%</b>
+              <b v-if="data.genStepText">{{ data.genStepText }}</b>
+              <b v-else>{{ Math.round((data.genCurrentNodeProgress || 0) * 100) }}%</b>
+              <em v-if="data.genEtaText" class="icn__gp-eta">{{ data.genEtaText }}</em>
             </span>
           </div>
         </div>
@@ -180,6 +187,26 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
         <div v-else v-show="data.status !== 'running'" class="icn__gen-empty"
              :style="studioNode || materialNode ? { '--ic-empty-size': emptyIconSize + 'px' } : null">
           <IcIcon :name="emptyIcon" :size="emptyIconSize" />
+        </div>
+        <!-- Generation history strip: one thumbnail per successful run. Click a
+             thumbnail to show that frame in the body above; the reload button
+             restores its exact prompt/params/seed and re-runs. Sits last in the
+             body so it overlays the media without disturbing the v-if chain. -->
+        <div v-if="resultHistory.length > 1" class="icn__history nodrag nopan" @dblclick.stop
+             @pointerdown.stop @mousedown.stop>
+          <button v-for="(entry, i) in resultHistory" :key="i" type="button"
+                  class="icn__history-item" :class="{ 'is-active': historyIndex === i || (historyIndex < 0 && i === resultHistory.length - 1) }"
+                  :aria-label="$t('history.frame', { n: i + 1 })"
+                  v-tip="(entry.prompt ? String(entry.prompt).slice(0, 60) : $t('history.frame', { n: i + 1 })) + ' · ' + (entry.at ? String(entry.at).slice(5, 16).replace('T', ' ') : '')"
+                  @click.stop="pickHistory(i)">
+            <img v-if="entry.asset && (entry.asset.kind === 'image' || (entry.asset.url && !entry.asset.kind))" class="icn__history-thumb"
+                 :src="entry.asset.url" alt="" draggable="false" />
+            <span v-else class="icn__history-kind"><IcIcon :name="entry.asset && entry.asset.kind === 'video' ? 'video' : (entry.asset && entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="13" /></span>
+          </button>
+          <button type="button" class="icn__history-rerun" :aria-label="$t('history.rerun')"
+                  v-tip="$t('history.rerunTip')" @click.stop="rerunHistory(historyIndex >= 0 ? historyIndex : resultHistory.length - 1)">
+            <IcIcon name="rewind" :size="14" />
+          </button>
         </div>
         <input v-if="!isLora && canUpload" :ref="setFileInput" class="icn__file" type="file"
                :accept="acceptAttr" @change="onPicked" />
@@ -673,16 +700,18 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'size'">
             <div class="pop-title">{{ studioExtend ? $t('studio.extendQuality') : $t('studio.size') }}</div>
-            <button v-for="sz in studioSizes" :key="sz" class="model-item" type="button" role="option"
-                    :aria-selected="sz === studioSize ? 'true' : 'false'"
-                    @click.stop="pickStudioSize(sz)">
-              <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
-              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="st-check" :size="16" /></span>
-            </button>
+            <div class="model-list" role="listbox">
+              <button v-for="sz in studioSizes" :key="sz" class="model-item" type="button" role="option"
+                      :aria-selected="sz === studioSize ? 'true' : 'false'"
+                      @click.stop="pickStudioSize(sz)">
+                <span class="ratio-value">{{ String(sz).toUpperCase() }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="sz === studioSize" name="st-check" :size="16" /></span>
+              </button>
+            </div>
           </template>
           <template v-else-if="stPop === 'format'">
             <div class="pop-title">{{ $t('studio.format') }}</div>
-            <div role="listbox">
+            <div class="model-list" role="listbox">
               <button v-for="fmt in studioAudioFormats" :key="fmt" class="model-item" type="button" role="option"
                       :aria-selected="fmt === studioFormat ? 'true' : 'false'"
                       @click.stop="pickStudioFormat(fmt)">
@@ -697,7 +726,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                    :value="studioSeed" :aria-label="$t('field.seed')" :placeholder="$t('studio.random')"
                    @input="onStudioSeedInput($event)" />
             <div class="pop-title">{{ $t('studio.seedAfter') }}</div>
-            <div role="listbox">
+            <div class="model-list" role="listbox">
               <button v-for="m in studioSeedModes" :key="m.value" class="model-item" type="button" role="option"
                       :aria-selected="m.value === studioSeedMode ? 'true' : 'false'"
                       @click.stop="pickStudioSeedMode(m.value)">
@@ -714,7 +743,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'out'">
             <div class="pop-title">{{ $t('studio.extendOut') }}</div>
-            <div role="listbox" :aria-label="$t('studio.extendOut')">
+            <div class="model-list" role="listbox" :aria-label="$t('studio.extendOut')">
               <button class="model-item" type="button" role="option"
                       :aria-selected="studioExtendOut === 'join' ? 'true' : 'false'"
                       @click.stop="pickStudioExtendOut('join')">
@@ -737,7 +766,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'upscaleVariant'">
             <div class="pop-title">{{ $t(studioVideoDmadVariantAvailable ? 'studio.videoDmadVariant' : (studioVideoInterpolate ? 'studio.videoInterpolateVariant' : 'studio.imageUpscaleVariant')) }}</div>
-            <div role="listbox" :aria-label="$t(studioVideoDmadVariantAvailable ? 'studio.videoDmadVariant' : (studioVideoInterpolate ? 'studio.videoInterpolateVariant' : 'studio.imageUpscaleVariant'))">
+            <div class="model-list" role="listbox" :aria-label="$t(studioVideoDmadVariantAvailable ? 'studio.videoDmadVariant' : (studioVideoInterpolate ? 'studio.videoInterpolateVariant' : 'studio.imageUpscaleVariant'))">
               <button v-for="v in studioUpscaleVariants" :key="v.id" class="model-item" type="button" role="option"
                       :aria-selected="v.id === studioUpscaleVariant ? 'true' : 'false'"
                       @click.stop="pickStudioUpscaleVariant(v.id)">
@@ -748,7 +777,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'refImageSize'">
             <div class="pop-title">{{ $t('studio.videoRefImageSize') }}</div>
-            <div role="listbox" :aria-label="$t('studio.videoRefImageSize')">
+            <div class="model-list" role="listbox" :aria-label="$t('studio.videoRefImageSize')">
               <button v-for="size in studioRefImageSizeOptions" :key="size" class="model-item" type="button" role="option"
                       :aria-selected="size === studioRefImageSize ? 'true' : 'false'"
                       @click.stop="pickStudioRefImageSize(size)">
@@ -759,7 +788,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'upscaleScale'">
             <div class="pop-title">{{ $t(studioVideoInterpolate ? 'studio.videoInterpolateScale' : (studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale')) }}</div>
-            <div role="listbox" :aria-label="$t(studioVideoInterpolate ? 'studio.videoInterpolateScale' : (studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale'))">
+            <div class="model-list" role="listbox" :aria-label="$t(studioVideoInterpolate ? 'studio.videoInterpolateScale' : (studioVideoUpscale ? 'studio.videoUpscaleScale' : 'studio.imageUpscaleScale'))">
               <button v-for="n in studioScales" :key="n" class="model-item" type="button" role="option"
                       :aria-selected="n === studioScale ? 'true' : 'false'"
                       @click.stop="pickStudioScale(n)">
@@ -770,7 +799,7 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           </template>
           <template v-else-if="stPop === 'colorMethod'">
             <div class="pop-title">{{ $t('studio.upscaleColorCorrection') }}</div>
-            <div role="listbox" :aria-label="$t('studio.upscaleColorCorrection')">
+            <div class="model-list" role="listbox" :aria-label="$t('studio.upscaleColorCorrection')">
               <button v-for="m in studioColorMethods" :key="m" class="model-item" type="button" role="option"
                       :aria-selected="m === studioColorMethod ? 'true' : 'false'"
                       @click.stop="pickStudioColorMethod(m)">
@@ -918,12 +947,14 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
           <template v-else-if="stPop === 'role'">
             <div v-if="studioRolePick && studioRolePick.w && studioRolePick.h" class="pop-title">{{ studioRolePick.w }} × {{ studioRolePick.h }}</div>
             <div class="pop-title">{{ $t('studio.useAs') }}</div>
-            <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="menuitemradio"
-                    :aria-checked="studioRolePick && studioRolePick.role === role ? 'true' : 'false'"
-                    @click.stop="pickStudioRole(role)">
-              <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
-              <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="studioRolePick && studioRolePick.role === role" name="st-check" :size="16" /></span>
-            </button>
+            <div class="model-list" role="listbox">
+              <button v-for="role in studioRoles" :key="role" class="model-item" type="button" role="menuitemradio"
+                      :aria-checked="studioRolePick && studioRolePick.role === role ? 'true' : 'false'"
+                      @click.stop="pickStudioRole(role)">
+                <span class="ratio-value">{{ studioRoleLabel(role) }}</span>
+                <span class="model-check" style="margin-left:auto"><IcIcon :local="true" v-if="studioRolePick && studioRolePick.role === role" name="st-check" :size="16" /></span>
+              </button>
+            </div>
           </template>
           <template v-else-if="stPop === 'clip' && studioClipPick">
             <div class="clip-head">

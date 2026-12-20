@@ -138,6 +138,18 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   const readVal = (id, def) => (NS.prefs ? NS.prefs.get(id, def) : def);
   const writeVal = (id, value) => NS.prefs?.set(id, value);
 
+  /* ---- 生成进度环颜色：空字符串 = 跟随主题色（--primary）---- */
+  const GEN_PROGRESS_COLOR_ID = "InfCanvas.GenProgressColor";
+  const applyGenProgressColor = (value) => {
+    const root = document.querySelector("#infcanvas-vueflow");
+    if (!root) return;
+    if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) {
+      root.style.setProperty("--ic-gen-progress-color", value);
+    } else {
+      root.style.removeProperty("--ic-gen-progress-color");
+    }
+  };
+
   /* ---- 画布翻译模型（Hunyuan MT3，models/Translate）---- */
   const TRANSLATE_BUILTIN_MODEL_ID = "InfCanvas.TranslateBuiltinModel";
   let builtinModelsReady = false;
@@ -176,7 +188,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   }
 
   /* ---- 设置注册表：新增设置往这里加一项即可 ----
-     type 支持 "switch" / "number" / "select"；group 决定它落在左侧哪个分类。 */
+     type 支持 "switch" / "number" / "select" / "color"；group 决定它落在左侧哪个分类。 */
   const SETTINGS = [
     {
       id: "InfCanvas.ShowPreviewText",
@@ -197,6 +209,16 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
       def: true,
       get: () => readVal("InfCanvas.Setting.WriteLoraTriggers", true),
       set: (value) => writeVal("InfCanvas.Setting.WriteLoraTriggers", value),
+    },
+    {
+      id: GEN_PROGRESS_COLOR_ID,
+      type: "color",
+      group: "canvas",
+      label: "settings.genProgressColor",
+      desc: "settings.genProgressColorDesc",
+      def: "",
+      get: () => readVal(GEN_PROGRESS_COLOR_ID, ""),
+      set: (value) => { writeVal(GEN_PROGRESS_COLOR_ID, value); applyGenProgressColor(value); },
     },
     {
       id: TRANSLATE_BUILTIN_MODEL_ID,
@@ -694,6 +716,8 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   let searchQuery = "";
   /* 当前展开的原生式下拉浮层（同一时刻只允许一个）。 */
   let selectMenu = null;
+  /* 当前展开的自定义色盘浮层（颜色设置项专用，与下拉互斥）。 */
+  let colorMenu = null;
 
   /* Switch：class 逐字抄自 ui/switch/Switch.vue（FormItem 直接渲染 SwitchRoot，
      中间没有包装 div——原实现多套了一层 flex 容器）。 */
@@ -782,6 +806,280 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     return wrap;
   }
 
+  /* 颜色设置：自定义色盘，替代原生 <input type=color> 的灰色系统小方块。
+     触发器 = 圆角色块(当前色) + hex 文本 + chevron；点击 portal 一个
+     z-overlay 浮层：SV 取色面板 + 色相条 + hex 输入 + 预设色 + 跟随主题色。
+     空串偏好 = 跟随主题色（--primary，当前 #F2FF59）。 */
+  const DEFAULT_PROGRESS_COLOR = "#F2FF59";
+  const COLOR_PRESETS = ["#F2FF59", "#FF6B6B", "#FF9F43", "#4DABF7", "#9775FA", "#20C997", "#FFFFFF"];
+  const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+  const effectiveColor = (v) => (isHex(v) ? v : DEFAULT_PROGRESS_COLOR);
+
+  /* HSV <-> RGB，SV 面板与色相条用：h∈[0,360), s/v∈[0,1]。 */
+  function hsvToRgb(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [r + m, g + m, b + m];
+  }
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+    }
+    h = (h * 60 + 360) % 360;
+    return [h, max ? d / max : 0, max];
+  }
+  function hexToHsv(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255);
+  }
+  function rgbToHex(r, g, b) {
+    const h = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, "0");
+    return "#" + h(r) + h(g) + h(b);
+  }
+
+  function closeColorMenu() {
+    if (!colorMenu) return;
+    const m = colorMenu;
+    colorMenu = null;
+    document.removeEventListener("pointerdown", m.onDown, true);
+    document.removeEventListener("keydown", m.onKey, true);
+    window.removeEventListener("scroll", m.onPlace, true);
+    window.removeEventListener("resize", m.onPlace);
+    m.trigger.removeAttribute("data-state");
+    m.trigger.setAttribute("aria-expanded", "false");
+    m.node.remove();
+    if (ui) ui.dropdownOpen = false;
+  }
+
+  function openColorMenu(item, trigger, swatch, hexLabel) {
+    closeColorMenu();
+    closeSelectMenu();
+    const node = el("div", "z-overlay text-foreground");
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-label", t(item.label));
+    node.style.cssText = "position:fixed;min-width:236px;padding:12px;border-radius:12px;"
+      + "border:1px solid var(--border);background:var(--background);box-shadow:0 8px 30px rgba(0,0,0,.45);"
+      + "font-family:Inter,Arial,sans-serif;user-select:none";
+    node.style.fontFamily = "Inter, Arial, sans-serif";
+
+    /* 当前值：空串按主题色显示，但状态标记为「跟随」。 */
+    const stored = item.get();
+    let following = !isHex(stored);
+    let [h, s, v] = hexToHsv(effectiveColor(stored));
+
+    /* ---- SV 取色面板 ---- */
+    const sv = el("div");
+    sv.style.cssText = "position:relative;width:100%;height:132px;border-radius:8px;overflow:hidden;cursor:crosshair";
+    const svWhite = el("div");
+    svWhite.style.cssText = "position:absolute;inset:0;background:linear-gradient(to right,#fff,transparent)";
+    const svBlack = el("div");
+    svBlack.style.cssText = "position:absolute;inset:0;background:linear-gradient(to top,#000,transparent)";
+    const svDot = el("div");
+    svDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;"
+      + "box-shadow:0 0 0 1px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none";
+    sv.append(svWhite, svBlack, svDot);
+
+    /* ---- 色相条 ---- */
+    const hue = el("div");
+    hue.style.cssText = "position:relative;width:100%;height:14px;margin-top:12px;border-radius:999px;cursor:pointer;"
+      + "background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)";
+    const hueDot = el("div");
+    hueDot.style.cssText = "position:absolute;top:50%;width:16px;height:16px;border-radius:50%;border:2px solid #fff;"
+      + "box-shadow:0 0 0 1px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none";
+    hue.appendChild(hueDot);
+
+    /* ---- 预览 + hex 输入 ---- */
+    const row = el("div");
+    row.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:14px";
+    const preview = el("div");
+    preview.style.cssText = "width:36px;height:36px;flex:0 0 36px;border-radius:8px;border:1px solid var(--border)";
+    const hexInput = el("input");
+    hexInput.type = "text";
+    hexInput.setAttribute("aria-label", t("settings.colorHex"));
+    hexInput.style.cssText = "flex:1;min-width:0;height:36px;padding:0 10px;border-radius:8px;"
+      + "border:1px solid var(--border);background:var(--secondary-background);color:var(--foreground);"
+      + "font:13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;outline:none";
+    row.append(preview, hexInput);
+
+    /* ---- 预设色 ---- */
+    const presets = el("div");
+    presets.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:14px";
+    const presetLabel = el("span", "text-xs text-muted-foreground", t("settings.colorPresets"));
+    presetLabel.style.cssText = "margin-right:2px;white-space:nowrap";
+    presets.appendChild(presetLabel);
+
+    /* ---- 跟随主题色按钮 ---- */
+    const follow = el("button");
+    follow.type = "button";
+    follow.style.cssText = "width:100%;height:34px;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:6px;"
+      + "border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted-foreground);"
+      + "cursor:pointer;font-size:13px;transition:background-color .15s,color .15s";
+    follow.appendChild(el("i", "icon-[lucide--rotate-ccw] size-4"));
+    follow.appendChild(el("span", "", t("settings.colorFollowTheme")));
+    bindTip(follow, () => t("settings.genProgressColorDesc"));
+
+    /* ---- 渲染同步 ---- */
+    const paint = () => {
+      const hex = rgbToHex(...hsvToRgb(h, s, v));
+      sv.style.background = "hsl(" + h + ",100%,50%)";
+      svDot.style.left = (s * 100) + "%";
+      svDot.style.top = ((1 - v) * 100) + "%";
+      hueDot.style.left = ((h / 360) * 100) + "%";
+      preview.style.background = hex;
+      swatch.style.background = hex;
+      if (document.activeElement !== hexInput) hexInput.value = hex;
+      hexLabel.textContent = following ? t("settings.colorFollowTheme") : hex.toUpperCase();
+      follow.style.borderColor = following ? "var(--primary)" : "var(--border)";
+      follow.style.color = following ? "var(--primary)" : "var(--muted-foreground)";
+    };
+    const commit = (isFollowing, hex) => {
+      following = isFollowing;
+      if (!isFollowing) {
+        const n = parseInt(hex.slice(1), 16);
+        const hsv = rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255);
+        h = hsv[0]; s = hsv[1]; v = hsv[2];
+      }
+      item.set(isFollowing ? "" : hex);
+      paint();
+    };
+
+    /* SV 拖动 */
+    const dragSv = (e) => {
+      const r = sv.getBoundingClientRect();
+      s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+      commit(false, rgbToHex(...hsvToRgb(h, s, v)));
+    };
+    sv.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dragSv(e);
+      const move = (ev) => { ev.preventDefault(); dragSv(ev); };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    /* 色相拖动 */
+    const dragHue = (e) => {
+      const r = hue.getBoundingClientRect();
+      h = Math.max(0, Math.min(359, (e.clientX - r.left) / r.width * 360));
+      commit(false, rgbToHex(...hsvToRgb(h, s, v)));
+    };
+    hue.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dragHue(e);
+      const move = (ev) => { ev.preventDefault(); dragHue(ev); };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    /* hex 输入 */
+    hexInput.addEventListener("input", () => {
+      const val = hexInput.value.trim();
+      if (isHex(val)) commit(false, val.toLowerCase());
+    });
+    hexInput.addEventListener("blur", paint);
+    follow.addEventListener("click", (e) => { e.stopPropagation(); commit(true, ""); });
+
+    /* 预设色按钮 */
+    for (const preset of COLOR_PRESETS) {
+      const b = el("button");
+      b.type = "button";
+      b.style.cssText = "width:22px;height:22px;flex:0 0 22px;padding:0;border-radius:6px;border:1px solid var(--border);cursor:pointer";
+      b.style.background = preset;
+      b.setAttribute("aria-label", preset);
+      bindTip(b, () => preset);
+      b.addEventListener("click", (e) => { e.stopPropagation(); commit(false, preset); });
+      presets.appendChild(b);
+    }
+
+    node.append(sv, hue, row, presets, follow);
+    document.body.appendChild(node);
+    const place = () => {
+      const r = trigger.getBoundingClientRect();
+      const w = node.offsetWidth || 236;
+      const hgt = node.offsetHeight || 300;
+      const margin = 8;
+      let left = r.right - w;
+      if (left < margin) left = margin;
+      if (left + w > window.innerWidth - margin) left = Math.max(margin, window.innerWidth - margin - w);
+      /* 下方空间不足则翻到触发器上方。 */
+      let top = r.bottom + 8;
+      if (top + hgt > window.innerHeight - margin) top = Math.max(margin, r.top - hgt - 8);
+      node.style.left = Math.round(left) + "px";
+      node.style.top = Math.round(top) + "px";
+    };
+    place();
+    trigger.setAttribute("data-state", "open");
+    trigger.setAttribute("aria-expanded", "true");
+    if (ui) ui.dropdownOpen = true;
+    const onDown = (event) => {
+      if (node.contains(event.target) || trigger.contains(event.target)) return;
+      event.stopPropagation();
+      closeColorMenu();
+    };
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      closeColorMenu();
+      trigger.focus();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    /* 首次绘制：填好 SV 底色、手柄位置、预览块与 hex 输入（初始化不触发事件）。 */
+    paint();
+    colorMenu = { node, trigger, onDown, onKey, onPlace: place };
+  }
+
+  function makeColor(item) {
+    const wrap = el("div", "flex h-10 items-center gap-1");
+    const trigger = el("div", SELECT_TRIGGER);
+    trigger.style.width = "150px";
+    trigger.style.padding = "1px 8px";
+    trigger.setAttribute("role", "button");
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.tabIndex = 0;
+    const swatch = el("span");
+    swatch.style.cssText = "width:20px;height:20px;flex:0 0 20px;border-radius:6px;border:1px solid var(--border)";
+    swatch.style.background = effectiveColor(item.get());
+    const hexLabel = el("span", "truncate text-sm");
+    hexLabel.style.cssText = "flex:1;min-width:0;padding-left:8px;text-align:left";
+    hexLabel.textContent = isHex(item.get()) ? item.get().toUpperCase() : t("settings.colorFollowTheme");
+    const arrowBox = el("div", SELECT_DROPDOWN + " pointer-events-none");
+    arrowBox.appendChild(el("i", "icon-[lucide--chevron-down] text-muted-foreground"));
+    trigger.append(swatch, hexLabel, arrowBox);
+    bindTip(trigger, () => t("settings.genProgressColorDesc"));
+    const toggle = (event) => {
+      event.stopPropagation();
+      if (colorMenu) closeColorMenu();
+      else openColorMenu(item, trigger, swatch, hexLabel);
+    };
+    trigger.addEventListener("click", toggle);
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      toggle(event);
+    });
+    wrap.appendChild(trigger);
+    return wrap;
+  }
+
   /* 原生 <select> 弹的是系统菜单，不是 ComfyUI 的 SelectContent 浮层。这里改成
      SingleSelect.vue 同款：trigger 显示选中值 + chevron，展开后往 body portal
      一个 z-overlay / rounded-lg / p-2 / bg-background / border / shadow-md 的列表，
@@ -802,6 +1100,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
   function openSelectMenu(item, trigger) {
     closeSelectMenu();
+    closeColorMenu();
     const node = el("div", SELECT_CONTENT);
     node.setAttribute("role", "listbox");
     node.style.position = "fixed";
@@ -907,6 +1206,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   function makeControl(item) {
     if (item.type === "number") return makeNumber(item);
     if (item.type === "select") return makeSelect(item);
+    if (item.type === "color") return makeColor(item);
     return makeSwitch(item);
   }
 
@@ -1043,6 +1343,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     if (!ui) return;
     /* 重绘会换掉 trigger 节点，浮层必须一起收掉，别留孤儿菜单。 */
     closeSelectMenu();
+    closeColorMenu();
     renderNav(ui.nav);
     renderGroups(ui.content);
     /* 搜索框的放大镜/清除按钮互斥由 syncClear 统一维护（输入、清空、重置都走它）。 */
@@ -1175,6 +1476,7 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
   function close() {
     closeSelectMenu();
+    closeColorMenu();
     if (!ui) return;
     document.removeEventListener("keydown", ui.onKey, true);
     ui.mask.remove();

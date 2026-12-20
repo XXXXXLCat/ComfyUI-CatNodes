@@ -1568,6 +1568,11 @@ function buildPanel(host, options = {}) {
         selOuter.classList.add("xog-selbar-fixed");
     }
     const selCount = selOuter.querySelector(".xog-selcount");
+    /* The bar is inverted (white bg-foreground / dark text-background). This
+       span carries no colour class, so it inherited the panel's light --xog-fg
+       fallback and read as near-white on the white bar. Pin the inverted ink
+       inline so it is dark on the bar regardless of cached CSS or tokens. */
+    selCount.style.color = "var(--background, #171718)";
     const selClear = selOuter.querySelector(".xog-sel-clear");
     const selDownload = selOuter.querySelector(".xog-sel-download");
     const selDelete = selOuter.querySelector(".xog-sel-delete");

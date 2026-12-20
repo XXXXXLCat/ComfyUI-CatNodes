@@ -717,7 +717,7 @@ var infcanvas_vueflow_default = `\r
   -webkit-user-select:none; user-select:none; pointer-events:auto;\r
   border:0; border-radius:var(--studio-float-radius, var(--radius-xl, 12px));\r
   background:var(--studio-float-bg, var(--background, #171718));\r
-  box-shadow:var(--studio-float-shadow, var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), 0 2px 16px 0 var(--shadow-color, #0006)); }\r
+  box-shadow:var(--studio-float-shadow, 0 2px 16px 0 var(--shadow-color, #0006)); }\r
 /* Selection toolbox: layer-outside (screen pixels, see .ic-group-tools),\r
    centred 10px above the selection box. */\r
 .ic-selection-tools { position:absolute; z-index:11; display:flex; align-items:center;\r
@@ -726,7 +726,7 @@ var infcanvas_vueflow_default = `\r
   -webkit-user-select:none; user-select:none;\r
   border:0; border-radius:var(--studio-float-radius, var(--radius-xl, 12px));\r
   background:var(--studio-float-bg, var(--background, #171718));\r
-  box-shadow:var(--studio-float-shadow, var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), 0 2px 16px 0 var(--shadow-color, #0006)); }\r
+  box-shadow:var(--studio-float-shadow, 0 2px 16px 0 var(--shadow-color, #0006)); }\r
 /* Buttons in BOTH toolbars reuse .icn__tool (the node action-row button), so\r
    dimensions / hover / icon opacity / --danger state stay identical to the\r
    node tools. Only extra rule needed: the old <i> glyph sizing is replaced by\r
@@ -758,14 +758,9 @@ var infcanvas_vueflow_default = `\r
    box-shadow: it follows the card's rounded/transparent silhouette. The node\r
    lives in the zoom pane, so these px are graph units and scale with it.\r
    The 3px white selection ring is a separate box-shadow (host outline). */\r
-/* Running ALWAYS shows the blue ring \u2014 identical 3px solid style to the white\r
-   selection ring, only a different colour. Running wins over selection: both\r
-   selected+running still shows ONE blue ring, never white, never two rings.\r
-   Listing the .is-selected variant raises specificity above .is-selected. */\r
-/* Queued = amber, error = red. Same 3px solid ring as the others; each state\r
-   outranks the white selection ring (running/queued/error all win over white). */\r
-.icn.is-waiting, .icn.is-waiting.is-selected { box-shadow:0 0 0 3px var(--color-gold-600); }\r
-.icn.is-error, .icn.is-error.is-selected { box-shadow:0 0 0 3px var(--destructive, #B33A3A); }\r
+/* State colour lives on the NAME badge as an outline, never on the node frame.\r
+   The frame keeps only the white selection ring; running/waiting/error tint\r
+   .icn__name instead, so a coloured state ring never fights the selection ring. */\r
 /* Muted (Ctrl+M) / ignored (Ctrl+B) mirror ComfyUI's node-mode visuals\r
    (LGraphNode.vue + LiteGraph): BOTH dim to 0.5 opacity \u2014 they never run \u2014\r
    but only BYPASS gets ComfyUI's 60%-transparent --color-bypass veil\r
@@ -837,7 +832,7 @@ var infcanvas_vueflow_default = `\r
    (LGraphNode.drawBadges: height 20, radius 5, --accent plate, --ic-soft text).\r
    These two cards drop the full-width title band: the node title is the first\r
    badge and the existing tag control is the second one. */\r
-.icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 4px);\r
+.icn--badge-title .icn__head { position:absolute; left:0; right:0; top:auto; bottom:calc(100% + 8px);\r
   height:20px; padding:0; display:flex; align-items:center; justify-content:flex-end; gap:8px;\r
   background:transparent; border-radius:0; overflow:visible; pointer-events:none; }\r
 .icn--badge-title .icn__name { display:inline-block; box-sizing:border-box; max-width:100%; height:20px;\r
@@ -867,7 +862,6 @@ var infcanvas_vueflow_default = `\r
 .icn--badge-title .icn__status-flag { margin-left:0; box-sizing:border-box; height:20px; min-width:20px;\r
   padding:0 5px; border-radius:5px; background:var(--accent, #313235); }\r
 .icn--badge-title .icn__tagmenu { top:-2px; }\r
-.icn--badge-title .icn__head-progress { top:24px; bottom:auto; left:0; height:2px; border-radius:0; }\r
 .icn--badge-title .icn__body { border-radius:12px; }\r
 /* Studio image card shares the LoRA node surface token so the two new node\r
    types read as one family. Only the Studio node is targeted; media/text\r
@@ -884,8 +878,8 @@ var infcanvas_vueflow_default = `\r
   box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--studio-foreground, var(--ic-text, #fff));\r
   display:flex; flex-direction:column; gap:2px; }\r
-.icn__tagmenu-item { display:flex; align-items:center; gap:8px; width:100%; height:34px;\r
-  padding:0 10px; box-sizing:border-box; border:0; border-radius:var(--studio-radius-control, 8px);\r
+.icn__tagmenu-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h);\r
+  padding:0 var(--ic-list-row-pad-x); box-sizing:border-box; border:0; border-radius:var(--studio-radius-control, 8px);\r
   background:transparent; color:inherit; font:inherit;\r
   font-size:var(--studio-text-ui, var(--text-xs, 12px)); text-align:left; cursor:pointer; }\r
 .icn__tagmenu-item:hover { background:var(--studio-secondary, var(--icnw-hover, #3c3d42)); }\r
@@ -915,9 +909,9 @@ var infcanvas_vueflow_default = `\r
   white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden;\r
   transform-origin:bottom center; transform:translate(-50%, 4px) scale(var(--ic-iz, 1));\r
   transition:opacity .12s ease, visibility 0s linear .12s;\r
-  border:0; border-radius:var(--studio-float-radius, var(--radius-xl, 12px));\r
+  border:1px solid var(--studio-border, var(--border, #494a50)); border-radius:var(--studio-float-radius, var(--radius-xl, 12px));\r
   background:var(--studio-float-bg, var(--background, #171718));\r
-  box-shadow:var(--studio-float-shadow, var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), 0 2px 16px 0 var(--shadow-color, #0006)); }\r
+  box-shadow:var(--studio-float-shadow, 0 2px 16px 0 var(--shadow-color, #0006)); }\r
 /* The panel belongs to the SELECTED node only: hovering a node no longer pops\r
    a floating toolbar over its neighbours. Selecting is one click on the node\r
    itself (or a Ctrl box-select), so the row is still one click away. */\r
@@ -941,6 +935,26 @@ var infcanvas_vueflow_default = `\r
    and clicking the canvas behave exactly like the reference .vp-video. */\r
 .icn__media { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;\r
   background:var(--ic-node-bg, #262729); display:block; pointer-events:none; }\r
+/* Generation history strip: a compact filmstrip of past frames pinned to the\r
+   bottom of the node body. Tokens only (--ic-panel / --ic-border / --ic-text /\r
+   --ic-brand); no bespoke colours. The active frame gets a brand ring. */\r
+.icn__history { position:absolute; left:0; right:0; bottom:0; z-index:3;\r
+  display:flex; align-items:center; gap:4px; padding:5px 6px;\r
+  background:var(--ic-panel, #262729); border-top:1px solid var(--ic-border, #494a50);\r
+  pointer-events:auto; user-select:none; }\r
+.icn__history-item { flex:0 0 auto; width:34px; height:34px; padding:0; overflow:hidden;\r
+  display:flex; align-items:center; justify-content:center; cursor:pointer;\r
+  background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
+  border:1px solid var(--ic-border, #494a50); border-radius:var(--ic-ctrl-r, 8px); }\r
+.icn__history-item.is-active { border-color:var(--ic-brand, #0b8ce9);\r
+  box-shadow:0 0 0 1px var(--ic-brand, #0b8ce9); }\r
+.icn__history-thumb { width:100%; height:100%; object-fit:cover; display:block; }\r
+.icn__history-kind { line-height:1; }\r
+.icn__history-rerun { flex:0 0 auto; width:34px; height:34px; margin-left:auto; padding:0;\r
+  display:flex; align-items:center; justify-content:center; cursor:pointer;\r
+  background:var(--ic-input, #171718); color:var(--ic-text, #ffffff);\r
+  border:1px solid var(--ic-border, #494a50); border-radius:var(--ic-ctrl-r, 8px); }\r
+.icn__history-rerun:hover { background:var(--ic-brand-soft, #0b8ce9); color:var(--ic-text, #ffffff); }\r
 .icn__wave-audio { display:none; }\r
 /* The waveform owns the whole node: the control bar is a transparent overlay,\r
    so reserving its 98px left a dead band under the bars and made the wave look\r
@@ -1131,6 +1145,7 @@ var infcanvas_vueflow_default = `\r
   font-size:var(--text-xs, 12px); line-height:16px; color:var(--foreground, #fff); }\r
 .icn__gp-total { flex:0 0 auto; white-space:nowrap; opacity:.9; }\r
 .icn__gp-total b, .icn__gp-current b { font-weight:var(--font-weight-bold, 700); font-variant-numeric:tabular-nums; }\r
+.icn__gp-eta { font-style:normal; white-space:nowrap; opacity:.8; font-variant-numeric:tabular-nums; }\r
 .icn__gp-current { display:inline-flex; align-items:baseline; gap:4px; min-width:0;\r
   color:var(--muted-foreground, rgba(255,255,255,.72)); }\r
 .icn__gp-curname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\r
@@ -1156,7 +1171,7 @@ var infcanvas_vueflow_default = `\r
   background:transparent; color:var(--muted-foreground); cursor:pointer; }\r
 .icn__lora .icn__lp-ibtn:hover { background:var(--studio-accent); color:var(--ic-text); }\r
 .icn__lora .lora-stack { flex:none; display:grid; gap:6px; margin:0; padding:0; list-style:none; }\r
-.icn__lora .lora-stack li { display:grid; grid-template-columns:28px minmax(0, 1fr) 112px 28px; align-items:center; gap:6px; }\r
+.icn__lora .lora-stack li { display:grid; grid-template-columns:28px minmax(0, 1fr) 112px 28px; align-items:center; gap:var(--ic-list-row-gap); }\r
 .icn__lora .lora-stack li.is-off .icn__lp-sel,\r
 .icn__lora .lora-stack li.is-off .lora-strength { opacity:.62; }\r
 .icn__lora .icn__lp-sel { display:flex; align-items:center; gap:8px; min-width:0; height:var(--studio-control-height); padding:0 8px 0 12px; border:0; border-radius:var(--studio-radius-control);\r
@@ -1210,10 +1225,10 @@ var infcanvas_vueflow_default = `\r
   color:var(--ic-text); font:inherit; font-size:var(--studio-text-ui); }\r
 .icn__lora-menu .lora-search-input::placeholder { color:var(--muted-foreground); }\r
 .icn__lora-menu .lora-options { flex:1 1 auto; min-height:0; max-height:240px; overflow-y:auto; margin-top:6px;\r
-  display:flex; flex-direction:column; gap:1px; scrollbar-width:thin; }\r
+  display:flex; flex-direction:column; gap:var(--ic-list-gap); scrollbar-width:thin; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar { width:6px; }\r
 .icn__lora-menu .lora-options::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border-radius:3px; }\r
-.icn__lora-menu .model-item { flex:none; display:flex; align-items:center; gap:10px; width:100%; height:34px; padding:0 10px; border:0; border-radius:var(--studio-radius-control, 8px);\r
+.icn__lora-menu .model-item { flex:none; display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); border:0; border-radius:var(--studio-radius-control, 8px);\r
   background:transparent; color:inherit; font:inherit; font-size:var(--studio-text-ui); text-align:left; cursor:pointer; }\r
 .icn__lora-menu .model-item:hover { background:var(--studio-secondary); }\r
 .icn__lora-menu .model-item.is-on { background:var(--studio-accent); }\r
@@ -1296,7 +1311,7 @@ var infcanvas_vueflow_default = `\r
 .icn__sel-caret { flex:0 0 auto; color:var(--ic-soft, #8a8a8a); }\r
 .icn__selmenu { position:absolute; left:0; top:calc(100% + 8px); z-index:60;\r
   box-sizing:border-box; min-width:max(100%, 148px); max-height:240px; overflow:auto;\r
-  display:flex; flex-direction:column; padding:6px; border-radius:var(--studio-radius-card, 12px);\r
+  display:flex; flex-direction:column; gap:var(--ic-list-gap); padding:6px; border-radius:var(--studio-radius-card, 12px);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d)); border:1px solid var(--studio-border, var(--ic-line, #494a50));\r
   box-shadow:var(--studio-shadow-popover, 0 10px 30px color-mix(in srgb, var(--color-black) 55%, transparent)); }\r
 /* Searched select menus (workflow picker + API field dropdown): same pinned\r
@@ -1307,9 +1322,9 @@ var infcanvas_vueflow_default = `\r
 .icn__sel-searchinput { flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none;\r
   background:transparent; color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
 .icn__sel-searchinput::placeholder { color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
-.icn__selmenu--search { gap:1px; }\r
-.icn__selitem { display:flex; align-items:center; justify-content:space-between; gap:10px;\r
-  width:100%; min-height:34px; padding:0 10px; border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
+.icn__selmenu--search { gap:var(--ic-list-gap); }\r
+.icn__selitem { display:flex; align-items:center; justify-content:space-between; gap:var(--ic-list-row-gap);\r
+  width:100%; min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); border:0; border-radius:var(--studio-radius-control, 8px); background:transparent;\r
   color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1.2;\r
   text-align:left; white-space:nowrap; cursor:pointer; }\r
 .icn__selitem:hover { background:var(--studio-secondary, var(--icnw-bg, #313235)); }\r
@@ -1327,7 +1342,7 @@ var infcanvas_vueflow_default = `\r
   background:transparent; color:var(--studio-foreground, var(--ic-text, #ffffff)); font:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
 .icn__lora-searchinput::placeholder { color:var(--studio-muted-foreground, var(--ic-soft, #8a8a8a)); }\r
 .icn__lora-options { flex:1 1 auto; min-height:0; max-height:236px; overflow-y:auto;\r
-  display:flex; flex-direction:column; gap:1px; }\r
+  display:flex; flex-direction:column; gap:var(--ic-list-gap); }\r
 .icn__lora-options::-webkit-scrollbar { width:6px; }\r
 .icn__lora-options::-webkit-scrollbar-thumb { background:var(--studio-border-strong, var(--icnw-hover, #3c3d42)); border-radius:3px; }\r
 .icn__gp-send { flex:0 0 auto; height:var(--ic-ctrl-h, 30px); padding:0 12px; margin-left:auto;\r
@@ -1490,7 +1505,7 @@ var infcanvas_vueflow_default = `\r
 .icn__genpanel.icn__gpv--studio { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
   --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
   --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
-  width:800px; padding:10px; gap:8px; border:0; border-radius:var(--studio-radius-panel);\r
+  width:800px; padding:10px; gap:8px; border:1px solid var(--studio-border, var(--border, #494a50)); border-radius:var(--studio-radius-panel);\r
   background:var(--icn-node-bg);\r
   box-shadow:var(--studio-shadow-popover);\r
   color:var(--ic-text); }\r
@@ -1579,12 +1594,18 @@ var infcanvas_vueflow_default = `\r
   transition:background-color .15s ease; }\r
 .icn__gpv--studio .go:hover:not(:disabled) { background:color-mix(in oklch, var(--foreground, #f2f4f8) 88%, var(--surface, var(--studio-card-hover))); }\r
 .icn__gpv--studio .go:disabled { opacity:.5; cursor:not-allowed; }\r
-.icn__gpv--studio .icn__st-cancel { flex:none; height:40px; padding:0 16px; border:0; border-radius:8px;\r
+/* Cancel matches the Generate button's metrics (--studio-control-height / 12px\r
+   / 8px padding), so the run row shows two equal-height buttons; only the\r
+   surface differs (secondary tint vs the filled primary). */\r
+.icn__gpv--studio .icn__st-cancel { flex:none; box-sizing:border-box;\r
+  height:var(--studio-control-height, 32px); padding:8px;\r
+  display:inline-flex; align-items:center; justify-content:center;\r
+  border:0; border-radius:var(--studio-radius-control);\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); color:inherit;\r
-  font:inherit; font-size:14px; font-weight:500; cursor:pointer; }\r
+  font:inherit; font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; cursor:pointer; }\r
 .icn__gpv--studio .icn__st-cancel:hover { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent); }\r
 .icn__gpv--studio .status { margin:0; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:14px;\r
-  line-height:1.5; text-align:center; overflow-wrap:anywhere; }\r
+  line-height:1.5; text-align:center; overflow-wrap:anywhere; white-space:pre-line; }\r
 .icn__gpv--studio .status.is-bad { color:var(--destructive, oklch(0.62 0.19 25)); }\r
 .icn__gpv--studio .icn__st-link { display:inline-flex; align-items:center; height:24px; margin-left:6px; padding:0 8px;\r
   border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px;\r
@@ -1618,12 +1639,19 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop { --foreground:var(--studio-foreground); --muted-foreground:var(--studio-muted-foreground); --card:var(--studio-card); --surface:var(--studio-surface);\r
   --border:var(--studio-border); --on-primary:var(--studio-window); --destructive:oklch(0.62 0.19 25);\r
   --ring:var(--studio-ring); --ic-text:var(--studio-foreground);\r
-  position:absolute; z-index:2400; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;\r
+  position:absolute; z-index:2400; display:flex; flex-direction:column; gap:var(--ic-list-gap); box-sizing:border-box;\r
   margin:0; padding:6px; border:1px solid var(--border); border-radius:var(--studio-radius-card);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d));\r
   box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--ic-text); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5;\r
   overflow-y:auto; scrollbar-width:thin; }\r
+/* Single-line choice lists size themselves from their content (one shared\r
+   rhythm for height/gap/padding); the modest min keeps short lists visually\r
+   consistent and the viewport cap prevents long labels overflowing. */\r
+.icn__st-pop--seed, .icn__st-pop--role, .icn__st-pop--format,\r
+.icn__st-pop--out, .icn__st-pop--upscaleVariant, .icn__st-pop--upscaleScale,\r
+.icn__st-pop--colorMethod, .icn__st-pop--refImageSize, .icn__st-pop--size,\r
+.icn__st-pop--ratio { width:max-content; min-width:180px; max-width:calc(100vw - 16px); }\r
 /* Re-declare the studio button skin here so popovers keep it even if they\r
    are ever mounted outside .icn__gpv--studio again. */\r
 .icn__st-pop .icn__st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px;\r
@@ -1657,9 +1685,9 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop--maxLength .ds-slider:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 2px var(--foreground, #f3f3f3), 0 1px 4px var(--shadow-color, oklch(0% 0 0 / 0.4)); }\r
 .icn__st-pop--maxLength .scrub-ends { display:flex; justify-content:space-between; padding:0 10px 6px; color:var(--muted-foreground, #b1b1b1); font-size:12px; }\r
 .icn__st-pop--lora > .ds-input { margin:2px 0 4px; }\r
-.icn__st-pop .model-list { display:flex; flex-direction:column; gap:2px; min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__st-pop .model-list { display:flex; flex-direction:column; gap:var(--ic-list-gap); min-height:0; overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop .model-group { margin:8px 10px 2px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
-.icn__st-pop .model-item { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:6px 10px;\r
+.icn__st-pop .model-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; min-height:40px; padding:6px var(--ic-list-row-pad-x);\r
   border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
 .icn__st-pop .model-item:hover,\r
 .icn__st-pop .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
@@ -1668,7 +1696,12 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop.icn__st-pop--ratio .model-item,\r
 .icn__st-pop.icn__st-pop--upscaleVariant .model-item,\r
 .icn__st-pop.icn__st-pop--upscaleScale .model-item,\r
-.icn__st-pop .lora-list .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
+.icn__st-pop.icn__st-pop--refImageSize .model-item,\r
+.icn__st-pop.icn__st-pop--format .model-item,\r
+.icn__st-pop.icn__st-pop--colorMethod .model-item,\r
+.icn__st-pop.icn__st-pop--tune .model-item,\r
+.icn__st-pop.icn__st-pop--role .model-item,\r
+.icn__st-pop .lora-list .model-item { flex:none; height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x); }\r
 .icn__st-pop .model-logo { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:6px;\r
   background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
   color:var(--ic-text, var(--studio-foreground)); font-size:11px; font-weight:600; line-height:1; }\r
@@ -1691,9 +1724,8 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .model-none { margin:12px 10px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__st-pop .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
 .icn__st-pop .icn__st-menu-sep { flex:none; height:1px; margin:3px 10px 2px; background:var(--border); }\r
-.icn__st-pop--role .model-item { flex:none; height:34px; min-height:34px; padding:0 10px; }\r
-.icn__st-pop .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:2px; }\r
-.icn__st-pop .pop-grid .model-item { gap:8px; padding:0 8px; }\r
+.icn__st-pop .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:var(--ic-list-gap); }\r
+.icn__st-pop .pop-grid .model-item { gap:var(--ic-list-row-gap); padding:0 var(--ic-list-row-pad-x); }\r
 .icn__st-pop .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
   color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
 .icn__st-pop .ratio-shape > svg { display:block; }\r
@@ -1716,16 +1748,16 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .lora-top .pop-title { padding:2px 4px; }\r
 .icn__st-pop .lora-stack { display:grid; gap:4px; margin:4px 0 6px; padding:0; list-style:none; }\r
 .icn__st-pop .lora-stack:empty { display:none; }\r
-.icn__st-pop .lora-stack li { display:grid; grid-template-columns:minmax(0, 1fr) 108px 28px; align-items:center; gap:6px; padding-left:4px; }\r
+.icn__st-pop .lora-stack li { display:grid; grid-template-columns:minmax(0, 1fr) 108px 28px; align-items:center; gap:var(--ic-list-row-gap); padding-left:4px; }\r
 .icn__st-pop .lora-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;\r
   color:var(--ic-text, var(--studio-foreground)); }\r
 .icn__st-pop .lora-stack .lora-name { padding-left:0; }\r
 .icn__st-pop .lora-strength { display:flex; align-items:center; gap:2px; min-width:0; }\r
 .icn__st-pop .lora-strength .ds-input { flex:1 1 0; width:0; min-width:0; height:28px; padding:0 6px;\r
   text-align:center; font-variant-numeric:tabular-nums; }\r
-.icn__st-pop .lora-list { display:flex; flex-direction:column; gap:2px; max-height:176px; overflow-y:auto; scrollbar-width:thin; }\r
+.icn__st-pop .lora-list { display:flex; flex-direction:column; gap:var(--ic-list-gap); max-height:176px; overflow-y:auto; scrollbar-width:thin; }\r
 .icn__st-pop .lora-list:empty { display:none; }\r
-.icn__st-pop .lora-list .model-item { gap:10px; }\r
+.icn__st-pop .lora-list .model-item { gap:var(--ic-list-row-gap); }\r
 .icn__st-pop .lora-list .lora-name { flex:1; min-width:0; color:inherit; font-size:14px; }\r
 .icn__st-pop .lora-note { margin:6px 4px 2px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground)));\r
   font-size:12px; overflow-wrap:anywhere; }\r
@@ -1997,7 +2029,7 @@ var infcanvas_vueflow_default = `\r
   .icn__gpv--studio .pic-thumb:is(:hover, :focus-within, .is-menu-open)::after { opacity:1; }\r
 }\r
 /* Role menu (pic-use more button): native chip-pop rows. */\r
-.icn__st-pop--role { gap:2px; }\r
+.icn__st-pop--role { gap:var(--ic-list-gap); }\r
 .icn__st-pop--role .pop-title { padding:6px 10px 4px; }\r
 /* Trim dialog (official openClip): clip head, player, trim bar + note + sound. */\r
 .icn__st-pop--clip { padding:10px; gap:0; }\r
@@ -2115,17 +2147,17 @@ var infcanvas_vueflow_default = `\r
    16 + 2*92 = 200px, size = 180px; hard-coded because the menu is absolute\r
    inside a narrow tool where an intrinsic width collapses. */\r
 .icn__st-fe-menu { position:absolute; bottom:calc(100% + 4px); left:0; z-index:10;\r
-  box-sizing:border-box; display:flex; flex-direction:column; gap:2px; margin:0; padding:6px;\r
+  box-sizing:border-box; display:flex; flex-direction:column; gap:var(--ic-list-gap); margin:0; padding:6px;\r
   border:1px solid var(--studio-border, var(--border)); border-radius:var(--studio-radius-card, 12px);\r
   background:var(--studio-card, var(--icn-menu-bg, #1d1d1d)); box-shadow:var(--studio-shadow-popover, 0 8px 24px color-mix(in srgb, var(--color-black) 50%, transparent));\r
   color:var(--ic-text, var(--studio-foreground)); font-family:inherit; font-size:var(--studio-text-body); line-height:1.5; }\r
 .icn__st-fe-menu .pop-title { padding:6px 10px 4px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); font-size:12px; }\r
-.icn__st-fe-menu .model-item { display:flex; align-items:center; gap:10px; width:100%; height:34px; min-height:34px; padding:0 10px;\r
+.icn__st-fe-menu .model-item { display:flex; align-items:center; gap:var(--ic-list-row-gap); width:100%; height:var(--ic-list-row-h); min-height:var(--ic-list-row-h); padding:0 var(--ic-list-row-pad-x);\r
   border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }\r
 .icn__st-fe-menu .model-item:hover,\r
 .icn__st-fe-menu .model-item[aria-selected="true"] { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
-.icn__st-fe-menu .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:2px; }\r
-.icn__st-fe-menu .pop-grid .model-item { gap:8px; padding:0 8px; }\r
+.icn__st-fe-menu .pop-grid { display:grid; grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); gap:var(--ic-list-gap); }\r
+.icn__st-fe-menu .pop-grid .model-item { gap:var(--ic-list-row-gap); padding:0 var(--ic-list-row-pad-x); }\r
 .icn__st-fe-menu .model-check { flex:none; display:grid; place-items:center; width:16px; height:16px; }\r
 .icn__st-fe-menu .ratio-shape { flex:none; display:grid; place-items:center; width:18px; height:18px;\r
   color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
@@ -2143,7 +2175,7 @@ var infcanvas_vueflow_default = `\r
 `;
 
 // ../../web/canvas/css/infcanvas-nodes.css
-var infcanvas_nodes_default = "/* ---- CANVAS NODE DESIGN SYSTEM (canonical) --------------------------------\r\n   Source of truth for EVERY canvas node, node accessory, edge, handle, widget\r\n   and group. Sidebar / floating bars / tabs (already finished) are intentionally\r\n   out of scope.\r\n\r\n   Tokens below are copied verbatim from:\r\n   1) ComfyUI frontend main CSS :root node tokens (dark theme)\r\n      --node-header / --node-border / --node / --node-radius /\r\n      --node-title-font-size / --node-widget-height / --node-widget-radius /\r\n      --node-widget-border-width / --node-widget-gap\r\n   2) Image and Video Studio desktop source (ivstudio-app.css :root) for the\r\n      card/control typography and radii the Studio composer/popup follows.\r\n\r\n   New node UI must consume these variables (never hardcode colours/sizes).\r\n   Scoping on #infcanvas-vueflow keeps them off ComfyUI's own UI.\r\n--------------------------------------------------------------------------- */\r\n#infcanvas-vueflow, .icn__st-pop, .ict-panel {\r\n  /* ComfyUI dark-theme palette (main CSS :root) */\r\n  --color-charcoal-100: #55565e;\r\n  --color-charcoal-200: #494a50;\r\n  --color-charcoal-300: #3c3d42;\r\n  --color-charcoal-400: #313235;\r\n  --color-charcoal-500: #2d2e32;\r\n  --color-charcoal-600: #262729;\r\n  --color-charcoal-700: #202121;\r\n  --color-charcoal-800: #171718;\r\n  --color-charcoal-950: #09090a;\r\n  --color-smoke-100: #f3f3f3;\r\n  --color-smoke-200: #e9e9e9;\r\n  --color-smoke-400: #d9d9d9;\r\n  --color-smoke-500: #c5c5c5;\r\n  --color-smoke-600: #b4b4b4;\r\n  --color-smoke-700: #a0a0a0;\r\n  --color-smoke-800: #8a8a8a;\r\n\r\n  /* Base host palette (ComfyUI main CSS :root, dark). Defined here too so the\r\n     canvas never falls back to raw values when the host sheet changes. */\r\n  --background: var(--color-charcoal-800);\r\n  --foreground: var(--color-white);\r\n  --card: var(--color-charcoal-600);\r\n  --secondary: var(--color-charcoal-600);\r\n  --muted: var(--color-charcoal-300);\r\n  --muted-foreground: var(--color-smoke-800);\r\n  --accent: var(--color-charcoal-400);\r\n  --primary: var(--color-azure-600);\r\n  --destructive: var(--color-coral-700);\r\n  --border: var(--color-charcoal-200);\r\n  --border-strong: var(--color-charcoal-100);\r\n  --ring: var(--color-smoke-800);\r\n  --input: var(--color-charcoal-400);\r\n  --shadow-color: #0006;\r\n  --color-white: #fff;\r\n  --color-black: #000;\r\n  --color-azure-600: #0b8ce9;\r\n  --color-coral-700: #b33a3a;\r\n  --color-gold-600: #fd9903;\r\n  --color-jade-600: #00cd72;\r\n  --color-green-400: oklch(0.78 0.15 155);\r\n  --color-blue-400: oklch(0.65 0.15 250);\r\n  --color-electric-400: #f0ff41;\r\n  --color-neutral-300: #d4d4d4;\r\n  --color-zinc-500: #71717b;\r\n  --color-ocean-900: #0b2a3a;\r\n  --color-bypass: #6a246a;\r\n  --color-credit: #ddbd31;\r\n  --color-primary-comfy-canvas: #c2bfb9;\r\n  --color-muted-foreground: var(--muted-foreground);\r\n  --spacing: .25rem;\r\n  --text-2xs: 10px;\r\n  --text-xs: .75rem;\r\n  --text-sm: .875rem;\r\n  --text-base: 1rem;\r\n  --text-lg: 1.125rem;\r\n  --text-xl: 1.25rem;\r\n  --text-xs--line-height: calc(1 / .75);\r\n  --text-sm--line-height: calc(1.25 / .875);\r\n  --text-base--line-height: 1.5;\r\n  --text-primary: var(--foreground);\r\n  --fg-color: var(--foreground);\r\n  --radius-sm: .25rem;\r\n  --radius-md: .375rem;\r\n  --radius-lg: .5rem;\r\n  --radius-xl: .75rem;\r\n  --radius-2xl: 1rem;\r\n  --radius-3xl: 1.5rem;\r\n  --font-weight-normal: 400;\r\n  --font-weight-medium: 500;\r\n  --font-weight-semibold: 600;\r\n  --font-weight-bold: 700;\r\n  --font-inter: 'Inter', sans-serif;\r\n  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;\r\n\r\n  /* Native node tokens (ComfyUI main CSS :root) */\r\n  --node-foreground: var(--color-smoke-700);\r\n  --node-header: var(--color-charcoal-700);\r\n  --node-border: var(--color-charcoal-100);\r\n  --node-radius: .75rem;              /* 12px */\r\n  --node-title-font-size: .75rem;     /* 12px */\r\n  --node-widget-height: 1.5rem;       /* 24px */\r\n  --node-widget-radius: .375rem;      /* 6px */\r\n  --node-widget-border-width: 0;\r\n  --node-widget-gap: .25rem;          /* 4px */\r\n  --node-header-height: 30px;         /* litegraph dark theme node-header-height */\r\n  --node-card-radius: var(--radius-2xl, 1rem); /* Vue node root rounded-2xl = 16px */\r\n  --node: var(--card, #262729);\r\n  --component-node-background: var(--node);\r\n  --component-node-widget-background: var(--input, var(--accent, #313235));\r\n  --component-node-widget-background-hovered: var(--accent, #313235);\r\n\r\n  /* Native Studio desktop palette (ivstudio-app.css :root) */\r\n  --studio-window: oklch(0.119 0 0);\r\n  --studio-content: oklch(0.14 0 0);\r\n  --studio-surface: oklch(0.196 0 0);\r\n  --studio-card: oklch(0.23 0 0);\r\n  --studio-card-hover: oklch(0.265 0 0);\r\n  --studio-foreground: oklch(0.955 0 0);\r\n  --studio-muted-foreground: oklch(0.76 0 0);\r\n  --studio-secondary: oklch(1 0 0 / 0.06);\r\n  --studio-accent: oklch(1 0 0 / 0.1);\r\n  --studio-border: oklch(1 0 0 / 0.08);\r\n  --studio-border-strong: oklch(1 0 0 / 0.14);\r\n  --studio-ring: oklch(1 0 0 / 0.45);\r\n  --studio-media-overlay: oklch(0 0 0 / 0.55);\r\n  --studio-media-overlay-strong: oklch(0 0 0 / 0.6);\r\n  --studio-radius-panel: 16px;\r\n  --studio-radius-card: 12px;\r\n  --studio-radius-control: 8px;\r\n  --studio-control-height: 32px;\r\n  --studio-shadow-popover: inset 0 1px 0 oklch(1 0 0 / 0.07), 0 12px 32px oklch(0 0 0 / 0.45);\r\n  /* Top floating-bar skin (host .floating-panel): --radius-xl, --background,\r\n     --shadow-inset-highlight + 0 2px 16px --shadow-color; no border. */\r\n  --studio-float-bg: var(--background, #171718);\r\n  --studio-float-radius: var(--radius-xl, 12px);\r\n  --studio-float-shadow: var(--shadow-inset-highlight, inset 0 1px 0 0 #ffffff1a), 0 2px 16px 0 var(--shadow-color, #0006);\r\n  /* Node-card radial glow (restored from the original Studio/LoRA card):\r\n     a warm highlight in the top-right of card bodies only \u2014 never menus,\r\n     dialogs or toolbars. */\r\n  --studio-node-glow: radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%);\r\n  --studio-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;\r\n  --studio-text-ui: 13px;\r\n  --studio-text-body: 14px;\r\n  --studio-text-heading: 16px;\r\n  --studio-text-title: 22px;\r\n\r\n  /* Canvas aliases \u2014 existing node rules consume these; keep one direction:\r\n     canvas alias -> native token, never a raw hex. */\r\n  --ic-node-bg: var(--node);\r\n  --ic-head-bg: var(--node-header);\r\n  --ic-head-h: calc(var(--node-widget-height) + var(--node-widget-gap)); /* 28px */\r\n  --ic-radius: var(--node-radius);\r\n  --ic-text: var(--studio-foreground);\r\n  --ic-soft: var(--studio-muted-foreground);\r\n  --ic-line: var(--studio-border);\r\n  --ic-hover: var(--studio-accent);\r\n  --ic-panel: var(--studio-card);\r\n  --ic-input: var(--studio-surface);\r\n  --ic-ctrl-h: var(--studio-control-height);\r\n  --ic-ctrl-r: var(--studio-radius-control);\r\n  --ic-ctrl-fs: 12px; /* ds-button md: --text-xs */\r\n  --icnw-height: var(--node-widget-height);\r\n  --icnw-r: var(--node-widget-radius);\r\n  --icnw-border: var(--node-widget-border-width);\r\n  --icnw-gap: var(--node-widget-gap);\r\n  --icnw-bg: var(--component-node-widget-background);\r\n  --icnw-hover: var(--component-node-widget-background-hovered);\r\n  --icnw-ring: var(--ring, var(--studio-ring));\r\n  --icnw-panel: var(--studio-card);\r\n  --on-primary: var(--studio-window);\r\n  --surface: var(--studio-surface);\r\n  --icnw-r-sm: var(--radius-sm, .25rem);\r\n  --icw-bg: var(--color-charcoal-300);\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  /* Canvas runtime defaults (set dynamically where applicable) */\r\n  --ic-conn-tone: var(--foreground);\r\n  --ic-edge-tone: var(--foreground);\r\n  --ic-empty-size: 120px;\r\n  --ic-group-title-h: 40px;\r\n  --ic-iz: 1;\r\n  --ic-sidebar-width: 300px;\r\n  --ic-console-h: 0px;\r\n  --infcanvas-panel-width: 300px;\r\n  --icnw-ref: var(--studio-card-hover);\r\n  --cols: 2;\r\n  --ic-z-canvas: 20000;\r\n  --ic-z-menu: 2400;\r\n  --ic-z-toast: 2600;\r\n}\r\n\r\n/* Base chassis \u2014 low specificity (:where) so variant classes and Studio keep\r\n   their own rules while every new node inherits the native geometry. */\r\n\r\n/* ---- Node chassis \u2014 every canvas node inherits native geometry from here --- */\r\n:where(#infcanvas-vueflow) .vue-flow__node { font-family: var(--studio-font-sans); }\r\n:where(#infcanvas-vueflow) .icn {\r\n  position: relative;\r\n  border-radius: var(--node-radius);\r\n  background: var(--node-header);\r\n  color: var(--studio-foreground);\r\n  user-select: none;\r\n  filter: drop-shadow(0 9px 7px var(--shadow-color, rgba(0, 0, 0, .4)));\r\n}\r\n:where(#infcanvas-vueflow) .icn.is-selected { box-shadow: 0 0 0 3px var(--foreground, var(--studio-foreground)); }\r\n:where(#infcanvas-vueflow) .icn.is-running,\r\n:where(#infcanvas-vueflow) .icn.is-running.is-selected { box-shadow: 0 0 0 3px var(--primary, var(--studio-foreground)); }\r\n:where(#infcanvas-vueflow) .icn__head {\r\n  position: relative; z-index: 6; box-sizing: border-box;\r\n  height: var(--ic-head-h, 28px); padding: 0 10px; display: flex; align-items: center;\r\n  border-radius: var(--node-radius) var(--node-radius) 0 0;\r\n  background: var(--node-header); color: var(--studio-foreground);\r\n  overflow: hidden; pointer-events: none;\r\n}\r\n:where(#infcanvas-vueflow) .icn__body {\r\n  position: relative; overflow: hidden;\r\n  background: var(--icn-node-bg);\r\n}\r\n:where(#infcanvas-vueflow) .icn--media .icn__body,\r\n:where(#infcanvas-vueflow) .icn--text .icn__body,\r\n:where(#infcanvas-vueflow) .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r\n:where(#infcanvas-vueflow) .icn--badge-title .icn__body { border-radius: var(--node-radius); }\r\n:where(#infcanvas-vueflow) .icn__name {\r\n  display: inline-block; max-width: 100%; box-sizing: border-box;\r\n  padding: 0; border-radius: 0; background: transparent;\r\n  color: var(--studio-foreground); font-size: var(--node-title-font-size); line-height: 1;\r\n  font-weight: var(--font-weight-medium, 500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\r\n  user-select: none; pointer-events: auto; cursor: default;\r\n}\r\n:where(#infcanvas-vueflow) .icn__head-progress {\r\n  position: absolute; left: 0; top: 0; bottom: 0; z-index: 0;\r\n  background: var(--color-ocean-900); pointer-events: none;\r\n  transition: width .25s ease;\r\n}\r\n:where(#infcanvas-vueflow) .icn__head.is-generating .icn__name { position: relative; z-index: 1; }\r\n\r\n/* ---- Groups \u2014 same native card radius/border; translucent backdrop --------- */\r\n:where(#infcanvas-vueflow) .ic-group {\r\n  border-radius: var(--node-radius);\r\n  border: 1px solid var(--studio-border-strong);\r\n  background: color-mix(in srgb, var(--studio-foreground) 10%, transparent);\r\n  color: color-mix(in srgb, var(--studio-foreground) 82%, transparent);\r\n}\r\n:where(#infcanvas-vueflow) .ic-group.is-selected {\r\n  border-color: color-mix(in srgb, var(--studio-foreground) 85%, transparent);\r\n  outline: 3px solid var(--studio-foreground); outline-offset: 0;\r\n}\r\n\r\n/* ---- Node top toolbar menu (floating action bar above selected node) -------- */\r\n:where(#infcanvas-vueflow) .icn__tools {\r\n  display: flex; align-items: center; gap: 6px;\r\n  height: calc(var(--studio-control-height) + 8px); padding: 4px; box-sizing: border-box;\r\n  border: 0;\r\n  border-radius: var(--studio-float-radius);\r\n  background: var(--studio-float-bg);\r\n  box-shadow: var(--studio-float-shadow);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool {\r\n  display: inline-flex; align-items: center; justify-content: center; gap: 6px;\r\n  box-sizing: border-box; height: var(--studio-control-height);\r\n  padding: 8px; border: 0;\r\n  border-radius: var(--studio-radius-control);\r\n  background: color-mix(in srgb, var(--studio-foreground) 6%, transparent); color: var(--studio-foreground);\r\n  font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; cursor: pointer;\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool:hover {\r\n  background: color-mix(in srgb, var(--studio-foreground) 10%, transparent); color: var(--studio-foreground);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool--danger:hover {\r\n  background: var(--destructive, oklch(0.62 0.19 25)); color: var(--studio-foreground);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool-icon { flex: 0 0 auto; display: block; width: 14px; height: 14px; }\r\n\r\n\r\n";
+var infcanvas_nodes_default = "/* ---- CANVAS NODE DESIGN SYSTEM (canonical) --------------------------------\r\n   Source of truth for EVERY canvas node, node accessory, edge, handle, widget\r\n   and group. Sidebar / floating bars / tabs (already finished) are intentionally\r\n   out of scope.\r\n\r\n   Tokens below are copied verbatim from:\r\n   1) ComfyUI frontend main CSS :root node tokens (dark theme)\r\n      --node-header / --node-border / --node / --node-radius /\r\n      --node-title-font-size / --node-widget-height / --node-widget-radius /\r\n      --node-widget-border-width / --node-widget-gap\r\n   2) Image and Video Studio desktop source (ivstudio-app.css :root) for the\r\n      card/control typography and radii the Studio composer/popup follows.\r\n\r\n   New node UI must consume these variables (never hardcode colours/sizes).\r\n   Scoping on #infcanvas-vueflow keeps them off ComfyUI's own UI.\r\n--------------------------------------------------------------------------- */\r\n#infcanvas-vueflow, .icn__st-pop, .ict-panel {\r\n  /* ComfyUI dark-theme palette (main CSS :root) */\r\n  --color-charcoal-100: #55565e;\r\n  --color-charcoal-200: #494a50;\r\n  --color-charcoal-300: #3c3d42;\r\n  --color-charcoal-400: #313235;\r\n  --color-charcoal-500: #2d2e32;\r\n  --color-charcoal-600: #262729;\r\n  --color-charcoal-700: #202121;\r\n  --color-charcoal-800: #171718;\r\n  --color-charcoal-950: #09090a;\r\n  --color-smoke-100: #f3f3f3;\r\n  --color-smoke-200: #e9e9e9;\r\n  --color-smoke-400: #d9d9d9;\r\n  --color-smoke-500: #c5c5c5;\r\n  --color-smoke-600: #b4b4b4;\r\n  --color-smoke-700: #a0a0a0;\r\n  --color-smoke-800: #8a8a8a;\r\n\r\n  /* Base host palette (ComfyUI main CSS :root, dark). Defined here too so the\r\n     canvas never falls back to raw values when the host sheet changes. */\r\n  --background: var(--color-charcoal-800);\r\n  --foreground: var(--color-white);\r\n  --card: var(--color-charcoal-600);\r\n  --secondary: var(--color-charcoal-600);\r\n  --muted: var(--color-charcoal-300);\r\n  --muted-foreground: var(--color-smoke-800);\r\n  --accent: var(--color-charcoal-400);\r\n  --primary: var(--color-accent);\r\n  --destructive: var(--color-coral-700);\r\n  --border: var(--color-charcoal-200);\r\n  --border-strong: var(--color-charcoal-100);\r\n  --ring: var(--color-smoke-800);\r\n  --input: var(--color-charcoal-400);\r\n  --shadow-color: #0006;\r\n  --color-white: #fff;\r\n  --color-black: #000;\r\n  --color-azure-600: #0b8ce9;\r\n  --color-accent: #F2FF59;   /* canvas theme accent \u2014 inherited from the reference project */\r\n  --color-coral-700: #b33a3a;\r\n  --color-gold-600: #fd9903;\r\n  --color-jade-600: #00cd72;\r\n  --color-green-400: oklch(0.78 0.15 155);\r\n  --color-blue-400: oklch(0.65 0.15 250);\r\n  --color-electric-400: #f0ff41;\r\n  --color-neutral-300: #d4d4d4;\r\n  --color-zinc-500: #71717b;\r\n  --color-ocean-900: #0b2a3a;\r\n  --color-bypass: #6a246a;\r\n  --color-credit: #ddbd31;\r\n  --color-primary-comfy-canvas: #c2bfb9;\r\n  --color-muted-foreground: var(--muted-foreground);\r\n  --spacing: .25rem;\r\n  --text-2xs: 10px;\r\n  --text-xs: .75rem;\r\n  --text-sm: .875rem;\r\n  --text-base: 1rem;\r\n  --text-lg: 1.125rem;\r\n  --text-xl: 1.25rem;\r\n  --text-xs--line-height: calc(1 / .75);\r\n  --text-sm--line-height: calc(1.25 / .875);\r\n  --text-base--line-height: 1.5;\r\n  --text-primary: var(--foreground);\r\n  --fg-color: var(--foreground);\r\n  --radius-sm: .25rem;\r\n  --radius-md: .375rem;\r\n  --radius-lg: .5rem;\r\n  --radius-xl: .75rem;\r\n  --radius-2xl: 1rem;\r\n  --radius-3xl: 1.5rem;\r\n  --font-weight-normal: 400;\r\n  --font-weight-medium: 500;\r\n  --font-weight-semibold: 600;\r\n  --font-weight-bold: 700;\r\n  --font-inter: 'Inter', sans-serif;\r\n  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;\r\n\r\n  /* Native node tokens (ComfyUI main CSS :root) */\r\n  --node-foreground: var(--color-smoke-700);\r\n  --node-header: var(--color-charcoal-700);\r\n  --node-border: var(--color-charcoal-100);\r\n  --node-radius: .75rem;              /* 12px */\r\n  --node-title-font-size: .75rem;     /* 12px */\r\n  --node-widget-height: 1.5rem;       /* 24px */\r\n  --node-widget-radius: .375rem;      /* 6px */\r\n  --node-widget-border-width: 0;\r\n  --node-widget-gap: .25rem;          /* 4px */\r\n  --node-header-height: 30px;         /* litegraph dark theme node-header-height */\r\n  --node-card-radius: var(--radius-2xl, 1rem); /* Vue node root rounded-2xl = 16px */\r\n  --node: var(--card, #262729);\r\n  --component-node-background: var(--node);\r\n  --component-node-widget-background: var(--input, var(--accent, #313235));\r\n  --component-node-widget-background-hovered: var(--accent, #313235);\r\n\r\n  /* Native Studio desktop palette (ivstudio-app.css :root) */\r\n  --studio-window: oklch(0.119 0 0);\r\n  --studio-content: oklch(0.14 0 0);\r\n  --studio-surface: oklch(0.196 0 0);\r\n  --studio-card: oklch(0.23 0 0);\r\n  --studio-card-hover: oklch(0.265 0 0);\r\n  --studio-foreground: oklch(0.955 0 0);\r\n  --studio-muted-foreground: oklch(0.76 0 0);\r\n  --studio-secondary: oklch(1 0 0 / 0.06);\r\n  --studio-accent: oklch(1 0 0 / 0.1);\r\n  --studio-border: oklch(1 0 0 / 0.08);\r\n  --studio-border-strong: oklch(1 0 0 / 0.14);\r\n  --studio-ring: oklch(1 0 0 / 0.45);\r\n  --studio-media-overlay: oklch(0 0 0 / 0.55);\r\n  --studio-media-overlay-strong: oklch(0 0 0 / 0.6);\r\n  --studio-radius-panel: 16px;\r\n  --studio-radius-card: 12px;\r\n  --studio-radius-control: 8px;\r\n  --studio-control-height: 32px;\r\n  --studio-shadow-popover: 0 12px 32px oklch(0 0 0 / 0.45);\r\n  /* Floating-bar skin: --radius-xl, --background, 0 2px 16px --shadow-color.\r\n     The node action row and Studio bottom panel carry a 1px popover border;\r\n     the inset top highlight is dropped so the frame stays a single clean edge. */\r\n  --studio-float-bg: var(--background, #171718);\r\n  --studio-float-radius: var(--radius-xl, 12px);\r\n  --studio-float-shadow: 0 2px 16px 0 var(--shadow-color, #0006);\r\n  /* Node-card radial glow (restored from the original Studio/LoRA card):\r\n     a warm highlight in the top-right of card bodies only \u2014 never menus,\r\n     dialogs or toolbars. */\r\n  --studio-node-glow: radial-gradient(ellipse 120% 70% at 100% 0%, oklch(0.87 0.017 65 / 0.12), oklch(0.87 0.017 65 / 0.045) 50%, transparent 100%);\r\n  --studio-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;\r\n  --studio-text-ui: 13px;\r\n  --studio-text-body: 14px;\r\n  --studio-text-heading: 16px;\r\n  --studio-text-title: 22px;\r\n\r\n  /* Canvas aliases \u2014 existing node rules consume these; keep one direction:\r\n     canvas alias -> native token, never a raw hex. */\r\n  --ic-node-bg: var(--node);\r\n  --ic-head-bg: var(--node-header);\r\n  --ic-head-h: calc(var(--node-widget-height) + var(--node-widget-gap)); /* 28px */\r\n  --ic-radius: var(--node-radius);\r\n  --ic-text: var(--studio-foreground);\r\n  --ic-soft: var(--studio-muted-foreground);\r\n  --ic-line: var(--studio-border);\r\n  --ic-hover: var(--studio-accent);\r\n  --ic-panel: var(--studio-card);\r\n  --ic-input: var(--studio-surface);\r\n  --ic-ctrl-h: var(--studio-control-height);\r\n  --ic-ctrl-r: var(--studio-radius-control);\r\n  --ic-ctrl-fs: 12px; /* ds-button md: --text-xs */\r\n  /* One metric set for every canvas selection list (Studio popovers, select\r\n     menus, LoRA pickers, tag menus). Two-line model rows keep their 40px. */\r\n  --ic-list-row-h: 34px;\r\n  --ic-list-gap: 2px;\r\n  --ic-list-row-pad-x: 10px;\r\n  --ic-list-row-gap: 8px;\r\n  --icnw-height: var(--node-widget-height);\r\n  --icnw-r: var(--node-widget-radius);\r\n  --icnw-border: var(--node-widget-border-width);\r\n  --icnw-gap: var(--node-widget-gap);\r\n  --icnw-bg: var(--component-node-widget-background);\r\n  --icnw-hover: var(--component-node-widget-background-hovered);\r\n  --icnw-ring: var(--ring, var(--studio-ring));\r\n  --icnw-panel: var(--studio-card);\r\n  --on-primary: var(--studio-window);\r\n  --surface: var(--studio-surface);\r\n  --icnw-r-sm: var(--radius-sm, .25rem);\r\n  --icw-bg: var(--color-charcoal-300);\r\n  --ic-font-sans: var(--font-inter, Inter, Arial, sans-serif);\r\n  --ic-brand: var(--primary, #0b8ce9);\r\n  --ic-danger: var(--destructive, #b33a3a);\r\n  /* Canvas runtime defaults (set dynamically where applicable) */\r\n  --ic-conn-tone: var(--foreground);\r\n  --ic-edge-tone: var(--foreground);\r\n  --ic-empty-size: 120px;\r\n  --ic-group-title-h: 40px;\r\n  --ic-iz: 1;\r\n  --ic-sidebar-width: 300px;\r\n  --ic-console-h: 0px;\r\n  --infcanvas-panel-width: 300px;\r\n  --icnw-ref: var(--studio-card-hover);\r\n  --cols: 2;\r\n  --ic-z-canvas: 20000;\r\n  --ic-z-menu: 2400;\r\n  --ic-z-toast: 2600;\r\n}\r\n\r\n/* Base chassis \u2014 low specificity (:where) so variant classes and Studio keep\r\n   their own rules while every new node inherits the native geometry. */\r\n\r\n/* ---- Node chassis \u2014 every canvas node inherits native geometry from here --- */\r\n:where(#infcanvas-vueflow) .vue-flow__node { font-family: var(--studio-font-sans); }\r\n:where(#infcanvas-vueflow) .icn {\r\n  position: relative;\r\n  border-radius: var(--node-radius);\r\n  background: var(--node-header);\r\n  color: var(--studio-foreground);\r\n  user-select: none;\r\n  filter: drop-shadow(0 9px 7px var(--shadow-color, rgba(0, 0, 0, .4)));\r\n}\r\n:where(#infcanvas-vueflow) .icn.is-selected { box-shadow: 0 0 0 3px var(--foreground, var(--studio-foreground)); }\r\n/* State colour is carried by the NAME and TAG badges, never by the node frame.\r\n   Keep the white selection ring on the card; running/waiting/error outline BOTH\r\n   badges with a 3px ring OUTSIDE the badge (layout and glyphs stay untouched).\r\n   Badge-title nodes have overflow:visible heads so the ring is never clipped. */\r\n:where(#infcanvas-vueflow) .icn.is-running .icn__name,\r\n:where(#infcanvas-vueflow) .icn.is-running .icn__tag-add,\r\n:where(#infcanvas-vueflow) .icn.is-running .icn__tag-chip { box-shadow: 0 0 0 3px var(--primary, var(--studio-foreground)); }\r\n:where(#infcanvas-vueflow) .icn.is-waiting .icn__name,\r\n:where(#infcanvas-vueflow) .icn.is-waiting .icn__tag-add,\r\n:where(#infcanvas-vueflow) .icn.is-waiting .icn__tag-chip { box-shadow: 0 0 0 3px var(--color-gold-600); }\r\n:where(#infcanvas-vueflow) .icn.is-error .icn__name,\r\n:where(#infcanvas-vueflow) .icn.is-error .icn__tag-add,\r\n:where(#infcanvas-vueflow) .icn.is-error .icn__tag-chip { box-shadow: 0 0 0 3px var(--destructive, #B33A3A); }\r\n:where(#infcanvas-vueflow) .icn__head {\r\n  position: relative; z-index: 6; box-sizing: border-box;\r\n  height: var(--ic-head-h, 28px); padding: 0 10px; display: flex; align-items: center;\r\n  border-radius: var(--node-radius) var(--node-radius) 0 0;\r\n  background: var(--node-header); color: var(--studio-foreground);\r\n  overflow: hidden; pointer-events: none;\r\n}\r\n:where(#infcanvas-vueflow) .icn__body {\r\n  position: relative; overflow: hidden;\r\n  background: var(--icn-node-bg);\r\n}\r\n:where(#infcanvas-vueflow) .icn--media .icn__body,\r\n:where(#infcanvas-vueflow) .icn--text .icn__body,\r\n:where(#infcanvas-vueflow) .icn--lora .icn__body { border-radius: 0 0 var(--node-radius) var(--node-radius); }\r\n:where(#infcanvas-vueflow) .icn--badge-title .icn__body { border-radius: var(--node-radius); }\r\n:where(#infcanvas-vueflow) .icn__name {\r\n  display: inline-block; max-width: 100%; box-sizing: border-box;\r\n  padding: 0; border-radius: 0; background: transparent;\r\n  color: var(--studio-foreground); font-size: var(--node-title-font-size); line-height: 1;\r\n  font-weight: var(--font-weight-medium, 500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\r\n  user-select: none; pointer-events: auto; cursor: default;\r\n}\r\n/* Generation progress traces OUTSIDE the node frame once, clockwise from the\r\n   top, on the same 3px band as the white selection ring. The SVG overlays the\r\n   card with overflow:visible; CSS geometry keeps the rect hugging any node\r\n   size and radius. pathLength=100 maps dash values to percent. */\r\n:where(#infcanvas-vueflow) .icn__frame-progress {\r\n  position: absolute; inset: 0; z-index: 8; width: 100%; height: 100%;\r\n  pointer-events: none; overflow: visible;\r\n}\r\n:where(#infcanvas-vueflow) .icn__frame-progress rect {\r\n  /* Outside the card, centred on the same 3px band as the selection ring.\r\n     stroke-width 3px at x=-1.5px fills exactly the 0..3px outside the node. */\r\n  x: -1.5px; y: -1.5px; width: calc(100% + 3px); height: calc(100% + 3px);\r\n  rx: calc(var(--node-radius) + 1.5px); ry: calc(var(--node-radius) + 1.5px);\r\n  fill: none; stroke-width: 3px;\r\n}\r\n:where(#infcanvas-vueflow) .icn__frame-progress-fill {\r\n  stroke: var(--ic-gen-progress-color, var(--primary, var(--studio-foreground)));\r\n  stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round;\r\n  /* Layered bloom: a tight bright core plus two wider halos for a strong glow. */\r\n  filter: drop-shadow(0 0 2px var(--ic-gen-progress-color, var(--primary, var(--studio-foreground))))\r\n          drop-shadow(0 0 6px var(--ic-gen-progress-color, var(--primary, var(--studio-foreground))))\r\n          drop-shadow(0 0 12px var(--ic-gen-progress-color, var(--primary, var(--studio-foreground))));\r\n  transition: stroke-dashoffset .25s ease;\r\n}\r\n:where(#infcanvas-vueflow) .icn__head.is-generating .icn__name { position: relative; z-index: 1; }\r\n\r\n/* ---- Groups \u2014 same native card radius/border; translucent backdrop --------- */\r\n:where(#infcanvas-vueflow) .ic-group {\r\n  border-radius: var(--node-radius);\r\n  border: 1px solid var(--studio-border-strong);\r\n  background: color-mix(in srgb, var(--studio-foreground) 10%, transparent);\r\n  color: color-mix(in srgb, var(--studio-foreground) 82%, transparent);\r\n}\r\n:where(#infcanvas-vueflow) .ic-group.is-selected {\r\n  border-color: color-mix(in srgb, var(--studio-foreground) 85%, transparent);\r\n  outline: 3px solid var(--studio-foreground); outline-offset: 0;\r\n}\r\n\r\n/* ---- Node top toolbar menu (floating action bar above selected node) -------- */\r\n:where(#infcanvas-vueflow) .icn__tools {\r\n  display: flex; align-items: center; gap: 6px;\r\n  height: calc(var(--studio-control-height) + 8px); padding: 4px; box-sizing: border-box;\r\n  border: 1px solid var(--studio-border, var(--border, #494a50));\r\n  border-radius: var(--studio-float-radius);\r\n  background: var(--studio-float-bg);\r\n  box-shadow: var(--studio-float-shadow);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool {\r\n  display: inline-flex; align-items: center; justify-content: center; gap: 6px;\r\n  box-sizing: border-box; height: var(--studio-control-height);\r\n  padding: 8px; border: 0;\r\n  border-radius: var(--studio-radius-control);\r\n  background: color-mix(in srgb, var(--studio-foreground) 6%, transparent); color: var(--studio-foreground);\r\n  font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; cursor: pointer;\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool:hover {\r\n  background: color-mix(in srgb, var(--studio-foreground) 10%, transparent); color: var(--studio-foreground);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool--danger:hover {\r\n  background: var(--destructive, oklch(0.62 0.19 25)); color: var(--studio-foreground);\r\n}\r\n:where(#infcanvas-vueflow) .icn__tool-icon { flex: 0 0 auto; display: block; width: 14px; height: 14px; }\r\n\r\n\r\n";
 
 // ../../web/canvas/css/infcanvas-gallery.css
 var infcanvas_gallery_default = `\r
@@ -2305,6 +2337,14 @@ var infcanvas_gallery_default = `\r
    centred with max-w-78. Its native classes carry the rest. The standalone\r
    fallback mount appends the wrapper to <body>, where it pins to the viewport\r
    bottom-right corner just like the canvas shell's footer slot. */\r
+/* The bar is inverted (bg-foreground / text-background): white bar, dark ink.\r
+   The icon buttons get text-background from their native class, but the count\r
+   span (NATIVE_SELCOUNT) carries no colour class and inherits the panel's\r
+   --xog-fg fallback (#e8e8e8), so "\u5DF2\u9009\u62E9\u8D44\u4EA7\uFF1AN" renders near-white on the\r
+   white bar. Pin the label to the same inverted ink the buttons already use. */\r
+.xog-selbar .xog-selcount {\r
+    color: var(--background, var(--color-charcoal-950, #09090a));\r
+}\r
 .xog-selbar-fixed {\r
     position: fixed;\r
     right: 0;\r

@@ -8,6 +8,7 @@
    the native source layout) so Enhance produces the same structured caption
    as the shipped Image and Video Studio app. */
 import { H3_BASE_GUIDE, H3_REF_GUIDE } from "./h3-guides.js";
+import { outPrefix } from "./studio-output-paths.js";
 
 const KINDS = {
   unet: ['diffusion_models', 'UNETLoader', 'unet_name'],
@@ -290,8 +291,10 @@ export const MODELS = {
     end: 'alone',
     refs: H3_REFS,
     fast: true,
-    settings: ({ fast } = {}) =>
-      setOf(fast ? 4 : 20, 'res_multistep', 'simple'),
+    /* Turbo picks the matching shipped LoRA: fl2v 8-step for text/first-last
+       frame runs, ref2v 4-step for reference runs. Steps must match that LoRA. */
+    settings: ({ fast, refs } = {}) =>
+      setOf(fast ? (refs ? 4 : 8) : 20, 'res_multistep', 'simple'),
     local: true,
     files: h3Files,
     writerFiles: () => [FILES.h3Writer]
@@ -419,7 +422,6 @@ const LTX_NEGATIVE =
   'pc game, console game, video game, cartoon, childish, ugly'
 const LTX_FRAMES_NEGATIVE =
   'blurry, out of focus, overexposed, underexposed, low contrast, washed out colors, excessive noise, grainy texture, poor lighting, flickering, motion blur, distorted proportions, unnatural skin tones, deformed facial features, asymmetrical face, missing facial features, extra limbs, disfigured hands, wrong hand count, artifacts around text, unreadable text on shirt or hat, incorrect lettering on cap (“PNTR”), incorrect t-shirt slogan (“JUST DO IT”), missing microphone, misplaced microphone, inconsistent perspective, camera shake, incorrect depth of field, background too sharp, background clutter, distracting reflections, harsh shadows, inconsistent lighting direction, color banding, cartoonish rendering, 3D CGI look, unrealistic materials, uncanny valley effect, incorrect ethnicity, wrong gender, exaggerated expressions, smiling, laughing, exaggerated sadness, wrong gaze direction, eyes looking at camera, mismatched lip sync, silent or muted audio, distorted voice, robotic voice, echo, background noise, off-sync audio, missing sniff sounds, incorrect dialogue, added dialogue, repetitive speech, jittery movement, awkward pauses, incorrect timing, unnatural transitions, inconsistent framing, tilted camera, missing door or shelves, missing shallow depth of field, flat lighting, inconsistent tone, cinematic oversaturation, stylized filters, or AI artifacts.'
-const PREFIX = 'apps/image-and-video-studio/video'
 const SAVE_AUTO = { format: 'auto', codec: 'auto', 'format.codec': 'auto' }
 
 const o = (id, i = 0) => [id, i]
@@ -469,14 +471,14 @@ const sampling = (noiseId, guideId, pickId, sigmasId, latent) => ({
     latent_image: latent
   }
 })
-const saved = (g, fps) => {
+const saved = (g, fps, name) => {
   g.video = {
     class_type: 'CreateVideo',
     inputs: { images: o('frames'), audio: o('sound'), fps }
   }
   g.save = {
     class_type: 'SaveVideo',
-    inputs: { video: o('video'), filename_prefix: PREFIX, ...SAVE_AUTO }
+    inputs: { video: o('video'), filename_prefix: outPrefix(name), ...SAVE_AUTO }
   }
 }
 
@@ -838,7 +840,7 @@ function h3Graph(
     class_type: 'VAEDecodeAudio',
     inputs: { samples: o('sample'), vae: o('audio_vae') }
   }
-  saved(g, H3_FPS)
+  saved(g, H3_FPS, spec.name)
 }
 
 const written = (repeat, length) => ({
@@ -953,7 +955,7 @@ function ltxDecoded(g, { spec, vae, video, audio }) {
     class_type: 'LTXVAudioVAEDecode',
     inputs: { samples: audio, audio_vae: o('audio_vae') }
   }
-  saved(g, spec.fps)
+  saved(g, spec.fps, spec.name)
 }
 
 function ltxFramesGraph(g, args) {
@@ -1154,9 +1156,11 @@ function ltxGraph(g, args) {
   ltxDecoded(g, { spec, vae, video: o('split2', 0), audio: o('split2', 1) })
 }
 
-/** Whether a run takes the model's fewer-steps LoRA: only MiniMax H3 has one, and not with references. */
-export const fastFor = (model, fast, byRefs) =>
-  MODELS[model].fast && Boolean(fast) && !byRefs
+/** Whether a run takes the model's fewer-steps LoRA. MiniMax H3 ships both a
+    fl2v 8-step and a ref2v 4-step Turbo LoRA, so references keep turbo available;
+    the graph picks the matching LoRA by branch (FILES.h3RefFast vs FILES.h3Fast). */
+export const fastFor = (model, fast) =>
+  MODELS[model].fast && Boolean(fast)
 
 /** The ComfyUI workflow for one video: text only, from a first and last frame, or from references (`{ kind, name }`, and `start`, `length` in seconds and `sound` for a video or audio clip), by what the run carries. */
 export function buildGraph({
@@ -1179,8 +1183,8 @@ export function buildGraph({
 }) {
   const spec = MODELS[model]
   const given = spec.refs ? refs : []
-  const quick = fastFor(model, fast, given.length > 0)
-  const set = spec.settings({ fast: quick, both: Boolean(start && end), variant })
+  const quick = fastFor(model, fast)
+  const set = spec.settings({ fast: quick, refs: given.length > 0, both: Boolean(start && end), variant })
   const tuned = set.scheduler === TUNED
   if (samplerName) set.sampler = samplerName
   if (scheduler && (tuned || scheduler !== TUNED)) set.scheduler = scheduler
@@ -1451,8 +1455,8 @@ export function refsFor(data) {
 /* Advanced (tune) plan: same override rules as buildGraph — sampler is always
    accepted, scheduler only inside the model's allowed set, steps only while a
    named scheduler (not the fixed-sigma TUNED plan) is active. */
-export function tuneOf(id, { fast, sampler, scheduler, steps, variant } = {}) {
-  const base = specOf(id).settings({ fast: !!fast, variant });
+export function tuneOf(id, { fast, refs, sampler, scheduler, steps, variant } = {}) {
+  const base = specOf(id).settings({ fast: !!fast, refs: !!refs, variant });
   const plan = schedulersOf(id).includes(scheduler) ? scheduler : base.scheduler;
   const n = Number(steps);
   const custom = Number.isFinite(n) && String(steps ?? '').trim() !== '' && n > 0;

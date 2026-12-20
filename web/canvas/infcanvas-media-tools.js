@@ -146,7 +146,7 @@
       title, sub, size: "sm",
       progress: true,
       progressText: t("media.processingFfmpegPleaseWait", { kind: t(kind === "audio" ? "field.audio" : "field.video") }),
-      cancelLabel: t("media.cancelProcessing"),
+      cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       run: (ui) => runRequest(api, payload, ctx, {
         ui, kind, label: t(kind === "audio" ? "field.audio" : "field.video"), done: opts.done,
@@ -189,7 +189,7 @@
     const mirrorIcon = T().mirrorIcon;
     T().openModal({
       title: t("image.mirrorRotate"), size: "split",
-      applyLabel: null, cancelLabel: t("settings.close"),
+      applyLabel: null, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
@@ -472,7 +472,7 @@
 
     T().openModal({
       title: t("media.trim"), size: "lg",
-      applyLabel: t("media.trim"), applyDisabled: true, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
@@ -631,12 +631,9 @@
     const S = { scenes: [], selected: new Set(), ready: false, threshold: 0.35 };
     let ui = null;
 
-    const applyText = () => t("media.sceneExportSelected", { n: S.selected.size });
     const paintCount = () => {
       const count = ui?.body?.querySelector(".ict-scene-count");
       if (count) count.textContent = t("media.sceneSelected", { n: S.selected.size, total: S.scenes.length });
-      const applyBtn = ui?.panel?.querySelector(".ict-btn--primary");
-      if (applyBtn && !applyBtn.disabled) applyBtn.textContent = applyText();
       ui?.setApplyEnabled?.(S.ready && S.selected.size > 0);
     };
     const syncCards = () => {
@@ -728,7 +725,7 @@
 
     T().openModal({
       title: t("media.sceneSplit"), size: "2xl",
-      applyLabel: applyText(), applyDisabled: true, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: true, cancelLabel: t("api.cancel"),
       extraFoot: [
         { label: t("media.sceneSelectAll"), onClick: () => {
           S.scenes.forEach((_, i) => S.selected.add(i)); syncCards();
@@ -1091,7 +1088,7 @@
 
     T().openModal({
       title: t("media.trimJoin"), size: "lg",
-      applyLabel: t("media.exportAudio"), applyDisabled: true, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
@@ -1268,7 +1265,7 @@
     };
     T().openModal({
       title: t("media.audioSpeed"), size: "md",
-      applyLabel: t("media.generateSpeedChangedAudio"), applyDisabled: true, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
@@ -1357,7 +1354,7 @@
     };
     T().openModal({
       title: t("media.videoSpeed"), size: "md",
-      applyLabel: t("media.generateSpeedChangedVideo"), applyDisabled: true, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: true, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;
@@ -1551,7 +1548,7 @@
     }
     T().openModal({
       title: t("image.crop"), size: "split",
-      applyLabel: t("media.generateCroppedVideo"), applyDisabled: false, cancelLabel: t("api.cancel"),
+      applyLabel: t("image.apply"), applyDisabled: false, cancelLabel: t("api.cancel"),
       warn: T().warnHtml(),
       build(body, modalUi) {
         ui = modalUi;

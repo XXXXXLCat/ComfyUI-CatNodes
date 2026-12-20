@@ -99,7 +99,7 @@ ComfyUI 启动后，菜单栏出现状态区，显示五项读数，每 0.5 秒�
 }
 ```
 
-- 服务默认连接 `http://127.0.0.1:8189`。端口不同时追加 `"--url", "http://127.0.0.1:8188"`，或设置环境变量 `CATNODES_URL` / `COMFYUI_URL`。
+- 服务默认自动探测本机 ComfyUI 端口（依次尝试 8188、8189、8187、8190、8000、8001，取第一个在线的），不锁死任何固定端口。要指定实例时追加 `"--url", "http://127.0.0.1:8188"`，或设置环境变量 `CATNODES_URL` / `COMFYUI_URL`；显式指定优先于自动探测。
 - 首次使用先调用 `canvas_health`，确认 ComfyUI 与页面桥接都在线。生成在浏览器页面里执行，因此需先打开 ComfyUI 并进入无限画布（必要时用 `open_canvas`）。
 - 典型流程：`list_canvases` / `get_canvas` 查看画布 → `add_node` / `update_node` / `connect_nodes` 搭建 → `canvas_generate` 运行 → `canvas_live_state` 读取结果。
 - 工具覆盖画布文档管理、节点与分组编辑、视口、媒体资产、视频/音频处理、LoRA 列表、文本翻译、生成与取消等；`add_node` 支持全部 10 类画布生成器，新增节点会采用画布模型管理里对应分组的默认模型。

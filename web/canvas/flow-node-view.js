@@ -352,12 +352,48 @@ const IcNode = {
     /* A material node shows its material; a generator shows its last result.
        Material wins: once a node flips to material it never flips back, so a
        stale result can never shadow the file the user dropped on it. */
-    const assetOf = computed(() => data.asset || data.result || null);
+    /* Generation history: each successful run appends an immutable snapshot
+       (asset + prompt + params + seed) to data.resultHistory. The thumbnail
+       strip lets the user flip the body back to any earlier frame without
+       losing the newest result — data.result always stays the latest. */
+    const historyIndex = ref(-1); // -1 = show the live/latest result
+    const resultHistory = computed(() => Array.isArray(data.resultHistory) ? data.resultHistory : []);
+    const assetOf = computed(() => {
+      if (data.asset) return data.asset; // material always wins
+      const i = historyIndex.value;
+      if (i >= 0 && resultHistory.value[i]) return resultHistory.value[i].asset || null;
+      return data.result || null;
+    });
     const url = computed(() => {
       const asset = assetOf.value;
       if (!asset) return "";
       return asset.url || NS.api?.viewUrl?.(asset) || "";
     });
+    const pickHistory = (i) => {
+      const n = resultHistory.value.length;
+      if (!n) return;
+      historyIndex.value = (i < 0 || i >= n) ? -1 : i;
+    };
+    /* Re-run with the exact parameters captured in a history frame. Restore
+       the snapshot fields into the node, then hand off to the normal generator
+       so progress/result/history all follow the same code path as a manual run.
+       `prompt` and `seed` are restored explicitly because they may be stored
+       under dynamic field names on non-studio workflows. */
+    const rerunHistory = (i) => {
+      const entry = resultHistory.value[i];
+      if (!entry || NS.api?.isActive?.() === false) return;
+      const params = entry.params && typeof entry.params === "object" ? entry.params : {};
+      const patch = { ...params };
+      if (entry.prompt !== undefined) patch.prompt = entry.prompt;
+      if (entry.seed !== undefined) patch.studioSeed = entry.seed;
+      delete patch.status; delete patch.error; delete patch.genPromptId;
+      delete patch.genPhase; delete patch.genProgress; delete patch.result;
+      delete patch.resultNodes; delete patch.resultHistory;
+      NS.flow?.updateNodeData?.(props.id, patch);
+      historyIndex.value = -1;
+      setStudioStatus("");
+      NS.generate?.run?.(props.id);
+    };
     /* Does a text node hold anything at all? Drives both its empty-state
        glyph and whether its upload slot is still available. */
     const hasText = computed(() =>
@@ -944,8 +980,15 @@ const IcNode = {
     const studioVideoDmadVariantAvailable = computed(() =>
       (studioVideo.value || studioExtend.value) && studioModel.value === "dmad");
     /* Reference-to-video (H3 family only) scales wired references into the
-       output frame; `match` fits, `max` keeps the whole reference. */
-    const studioRefImageSizeAvailable = computed(() => studioVideo.value && !!studioVideoSpecOf(studioModel.value).refs);
+       output frame; `match` fits, `max` keeps the whole reference. Only the
+       MiniMaxH3ReferenceToVideo branch consumes ref_image_size — a role=ref
+       pick must actually be present. Text-to-video and first/last-frame
+       image-to-video go through MiniMaxH3ImageToVideo, which has no such
+       input, so match / max must stay hidden there. */
+    const studioRefImageSizeAvailable = computed(() =>
+      studioVideo.value
+      && !!studioVideoSpecOf(studioModel.value).refs
+      && studioVideoRefsFor(data).refs.length > 0);
     const studioRefImageSize = computed(() => studioVideoRefImageSizeOf(data.studioRefImageSize));
     const pickStudioRefImageSize = (value) => {
       const next = studioVideoRefImageSizeOf(value);
@@ -1484,23 +1527,24 @@ const IcNode = {
       const label = t(entry.key);
       return label === entry.key ? entry.fallback : label;
     };
+    /* Single-line option lists size themselves from their content (CSS
+       width:max-content); JS only needs a width to clamp the left edge, and
+       reads the rendered rect for that. Keeps every choice list the same
+       rhythm instead of six hand-tuned pixel widths. */
+    const AUTO_WIDTH_POPS = new Set([
+      "seed", "role", "format", "out", "upscaleVariant", "upscaleScale",
+      "colorMethod", "refImageSize", "size", "ratio",
+    ]);
     const stPopSize = (id) => {
+      if (AUTO_WIDTH_POPS.has(id)) return null;
       if (id === "model") return Math.min(380, Math.max(240, window.innerWidth - 16));
-      if (id === "seed") return 230;
-      if (id === "ratio") return 16 + 2 * 92;
-      if (id === "role") return 196;
-      if (id === "format") return 132;
       if (id === "duration") return 260;
-      if (id === "out") return 210;
       if (id === "frame") return Math.min(620, Math.max(300, window.innerWidth - 16));
       if (id === "tune") return 250;
       if (id === "maxLength") return 200;
-      if (id === "upscaleVariant") return 150;
-      if (id === "upscaleScale") return 150;
-      if (id === "colorMethod") return 150;
       if (id === "trim") return Math.min(380, Math.max(300, window.innerWidth - 16));
       if (id === "clip") return Math.min(380, Math.max(300, window.innerWidth - 16));
-      return 180;
+      return 200;
     };
     /* The Advanced (tune) card stacks three sections — sampler, scheduler
        and steps — so it gets a viewport-safe height limit; the card's own
@@ -1523,12 +1567,16 @@ const IcNode = {
         const el = stPopEl.value;
         if (!el || stPop.value !== id || !at) return;
         const rect = el.getBoundingClientRect();
-        const width = stPopSize(id);
+        const auto = AUTO_WIDTH_POPS.has(id);
+        // Auto-width lists read their rendered width; fixed panels use the
+        // hand-tuned size. Never write width for auto lists (CSS owns it).
+        const width = auto ? (rect.width || 200) : stPopSize(id);
+        const styleWidth = auto ? {} : { width: width + "px" };
         const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
         if (id === "ratio" || id === "size") {
           stPopStyle.value = {
             ...stPopLocal(left, Math.max(8, at.top - rect.height - 6)),
-            width: width + "px",
+            ...styleWidth,
             maxHeight: Math.max(160, at.top - 20) + "px",
           };
         } else if (id === "frame") {
@@ -1538,13 +1586,13 @@ const IcNode = {
           const maxH = Math.max(200, Math.min(780, above, window.innerHeight - 24));
           stPopStyle.value = {
             ...stPopLocal(left, Math.max(8, at.top - Math.min(rect.height, maxH) - 6)),
-            width: width + "px",
+            ...styleWidth,
             maxHeight: maxH + "px",
           };
         } else {
           stPopStyle.value = {
             ...stPopLocal(left, Math.max(8, at.top - rect.height - 6)),
-            width: width + "px",
+            ...styleWidth,
             ...stPopExtent(id),
           };
         }
@@ -1561,9 +1609,10 @@ const IcNode = {
       stShapeMenu.value = false;
       stScaleMenu.value = false;
       stPop.value = id;
+      const sizing = stPopSize(id);
       stPopStyle.value = {
         ...stPopLocal(Math.max(8, at.left), Math.max(8, at.top - 8)),
-        width: stPopSize(id) + "px",
+        ...(sizing ? { width: sizing + "px" } : {}),
         ...stPopExtent(id),
         visibility: "hidden",
       };
@@ -1859,6 +1908,7 @@ const IcNode = {
       if (studioVideo.value) {
         return studioVideoTuneOf(studioModel.value, {
           fast: studioTurbo.value,
+          refs: studioHasRefs.value,
           variant: studioUpscaleVariant.value,
           sampler: data.studioSampler,
           scheduler: data.studioScheduler,
@@ -1938,7 +1988,7 @@ const IcNode = {
       const digits = String(el ? el.value : event).replace(/\D/g, "").slice(0, 3);
       let base;
       if (studioVideo.value) base = studioVideoTuneOf(studioModel.value, {
-        fast: studioTurbo.value, variant: studioUpscaleVariant.value,
+        fast: studioTurbo.value, refs: studioHasRefs.value, variant: studioUpscaleVariant.value,
       });
       else if (studioImage.value) base = studioImageTuneOf(studioModel.value, {
         turbo: studioTurbo.value, refs: studioHasRefs.value,
@@ -2111,6 +2161,39 @@ const IcNode = {
         stRmbg3Describing.value = false;
       }
     };
+    /* Build the enhance target from this node's live state. Registered on
+       NS.studio so the agent's enhance command computes the exact same target
+       as the Enhance button (shared source of truth, no duplicate mapping).
+       Returns { target } on success or { error } when a required pick is absent. */
+    const buildEnhanceTarget = async () => {
+      const given = studioVideo.value ? studioVideoRefsFor(data) : null;
+      if (studioImageExtend.value) {
+        const pick = studioImageExtendPick.value;
+        if (!pick) return { error: "studio.imageExtendNeedPicture" };
+        return { target: { extend: true, file: await studioImageExtendInput(pick) } };
+      }
+      const target = studioAudio.value
+        ? { audio: true, model: studioModel.value, seconds: studioSeconds.value }
+        : (studioExtend.value ? null : (studioVideo.value ? {
+            model: studioModel.value,
+            width: studioDims.value[0],
+            height: studioDims.value[1],
+            seconds: studioSeconds.value,
+            start: given.start,
+            end: given.end,
+            refs: given.refs,
+          } : (STUDIO_IMAGE_ENHANCE_WITH_REFS.includes(studioModel.value)
+            ? {
+                image: true,
+                model: studioModel.value,
+                refs: studioRefs.value.map((r) => r.name).filter(Boolean),
+              }
+            : null)));
+      return { target };
+    };
+    onMounted(() => NS.studio?.registerTargetBuilder?.(props.id, buildEnhanceTarget));
+    onBeforeUnmount(() => NS.studio?.unregisterTargetBuilder?.(props.id));
+
     const studioEnhance = async () => {
       if (stEnhancing.value || stDescribing.value) return;
       const prompt = String(studioPromptValue.value || "").trim();
@@ -2122,31 +2205,9 @@ const IcNode = {
       stStatus.value = "";
       stStatusBad.value = false;
       try {
-        const given = studioVideo.value ? studioVideoRefsFor(data) : null;
-        let target = null;
-        if (studioImageExtend.value) {
-          const pick = studioImageExtendPick.value;
-          if (!pick) { setStudioStatus(t("studio.imageExtendNeedPicture"), true); return; }
-          target = { extend: true, file: await studioImageExtendInput(pick) };
-        } else {
-          target = studioAudio.value
-            ? { audio: true, model: studioModel.value, seconds: studioSeconds.value }
-            : (studioExtend.value ? null : (studioVideo.value ? {
-                model: studioModel.value,
-                width: studioDims.value[0],
-                height: studioDims.value[1],
-                seconds: studioSeconds.value,
-                start: given.start,
-                end: given.end,
-                refs: given.refs,
-              } : (STUDIO_IMAGE_ENHANCE_WITH_REFS.includes(studioModel.value)
-                ? {
-                    image: true,
-                    model: studioModel.value,
-                    refs: studioRefs.value.map((r) => r.name).filter(Boolean),
-                  }
-                : null)));
-        }
+        const built = await buildEnhanceTarget();
+        if (built.error) { setStudioStatus(t(built.error), true); return; }
+        const target = built.target;
         const text = await NS.studio?.enhance?.(prompt, 0, target);
         if (!text) throw new Error(t("studio.noEnhanced"));
         if (studioPromptValue.value !== typed) {
@@ -2245,12 +2306,10 @@ const IcNode = {
       stopStudioSound();
       const at = event?.currentTarget?.closest?.(".pic-thumb")?.getBoundingClientRect?.();
       if (!at) return;
-      const width = stPopSize("role");
       stRoleId.value = pick.id;
       stPop.value = "role";
       stPopStyle.value = {
-        ...stPopLocal(Math.max(8, Math.min(at.left, window.innerWidth - width - 8)), 0),
-        width: width + "px",
+        ...stPopLocal(Math.max(8, at.left), 0),
         visibility: "hidden",
       };
       placeStPop("role", at);
@@ -4424,6 +4483,7 @@ const IcNode = {
       renaming, setNameBox, startRename, commitRename, cancelRename, onNameKey, onNamePaste, displayTitle,
       hasText, hasDisplayText, showTextBody,
       NODE_TAGS, tagOpen, tagInfo, toggleTag, pickTag, openNodeMenu,
+      historyIndex, resultHistory, pickHistory, rerunHistory,
     };
   },
   template: icNodeTemplate,

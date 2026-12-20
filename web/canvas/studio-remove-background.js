@@ -7,6 +7,7 @@
    store. */
 
 import { SAMPLERS, SCHEDULERS } from "./studio-image.js";
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -155,7 +156,6 @@ export function advancedOf(engine) {
 /* ---- graph ------------------------------------------------------------ */
 
 const o = (id, i = 0) => [id, i];
-const PREFIX = "apps/remove-background/picture";
 const MAX_SEED = 2 ** 31;
 const QWEN_PROMPT = "Remove the background, and output a PNG image";
 const SAVE_PNG = {
@@ -191,7 +191,7 @@ export function buildGraph({
   const save = (from) => {
     g.save = {
       class_type: "SaveImageAdvanced",
-      inputs: { ...SAVE_PNG, filename_prefix: `${PREFIX}/picture`, images: o(from) }
+      inputs: { ...SAVE_PNG, filename_prefix: outPrefix(spec.name, "Remove"), images: o(from) }
     };
   };
 

@@ -12,6 +12,7 @@
    written on top; sampling / mode switches keep the bundled defaults. The
    Stable Audio prompt rewriter lives in audioEnhanceGraph (independent
    preview graph), mirroring the Studio image/video Enhance. */
+import { outPrefix } from "./studio-output-paths.js";
 
 export const AUDIO_ORDER = [
   "ace_music_flash",
@@ -189,7 +190,7 @@ const GRAPH_ACE_MUSIC_FLASH = {
   },
   "13": {
     "inputs": {
-      "filename_prefix": "audio/ace_music_flash",
+      "filename_prefix": "infcanvas/model",
       "format": "mp3",
       "format.quality": "V0",
       "audio": ["11", 0]
@@ -204,7 +205,7 @@ const GRAPH_ACE_MUSIC_FLASH = {
 const GRAPH_YUE2_TEXT2MUSIC = {
   "10": {
     "inputs": {
-      "filename_prefix": "audio/YuE2",
+      "filename_prefix": "infcanvas/model",
       "format": "flac",
       "audio": ["33:9", 0]
     },
@@ -396,7 +397,7 @@ const GRAPH_YUE2_TEXT2MUSIC = {
 const GRAPH_YUE2_MUSIC_COVER = {
   "10": {
     "inputs": {
-      "filename_prefix": "audio/YuE2_cover",
+      "filename_prefix": "infcanvas/model",
       "format": "flac",
       "audio": ["33:9", 0]
     },
@@ -546,7 +547,7 @@ const GRAPH_YUE2_MUSIC_COVER = {
 const GRAPH_MINIMAX_MUSIC_3 = {
   "35": {
     "inputs": {
-      "filename_prefix": "audio/audio_minimax_music3",
+      "filename_prefix": "infcanvas/model",
       "format": "mp3",
       "audio": ["37:43", 0],
       "format.quality": "V0"
@@ -688,7 +689,7 @@ const GRAPH_MINIMAX_MUSIC_3 = {
 const GRAPH_STABLE_AUDIO_3_SMALL_SFX = {
   "57": {
     "inputs": {
-      "filename_prefix": "audio/stable_audio_3",
+      "filename_prefix": "infcanvas/model",
       "format": "mp3",
       "format.quality": "V0",
       "audio": ["52:12", 0]
@@ -1043,6 +1044,7 @@ export function writeParams(template, plan) {
     need("52:3").seed = plan.seedNum;
   }
   const save = need(SAVE_NODE[plan.model]);
+  save.filename_prefix = outPrefix(MODELS[plan.model].name);
   const format = formatOf(plan.format);
   save.format = format;
   if (format === "flac") delete save["format.quality"];

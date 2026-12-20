@@ -5,6 +5,7 @@
    trimmed on a timeline, its last 39 frames (at 24 fps) anchor the new clip,
    and the result is either the joined video or only the new part.
    Nothing here touches the workflow store. */
+import { outPrefix } from "./studio-output-paths.js";
 
 function fileOf(folder, node, field, name, label, size) {
   return { folder, node, field, name, label, size };
@@ -128,7 +129,6 @@ const TUNED = {
 };
 const PIKA_SIGMAS = "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0";
 const SAVE_AUTO = { format: "auto", codec: "auto", "format.codec": "auto" };
-const PREFIX = "apps/extend-video";
 
 const H3_NEXT = "The video carries on from its opening frames: the same subjects in the same place and light keep moving naturally, and the camera keeps its movement.";
 const H3_SOUND = "The same ambient sound as in the opening frames continues at the same level.";
@@ -380,7 +380,7 @@ function atRate(g, p, frames, fromRate, rate) {
 /* Official joinNodes(): the kept part (fitted frames) followed by the new
    frames; the source audio padded to the kept span, then the new clip's own
    sound when sound is on. */
-function joinNodes(g, { kept, fresh, freshSound, rate, length, sound, tag = "" }) {
+function joinNodes(g, { kept, fresh, freshSound, rate, length, sound, tag = "", name = "" }) {
   g.j_frames = { class_type: "BatchImagesNode", inputs: { "images.image0": kept, "images.image1": fresh } };
   g.a_quiet = { class_type: "EmptyAudio", inputs: { duration: length, sample_rate: 44100, channels: 2 } };
   g.a_src = { class_type: "AudioMerge", inputs: { audio1: o("a_quiet"), audio2: o("parts", 1), merge_method: "add" } };
@@ -391,7 +391,7 @@ function joinNodes(g, { kept, fresh, freshSound, rate, length, sound, tag = "" }
   };
   g.save = {
     class_type: "SaveVideo",
-    inputs: { video: o("out_video"), filename_prefix: `${PREFIX}/${tag || "result"}`, ...SAVE_AUTO }
+    inputs: { video: o("out_video"), filename_prefix: outPrefix(name, "Extend"), ...SAVE_AUTO }
   };
 }
 
@@ -436,6 +436,7 @@ export function buildGraph({
   steps,
   out = "join"
 }) {
+  const name = MODELS[model]?.name ?? MODELS[DEFAULT_MODEL].name;
   const pika = model === "pika";
   const dmad = model === "dmad";
   const set = tuneOf(dmad ? "dmad" : pika ? "pika" : "h3", { turbo, variant, sampler, scheduler, steps });
@@ -512,11 +513,11 @@ export function buildGraph({
     };
     g.save = {
       class_type: "SaveVideo",
-      inputs: { video: o("out_video"), filename_prefix: `${PREFIX}/new`, ...SAVE_AUTO }
+      inputs: { video: o("out_video"), filename_prefix: outPrefix(name, "Extend"), ...SAVE_AUTO }
     };
     return g;
   }
-  joinNodes(g, { kept: o("p_fit"), fresh: o("n_frames"), freshSound: o("n_audio"), rate: H3_FPS, length, sound, tag: "result" });
+  joinNodes(g, { kept: o("p_fit"), fresh: o("n_frames"), freshSound: o("n_audio"), rate: H3_FPS, length, sound, tag: "result", name });
   return g;
 }
 

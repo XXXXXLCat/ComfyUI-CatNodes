@@ -33,6 +33,12 @@ const flow = NS.flow = {
       this.host = host;
     }
     this.host.style.setProperty("--ic-canvas-logo", 'url("' + CANVAS_LOGO_URL + '")');
+    /* Generation progress ring colour: a user-picked colour from Settings
+       overrides the theme accent. Empty means "follow the theme colour". */
+    const genColor = NS.prefs?.get?.("InfCanvas.GenProgressColor", "");
+    if (typeof genColor === "string" && /^#[0-9a-f]{6}$/i.test(genColor)) {
+      this.host.style.setProperty("--ic-gen-progress-color", genColor);
+    }
     stage.appendChild(this.host);
     if (!state.app) {
       state.app = createApp(Root);

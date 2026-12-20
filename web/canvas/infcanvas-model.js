@@ -1084,6 +1084,37 @@ async function openByName(name) {
   } catch (error) { toast("error", tr("core.failedOpenCanvas"), String(error)); }
 }
 
+/* Force-reload a canvas from disk even when a tab with that name is already
+   open. Unlike openByName's fast path, this ALWAYS re-reads and re-hydrates
+   the live document — used by the agent's `refresh` command after an external
+   write, where a no-op would hide the new on-disk content. Before replacing
+   the live graph we commit any in-flight text edit and stash the current state
+   in the draft slot, so unsaved edits are recoverable (Ctrl+Z / draft restore)
+   rather than silently discarded. */
+async function forceReloadByName(name) {
+  try {
+    const current = state.docs.find((doc) => doc.id === state.activeId);
+    if (current) {
+      flushPendingEdits();
+      if (current.id === state.activeId) syncDocFromFlow(current);
+      writeDraft(current);
+    }
+    const response = await backend.canvas(name);
+    if (!response.exists) { toast("error", tr("core.failedOpenCanvas"), tr("core.canvasDoesNotExist") + name); return false; }
+    const existing = state.docs.find((doc) => doc.name === name && doc.saved);
+    if (existing) {
+      hydrate(existing, response.data);
+      existing.dirty = false;
+      switchDoc(existing.id);
+    } else {
+      const doc = createDoc(name, response.data);
+      state.docs.push(doc);
+      switchDoc(doc.id);
+    }
+    return true;
+  } catch (error) { toast("error", tr("core.failedOpenCanvas"), String(error)); return false; }
+}
+
 function newCanvas() {
   const doc = createDoc();
   state.docs.push(doc);
@@ -1297,6 +1328,7 @@ async function closeDocsAt(id, mode) {
     refreshNodeDefinitions,
     renameDoc,
     openByName,
+    forceReloadByName,
     saveActive,
     showsUnsavedIndicator,
     closeDoc,
