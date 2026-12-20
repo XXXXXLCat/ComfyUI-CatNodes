@@ -1265,6 +1265,11 @@ var infcanvas_vueflow_default = `\r
   box-shadow:var(--studio-shadow-popover, 0 2px 16px 0 var(--shadow-color, rgba(0,0,0,.4))); color:var(--studio-foreground, var(--foreground, #ffffff));\r
   opacity:0; visibility:hidden; transform-origin:top center; transform:translate(-50%, -6px) scale(var(--ic-iz, 1));\r
   transition:opacity .14s ease, visibility 0s linear .14s; }\r
+/* While one of the panel's own popovers (model catalog, ratio, settings,\r
+   clip editor...) is open, lift the panel above the selected node's top\r
+   action row (z-index 36): tall popovers open upward past the node top and\r
+   must cover the toolbar instead of showing it through their rows. */\r
+.icn__genpanel:has(.icn__st-pop) { z-index:40; }\r
 .icn--media.is-selected .icn__genpanel,\r
 .icn--text.is-selected .icn__genpanel { opacity:1; visibility:visible; transform:translateX(-50%) scale(var(--ic-iz, 1));\r
   transition:opacity .14s ease, visibility 0s; }\r
