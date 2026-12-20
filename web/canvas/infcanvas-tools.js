@@ -1047,8 +1047,8 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   /* Shared visual shell for the image / video crop tools, mirroring the
      Extend Picture frame-editor popover: one square dark stage on top, then
-     a centred row of Studio pills (ratio dropdown + width/height fields +
-     select-all) and a muted note line. Tools keep their own geometry/state
+     a centred row of Studio pills (ratio dropdown + width/height fields)
+     and a muted note line. Tools keep their own geometry/state
      and only drive the returned handles. */
   function mountCropFrame(body, opts = {}) {
     const ratios = opts.ratios || [];
@@ -1086,12 +1086,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
               <label class="ict-cropfe-field"><span>${t("core.width")}</span><input class="ict-cropfe-input" type="number" min="1" step="1" inputmode="numeric" data-f="w" aria-label="${t("core.width")}" /></label>
               <label class="ict-cropfe-field"><span>${t("core.height")}</span><input class="ict-cropfe-input" type="number" min="1" step="1" inputmode="numeric" data-f="h" aria-label="${t("core.height")}" /></label>
             </span>
-            <span class="ict-cropfe-dock">
-              <button type="button" class="ict-cropfe-btn ict-cropfe-selectall" aria-label="${t("shortcuts.selectAll")}">
-                <span class="ict-cropfe-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5V2h3.5"/><path d="M10.5 2H14v3.5"/><path d="M14 10.5V14h-3.5"/><path d="M5.5 14H2v-3.5"/></svg></span>
-                <span class="ict-cropfe-ratio-label">${t("shortcuts.selectAll")}</span>
-              </button>
-            </span>
           </div>
           <p class="ict-summary ict-crop-size">${opts.status || ""}</p>
         </div>
@@ -1107,7 +1101,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     const triggerLabel = trigger.querySelector(".ict-cropfe-ratio-label");
     const menu = body.querySelector(".ict-cropfe-menu");
     const grid = menu.querySelector(".ict-cropfe-grid");
-    const selectAll = body.querySelector(".ict-cropfe-selectall");
     const inputs = {
       w: body.querySelector('.ict-cropfe-input[data-f="w"]'),
       h: body.querySelector('.ict-cropfe-input[data-f="h"]'),
@@ -1136,12 +1129,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         if (Number.isFinite(value)) opts.onField?.(key, value);
       });
     }
-    selectAll.addEventListener("click", (event) => {
-      event.stopPropagation();
-      closeMenu();
-      opts.onSelectAll?.();
-    });
-
     const openMenu = () => {
       menu.hidden = false;
       trigger.classList.add("is-open");
@@ -1203,7 +1190,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      Reference xcat-image-tools.js openCrop(): selection stored in natural
      pixels; explicit preview frame size; drag-to-create, drag inside to move,
      8 resize handles, ratio locks (原图 / 1:1 / 2:3 / 3:2 / 3:4 / 4:3 / 9:16 /
-     16:9 / 21:9 / 自由), 宽/高 numeric fields, arrow-key nudging, "shortcuts.selectAll" button. */
+     16:9 / 21:9 / 自由), 宽/高 numeric fields, arrow-key nudging. */
   R.crop = async (ctx) => {
     const img = await loadImage(ctx.url);
     const W = img.naturalWidth, H = img.naturalHeight;
@@ -1331,14 +1318,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
       paint(true);
     }
 
-    const selectAll = () => {
-      const r = ratioValue();
-      if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
-      else { const w = Math.min(W, H * r), h = w / r;
-             S.rect = { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
-      paint();
-    };
-
     openModal({
       title: t("image.crop"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: true,
@@ -1352,7 +1331,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           ratioKey: S.ratioKey,
           onRatio: (key) => setRatio(key),
           onField: (key, value) => setField(key, value),
-          onSelectAll: selectAll,
         });
         preview = chrome.preview;
         stage = chrome.stage;

@@ -1534,14 +1534,6 @@
       stage.style.height = Math.round(H * scale) + "px";
       paint();
     }
-    const selectAll = () => {
-      const r = ratioValue();
-      if (!r) S.rect = { x: 0, y: 0, w: W, h: H };
-      else { const w = Math.min(W, H * r), h = w / r;
-             S.rect = { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
-      normalise();
-      paint();
-    };
     T().openModal({
       title: t("image.crop"), size: "crop",
       applyLabel: t("image.apply"), applyDisabled: false, cancelLabel: t("api.cancel"),
@@ -1556,7 +1548,6 @@
           ratioKey: S.ratioKey,
           onRatio: (key) => setRatio(key),
           onField: (key, value) => setField(key, value),
-          onSelectAll: selectAll,
         });
         stage = chrome.stage;
         frameEl = chrome.frame;
