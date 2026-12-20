@@ -957,8 +957,6 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .icn__histrow { flex:none; outline:none; }\r
 .icn__histrow:focus-visible { box-shadow:0 0 0 1px var(--ring, var(--ic-brand, #0b8ce9)); }\r
 .icn__st-pop .icn__histrow.is-active { background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 6%, transparent); }\r
-.icn__histrow.is-active .icn__hist-thumb { border-color:var(--ic-brand, #0b8ce9);\r
-  box-shadow:0 0 0 1px var(--ic-brand, #0b8ce9); }\r
 .icn__hist-thumb { flex:0 0 auto; width:38px; height:38px; padding:0; overflow:hidden; box-sizing:border-box;\r
   display:flex; align-items:center; justify-content:center;\r
   background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
