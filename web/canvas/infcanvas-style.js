@@ -2582,7 +2582,442 @@ var infcanvas_gallery_default = `\r
 `;
 
 // ../../web/canvas/css/infcanvas-tools.css
-var infcanvas_tools_default = '\r\n/* ---- dialog design tokens ------------------------------------------------\r\n   Single source for every .ict-* dimension: component rules below consume\r\n   these tokens (or the Studio palette scoped in infcanvas-nodes.css), so the\r\n   dialog chrome is driven by CSS, never by inline styles or magic numbers. */\r\n.ict-mask, .ict-panel {\r\n  --ict-sp-2:2px; --ict-sp-3:3px; --ict-sp-4:4px; --ict-sp-5:5px; --ict-sp-6:6px;\r\n  --ict-sp-8:8px; --ict-sp-9:9px; --ict-sp-10:10px; --ict-sp-11:11px;\r\n  --ict-sp-12:12px; --ict-sp-14:14px; --ict-sp-16:16px;\r\n  --ict-r-2:2px; --ict-r-4:4px; --ict-r-5:5px; --ict-r-6:6px; --ict-r-pill:999px;\r\n  --ict-r:var(--studio-radius-control, 8px);\r\n  --ict-r-card:var(--studio-radius-card, 12px);\r\n  --ict-hairline:1px; --ict-line:2px; --ict-ring:3px;\r\n  --ict-pad-x:16px; --ict-pad-y:14px; --ict-mask-pad:24px;\r\n  --ict-panel-h:calc(100vh - 48px);\r\n  --ict-w-sm:440px; --ict-w-md:560px; --ict-w-lg:760px; --ict-w-xl:860px; --ict-w-2xl:880px;\r\n  --ict-panel-w:var(--ict-w-lg);\r\n  --ict-ctrl-h:var(--studio-control-height, 32px);\r\n  --ict-icon:calc(var(--spacing, 4px) * 4);\r\n  --ict-field-w:calc(var(--ict-ctrl-h) * 3.75);\r\n  --ict-time-w:calc(var(--ict-ctrl-h) * 2.75);\r\n  --ict-num-w:auto;\r\n  --ict-slider-track:2px; --ict-slider-thumb:14px;\r\n  --ict-slider-label-w:74px; --ict-slider-val-w:calc(var(--ict-ctrl-h) * 1.75);\r\n  --ict-spinner:28px;\r\n  --ict-progress-w:320px; --ict-progress-h:112px;\r\n  --ict-crop-handle:9px; --ict-crop-handle-off:-5px; --ict-crop-dim:9999px;\r\n  --ict-preview-h:300px;\r\n  --ict-preview-sq:480px;\r\n  --ict-side-w:280px;\r\n  --ict-w-split:calc(var(--ict-preview-sq) + var(--ict-sp-14) + var(--ict-side-w) + var(--ict-pad-x) * 2);\r\n  --ict-clip-wave-h:120px;\r\n  --ict-track-h:56px; --ict-clip-track-h:34px;\r\n  --ict-tl-grip-w:14px; --ict-tl-grip-h:34px;\r\n  --ict-strip-gap:2px;\r\n  --ict-ruler-h:16px; --ict-caption-h:14px;\r\n  --ict-hit-pad:7px;\r\n  --ict-grid-col:180px;\r\n  --ict-preset-icon:30px; --ict-check-size:24px;\r\n  --ict-speed-value-size:calc(var(--studio-text-body, 14px) * 2);\r\n  --ict-sep-h:20px; --ict-lut-label-w:40px;\r\n  --ict-danger:var(--destructive, #b33a3a);\r\n  --ict-danger-soft:color-mix(in srgb, var(--ict-danger) 16%, transparent);\r\n}\r\n.ict-mask { position:fixed; inset:0; z-index:9999; display:flex; align-items:center;\r\n  justify-content:center; padding:var(--ict-mask-pad); box-sizing:border-box;\r\n  background:color-mix(in srgb, var(--color-black) 66%, transparent); }\r\n.ict-panel { display:flex; flex-direction:column; max-width:100%; max-height:var(--ict-panel-h);\r\n  width:var(--ict-w, var(--ict-panel-w));\r\n  box-sizing:border-box;\r\n  /* Panel surface = the Studio card itself (same hairline / radius / card\r\n     colour as .ict-card); no extra floating-bar frame around the dialog. */\r\n  border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r\n  border-radius:var(--studio-radius-card, 12px);\r\n  background:var(--studio-card, #1d1d1d); color:var(--studio-foreground, #ffffff);\r\n  box-shadow:0 12px 32px oklch(0 0 0 / .45);\r\n  font-size:var(--studio-text-body, 14px); overflow:hidden; }\r\n.ict-panel--sm { --ict-w:var(--ict-w-sm); }\r\n.ict-panel--md { --ict-w:var(--ict-w-md); }\r\n.ict-panel--lg { --ict-w:var(--ict-w-lg); }\r\n.ict-panel--xl { --ict-w:var(--ict-w-xl); }\r\n.ict-panel--split { --ict-w:var(--ict-w-split); }\r\n.ict-panel--2xl { --ict-w:var(--ict-w-2xl); }\r\n.ict-btn svg, .ict-btn i, .ict-num > button svg, .ict-num > button i { flex:0 0 auto; }\r\n.ict-body { position:relative; flex:1 1 auto; min-height:0; overflow:auto; padding:var(--ict-pad-y) var(--ict-pad-x); }\r\n/* Actions share the last content row (bottom-right inside the card): no own\r\n   bar, no new line, no divider. */\r\n.ict-foot { position:absolute; right:var(--ict-pad-x); bottom:var(--ict-pad-y); display:flex; align-items:center;\r\n  justify-content:flex-end; gap:var(--ict-sp-10); box-sizing:border-box; }\r\n/* Dense content reaches the bottom-right corner: drop below the content\r\n   as a normal row instead of overlapping it. */\r\n.ict-foot.is-clear { position:static; margin-top:var(--ict-sp-10); }\r\n.ict-status { flex:1; min-width:0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px);\r\n  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.ict-actions { display:flex; gap:var(--ict-sp-8); }\r\n/* Studio ds-button md: control height / 8px radius / 6% surface, 10% on\r\n   hover; the dialog footer keeps the lg (+8px) height with the inverted-white\r\n   primary. */\r\n.ict-btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-8);\r\n  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); box-sizing:border-box; border:0; border-radius:var(--ict-r);\r\n  background:var(--studio-secondary, #262729); color:var(--studio-foreground, #ffffff);\r\n  font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-medium, 500); line-height:1; white-space:nowrap;\r\n  cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r\n.ict-btn:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r\n.ict-btn:focus-visible { outline:none; box-shadow:0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r\n.ict-btn:disabled { opacity:.5; cursor:not-allowed; }\r\n.ict-btn svg, .ict-btn i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r\n.ict-btn--primary { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r\n.ict-btn--primary:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); }\r\n.ict-btn.is-active { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r\n/* Dialog footer = Studio .go dock: +8px tall, textonly secondary cancel +\r\n   inverted-white primary action. */\r\n.ict-actions .ict-btn { height:var(--ict-ctrl-h); padding:0 var(--ict-sp-12); border-radius:var(--ict-r);\r\n  background:transparent; color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-actions .ict-btn:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r\n.ict-actions .ict-btn--primary { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r\n.ict-actions .ict-btn--primary:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); color:var(--studio-window, #09090a); }\r\n/* Body copy = Studio text-ui / muted-foreground. */\r\n.ict-hint { margin:var(--ict-sp-8) 0 0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:var(--text-base--line-height, 1.5); }\r\n.ict-row { display:flex; align-items:center; gap:var(--ict-sp-8); flex-wrap:wrap; }\r\n.ict-summary { margin:0; font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-chips { display:flex; flex-wrap:wrap; gap:var(--ict-sp-4); }\r\n/* Chip = same box as the controls (control height / 8px radius / 6% surface /\r\n   text-ui) so chip rows and button rows read as one system; active = 10%\r\n   surface + hairline ring. */\r\n.ict-chip { display:inline-flex; align-items:center; justify-content:center; height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10);\r\n  box-sizing:border-box; border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-normal, 400); line-height:1;\r\n  cursor:pointer; transition:background-color .12s ease, color .12s ease, box-shadow .12s ease; }\r\n.ict-chip:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r\n.ict-chip.is-active { background:var(--studio-accent, #313235);\r\n  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r\n/* Crop ratio chips: equal-width grid so \u539F\u56FE / 16:9 / 21:9 etc. all align. */\r\n.ict-ratios { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ict-sp-6); }\r\n.ict-ratio { min-width:0; padding:0 var(--ict-sp-4); text-align:center; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n/* Studio control input: control height / 8px radius / 6% surface / text-ui. */\r\n.ict-input { height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); box-sizing:border-box; border:0;\r\n  border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-foreground, #ffffff);\r\n  font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1; }\r\n.ict-input:focus { outline:none; box-shadow:0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r\n/* Number field = Studio stepper (control height / 8px radius / 6% surface):\r\n   square xB1 buttons (muted icon, accent hover), tabular value input. */\r\n.ict-num { flex:0 0 auto; display:flex; overflow:hidden; height:var(--ict-ctrl-h); box-sizing:border-box;\r\n  width:var(--ict-num-w); min-width:calc(var(--studio-control-height, 32px) * 3.75);\r\n  border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r\n.ict-num > button { flex:0 0 auto; width:var(--ict-ctrl-h); height:var(--ict-ctrl-h); display:inline-flex;\r\n  align-items:center; justify-content:center; padding:0; border:0; border-radius:0;\r\n  background:transparent; color:var(--studio-muted-foreground, #8a8a8a); cursor:pointer;\r\n  transition:background-color .12s ease, color .12s ease; }\r\n.ict-num > button:hover:not(:disabled) { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r\n.ict-num > button:disabled { opacity:.3; cursor:not-allowed; }\r\n.ict-num > button svg, .ict-num > button i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r\n.ict-num > .ict-num-cell { position:relative; flex:1 1 auto; min-width:0;\r\n  margin:var(--ict-hairline) 0; padding:var(--ict-sp-8) 0; }\r\n.ict-num > .ict-num-cell > input { position:absolute; inset:0; width:100%; height:100%;\r\n  margin:0; padding:0 4px; box-sizing:border-box; border:0; background:transparent;\r\n  color:inherit; text-align:left; font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1;\r\n  font-variant-numeric:tabular-nums; text-overflow:ellipsis; outline:none; }\r\n.ict-num > .ict-num-cell > input::-webkit-outer-spin-button,\r\n.ict-num > .ict-num-cell > input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }\r\n.ict-num > .ict-num-cell > input[type=number] { -moz-appearance:textfield; }\r\n.ict-num > .ict-num-cell > input:focus { box-shadow:none; outline:none; }\r\n.ict-num > .ict-num-cell > .ict-num-swipe { position:absolute; inset:0; z-index:1;\r\n  cursor:ew-resize; touch-action:pan-y; }\r\n.ict-num.is-editing > .ict-num-cell > .ict-num-swipe { display:none; }\r\n/* Widget row: slider + number field side by side, exactly like InputSlider.vue\r\n   (Slider w-20 + FormNumberField w-32, flex items-center gap-2). */\r\n.ict-slider-field { display:flex; align-items:center; gap:var(--ict-sp-8); }\r\n.ict-slider-field input[type=range] { flex:1 1 auto; min-width:0; }\r\n.ict-slider-field .ict-input { flex:0 0 auto; width:var(--ict-field-w); }\r\n.ict-slider-field .ict-num { width:var(--ict-field-w); }\r\n/* ComfyUI ui/slider: pill track (muted-foreground/20), foreground fill +\r\n   round thumb. --ict-p is painted from the current value. */\r\n.ict-body input[type=range] { -webkit-appearance:none; appearance:none; width:100%;\r\n  height:var(--ict-slider-thumb); margin:0; background:transparent; cursor:pointer; }\r\n.ict-body input[type=range]::-webkit-slider-runnable-track { height:var(--ict-slider-track); border-radius:var(--ict-r-pill);\r\n  background:linear-gradient(to right, var(--studio-foreground, #8a8a8a) 0 var(--ict-p, 0%),\r\n    color-mix(in srgb, var(--studio-muted-foreground, #b1b1b1) 20%, transparent) var(--ict-p, 0%) 100%); }\r\n.ict-body input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:var(--ict-slider-thumb); height:var(--ict-slider-thumb);\r\n  margin-top:calc((var(--ict-slider-track) - var(--ict-slider-thumb)) / 2); border:0; border-radius:50%; background:var(--studio-foreground, #8a8a8a);\r\n  box-shadow:0 1px 2px color-mix(in srgb, var(--color-black) 35%, transparent); }\r\n.ict-body input[type=range]:focus-visible { outline:none; }\r\n.ict-body input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 calc(var(--ict-hairline) * 2) var(--studio-ring, color-mix(in srgb, var(--color-white) 22%, transparent)); }\r\n.ict-body input[type=range]::-moz-range-track { height:var(--ict-slider-track); border-radius:var(--ict-r-pill); background:color-mix(in srgb, var(--studio-muted-foreground, #b1b1b1) 20%, transparent); }\r\n.ict-body input[type=range]::-moz-range-progress { height:var(--ict-slider-track); border-radius:var(--ict-r-pill); background:var(--studio-foreground, #8a8a8a); }\r\n.ict-body input[type=range]::-moz-range-thumb { width:var(--ict-slider-thumb); height:var(--ict-slider-thumb); border:0; border-radius:50%;\r\n  background:var(--studio-foreground, #8a8a8a); }\r\n.ict-split { display:grid; grid-template-columns:var(--ict-preview-sq) var(--ict-side-w); gap:var(--ict-sp-14); align-items:start; }\r\n/* Media preview = Studio card shelf (fixed height, card face, hairline border,\r\n   8px inner padding). JS measures the content box so the crop / grid stage\r\n   fits inside the padding instead of touching the rounded frame. */\r\n.ict-preview { display:flex; align-items:center; justify-content:center; box-sizing:border-box;\r\n  width:var(--ict-preview-sq); height:var(--ict-preview-sq); aspect-ratio:1/1; flex:0 0 auto; padding:var(--ict-sp-8);\r\n  border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r\n  border-radius:var(--ict-r-card); background:var(--studio-card, #1d1d1d); overflow:hidden; }\r\n.ict-preview img { display:block; max-width:100%; max-height:100%; object-fit:contain; }\r\n.ict-preview canvas { display:block; width:100%; height:100%; object-fit:contain; }\r\n.ict-side { display:flex; flex-direction:column; gap:var(--ict-sp-10); min-width:0; }\r\n.ict-crop-stage { position:relative; display:inline-block; line-height:0; max-width:100%; max-height:100%;\r\n  background:var(--color-black); user-select:none; touch-action:none; overflow:hidden; }\r\n.ict-crop-stage img { display:block; max-width:100%; pointer-events:none; }\r\n.ict-crop-frame { position:absolute; box-sizing:border-box; border:var(--ict-hairline) solid var(--color-white);\r\n  box-shadow:0 0 0 var(--ict-crop-dim) color-mix(in srgb, var(--color-black) 55%, transparent); cursor:move; }\r\n.ict-crop-frame::before { content:""; position:absolute; inset:0; pointer-events:none;\r\n  background:linear-gradient(to right, transparent 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.5%, transparent 33.5%, transparent 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.7%, transparent 66.7%),\r\n             linear-gradient(to bottom, transparent 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.5%, transparent 33.5%, transparent 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.7%, transparent 66.7%); }\r\n.ict-handle { position:absolute; box-sizing:border-box; width:var(--ict-crop-handle); height:var(--ict-crop-handle);\r\n  border:var(--ict-hairline) solid color-mix(in srgb, var(--color-black) 55%, transparent); border-radius:var(--ict-r-2);\r\n  background:var(--studio-foreground, #ffffff);\r\n  box-shadow:0 1px 3px color-mix(in srgb, var(--color-black) 45%, transparent); }\r\n.ict-h-nw { left:var(--ict-crop-handle-off); top:var(--ict-crop-handle-off); cursor:nwse-resize; } .ict-h-n { left:calc(50% + var(--ict-crop-handle-off)); top:var(--ict-crop-handle-off); cursor:ns-resize; }\r\n.ict-h-ne { right:var(--ict-crop-handle-off); top:var(--ict-crop-handle-off); cursor:nesw-resize; } .ict-h-e { right:var(--ict-crop-handle-off); top:calc(50% + var(--ict-crop-handle-off)); cursor:ew-resize; }\r\n.ict-h-se { right:var(--ict-crop-handle-off); bottom:var(--ict-crop-handle-off); cursor:nwse-resize; } .ict-h-s { left:calc(50% + var(--ict-crop-handle-off)); bottom:var(--ict-crop-handle-off); cursor:ns-resize; }\r\n.ict-h-sw { left:var(--ict-crop-handle-off); bottom:var(--ict-crop-handle-off); cursor:nesw-resize; } .ict-h-w { left:var(--ict-crop-handle-off); top:calc(50% + var(--ict-crop-handle-off)); cursor:ew-resize; }\r\n.ict-grid-overlay { position:absolute; inset:0; pointer-events:none; }\r\n.ict-cell { position:absolute; box-sizing:border-box; border:var(--ict-hairline) dashed color-mix(in srgb, var(--color-white) 70%, transparent);\r\n  color:var(--foreground, #fff); font-size:var(--text-xs, 12px); line-height:1; padding:var(--ict-sp-3); text-shadow:0 1px 3px var(--color-black, #000); }\r\n.ict-4 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--ict-sp-8); }\r\n.ict-4 label { display:flex; flex-direction:column; align-items:stretch; gap:var(--ict-sp-4);\r\n  font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-4 .ict-num, .ict-4 .ict-input { width:100%; min-width:0; }\r\n.ict-adjust { display:grid; grid-template-columns:var(--ict-preview-sq) var(--ict-side-w); gap:var(--ict-sp-14); align-items:start; }\r\n.ict-sliders { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r\n.ict-slider { display:grid; grid-template-columns:var(--ict-slider-label-w) minmax(0,1fr) var(--ict-slider-val-w); align-items:center; gap:var(--ict-sp-8);\r\n  font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-slider > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.ict-slider output { display:inline-flex; align-items:center; justify-content:flex-end; box-sizing:border-box;\r\n  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-8); border-radius:var(--ict-r);\r\n  background:var(--studio-secondary, #262729);\r\n  font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r\n.ict-slider output.is-changed { color:var(--studio-foreground, #ffffff); }\r\n/* ---- backend readiness / progress ------- */\r\n.ict-warn { margin:var(--ict-sp-10) var(--ict-pad-x) 0; padding:var(--ict-sp-9) var(--ict-sp-11); border-radius:var(--ict-r-card); font-size:var(--studio-text-ui, 12px); line-height:1.6;\r\n  border:var(--ict-hairline) solid var(--ict-danger); background:var(--ict-danger-soft);\r\n  color:var(--ict-danger); }\r\n.ict-warn[hidden] { display:none; }\r\n.ict-warn strong { font-weight:var(--font-weight-bold, 700); }\r\n.ict-status.is-error { color:var(--ict-danger); }\r\n.ict-progress { min-width:var(--ict-progress-w); min-height:var(--ict-progress-h); display:flex; flex-direction:column;\r\n  align-items:center; justify-content:center; gap:var(--ict-sp-14); }\r\n.ict-spinner { width:var(--ict-spinner); height:var(--ict-spinner); box-sizing:border-box; border-radius:50%;\r\n  border:var(--ict-ring) solid color-mix(in srgb, var(--color-white) 18%, transparent); border-top-color:var(--studio-foreground, #f2f2f2);\r\n  animation:ict-spin .8s linear infinite; }\r\n@keyframes ict-spin { to { transform:rotate(360deg); } }\r\n.ict-progress-text { font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); text-align:center; }\r\n/* ---- dialog body groups ---------------------------------------------------\r\n   The dialog shell (.ict-panel) is the single card frame; every .ict-card /\r\n   .ict-trim-card inside the body is a plain layout group - no second frame,\r\n   no nested background, no extra padding. */\r\n.ict-card { display:flex; flex-direction:column; gap:var(--ict-sp-10); box-sizing:border-box; min-width:0; }\r\n.ict-trim-card { display:flex; flex-direction:column; gap:var(--ict-sp-10); box-sizing:border-box; min-width:0; }\r\n.ict-video-preview { display:flex; align-items:center; justify-content:center; box-sizing:border-box;\r\n  width:100%; height:var(--ict-preview-h); padding:var(--ict-sp-8); border-radius:var(--ict-r);\r\n  background:var(--studio-surface, #151515); overflow:hidden; }\r\n.ict-video-preview video { display:block; max-width:100%; max-height:100%; border-radius:var(--ict-r-6);\r\n  background:var(--color-black); }\r\n.ict-tl { position:relative; }\r\n.ict-track { position:relative; height:var(--ict-track-h); border-radius:var(--ict-r);\r\n  background:var(--studio-surface, #151515); touch-action:none; user-select:none; cursor:pointer; }\r\n.ict-strip { position:absolute; inset:0; display:flex; gap:var(--ict-strip-gap); border-radius:inherit; overflow:hidden;\r\n  background:var(--studio-surface, #151515); }\r\n.ict-strip img { flex:1 1 0; width:0; min-width:0; height:100%; object-fit:cover; opacity:1; }\r\n.ict-strip i { flex:1 1 0; background:var(--studio-card, #1d1d1d); }\r\n.ict-tl-mask { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--color-black) 62%, transparent); pointer-events:none; }\r\n.ict-tl-sel { position:absolute; top:0; bottom:0; box-sizing:border-box; border:2px solid var(--color-white);\r\n  border-radius:var(--ict-r); pointer-events:none; }\r\n.ict-tl-playhead { position:absolute; top:var(--ict-sp-4); bottom:var(--ict-sp-4); width:var(--ict-line); border-radius:var(--ict-hairline);\r\n  background:color-mix(in srgb, var(--color-white) 85%, transparent); pointer-events:none; }\r\n.ict-tl-handle { position:absolute; top:50%; width:var(--ict-tl-grip-w); height:var(--ict-tl-grip-h); margin:0; padding:0; border:0;\r\n  transform:translate(-50%, -50%); background:transparent; cursor:ew-resize; z-index:2; }\r\n.ict-tl-handle span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;\r\n  border-radius:var(--ict-r-5); background:var(--color-white);\r\n  box-shadow:0 1px 4px color-mix(in srgb, var(--color-black) 45%, transparent); }\r\n.ict-tl-handle span::before { content:""; width:var(--ict-line); height:var(--ict-caption-h); border-radius:var(--ict-hairline);\r\n  background:color-mix(in srgb, var(--color-black) 70%, transparent); }\r\n.ict-tl-meta { display:flex; align-items:center; justify-content:space-between; gap:var(--ict-sp-10); padding:var(--ict-sp-2) var(--ict-sp-2) 0;\r\n  font-size:var(--studio-text-ui, 13px); line-height:1.4; font-variant-numeric:tabular-nums; }\r\n.ict-tl-picked { color:var(--studio-foreground, #f2f2f2); font-weight:var(--font-weight-medium, 500); }\r\n.ict-tl-range { color:var(--studio-muted-foreground, #c2c2c2); }\r\n.ict-times { display:flex; flex-wrap:wrap; gap:var(--ict-sp-10); align-items:center; padding-top:var(--ict-sp-10); margin-top:0;\r\n  border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r\n  font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #c2c2c2); }\r\n.ict-times label { display:inline-flex; align-items:center; gap:var(--ict-sp-6); }\r\n.ict-times .ict-input { width:var(--ict-time-w); text-align:right; font-variant-numeric:tabular-nums; }\r\n.ict-times .ict-input::-webkit-outer-spin-button,\r\n.ict-times .ict-input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }\r\n.ict-times .ict-input[type=number] { -moz-appearance:textfield; appearance:textfield; }\r\n.ict-times .ict-length { margin-left:auto; }\r\n.ict-trim-card .ict-hint { margin:0; font-size:var(--studio-text-ui, 12px); }\r\n/* ---- audio clip: waveform + segment editor on a Studio card ---- */\r\n.ict-clip-card { gap:var(--ict-sp-10); }\r\n.ict-clip-tl { position:relative; display:flex; flex-direction:column; gap:var(--ict-sp-6); }\r\n.ict-clip-stage { position:relative; border-radius:var(--ict-r); background:var(--studio-surface, #151515); overflow:hidden; }\r\n.ict-clip-wave { display:block; width:100%; height:var(--ict-clip-wave-h); border-radius:0; background:transparent;\r\n  --icw-bg:var(--studio-surface, #151515); --icw-wave:var(--studio-foreground, #f2f2f2); }\r\n.ict-clip-ruler { position:relative; height:var(--ict-ruler-h); font-size:var(--text-2xs, 10px); line-height:var(--ict-ruler-h);\r\n  color:var(--studio-muted-foreground, #8a8a8a); font-variant-numeric:tabular-nums; }\r\n.ict-clip-ruler span { position:absolute; transform:translateX(-50%); }\r\n.ict-clip-ruler span:nth-child(1) { left:0; }\r\n.ict-clip-ruler span:nth-child(2) { left:20%; }\r\n.ict-clip-ruler span:nth-child(3) { left:40%; }\r\n.ict-clip-ruler span:nth-child(4) { left:60%; }\r\n.ict-clip-ruler span:nth-child(5) { left:80%; }\r\n.ict-clip-ruler span:nth-child(6) { left:100%; }\r\n/* End labels stay inside the frame instead of hanging over the padding. */\r\n.ict-clip-ruler span:first-child { transform:none; }\r\n.ict-clip-ruler span:last-child { transform:translateX(-100%); }\r\n.ict-clip-track { position:relative; height:var(--ict-clip-track-h); border-radius:0;\r\n  background:color-mix(in srgb, var(--color-white) 5%, transparent); overflow:hidden; }\r\n/* Segment buttons keep the Studio control contract: 6% surface chip, hover\r\n   10%, selected = inverted white. */\r\n.ict-clip-seg { position:absolute; top:var(--ict-sp-3); bottom:var(--ict-sp-3); box-sizing:border-box; border:0;\r\n  border-radius:var(--ict-r-6); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-muted-foreground, #8a8a8a); font-family:inherit; font-size:var(--text-2xs, 10px); font-weight:var(--font-weight-medium, 500);\r\n  padding:0 var(--ict-sp-6); overflow:hidden; text-align:left; white-space:nowrap; text-overflow:ellipsis;\r\n  cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r\n.ict-clip-seg:hover { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r\n.ict-clip-seg.is-selected { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r\n/* The white playhead line is itself the drag handle: hovering it shows the\r\n   left/right arrows (ew-resize), pressing and dragging it scrubs the playhead\r\n   along the waveform \u2014 exactly like the reference clip editor. */\r\n.ict-clip-head { position:absolute; top:0; bottom:0; width:var(--ict-line); background:var(--color-white);\r\n  pointer-events:auto; cursor:ew-resize; z-index:3; }\r\n.ict-clip-head::after { content:""; position:absolute; left:calc(var(--ict-hit-pad) * -1); right:calc(var(--ict-hit-pad) * -1); top:calc(var(--ict-line) * -1); bottom:calc(var(--ict-line) * -1); }\r\n.ict-clip-head::before { content:"\\u2039  \\u203A"; position:absolute; top:var(--ict-hairline); left:50%;\r\n  transform:translateX(-50%); background:var(--color-white); color:var(--color-neutral-900, #111); font-size:var(--text-2xs, 10px); line-height:var(--ict-caption-h);\r\n  padding:0 var(--ict-sp-5); border-radius:var(--ict-r); white-space:nowrap; opacity:0; pointer-events:none;\r\n  transition:opacity .1s ease; }\r\n.ict-clip-head:hover::before, .ict-clip-head.dragging::before,\r\n.ict-clip-stage.is-scrubbing .ict-clip-head::before { opacity:1; }\r\n.ict-clip-stage.is-scrubbing { cursor:ew-resize; }\r\n.ict-toolrow { display:flex; gap:var(--ict-sp-8); align-items:center; flex-wrap:wrap; margin-top:0;\r\n  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r\n.ict-toolrow .ict-sep { width:var(--ict-hairline); height:var(--ict-sep-h); background:var(--studio-border, #494a50); }\r\n.ict-player { display:flex; align-items:center; gap:var(--ict-sp-10); margin-top:0; padding-top:var(--ict-sp-10);\r\n  border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); font-size:var(--studio-text-ui, 12px); }\r\n.ict-player .ict-play { width:var(--ict-ctrl-h); height:var(--ict-ctrl-h); padding:0; border-radius:var(--ict-r-pill);\r\n  background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r\n.ict-player .ict-play:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); color:var(--studio-window, #09090a); }\r\n.ict-player time { font-variant-numeric:tabular-nums; color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-player time b { color:var(--studio-foreground, #ffffff); font-weight:var(--font-weight-medium, 500); }\r\n/* ---- grid presets / mirror buttons ---- */\r\n/* Tile / list buttons: Studio preset tile \u2014 transparent at rest, 10% accent on\r\n   hover, 6% surface + hairline ring when active. */\r\n.ict-grid-presets { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--ict-sp-6); }\r\n.ict-grid-preset { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-4); padding:var(--ict-sp-8) var(--ict-sp-4);\r\n  border:0; border-radius:var(--ict-r); background:transparent;\r\n  color:var(--studio-muted-foreground, #8a8a8a); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer;\r\n  transition:background-color .12s ease, color .12s ease; }\r\n.ict-grid-preset:hover { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r\n.ict-grid-preset.is-active { background:var(--studio-secondary, #262729); color:var(--studio-foreground, #ffffff);\r\n  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r\n.ict-grid-preset i { display:grid; gap:var(--ict-sp-2); width:var(--ict-preset-icon); height:var(--ict-preset-icon); }\r\n.ict-grid-preset i b { border-radius:var(--ict-hairline); background:currentColor; opacity:.7; }\r\n.ict-grid-preset span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.ict-grid-custom-btn { display:flex; align-items:center; justify-content:center; width:100%; height:var(--ict-ctrl-h);\r\n  border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-medium, 500); cursor:pointer;\r\n  transition:background-color .12s ease, color .12s ease; }\r\n.ict-grid-custom-btn:hover { background:var(--studio-accent, #313235); }\r\n.ict-grid-custom-btn.is-active { background:var(--studio-accent, #313235); }\r\n.ict-grid-custom { display:flex; flex-direction:column; gap:var(--ict-sp-10); }\r\n.ict-grid-custom[hidden] { display:none; }\r\n.ict-grid-slider-row { display:grid; grid-template-columns:var(--ict-ctrl-h) minmax(0,1fr) var(--ict-check-size); align-items:center; gap:var(--ict-sp-8);\r\n  font-size:var(--text-xs, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-grid-slider-row input[type=range] { width:100%; }\r\n.ict-grid-slider-row output { text-align:center; font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r\n.ict-mirror-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ict-sp-8); }\r\n.ict-mirror-btn { display:flex; align-items:center; justify-content:flex-start; gap:var(--ict-sp-8);\r\n  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10);\r\n  box-sizing:border-box; border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r\n  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1;\r\n  cursor:pointer; text-align:left; transition:background-color .12s ease; }\r\n.ict-mirror-btn:hover, .ict-mirror-btn:focus-visible { background:var(--studio-accent, #313235); outline:none; }\r\n.ict-mirror-icon { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;\r\n  width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r\n.ict-mirror-icon svg, .ict-mirror-icon i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r\n.ict-mirror-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r\n.ict-mirror-preview img { max-height:100%; transition:transform .15s ease; }\r\n/* Scene split: control card (sensitivity + status + re-detect) over a shot\r\n   card grid; selection via .is-selected (icon toggled in JS). */\r\n.ict-scene-controls { gap:var(--ict-sp-10); }\r\n.ict-scene-sens { margin-bottom:0; }\r\n.ict-scene-bar { display:flex; align-items:center; gap:var(--ict-sp-10); flex-wrap:wrap;\r\n  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r\n.ict-scene-status { margin:0; color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-ui, 12px); }\r\n.ict-scene-status[hidden] { display:none; }\r\n.ict-scene-count { margin:0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px); }\r\n.ict-scene-redetect { margin-left:auto; }\r\n.ict-scene-grid { margin-top:var(--ict-sp-12); display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--ict-grid-col), 1fr)); gap:var(--ict-sp-10); }\r\n.ict-scene-grid[hidden] { display:none; }\r\n.ict-scene-card { position:relative; display:flex; flex-direction:column; overflow:hidden; padding:0;\r\n  box-sizing:border-box; border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); border-radius:var(--ict-r-card);\r\n  background:var(--studio-card, #1d1d1d); color:var(--studio-foreground, #ffffff);\r\n  font-family:inherit; text-align:left; cursor:pointer; transition:border-color .12s ease, background-color .12s ease; }\r\n.ict-scene-card:hover, .ict-scene-card:focus-visible { outline:none; border-color:var(--studio-border-strong, #8a8a8a); }\r\n.ict-scene-card.is-selected { border-color:var(--studio-foreground, #ffffff); }\r\n.ict-scene-thumb { display:block; width:100%; aspect-ratio:16 / 9; background:var(--studio-secondary, #313235); }\r\n.ict-scene-thumb img { display:block; width:100%; height:100%; object-fit:cover; }\r\n.ict-scene-meta { display:flex; flex-direction:column; gap:var(--ict-sp-2); padding:var(--ict-sp-6) var(--ict-sp-8) var(--ict-sp-8);\r\n  font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r\n.ict-scene-meta b { color:var(--studio-foreground, #ffffff); }\r\n.ict-scene-meta span { color:var(--studio-foreground, #ffffff); font-variant-numeric:tabular-nums; }\r\n.ict-scene-meta small { color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--text-2xs, 10px); }\r\n.ict-scene-check { position:absolute; top:var(--ict-sp-8); right:var(--ict-sp-8); width:var(--ict-check-size); height:var(--ict-check-size);\r\n  display:flex; align-items:center; justify-content:center; border-radius:var(--ict-r-pill);\r\n  background:var(--studio-media-overlay, color-mix(in srgb, var(--color-black) 60%, transparent)); color:var(--studio-foreground, #ffffff); }\r\n.ict-scene-check i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); font-size:var(--ict-icon, 16px); }\r\n.ict-scene-card.is-selected .ict-scene-check { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r\n.ict-lut-block { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r\n.ict-lut-file { display:flex; align-items:center; gap:var(--ict-sp-6); }\r\n.ict-lut-file input[type=file] { display:none; }\r\n.ict-lut-name { margin:0; font-size:var(--studio-text-ui, 12px); color:var(--studio-foreground, #ffffff); overflow-wrap:anywhere; }\r\n.ict-lut-name.is-empty { color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-lut-strength { display:grid; grid-template-columns:var(--ict-lut-label-w) minmax(0,1fr) var(--ict-lut-label-w); align-items:center;\r\n  gap:var(--ict-sp-8); font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r\n.ict-lut-strength input[type=range] { width:100%; }\r\n.ict-lut-strength output { text-align:right; font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r\n.ict-lut-detail { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r\n.ict-lut-detail[hidden] { display:none; }\r\n/* Speed dialogs (audio / video): Studio readout card \u2014 large live multiplier\r\n   beside the duration estimate, then slider + preset chips + audition row. */\r\n.ict-speed-card { gap:var(--ict-sp-12); }\r\n.ict-speed-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--ict-sp-12); flex-wrap:wrap; }\r\n.ict-speed-value { font-size:var(--ict-speed-value-size, 28px); font-weight:var(--font-weight-semibold, 600); line-height:1;\r\n  color:var(--studio-foreground, #ffffff); font-variant-numeric:tabular-nums; letter-spacing:-0.01em; }\r\n.ict-speedinfo { flex:1 1 180px; min-width:0; margin:0; text-align:right; }\r\n.ict-section { margin-top:0; }\r\n.ict-presets { margin-top:0; }\r\n.ict-speed-preview { display:flex; align-items:center; gap:var(--ict-sp-10); flex-wrap:wrap;\r\n  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r\n';
+var infcanvas_tools_default = `\r
+/* ---- dialog design tokens ------------------------------------------------\r
+   Single source for every .ict-* dimension: component rules below consume\r
+   these tokens (or the Studio palette scoped in infcanvas-nodes.css), so the\r
+   dialog chrome is driven by CSS, never by inline styles or magic numbers. */\r
+.ict-mask, .ict-panel {\r
+  --ict-sp-2:2px; --ict-sp-3:3px; --ict-sp-4:4px; --ict-sp-5:5px; --ict-sp-6:6px;\r
+  --ict-sp-8:8px; --ict-sp-9:9px; --ict-sp-10:10px; --ict-sp-11:11px;\r
+  --ict-sp-12:12px; --ict-sp-14:14px; --ict-sp-16:16px;\r
+  --ict-r-2:2px; --ict-r-4:4px; --ict-r-5:5px; --ict-r-6:6px; --ict-r-pill:999px;\r
+  --ict-r:var(--studio-radius-control, 8px);\r
+  --ict-r-card:var(--studio-radius-card, 12px);\r
+  --ict-hairline:1px; --ict-line:2px; --ict-ring:3px;\r
+  --ict-pad-x:16px; --ict-pad-y:14px; --ict-mask-pad:24px;\r
+  --ict-panel-h:calc(100vh - 48px);\r
+  --ict-w-sm:440px; --ict-w-md:560px; --ict-w-lg:760px; --ict-w-xl:860px; --ict-w-2xl:880px;\r
+  --ict-panel-w:var(--ict-w-lg);\r
+  --ict-ctrl-h:var(--studio-control-height, 32px);\r
+  --ict-icon:calc(var(--spacing, 4px) * 4);\r
+  --ict-field-w:calc(var(--ict-ctrl-h) * 3.75);\r
+  --ict-time-w:calc(var(--ict-ctrl-h) * 2.75);\r
+  --ict-num-w:auto;\r
+  --ict-slider-track:2px; --ict-slider-thumb:14px;\r
+  --ict-slider-label-w:74px; --ict-slider-val-w:calc(var(--ict-ctrl-h) * 1.75);\r
+  --ict-spinner:28px;\r
+  --ict-progress-w:320px; --ict-progress-h:112px;\r
+  --ict-crop-handle:9px; --ict-crop-handle-off:-5px; --ict-crop-dim:9999px;\r
+  --ict-preview-h:300px;\r
+  --ict-preview-sq:480px;\r
+  --ict-side-w:280px;\r
+  --ict-w-split:calc(var(--ict-preview-sq) + var(--ict-sp-14) + var(--ict-side-w) + var(--ict-pad-x) * 2);\r
+  --ict-clip-wave-h:120px;\r
+  --ict-track-h:56px; --ict-clip-track-h:34px;\r
+  --ict-tl-grip-w:14px; --ict-tl-grip-h:34px;\r
+  --ict-strip-gap:2px;\r
+  --ict-ruler-h:16px; --ict-caption-h:14px;\r
+  --ict-hit-pad:7px;\r
+  --ict-grid-col:180px;\r
+  --ict-preset-icon:30px; --ict-check-size:24px;\r
+  --ict-speed-value-size:calc(var(--studio-text-body, 14px) * 2);\r
+  --ict-sep-h:20px; --ict-lut-label-w:40px;\r
+  --ict-danger:var(--destructive, #b33a3a);\r
+  --ict-danger-soft:color-mix(in srgb, var(--ict-danger) 16%, transparent);\r
+}\r
+.ict-mask { position:fixed; inset:0; z-index:9999; display:flex; align-items:center;\r
+  justify-content:center; padding:var(--ict-mask-pad); box-sizing:border-box;\r
+  background:color-mix(in srgb, var(--color-black) 66%, transparent); }\r
+.ict-panel { display:flex; flex-direction:column; max-width:100%; max-height:var(--ict-panel-h);\r
+  width:var(--ict-w, var(--ict-panel-w));\r
+  box-sizing:border-box;\r
+  /* Panel surface = the Studio card itself (same hairline / radius / card\r
+     colour as .ict-card); no extra floating-bar frame around the dialog. */\r
+  border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r
+  border-radius:var(--studio-radius-card, 12px);\r
+  background:var(--studio-card, #1d1d1d); color:var(--studio-foreground, #ffffff);\r
+  box-shadow:0 12px 32px oklch(0 0 0 / .45);\r
+  font-size:var(--studio-text-body, 14px); overflow:hidden; }\r
+.ict-panel--sm { --ict-w:var(--ict-w-sm); }\r
+.ict-panel--md { --ict-w:var(--ict-w-md); }\r
+.ict-panel--lg { --ict-w:var(--ict-w-lg); }\r
+.ict-panel--xl { --ict-w:var(--ict-w-xl); }\r
+.ict-panel--split { --ict-w:var(--ict-w-split); }\r
+.ict-panel--2xl { --ict-w:var(--ict-w-2xl); }\r
+.ict-btn svg, .ict-btn i, .ict-num > button svg, .ict-num > button i { flex:0 0 auto; }\r
+.ict-body { position:relative; flex:1 1 auto; min-height:0; overflow:auto; padding:var(--ict-pad-y) var(--ict-pad-x); }\r
+/* Actions share the last content row (bottom-right inside the card): no own\r
+   bar, no new line, no divider. */\r
+.ict-foot { position:absolute; right:var(--ict-pad-x); bottom:var(--ict-pad-y); display:flex; align-items:center;\r
+  justify-content:flex-end; gap:var(--ict-sp-10); box-sizing:border-box; }\r
+/* Dense content reaches the bottom-right corner: drop below the content\r
+   as a normal row instead of overlapping it. */\r
+.ict-foot.is-clear { position:static; margin-top:var(--ict-sp-10); }\r
+.ict-status { flex:1; min-width:0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px);\r
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.ict-actions { display:flex; gap:var(--ict-sp-8); }\r
+/* Studio ds-button md: control height / 8px radius / 6% surface, 10% on\r
+   hover; the dialog footer keeps the lg (+8px) height with the inverted-white\r
+   primary. */\r
+.ict-btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--ict-sp-8);\r
+  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); box-sizing:border-box; border:0; border-radius:var(--ict-r);\r
+  background:var(--studio-secondary, #262729); color:var(--studio-foreground, #ffffff);\r
+  font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-medium, 500); line-height:1; white-space:nowrap;\r
+  cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r
+.ict-btn:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r
+.ict-btn:focus-visible { outline:none; box-shadow:0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-btn:disabled { opacity:.5; cursor:not-allowed; }\r
+.ict-btn svg, .ict-btn i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r
+.ict-btn--primary { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r
+.ict-btn--primary:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); }\r
+.ict-btn.is-active { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r
+/* Dialog footer = Studio .go dock: +8px tall, textonly secondary cancel +\r
+   inverted-white primary action. */\r
+.ict-actions .ict-btn { height:var(--ict-ctrl-h); padding:0 var(--ict-sp-12); border-radius:var(--ict-r);\r
+  background:transparent; color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-actions .ict-btn:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r
+.ict-actions .ict-btn--primary { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r
+.ict-actions .ict-btn--primary:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); color:var(--studio-window, #09090a); }\r
+/* Body copy = Studio text-ui / muted-foreground. */\r
+.ict-hint { margin:var(--ict-sp-8) 0 0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:var(--text-base--line-height, 1.5); }\r
+.ict-row { display:flex; align-items:center; gap:var(--ict-sp-8); flex-wrap:wrap; }\r
+.ict-summary { margin:0; font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-chips { display:flex; flex-wrap:wrap; gap:var(--ict-sp-4); }\r
+/* Chip = same box as the controls (control height / 8px radius / 6% surface /\r
+   text-ui) so chip rows and button rows read as one system; active = 10%\r
+   surface + hairline ring. */\r
+.ict-chip { display:inline-flex; align-items:center; justify-content:center; height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10);\r
+  box-sizing:border-box; border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-normal, 400); line-height:1;\r
+  cursor:pointer; transition:background-color .12s ease, color .12s ease, box-shadow .12s ease; }\r
+.ict-chip:hover:not(:disabled) { background:var(--studio-accent, #313235); }\r
+.ict-chip.is-active { background:var(--studio-accent, #313235);\r
+  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+/* Crop ratio chips: equal-width grid so \u539F\u56FE / 16:9 / 21:9 etc. all align. */\r
+.ict-ratios { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ict-sp-6); }\r
+.ict-ratio { min-width:0; padding:0 var(--ict-sp-4); text-align:center; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+/* Studio control input: control height / 8px radius / 6% surface / text-ui. */\r
+.ict-input { height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10); box-sizing:border-box; border:0;\r
+  border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-foreground, #ffffff);\r
+  font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1; }\r
+.ict-input:focus { outline:none; box-shadow:0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+/* Number field = Studio stepper (control height / 8px radius / 6% surface):\r
+   square xB1 buttons (muted icon, accent hover), tabular value input. */\r
+.ict-num { flex:0 0 auto; display:flex; overflow:hidden; height:var(--ict-ctrl-h); box-sizing:border-box;\r
+  width:var(--ict-num-w); min-width:calc(var(--studio-control-height, 32px) * 3.75);\r
+  border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
+.ict-num > button { flex:0 0 auto; width:var(--ict-ctrl-h); height:var(--ict-ctrl-h); display:inline-flex;\r
+  align-items:center; justify-content:center; padding:0; border:0; border-radius:0;\r
+  background:transparent; color:var(--studio-muted-foreground, #8a8a8a); cursor:pointer;\r
+  transition:background-color .12s ease, color .12s ease; }\r
+.ict-num > button:hover:not(:disabled) { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r
+.ict-num > button:disabled { opacity:.3; cursor:not-allowed; }\r
+.ict-num > button svg, .ict-num > button i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r
+.ict-num > .ict-num-cell { position:relative; flex:1 1 auto; min-width:0;\r
+  margin:var(--ict-hairline) 0; padding:var(--ict-sp-8) 0; }\r
+.ict-num > .ict-num-cell > input { position:absolute; inset:0; width:100%; height:100%;\r
+  margin:0; padding:0 4px; box-sizing:border-box; border:0; background:transparent;\r
+  color:inherit; text-align:left; font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1;\r
+  font-variant-numeric:tabular-nums; text-overflow:ellipsis; outline:none; }\r
+.ict-num > .ict-num-cell > input::-webkit-outer-spin-button,\r
+.ict-num > .ict-num-cell > input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }\r
+.ict-num > .ict-num-cell > input[type=number] { -moz-appearance:textfield; }\r
+.ict-num > .ict-num-cell > input:focus { box-shadow:none; outline:none; }\r
+.ict-num > .ict-num-cell > .ict-num-swipe { position:absolute; inset:0; z-index:1;\r
+  cursor:ew-resize; touch-action:pan-y; }\r
+.ict-num.is-editing > .ict-num-cell > .ict-num-swipe { display:none; }\r
+/* Widget row: slider + number field side by side, exactly like InputSlider.vue\r
+   (Slider w-20 + FormNumberField w-32, flex items-center gap-2). */\r
+.ict-slider-field { display:flex; align-items:center; gap:var(--ict-sp-8); }\r
+.ict-slider-field input[type=range] { flex:1 1 auto; min-width:0; }\r
+.ict-slider-field .ict-input { flex:0 0 auto; width:var(--ict-field-w); }\r
+.ict-slider-field .ict-num { width:var(--ict-field-w); }\r
+/* ComfyUI ui/slider: pill track (muted-foreground/20), foreground fill +\r
+   round thumb. --ict-p is painted from the current value. */\r
+.ict-body input[type=range] { -webkit-appearance:none; appearance:none; width:100%;\r
+  height:var(--ict-slider-thumb); margin:0; background:transparent; cursor:pointer; }\r
+.ict-body input[type=range]::-webkit-slider-runnable-track { height:var(--ict-slider-track); border-radius:var(--ict-r-pill);\r
+  background:linear-gradient(to right, var(--studio-foreground, #8a8a8a) 0 var(--ict-p, 0%),\r
+    color-mix(in srgb, var(--studio-muted-foreground, #b1b1b1) 20%, transparent) var(--ict-p, 0%) 100%); }\r
+.ict-body input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:var(--ict-slider-thumb); height:var(--ict-slider-thumb);\r
+  margin-top:calc((var(--ict-slider-track) - var(--ict-slider-thumb)) / 2); border:0; border-radius:50%; background:var(--studio-foreground, #8a8a8a);\r
+  box-shadow:0 1px 2px color-mix(in srgb, var(--color-black) 35%, transparent); }\r
+.ict-body input[type=range]:focus-visible { outline:none; }\r
+.ict-body input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 calc(var(--ict-hairline) * 2) var(--studio-ring, color-mix(in srgb, var(--color-white) 22%, transparent)); }\r
+.ict-body input[type=range]::-moz-range-track { height:var(--ict-slider-track); border-radius:var(--ict-r-pill); background:color-mix(in srgb, var(--studio-muted-foreground, #b1b1b1) 20%, transparent); }\r
+.ict-body input[type=range]::-moz-range-progress { height:var(--ict-slider-track); border-radius:var(--ict-r-pill); background:var(--studio-foreground, #8a8a8a); }\r
+.ict-body input[type=range]::-moz-range-thumb { width:var(--ict-slider-thumb); height:var(--ict-slider-thumb); border:0; border-radius:50%;\r
+  background:var(--studio-foreground, #8a8a8a); }\r
+.ict-split { display:grid; grid-template-columns:var(--ict-preview-sq) var(--ict-side-w); gap:var(--ict-sp-14); align-items:start; }\r
+/* Media preview = Studio card shelf (fixed height, card face, hairline border,\r
+   8px inner padding). JS measures the content box so the crop / grid stage\r
+   fits inside the padding instead of touching the rounded frame. */\r
+.ict-preview { display:flex; align-items:center; justify-content:center; box-sizing:border-box;\r
+  width:var(--ict-preview-sq); height:var(--ict-preview-sq); aspect-ratio:1/1; flex:0 0 auto; padding:var(--ict-sp-8);\r
+  border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r
+  border-radius:var(--ict-r-card); background:var(--studio-card, #1d1d1d); overflow:hidden; }\r
+.ict-preview img { display:block; max-width:100%; max-height:100%; object-fit:contain; }\r
+.ict-preview canvas { display:block; width:100%; height:100%; object-fit:contain; }\r
+.ict-side { display:flex; flex-direction:column; gap:var(--ict-sp-10); min-width:0; }\r
+.ict-crop-stage { position:relative; display:inline-block; line-height:0; max-width:100%; max-height:100%;\r
+  background:var(--color-black); user-select:none; touch-action:none; overflow:hidden; }\r
+.ict-crop-stage img { display:block; max-width:100%; pointer-events:none; }\r
+.ict-crop-frame { position:absolute; box-sizing:border-box; border:var(--ict-hairline) solid var(--color-white);\r
+  box-shadow:0 0 0 var(--ict-crop-dim) color-mix(in srgb, var(--color-black) 55%, transparent); cursor:move; }\r
+.ict-crop-frame::before { content:""; position:absolute; inset:0; pointer-events:none;\r
+  background:linear-gradient(to right, transparent 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.5%, transparent 33.5%, transparent 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.7%, transparent 66.7%),\r
+             linear-gradient(to bottom, transparent 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.2%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 33.5%, transparent 33.5%, transparent 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.4%, color-mix(in srgb, var(--color-white, #fff) 35%, transparent) 66.7%, transparent 66.7%); }\r
+.ict-handle { position:absolute; box-sizing:border-box; width:var(--ict-crop-handle); height:var(--ict-crop-handle);\r
+  border:var(--ict-hairline) solid color-mix(in srgb, var(--color-black) 55%, transparent); border-radius:var(--ict-r-2);\r
+  background:var(--studio-foreground, #ffffff);\r
+  box-shadow:0 1px 3px color-mix(in srgb, var(--color-black) 45%, transparent); }\r
+.ict-h-nw { left:var(--ict-crop-handle-off); top:var(--ict-crop-handle-off); cursor:nwse-resize; } .ict-h-n { left:calc(50% + var(--ict-crop-handle-off)); top:var(--ict-crop-handle-off); cursor:ns-resize; }\r
+.ict-h-ne { right:var(--ict-crop-handle-off); top:var(--ict-crop-handle-off); cursor:nesw-resize; } .ict-h-e { right:var(--ict-crop-handle-off); top:calc(50% + var(--ict-crop-handle-off)); cursor:ew-resize; }\r
+.ict-h-se { right:var(--ict-crop-handle-off); bottom:var(--ict-crop-handle-off); cursor:nwse-resize; } .ict-h-s { left:calc(50% + var(--ict-crop-handle-off)); bottom:var(--ict-crop-handle-off); cursor:ns-resize; }\r
+.ict-h-sw { left:var(--ict-crop-handle-off); bottom:var(--ict-crop-handle-off); cursor:nesw-resize; } .ict-h-w { left:var(--ict-crop-handle-off); top:calc(50% + var(--ict-crop-handle-off)); cursor:ew-resize; }\r
+.ict-grid-overlay { position:absolute; inset:0; pointer-events:none; }\r
+.ict-cell { position:absolute; box-sizing:border-box; border:var(--ict-hairline) dashed color-mix(in srgb, var(--color-white) 70%, transparent);\r
+  color:var(--foreground, #fff); font-size:var(--text-xs, 12px); line-height:1; padding:var(--ict-sp-3); text-shadow:0 1px 3px var(--color-black, #000); }\r
+.ict-4 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--ict-sp-8); }\r
+.ict-4 label { display:flex; flex-direction:column; align-items:stretch; gap:var(--ict-sp-4);\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-4 .ict-num, .ict-4 .ict-input { width:100%; min-width:0; }\r
+.ict-adjust { display:grid; grid-template-columns:var(--ict-preview-sq) var(--ict-side-w); gap:var(--ict-sp-14); align-items:start; }\r
+.ict-sliders { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r
+.ict-slider { display:grid; grid-template-columns:var(--ict-slider-label-w) minmax(0,1fr) var(--ict-slider-val-w); align-items:center; gap:var(--ict-sp-8);\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-slider > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.ict-slider output { display:inline-flex; align-items:center; justify-content:flex-end; box-sizing:border-box;\r
+  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-8); border-radius:var(--ict-r);\r
+  background:var(--studio-secondary, #262729);\r
+  font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r
+.ict-slider output.is-changed { color:var(--studio-foreground, #ffffff); }\r
+/* ---- backend readiness / progress ------- */\r
+.ict-warn { margin:var(--ict-sp-10) var(--ict-pad-x) 0; padding:var(--ict-sp-9) var(--ict-sp-11); border-radius:var(--ict-r-card); font-size:var(--studio-text-ui, 12px); line-height:1.6;\r
+  border:var(--ict-hairline) solid var(--ict-danger); background:var(--ict-danger-soft);\r
+  color:var(--ict-danger); }\r
+.ict-warn[hidden] { display:none; }\r
+.ict-warn strong { font-weight:var(--font-weight-bold, 700); }\r
+.ict-status.is-error { color:var(--ict-danger); }\r
+.ict-progress { min-width:var(--ict-progress-w); min-height:var(--ict-progress-h); display:flex; flex-direction:column;\r
+  align-items:center; justify-content:center; gap:var(--ict-sp-14); }\r
+.ict-spinner { width:var(--ict-spinner); height:var(--ict-spinner); box-sizing:border-box; border-radius:50%;\r
+  border:var(--ict-ring) solid color-mix(in srgb, var(--color-white) 18%, transparent); border-top-color:var(--studio-foreground, #f2f2f2);\r
+  animation:ict-spin .8s linear infinite; }\r
+@keyframes ict-spin { to { transform:rotate(360deg); } }\r
+.ict-progress-text { font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); text-align:center; }\r
+/* ---- dialog body groups ---------------------------------------------------\r
+   The dialog shell (.ict-panel) is the single card frame; every .ict-card /\r
+   .ict-trim-card inside the body is a plain layout group - no second frame,\r
+   no nested background, no extra padding. */\r
+.ict-card { display:flex; flex-direction:column; gap:var(--ict-sp-10); box-sizing:border-box; min-width:0; }\r
+.ict-trim-card { display:flex; flex-direction:column; gap:var(--ict-sp-10); box-sizing:border-box; min-width:0; }\r
+.ict-video-preview { display:flex; align-items:center; justify-content:center; box-sizing:border-box;\r
+  width:100%; height:var(--ict-preview-h); padding:var(--ict-sp-8); border-radius:var(--ict-r);\r
+  background:var(--studio-surface, #151515); overflow:hidden; }\r
+.ict-video-preview video { display:block; max-width:100%; max-height:100%; border-radius:var(--ict-r-6);\r
+  background:var(--color-black); }\r
+.ict-tl { position:relative; }\r
+.ict-track { position:relative; height:var(--ict-track-h); border-radius:var(--ict-r);\r
+  background:var(--studio-surface, #151515); touch-action:none; user-select:none; cursor:pointer; }\r
+.ict-strip { position:absolute; inset:0; display:flex; gap:var(--ict-strip-gap); border-radius:inherit; overflow:hidden;\r
+  background:var(--studio-surface, #151515); }\r
+.ict-strip img { flex:1 1 0; width:0; min-width:0; height:100%; object-fit:cover; opacity:1; }\r
+.ict-strip i { flex:1 1 0; background:var(--studio-card, #1d1d1d); }\r
+.ict-tl-mask { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--color-black) 62%, transparent); pointer-events:none; }\r
+.ict-tl-sel { position:absolute; top:0; bottom:0; box-sizing:border-box; border:2px solid var(--color-white);\r
+  border-radius:var(--ict-r); pointer-events:none; }\r
+.ict-tl-playhead { position:absolute; top:var(--ict-sp-4); bottom:var(--ict-sp-4); width:var(--ict-line); border-radius:var(--ict-hairline);\r
+  background:color-mix(in srgb, var(--color-white) 85%, transparent); pointer-events:none; }\r
+.ict-tl-handle { position:absolute; top:50%; width:var(--ict-tl-grip-w); height:var(--ict-tl-grip-h); margin:0; padding:0; border:0;\r
+  transform:translate(-50%, -50%); background:transparent; cursor:ew-resize; z-index:2; }\r
+.ict-tl-handle span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;\r
+  border-radius:var(--ict-r-5); background:var(--color-white);\r
+  box-shadow:0 1px 4px color-mix(in srgb, var(--color-black) 45%, transparent); }\r
+.ict-tl-handle span::before { content:""; width:var(--ict-line); height:var(--ict-caption-h); border-radius:var(--ict-hairline);\r
+  background:color-mix(in srgb, var(--color-black) 70%, transparent); }\r
+.ict-tl-meta { display:flex; align-items:center; justify-content:space-between; gap:var(--ict-sp-10); padding:var(--ict-sp-2) var(--ict-sp-2) 0;\r
+  font-size:var(--studio-text-ui, 13px); line-height:1.4; font-variant-numeric:tabular-nums; }\r
+.ict-tl-picked { color:var(--studio-foreground, #f2f2f2); font-weight:var(--font-weight-medium, 500); }\r
+.ict-tl-range { color:var(--studio-muted-foreground, #c2c2c2); }\r
+.ict-times { display:flex; flex-wrap:wrap; gap:var(--ict-sp-10); align-items:center; padding-top:var(--ict-sp-10); margin-top:0;\r
+  border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08));\r
+  font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #c2c2c2); }\r
+.ict-times label { display:inline-flex; align-items:center; gap:var(--ict-sp-6); }\r
+.ict-times .ict-input { width:var(--ict-time-w); text-align:right; font-variant-numeric:tabular-nums; }\r
+.ict-times .ict-input::-webkit-outer-spin-button,\r
+.ict-times .ict-input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }\r
+.ict-times .ict-input[type=number] { -moz-appearance:textfield; appearance:textfield; }\r
+.ict-times .ict-length { margin-left:auto; }\r
+.ict-trim-card .ict-hint { margin:0; font-size:var(--studio-text-ui, 12px); }\r
+/* ---- audio clip: waveform + segment editor on a Studio card ---- */\r
+.ict-clip-card { gap:var(--ict-sp-10); }\r
+.ict-clip-tl { position:relative; display:flex; flex-direction:column; gap:var(--ict-sp-6); }\r
+.ict-clip-stage { position:relative; border-radius:var(--ict-r); background:var(--studio-surface, #151515); overflow:hidden; }\r
+.ict-clip-wave { display:block; width:100%; height:var(--ict-clip-wave-h); border-radius:0; background:transparent;\r
+  --icw-bg:var(--studio-surface, #151515); --icw-wave:var(--studio-foreground, #f2f2f2); }\r
+.ict-clip-ruler { position:relative; height:var(--ict-ruler-h); font-size:var(--text-2xs, 10px); line-height:var(--ict-ruler-h);\r
+  color:var(--studio-muted-foreground, #8a8a8a); font-variant-numeric:tabular-nums; }\r
+.ict-clip-ruler span { position:absolute; transform:translateX(-50%); }\r
+.ict-clip-ruler span:nth-child(1) { left:0; }\r
+.ict-clip-ruler span:nth-child(2) { left:20%; }\r
+.ict-clip-ruler span:nth-child(3) { left:40%; }\r
+.ict-clip-ruler span:nth-child(4) { left:60%; }\r
+.ict-clip-ruler span:nth-child(5) { left:80%; }\r
+.ict-clip-ruler span:nth-child(6) { left:100%; }\r
+/* End labels stay inside the frame instead of hanging over the padding. */\r
+.ict-clip-ruler span:first-child { transform:none; }\r
+.ict-clip-ruler span:last-child { transform:translateX(-100%); }\r
+.ict-clip-track { position:relative; height:var(--ict-clip-track-h); border-radius:0;\r
+  background:color-mix(in srgb, var(--color-white) 5%, transparent); overflow:hidden; }\r
+/* Segment buttons keep the Studio control contract: 6% surface chip, hover\r
+   10%, selected = inverted white. */\r
+.ict-clip-seg { position:absolute; top:var(--ict-sp-3); bottom:var(--ict-sp-3); box-sizing:border-box; border:0;\r
+  border-radius:var(--ict-r-6); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-muted-foreground, #8a8a8a); font-family:inherit; font-size:var(--text-2xs, 10px); font-weight:var(--font-weight-medium, 500);\r
+  padding:0 var(--ict-sp-6); overflow:hidden; text-align:left; white-space:nowrap; text-overflow:ellipsis;\r
+  cursor:pointer; transition:background-color .12s ease, color .12s ease; }\r
+.ict-clip-seg:hover { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r
+.ict-clip-seg.is-selected { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r
+/* The white playhead line is itself the drag handle: hovering it shows the\r
+   left/right arrows (ew-resize), pressing and dragging it scrubs the playhead\r
+   along the waveform \u2014 exactly like the reference clip editor. */\r
+.ict-clip-head { position:absolute; top:0; bottom:0; width:var(--ict-line); background:var(--color-white);\r
+  pointer-events:auto; cursor:ew-resize; z-index:3; }\r
+.ict-clip-head::after { content:""; position:absolute; left:calc(var(--ict-hit-pad) * -1); right:calc(var(--ict-hit-pad) * -1); top:calc(var(--ict-line) * -1); bottom:calc(var(--ict-line) * -1); }\r
+.ict-clip-head::before { content:"\\u2039  \\u203A"; position:absolute; top:var(--ict-hairline); left:50%;\r
+  transform:translateX(-50%); background:var(--color-white); color:var(--color-neutral-900, #111); font-size:var(--text-2xs, 10px); line-height:var(--ict-caption-h);\r
+  padding:0 var(--ict-sp-5); border-radius:var(--ict-r); white-space:nowrap; opacity:0; pointer-events:none;\r
+  transition:opacity .1s ease; }\r
+.ict-clip-head:hover::before, .ict-clip-head.dragging::before,\r
+.ict-clip-stage.is-scrubbing .ict-clip-head::before { opacity:1; }\r
+.ict-clip-stage.is-scrubbing { cursor:ew-resize; }\r
+.ict-toolrow { display:flex; gap:var(--ict-sp-8); align-items:center; flex-wrap:wrap; margin-top:0;\r
+  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r
+.ict-toolrow .ict-sep { width:var(--ict-hairline); height:var(--ict-sep-h); background:var(--studio-border, #494a50); }\r
+.ict-player { display:flex; align-items:center; gap:var(--ict-sp-10); margin-top:0; padding-top:var(--ict-sp-10);\r
+  border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); font-size:var(--studio-text-ui, 12px); }\r
+.ict-player .ict-play { width:var(--ict-ctrl-h); height:var(--ict-ctrl-h); padding:0; border-radius:var(--ict-r-pill);\r
+  background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r
+.ict-player .ict-play:hover:not(:disabled) { background:color-mix(in oklch, var(--studio-foreground, #f2f4f8) 88%, var(--studio-card-hover, #434343)); color:var(--studio-window, #09090a); }\r
+.ict-player time { font-variant-numeric:tabular-nums; color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-player time b { color:var(--studio-foreground, #ffffff); font-weight:var(--font-weight-medium, 500); }\r
+/* ---- grid presets / mirror buttons ---- */\r
+/* Tile / list buttons: Studio preset tile \u2014 transparent at rest, 10% accent on\r
+   hover, 6% surface + hairline ring when active. */\r
+.ict-grid-presets { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--ict-sp-6); }\r
+.ict-grid-preset { display:flex; flex-direction:column; align-items:center; gap:var(--ict-sp-4); padding:var(--ict-sp-8) var(--ict-sp-4);\r
+  border:0; border-radius:var(--ict-r); background:transparent;\r
+  color:var(--studio-muted-foreground, #8a8a8a); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); cursor:pointer;\r
+  transition:background-color .12s ease, color .12s ease; }\r
+.ict-grid-preset:hover { background:var(--studio-accent, #313235); color:var(--studio-foreground, #ffffff); }\r
+.ict-grid-preset.is-active { background:var(--studio-secondary, #262729); color:var(--studio-foreground, #ffffff);\r
+  box-shadow:inset 0 0 0 var(--ict-hairline) var(--studio-ring, #8a8a8a); }\r
+.ict-grid-preset i { display:grid; gap:var(--ict-sp-2); width:var(--ict-preset-icon); height:var(--ict-preset-icon); }\r
+.ict-grid-preset i b { border-radius:var(--ict-hairline); background:currentColor; opacity:.7; }\r
+.ict-grid-preset span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.ict-grid-custom-btn { display:flex; align-items:center; justify-content:center; width:100%; height:var(--ict-ctrl-h);\r
+  border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); font-weight:var(--font-weight-medium, 500); cursor:pointer;\r
+  transition:background-color .12s ease, color .12s ease; }\r
+.ict-grid-custom-btn:hover { background:var(--studio-accent, #313235); }\r
+.ict-grid-custom-btn.is-active { background:var(--studio-accent, #313235); }\r
+.ict-grid-custom { display:flex; flex-direction:column; gap:var(--ict-sp-10); }\r
+.ict-grid-custom[hidden] { display:none; }\r
+.ict-grid-slider-row { display:grid; grid-template-columns:var(--ict-ctrl-h) minmax(0,1fr) var(--ict-check-size); align-items:center; gap:var(--ict-sp-8);\r
+  font-size:var(--text-xs, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-grid-slider-row input[type=range] { width:100%; }\r
+.ict-grid-slider-row output { text-align:center; font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r
+.ict-mirror-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ict-sp-8); }\r
+.ict-mirror-btn { display:flex; align-items:center; justify-content:flex-start; gap:var(--ict-sp-8);\r
+  height:var(--ict-ctrl-h); padding:0 var(--ict-sp-10);\r
+  box-sizing:border-box; border:0; border-radius:var(--ict-r); background:var(--studio-secondary, #262729);\r
+  color:var(--studio-foreground, #ffffff); font-family:inherit; font-size:var(--studio-text-ui, var(--text-xs, 12px)); line-height:1;\r
+  cursor:pointer; text-align:left; transition:background-color .12s ease; }\r
+.ict-mirror-btn:hover, .ict-mirror-btn:focus-visible { background:var(--studio-accent, #313235); outline:none; }\r
+.ict-mirror-icon { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;\r
+  width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r
+.ict-mirror-icon svg, .ict-mirror-icon i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); }\r
+.ict-mirror-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.ict-mirror-preview img { max-height:100%; transition:transform .15s ease; }\r
+/* Scene split: control card (sensitivity + status + re-detect) over a shot\r
+   card grid; selection via .is-selected (icon toggled in JS). */\r
+.ict-scene-controls { gap:var(--ict-sp-10); }\r
+.ict-scene-sens { margin-bottom:0; }\r
+.ict-scene-bar { display:flex; align-items:center; gap:var(--ict-sp-10); flex-wrap:wrap;\r
+  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r
+.ict-scene-status { margin:0; color:var(--studio-foreground, #ffffff); font-size:var(--studio-text-ui, 12px); }\r
+.ict-scene-status[hidden] { display:none; }\r
+.ict-scene-count { margin:0; color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--studio-text-ui, 12px); }\r
+.ict-scene-redetect { margin-left:auto; }\r
+.ict-scene-grid { margin-top:var(--ict-sp-12); display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--ict-grid-col), 1fr)); gap:var(--ict-sp-10); }\r
+.ict-scene-grid[hidden] { display:none; }\r
+.ict-scene-card { position:relative; display:flex; flex-direction:column; overflow:hidden; padding:0;\r
+  box-sizing:border-box; border:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); border-radius:var(--ict-r-card);\r
+  background:var(--studio-card, #1d1d1d); color:var(--studio-foreground, #ffffff);\r
+  font-family:inherit; text-align:left; cursor:pointer; transition:border-color .12s ease, background-color .12s ease; }\r
+.ict-scene-card:hover, .ict-scene-card:focus-visible { outline:none; border-color:var(--studio-border-strong, #8a8a8a); }\r
+.ict-scene-card.is-selected { border-color:var(--studio-foreground, #ffffff); }\r
+.ict-scene-thumb { display:block; width:100%; aspect-ratio:16 / 9; background:var(--studio-secondary, #313235); }\r
+.ict-scene-thumb img { display:block; width:100%; height:100%; object-fit:cover; }\r
+.ict-scene-meta { display:flex; flex-direction:column; gap:var(--ict-sp-2); padding:var(--ict-sp-6) var(--ict-sp-8) var(--ict-sp-8);\r
+  font-size:var(--studio-text-ui, var(--text-xs, 12px)); }\r
+.ict-scene-meta b { color:var(--studio-foreground, #ffffff); }\r
+.ict-scene-meta span { color:var(--studio-foreground, #ffffff); font-variant-numeric:tabular-nums; }\r
+.ict-scene-meta small { color:var(--studio-muted-foreground, #8a8a8a); font-size:var(--text-2xs, 10px); }\r
+.ict-scene-check { position:absolute; top:var(--ict-sp-8); right:var(--ict-sp-8); width:var(--ict-check-size); height:var(--ict-check-size);\r
+  display:flex; align-items:center; justify-content:center; border-radius:var(--ict-r-pill);\r
+  background:var(--studio-media-overlay, color-mix(in srgb, var(--color-black) 60%, transparent)); color:var(--studio-foreground, #ffffff); }\r
+.ict-scene-check i { display:block; width:var(--ict-icon, 16px); height:var(--ict-icon, 16px); font-size:var(--ict-icon, 16px); }\r
+.ict-scene-card.is-selected .ict-scene-check { background:var(--studio-foreground, #ffffff); color:var(--studio-window, #09090a); }\r
+.ict-lut-block { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r
+.ict-lut-file { display:flex; align-items:center; gap:var(--ict-sp-6); }\r
+.ict-lut-file input[type=file] { display:none; }\r
+.ict-lut-name { margin:0; font-size:var(--studio-text-ui, 12px); color:var(--studio-foreground, #ffffff); overflow-wrap:anywhere; }\r
+.ict-lut-name.is-empty { color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-lut-strength { display:grid; grid-template-columns:var(--ict-lut-label-w) minmax(0,1fr) var(--ict-lut-label-w); align-items:center;\r
+  gap:var(--ict-sp-8); font-size:var(--studio-text-ui, 12px); color:var(--studio-muted-foreground, #8a8a8a); }\r
+.ict-lut-strength input[type=range] { width:100%; }\r
+.ict-lut-strength output { text-align:right; font-variant-numeric:tabular-nums; color:var(--studio-foreground, #ffffff); }\r
+.ict-lut-detail { display:flex; flex-direction:column; gap:var(--ict-sp-8); }\r
+.ict-lut-detail[hidden] { display:none; }\r
+/* Speed dialogs (audio / video): Studio readout card \u2014 large live multiplier\r
+   beside the duration estimate, then slider + preset chips + audition row. */\r
+.ict-speed-card { gap:var(--ict-sp-12); }\r
+.ict-speed-head { display:flex; align-items:baseline; justify-content:space-between; gap:var(--ict-sp-12); flex-wrap:wrap; }\r
+.ict-speed-value { font-size:var(--ict-speed-value-size, 28px); font-weight:var(--font-weight-semibold, 600); line-height:1;\r
+  color:var(--studio-foreground, #ffffff); font-variant-numeric:tabular-nums; letter-spacing:-0.01em; }\r
+.ict-speedinfo { flex:1 1 180px; min-width:0; margin:0; text-align:right; }\r
+.ict-section { margin-top:0; }\r
+.ict-presets { margin-top:0; }\r
+.ict-speed-preview { display:flex; align-items:center; gap:var(--ict-sp-10); flex-wrap:wrap;\r
+  padding-top:var(--ict-sp-10); border-top:var(--ict-hairline) solid var(--studio-border, oklch(1 0 0 / .08)); }\r
+/* ---- toolbar-anchored tool popovers --------------------------------------\r
+   Every media tool dialog (crop / speed / rotate / trim / splitScenes / grid\r
+   / adjust / frame progress ...) mounts inside the node's .icn__tools and\r
+   shares the .icn__st-pop Studio card skin (tokens, border, radius, popover\r
+   shadow, type). This block only adds positioning + drops the shared 6px\r
+   popover inset so .ict-body keeps the dialog's own padding. */\r
+.ict-panel.ict-pop { position:absolute; left:0; top:calc(100% + 6px); z-index:80; display:flex; flex-direction:column;\r
+  gap:0; padding:0; max-width:calc(100vw - 16px); overflow:hidden; pointer-events:auto; white-space:normal;\r
+  font-family:inherit; font-size:var(--studio-text-body, 14px); line-height:1.5; }\r
+.ict-panel.ict-pop.is-above { top:auto; bottom:calc(100% + 6px); }\r
+.ict-panel.ict-pop > .ict-body { flex:1 1 auto; min-height:0; }\r
+.ict-panel.ict-pop > .ict-warn { flex:none; }\r
+.ict-panel.ict-pop > .ict-foot { z-index:1; }\r
+/* Frame grab / small toolbar menus use the single-line Studio menu row. */\r
+.icn__st-pop.icn__toolmenu { left:0; top:calc(100% + 6px); z-index:80; width:220px; pointer-events:auto; }\r
+.icn__st-pop.icn__toolmenu.is-above { top:auto; bottom:calc(100% + 6px); }\r
+.icn__st-pop.icn__toolmenu .model-item { flex:none; height:var(--ic-list-row-h, 34px); min-height:var(--ic-list-row-h, 34px);\r
+  padding:0 var(--ic-list-row-pad-x, 10px); gap:var(--ic-list-row-gap, 8px); }\r
+.icn__toolmenu-icon { flex:none; display:block; width:14px; height:14px; font-size:14px; line-height:1; }\r
+.icn__toolmenu-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__toolmenu-value { flex:none; color:var(--muted-foreground, var(--studio-muted-foreground, #8a8a8a));\r
+  font-size:12px; font-variant-numeric:tabular-nums; }\r
+`;
 
 // ../../web/canvas/css/infcanvas-control-panel.css
 var infcanvas_control_panel_default = '\r\n.__XCAT_CP_P__ { box-sizing: border-box; font-family: inherit; font-size:var(--text-xs, 12px); line-height: 1.45;\r\n  color: var(--node-component-slot-text, #d8d8d8);\r\n  padding: __XCAT_CP_LIST_PAD__px; user-select: none; overflow: hidden; }\r\n.__XCAT_CP_P__ * { box-sizing: border-box; }\r\n.__XCAT_CP_P__-list { overflow: visible; }\r\n.__XCAT_CP_P__-row { position: relative; display: flex; align-items: center; gap: 10px;\r\n  height: __XCAT_CP_ROW_H__px; padding: 0 8px 0 15px; border-radius: 6px; cursor: pointer;\r\n  transition: background .12s ease; }\r\n.__XCAT_CP_P__-row::before { content: ""; position: absolute; left: 6px; top: 50%;\r\n  transform: translateY(-50%); width: 3px; height: 12px; border-radius: 2px;\r\n  background: var(--__XCAT_CP_P__-tint, transparent); }\r\n.__XCAT_CP_P__-row:hover { background: var(--node-component-surface-hovered, #2b2b2b); }\r\n.__XCAT_CP_P__-name { flex: 1 1 auto; overflow: hidden; white-space: nowrap;\r\n  text-overflow: ellipsis; font-size:var(--text-xs, 12px); }\r\n.__XCAT_CP_P__-row.off .__XCAT_CP_P__-name { color: var(--p-text-muted-color, #8a8a8a); }\r\n.__XCAT_CP_P__-sw { position: relative; flex: 0 0 auto; width: 32px; height: 18px;\r\n  border-radius: 999px; background: var(--node-component-border, #4a4a4a);\r\n  border: 1px solid var(--node-component-border, #4a4a4a);\r\n  transition: background .15s ease, border-color .15s ease; }\r\n.__XCAT_CP_P__-sw i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;\r\n  border-radius: 50%; background: var(--node-component-slot-text, #e6e6e6);\r\n  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-black) 35%, transparent); transition: transform .15s ease; }\r\n.__XCAT_CP_P__-sw.on { background: var(--p-primary-color, #6d9dc5);\r\n  border-color: var(--p-primary-color, #6d9dc5); }\r\n.__XCAT_CP_P__-sw.on i { transform: translateX(14px); background: var(--color-white); }\r\n.__XCAT_CP_P__-foot { display: flex; justify-content: center; align-items: center;\r\n  height: __XCAT_CP_FOOT_H__px; margin-top: 4px; padding-top: 6px;\r\n  border-top: 1px solid var(--node-divider, #303030); }\r\n.__XCAT_CP_P__-gear { width: 100%; height: 26px; display: flex; align-items: center;\r\n  justify-content: center; gap: 6px; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #ccc);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  transition: background .12s ease, border-color .12s ease; }\r\n.__XCAT_CP_P__-gear:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-gear:active { background: var(--button-active-surface, #3a3a3a); }\r\n.__XCAT_CP_P__-empty { padding: 10px; text-align: center; color: var(--p-text-muted-color, #777); }\r\n.__XCAT_CP_P__-hint { margin: -6px 0 10px; font-size:var(--text-xs, 12px);\r\n  color: var(--p-text-muted-color, #8a8a8a); }\r\n.__XCAT_CP_P__-mask { position: fixed; inset: 0; z-index: 100000; backdrop-filter: blur(2px);\r\n  background: color-mix(in srgb, var(--color-black) 55%, transparent); }\r\n.__XCAT_CP_P__-panel { position: fixed; z-index: 100001; left: 50%; top: 50%;\r\n  transform: translate(-50%, -50%); width: 340px; max-height: 86vh; overflow-y: auto;\r\n  padding: 16px; border-radius: 12px; background: var(--dialog-surface, #1f1f1f);\r\n  border: 1px solid var(--border-default, #3d3d3d);\r\n  box-shadow: 0 16px 48px color-mix(in srgb, var(--color-black) 50%, transparent); color: var(--p-text-color, #ddd);\r\n  font-family: inherit; font-size:var(--text-xs, 12px); line-height: 1.5; }\r\n.__XCAT_CP_P__-panel h3 { margin: 0 0 12px; font-size:var(--text-sm, 14px); font-weight: 600;\r\n  color: var(--p-text-color, #fff); }\r\n.__XCAT_CP_P__-field { margin-bottom: 12px; }\r\n.__XCAT_CP_P__-field > span { display: block; margin-bottom: 6px; font-size:var(--text-xs, 12px);\r\n  color: var(--p-text-muted-color, #9a9a9a); }\r\n.__XCAT_CP_P__-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }\r\n.__XCAT_CP_P__-segbtn { padding: 5px 0; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #bbb);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  transition: background .12s ease, color .12s ease, border-color .12s ease; }\r\n.__XCAT_CP_P__-segbtn:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-segbtn.sel { background: var(--p-primary-color, #3b5a75);\r\n  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }\r\n.__XCAT_CP_P__-input { width: 100%; padding: 6px 8px; border-radius: 6px; outline: none;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  background: var(--node-component-widget-input-surface, #141414);\r\n  color: var(--p-text-color, #ddd);\r\n  border: 1px solid var(--p-form-field-border-color, #3f3f3f); }\r\n.__XCAT_CP_P__-input:focus { border-color: var(--p-primary-color, #4d7ea1);\r\n  box-shadow: 0 0 0 2px color-mix(in srgb, var(--p-primary-color, #4d7ea1) 30%, transparent); }\r\n.__XCAT_CP_P__-swatches { display: flex; flex-wrap: wrap; gap: 8px; }\r\n.__XCAT_CP_P__-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer;\r\n  border: 1px solid var(--border-default, #3f3f3f); transition: transform .1s ease; }\r\n.__XCAT_CP_P__-swatch:hover { transform: scale(1.08); }\r\n.__XCAT_CP_P__-swatch.sel { outline: 2px solid var(--p-primary-color, #6d9dc5); outline-offset: 2px; }\r\n.__XCAT_CP_P__-none { color: var(--p-text-muted-color, #777); }\r\n.__XCAT_CP_P__-actions { display: flex; gap: 8px; margin-top: 16px; }\r\n.__XCAT_CP_P__-actions button { flex: 1 1 0; padding: 7px 0; border-radius: 6px; cursor: pointer;\r\n  font-family: inherit; font-size:var(--text-xs, 12px);\r\n  border: 1px solid var(--border-default, #3f3f3f);\r\n  background: var(--button-surface, #262626);\r\n  color: var(--button-surface-contrast, #ccc); }\r\n.__XCAT_CP_P__-actions button:hover { background: var(--button-hover-surface, #303030); }\r\n.__XCAT_CP_P__-actions button.primary { background: var(--p-primary-color, #3b5a75);\r\n  border-color: var(--p-primary-color, #3b5a75); color:var(--foreground, #fff); }\r\n';

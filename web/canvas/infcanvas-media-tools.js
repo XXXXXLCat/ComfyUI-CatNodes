@@ -247,7 +247,7 @@
     const nodeVideo = wrap?.querySelector("video");
     const current = nodeVideo && Number.isFinite(nodeVideo.currentTime) && nodeVideo.currentTime > 0
       ? nodeVideo.currentTime : 0;
-    T().openMenu(anchor, [
+    T().openToolMenu(anchor, [
       { label: t("media.extractCurrentFrame"), icon: "pi pi-video", value: fmt(current), onPick: () => runFrame("current", ctx, current) },
       { label: t("media.extractFirstFrame"), icon: "pi pi-angle-double-left", onPick: () => runFrame("first", ctx, 0) },
       { label: t("media.extractLastFrame"), icon: "pi pi-angle-double-right", onPick: () => runFrame("last", ctx, 0) },

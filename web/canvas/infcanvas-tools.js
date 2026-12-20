@@ -19,7 +19,11 @@
    xcat-image-adjust-core.js (itself MIT, derived from @xdadda/mini-gl shaders)
    with the same constants and order.
 
-   Modals are mounted inside #infcanvas-root, NOT document.body: in canvas mode
+   Tool dialogs (crop / speed / rotate / trim / splitScenes / grid / adjust /
+   progress / frame menu) are toolbar-anchored popovers mounted inside the
+   selected node's .icn__tools, sharing the .icn__st-pop Studio skin. They fall
+   back to a #infcanvas-root modal when no toolbar button anchors them.
+   Everything stays inside #infcanvas-root, NOT document.body: in canvas mode
    ComfyUI hides every body child except our root. ComfyUI's own
    dialog/toast portals stay above us. */
 import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
@@ -224,10 +228,14 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   let modal = null;
   let menu = null;
+  /* Toolbar button of the tool currently opening (or being picked from a
+     tool menu): its .icn__tools mounts every tool UI as a popover. */
+  let activeAnchor = null;
 
   function closeMenu() {
     if (!menu) return;
     if (menu.raf) cancelAnimationFrame(menu.raf);
+    try { menu.cleanup?.(); } catch (error) { /* optional */ }
     menu.el.remove();
     document.removeEventListener("pointerdown", onMenuOutside, true);
     document.removeEventListener("keydown", onMenuKey, true);
@@ -328,6 +336,94 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     return el;
   }
 
+  /* Place a floating layer (tool popover / tool menu) inside the node's
+     inverse-scaled toolbar: it moves with the node, renders 1:1 screen pixels,
+     centres on the clicked button and stays clamped to the viewport. Flips
+     above the toolbar only when below has no room. Returns a cleanup fn. */
+  function placeFloating(el, toolbar, anchor, opts = {}) {
+    const edge = 8, gap = 6;
+    const minSide = Number(opts.minSide) || 220;
+    const place = () => {
+      if (!el.isConnected) return;
+      const tr = toolbar.getBoundingClientRect();
+      const ar = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : tr;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      el.style.maxWidth = Math.max(160, vw - edge * 2) + "px";
+      const w = el.offsetWidth || Number(opts.width) || 240;
+      const minLeft = edge - tr.left;
+      const maxLeft = vw - edge - w - tr.left;
+      const centered = (ar.left + ar.width / 2) - (tr.left + w / 2);
+      el.style.left = Math.round(Math.max(minLeft, Math.min(centered, maxLeft))) + "px";
+      const below = vh - tr.bottom - gap - edge;
+      const above = tr.top - gap - edge;
+      const natural = el.scrollHeight;
+      const flip = below < Math.min(natural, minSide) && above > below;
+      el.classList.toggle("is-above", flip);
+      if (opts.capHeight !== false) {
+        el.style.maxHeight = Math.max(120, Math.min(flip ? above : below, vh - edge * 2)) + "px";
+      }
+    };
+    place();
+    const raf = requestAnimationFrame(place);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", place);
+    };
+  }
+
+  /* Toolbar-anchored tool menu (e.g. the frame grab choices): same Studio
+     popover skin and mounting as every other node popover. Falls back to the
+     screen-space menu when the button is not inside a node toolbar. */
+  function openToolMenu(anchor, items) {
+    const toolbar = anchor && anchor.closest ? anchor.closest(".icn__tools") : null;
+    if (!toolbar) return openMenu(anchor, items);
+    closeMenu();
+    closeModal();
+    activeAnchor = anchor;
+    const el = document.createElement("div");
+    el.className = "icn__st-pop icn__toolmenu nodrag nopan";
+    el.setAttribute("role", "menu");
+    for (const item of items) {
+      if (item.separator) { const sep = document.createElement("div"); sep.className = "icn__st-menu-sep"; el.appendChild(sep); continue; }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "model-item icn__toolmenu-item";
+      button.setAttribute("role", "menuitem");
+      if (item.disabled) { button.disabled = true; button.setAttribute("aria-disabled", "true"); }
+      if (item.icon) {
+        const iconEl = document.createElement("i");
+        iconEl.className = item.icon + " icn__toolmenu-icon";
+        iconEl.setAttribute("aria-hidden", "true");
+        button.appendChild(iconEl);
+      }
+      const label = document.createElement("span");
+      label.className = "icn__toolmenu-label";
+      label.textContent = item.label;
+      button.appendChild(label);
+      if (item.value) {
+        const value = document.createElement("span");
+        value.className = "icn__toolmenu-value";
+        value.textContent = item.value;
+        button.appendChild(value);
+      }
+      button.addEventListener("click", () => { const pick = item.onPick; closeMenu(); if (!item.disabled) pick?.(); });
+      el.appendChild(button);
+    }
+    toolbar.appendChild(el);
+    const cleanup = placeFloating(el, toolbar, anchor, { minSide: 160, width: 220 });
+    menu = { el, raf: 0, cleanup };
+    for (const type of ["pointerdown", "mousedown", "dblclick", "click", "wheel", "contextmenu"]) {
+      el.addEventListener(type, (event) => event.stopPropagation());
+    }
+    setTimeout(() => {
+      if (!menu || menu.el !== el) return;
+      document.addEventListener("pointerdown", onMenuOutside, true);
+      document.addEventListener("keydown", onMenuKey, true);
+    }, 0);
+    return el;
+  }
+
   function closeModal() {
     closeMenu();
     if (!modal) return;
@@ -347,11 +443,25 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
      banner + body + status/actions footer. */
   function openModal(options = {}) {
     closeModal();
-    const host = document.getElementById("infcanvas-root") || document.body;
+    const anchor = activeAnchor && activeAnchor.isConnected ? activeAnchor : null;
+    activeAnchor = null;
+    const popToolbar = anchor && anchor.closest ? anchor.closest(".icn__tools") : null;
+    const isPop = !!popToolbar;
+    const host = isPop ? popToolbar : (document.getElementById("infcanvas-root") || document.body);
+    const sizeClass = options.size ? " ict-panel--" + options.size : " ict-panel--lg";
     const mask = document.createElement("div");
-    mask.className = "ict-mask";
-    const panel = document.createElement("div");
-    panel.className = "ict-panel" + (options.size ? " ict-panel--" + options.size : " ict-panel--lg");
+    let panel;
+    if (isPop) {
+      /* Popover mode: the dialog itself is the .icn__st-pop card, mounted
+         inside the node toolbar so it follows the bar and its inverse scale. */
+      panel = mask;
+      panel.className = "ict-panel ict-pop icn__st-pop nodrag nopan" + sizeClass;
+    } else {
+      mask.className = "ict-mask";
+      panel = document.createElement("div");
+      panel.className = "ict-panel" + sizeClass;
+      mask.appendChild(panel);
+    }
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", options.title || t("image.tools"));
 
@@ -403,8 +513,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     }
     foot.append(status, actions);
     panel.append(...(warnEl ? [warnEl] : []), body);
-    mask.appendChild(panel);
-    host.appendChild(mask);
+    if (isPop) popToolbar.appendChild(mask); else host.appendChild(mask);
 
     const controller = new AbortController();
     let busy = false;
@@ -532,6 +641,32 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
     body.addEventListener("change", (event) => {
       if (event.target?.type === "range") paintRange(event.target);
     });
+    /* Popover lifecycle: position under the toolbar button, close on an
+       outside press (not while busy), Esc cancels a running job or closes. */
+    if (isPop && modal) {
+      const placeCleanup = placeFloating(mask, popToolbar, anchor || mask);
+      const onPopDown = (ev) => {
+        if (modal?.mask !== mask) return;
+        if (mask.contains(ev.target)) return;
+        if (busy) return;
+        closeModal();
+      };
+      const onPopKey = (ev) => {
+        if (modal?.mask !== mask || ev.key !== "Escape") return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (busy) cancel.click(); else closeModal();
+      };
+      document.addEventListener("pointerdown", onPopDown, true);
+      document.addEventListener("keydown", onPopKey, true);
+      const priorCleanup = modal.cleanup;
+      modal.cleanup = () => {
+        try { priorCleanup?.(); } catch (error) { /* optional */ }
+        placeCleanup?.();
+        document.removeEventListener("pointerdown", onPopDown, true);
+        document.removeEventListener("keydown", onPopKey, true);
+      };
+    }
     if (options.run) Promise.resolve().then(() => options.run(ui));
     if (!options.progress) {
       const focus = body.querySelector("input, textarea, button");
@@ -1728,6 +1863,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
   async function run(key, ctx) {
     const handler = R[key];
     if (!handler) { toast("warning", t("image.featureNotReady"), key); return; }
+    activeAnchor = ctx?.button && ctx.button.isConnected ? ctx.button : null;
     try { await handler(ctx); }
     catch (error) {
       console.error("[InfCanvas tools]", key, error);
@@ -1748,7 +1884,7 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
 
   NS.tools = {
     actionsFor, run, renderText, spawn, spawnRefs, refOf, resultPosition,
-    openModal, closeModal, openMenu, closeMenu, paintRanges, contentSize,
+    openModal, closeModal, openMenu, closeMenu, openToolMenu, paintRanges, contentSize,
     MIRROR_PATHS, mirrorIcon,
     createProbe, request, API_AUDIO, API_VIDEO, API_HEALTH, NOT_READY, WARN_HTML, warnHtml, fmtPrecise,
     isOpen: () => !!modal?.mask?.isConnected || !!menu,
