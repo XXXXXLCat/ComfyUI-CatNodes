@@ -1677,6 +1677,10 @@ var infcanvas_vueflow_default = `\r
    so re-declare the node row + pill face + inverted switch (same values as\r
    the .icn__gpv--studio block above) so the settings buttons match the node\r
    studio toolbar pixel for pixel. */\r
+/* Bottom corners follow the host model card's rounded-lg border (inner\r
+   radius = --radius-lg minus the card's 1px border) so the param skin\r
+   never paints over the card's bottom border arcs. */\r
+.icn__st-pop.icn__model-params { border-radius:0 0 calc(var(--radius-lg, .5rem) - 1px) calc(var(--radius-lg, .5rem) - 1px); }\r
 .icn__model-params .icn__st-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; min-width:0;\r
   overflow-x:auto; scrollbar-width:none; }\r
 .icn__model-params .icn__st-row > * { flex:none; }\r

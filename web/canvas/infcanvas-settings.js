@@ -1141,7 +1141,6 @@ import {
       paramBox.style.maxWidth = "none";
       paramBox.style.border = "0";
       paramBox.style.borderTop = "1px solid var(--studio-border, var(--border))";
-      paramBox.style.borderRadius = "0";
       paramBox.style.boxShadow = "none";
       paramBox.style.padding = "8px 12px";
       paramBox.style.overflow = "visible";
