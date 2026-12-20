@@ -3000,7 +3000,7 @@ var infcanvas_tools_default = `\r
    / adjust / frame progress ...) mounts inside the node's .icn__tools and\r
    shares the .icn__st-pop Studio card skin (tokens, border, radius, popover\r
    shadow, type). This block only adds positioning + drops the shared 6px\r
-   popover inset so .ict-body keeps the dialog's own padding. */\r
+   popover inset so .ict-body keeps its own dialog padding. */\r
 .ict-panel.ict-pop { position:absolute; left:0; top:calc(100% + 6px); z-index:80; display:flex; flex-direction:column;\r
   gap:0; padding:0; max-width:calc(100vw - 16px); overflow:hidden; pointer-events:auto; white-space:normal;\r
   font-family:inherit; font-size:var(--studio-text-body, 14px); line-height:1.5; }\r
