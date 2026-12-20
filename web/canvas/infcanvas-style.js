@@ -961,6 +961,12 @@ var infcanvas_vueflow_default = `\r
   display:flex; align-items:center; justify-content:center;\r
   background:var(--ic-input, #171718); color:var(--ic-soft, #8a8a8a);\r
   border:1px solid var(--border, var(--ic-border, #494a50)); border-radius:var(--studio-radius-control, 8px); }\r
+/* Non-image rows (video/audio/text) use the Studio model-list icon tile:\r
+   22px filled rounded square, 10% foreground, no outline border. Image\r
+   rows keep the 38px preview frame above. */\r
+.icn__hist-thumb--icon { width:22px; height:22px; border:0; border-radius:6px;\r
+  background:color-mix(in srgb, var(--ic-text, var(--studio-foreground)) 10%, transparent);\r
+  color:var(--ic-text, var(--studio-foreground)); }\r
 .icn__history-thumb { width:100%; height:100%; object-fit:cover; display:block; }\r
 .icn__history-kind { line-height:1; }\r
 .icn__histmeta { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }\r

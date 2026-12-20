@@ -388,7 +388,11 @@ const IcNode = {
     /* Newest first for the popover; each item keeps its ORIGINAL index so
        pickHistory / rerunHistory address the unchanged resultHistory slot. */
     const historyList = computed(() => resultHistory.value
-      .map((entry, index) => ({ entry, index }))
+      .map((entry, index) => {
+        const asset = entry && entry.asset;
+        const image = !!(asset && (asset.kind === "image" || (asset.url && !asset.kind)));
+        return { entry, index, image };
+      })
       .reverse());
     const toggleHistory = () => {
       if (NS.flow?.state?.mode?.value === "drag") return;

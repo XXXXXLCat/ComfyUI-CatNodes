@@ -1298,10 +1298,10 @@ export const icNodeTemplate = `    <div class="icn" :class="['icn--' + data.role
                  role="button" tabindex="0" :aria-label="$t('history.frame', { n: item.index + 1 })"
                  @click.stop="pickHistory(item.index)"
                  @keydown.enter.stop.prevent="pickHistory(item.index)">
-              <span class="icn__hist-thumb">
-                <img v-if="item.entry.asset && (item.entry.asset.kind === 'image' || (item.entry.asset.url && !item.entry.asset.kind))" class="icn__history-thumb"
+              <span class="icn__hist-thumb" :class="{ 'icn__hist-thumb--icon': !item.image }">
+                <img v-if="item.image" class="icn__history-thumb"
                      :src="item.entry.asset.url" alt="" draggable="false" />
-                <span v-else class="icn__history-kind"><IcIcon :name="item.entry.asset && item.entry.asset.kind === 'video' ? 'video' : (item.entry.asset && item.entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="13" /></span>
+                <span v-else class="icn__history-kind"><IcIcon :name="item.entry.asset && item.entry.asset.kind === 'video' ? 'video' : (item.entry.asset && item.entry.asset.kind === 'audio' ? 'wave' : 'text-pen')" :size="14" /></span>
               </span>
               <span class="icn__histmeta">
                 <span class="icn__histmeta-top">
