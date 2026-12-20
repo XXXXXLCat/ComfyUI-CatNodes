@@ -33,7 +33,11 @@ import {
 } from "./studio-video-extend.js";
 import { MODELS as AUDIO_MODEL_SPECS, DEFAULT_MODEL as AUDIO_DEFAULT_MODEL } from "./studio-audio.js";
 import { MODELS as TEXT_MODEL_SPECS, DEFAULT_MODEL as TEXT_DEFAULT_MODEL } from "./studio-text.js";
-import { MODELS as REMOVE_BACKGROUND_MODEL_SPECS, DEFAULT_MODEL as REMOVE_BACKGROUND_DEFAULT_MODEL } from "./studio-remove-background.js";
+import {
+  MODELS as REMOVE_BACKGROUND_MODEL_SPECS,
+  advancedOf as REMOVE_BACKGROUND_ADVANCED_OF,
+  DEFAULT_MODEL as REMOVE_BACKGROUND_DEFAULT_MODEL,
+} from "./studio-remove-background.js";
 import { MODELS as IMAGE_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as IMAGE_UPSCALE_DEFAULT_MODEL } from "./studio-image-upscale.js";
 import { MODELS as VIDEO_UPSCALE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_UPSCALE_DEFAULT_MODEL } from "./studio-video-upscale.js";
 import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPOLATE_DEFAULT_MODEL } from "./studio-video-interpolate.js";
@@ -510,6 +514,13 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   const SECONDS_KINDS = new Set(["video", "audio", "video_extend"]);
   const PARAM_ORDER = ["size", "ratio", "seconds", "steps", "cfg", "sampler", "scheduler", "brightness"];
 
+  /* The node's Advanced card (flow-node-view.js::studioAdvanced) is the
+     single source of truth for which sampling fields are user-editable.
+     Mirror it exactly instead of inferring from spec.settings(): several
+     video specs define settings() yet the node hardcodes
+     ["sampler","scheduler","steps"] with no CFG, which used to surface a
+     phantom CFG control in Settings. brightness has no node control at all. */
+  const TUNE_KINDS = new Set(["image", "video", "image_extend", "remove_background", "video_extend"]);
   function modelParams(kind, modelId) {
     const spec = SPECS_BY_KIND[kind]?.[modelId];
     if (!spec) return [];
@@ -524,20 +535,34 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     }
     if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds))
       out.push({ key: "seconds", type: "number", min: 1, max: 30, step: 1 });
-    /* Advanced sampling params: probe the spec's advanced() list when present. */
     let advanced = [];
-    try { advanced = typeof spec.advanced === "function" ? (spec.advanced() || []) : []; }
-    catch (error) { advanced = []; }
-    if (advanced.includes("steps") || (spec.settings && !advanced.length))
+    if (TUNE_KINDS.has(kind)) {
+      if (kind === "remove_background") {
+        /* Node calls the module-level advancedOf(engine), not spec.advanced;
+           only sampled models actually render the Advanced card. */
+        if (spec.sampled) {
+          try { advanced = REMOVE_BACKGROUND_ADVANCED_OF(modelId) || []; }
+          catch (error) { advanced = []; }
+        }
+      } else if (kind === "image") {
+        /* Node passes runtime turbo to image.advanced(); probe non-turbo,
+           which is the maximal set (turbo only ever narrows the list). */
+        try {
+          advanced = typeof spec.advanced === "function" ? (spec.advanced(false) || []) : [];
+        } catch (error) { advanced = []; }
+      } else {
+        /* video / image_extend / video_extend: fixed node-side whitelist. */
+        advanced = ["sampler", "scheduler", "steps"];
+      }
+    }
+    if (advanced.includes("steps"))
       out.push({ key: "steps", type: "number", min: 1, max: 100, step: 1 });
-    if (advanced.includes("cfg") || (spec.settings && !advanced.length))
+    if (advanced.includes("cfg"))
       out.push({ key: "cfg", type: "number", min: 0.1, max: 100, step: 0.1 });
-    if (advanced.includes("sampler") || (spec.settings && !advanced.length))
+    if (advanced.includes("sampler"))
       out.push({ key: "sampler", type: "select", options: SAMPLER_OPTIONS });
-    if (advanced.includes("scheduler") || (spec.settings && !advanced.length))
+    if (advanced.includes("scheduler"))
       out.push({ key: "scheduler", type: "select", options: SCHEDULER_OPTIONS });
-    if (kind === "remove_background" && spec.id === "fibo2")
-      out.push({ key: "brightness", type: "number", min: 0.1, max: 2, step: 0.1 });
     return out.sort((a, b) => PARAM_ORDER.indexOf(a.key) - PARAM_ORDER.indexOf(b.key));
   }
   /* 某个节点分组下的模型是否全部被关闭：全关时该节点本身也从节点库/
