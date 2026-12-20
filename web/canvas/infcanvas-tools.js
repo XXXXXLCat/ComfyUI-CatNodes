@@ -1878,16 +1878,20 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
         /* Mouse drag-to-pan: hold the left button and drag the strip left or
            right. Touch keeps the browser's native horizontal panning. The
            modal mask swallows pointermove before it can reach window, so the
-           move/up listeners live on the strip itself and pointer capture
-           keeps them firing even after the cursor leaves the strip. A drag
-           past the threshold swallows the trailing click so no filter gets
-           picked by accident. */
+           move/up listeners live on the strip itself. Pointer capture is
+           armed only after the drag threshold is crossed: capturing on plain
+           pointerdown retargets the following click to the strip and makes
+           filter buttons unclickable. A drag past the threshold swallows the
+           trailing click so no filter gets picked by accident. */
         let drag = null, suppressClickUntil = 0;
         const onDragMove = (event) => {
           if (!drag || event.pointerId !== drag.id) return;
           const dx = event.clientX - drag.x;
           if (!drag.moved && Math.abs(dx) < 4) return;
-          drag.moved = true;
+          if (!drag.moved) {
+            drag.moved = true;
+            try { stripEl.setPointerCapture(drag.id); } catch (error) { /* optional */ }
+          }
           event.preventDefault();
           stripEl.classList.add("is-dragging");
           stripEl.scrollLeft = drag.left - dx;
@@ -1915,7 +1919,6 @@ import { CSS_TOOLS as CSS } from "./infcanvas-style.js";
           stripEl.addEventListener("pointercancel", endDrag);
           stripEl.addEventListener("lostpointercapture", endDrag);
           window.addEventListener("blur", endDrag);
-          try { stripEl.setPointerCapture(event.pointerId); } catch (error) { /* optional */ }
         });
         stripEl.addEventListener("click", (event) => {
           if (performance.now() >= suppressClickUntil) return;
