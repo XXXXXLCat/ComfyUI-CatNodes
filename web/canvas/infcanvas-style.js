@@ -33,7 +33,7 @@ html.infcanvas-mode {\r
   --ic-z-lora-lightbox: 30000; /* .ic-lora-lb (lora.css) */\r
 }\r
 \r
-html.infcanvas-mode body > div:not(#infcanvas-root):not(#splash-loader):not(.litemenu):not(.graphdialog):not(.litegraph-contextmenu):not(.z-overlay):not(.xog-dlg):not(.xog-lb):not(.xog-ctx):not(.xog-selbar):not(.xog-marquee):not(.ic-taskmenu):not(.ic-clear-dlg) {\r
+html.infcanvas-mode body > div:not(#infcanvas-root):not(#splash-loader):not(.litemenu):not(.graphdialog):not(.litegraph-contextmenu):not(.z-overlay):not(.xog-dlg):not(.xog-lb):not(.xog-ctx):not(.xog-selbar):not(.xog-marquee):not(.ic-taskmenu):not(.ic-clear-dlg):not(.icn__param-menu) {\r
   visibility: hidden !important;\r
   pointer-events: none !important;\r
 }\r
@@ -49,6 +49,14 @@ html.infcanvas-mode body > div.ic-clear-dlg {\r
    so it escapes the task-list stacking context. Whitelist + lift over the root\r
    exactly like our other teleported overlays (no ComfyUI class reuse). */\r
 html.infcanvas-mode body > div.ic-taskmenu {\r
+  visibility: visible !important;\r
+  pointer-events: auto !important;\r
+  z-index: var(--ic-z-overlay) !important;\r
+}\r
+/* Per-model default-parameter popover in the canvas Settings dialog. Mounted\r
+   on <body> like the native select menu above; without this whitelist the\r
+   canvas-mode isolation rule hides it and the 20000-z canvas root covers it. */\r
+html.infcanvas-mode body > div.icn__param-menu {\r
   visibility: visible !important;\r
   pointer-events: auto !important;\r
   z-index: var(--ic-z-overlay) !important;\r
@@ -1665,6 +1673,19 @@ var infcanvas_vueflow_default = `\r
 .icn__st-pop .icn__st-btn[data-size="icon"] { width:32px; padding:0; }\r
 .icn__st-pop .icn__st-btn > svg,\r
 .icn__st-pop .icn__st-btn > i { flex:none; }\r
+/* Settings model-card default-parameter area: lives outside .icn__gpv--studio,\r
+   so re-declare the node pill's face layout / seed mark (same values as the\r
+   .icn__gpv--studio block above). */\r
+.icn__model-params .model-face { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }\r
+.icn__model-params .model-face > :first-child { margin-left:0; }\r
+.icn__model-params .model-face > svg,\r
+.icn__model-params .model-face > i { flex:none; margin-left:auto; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__model-params .model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\r
+.icn__model-params .icn__param-select { min-width:132px; }\r
+.icn__model-params .icn__param-slider { min-width:96px; }\r
+.icn__model-params .icn__param-slider .model-name { font-variant-numeric:tabular-nums; }\r
+.icn__model-params .icn__param-select .seed-mark { width:16px; color:var(--muted-foreground, var(--ic-soft, var(--studio-muted-foreground))); }\r
+.icn__model-params .ds-input.icn__param-number { width:96px; }\r
 .icn__st-pop.icn__st-pop--model { width:380px; max-height:min(520px, calc(100vh - 220px)); gap:6px; overflow:hidden; }\r
 .icn__st-pop.icn__st-pop--seed { width:230px; }\r
 .icn__st-pop.icn__st-pop--lora { width:min(340px, calc(100vw - 16px)); padding:8px; }\r

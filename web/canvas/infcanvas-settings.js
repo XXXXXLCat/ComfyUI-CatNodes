@@ -25,14 +25,27 @@ import {
   READER_FILES as IMAGE_EXTEND_READER_FILES,
   DEFAULT_MODEL as IMAGE_EXTEND_DEFAULT_MODEL,
 } from "./studio-image-extend.js";
-import { MODELS as VIDEO_MODEL_SPECS, DEFAULT_MODEL as VIDEO_DEFAULT_MODEL } from "./studio-video.js";
+import {
+  MODELS as VIDEO_MODEL_SPECS,
+  DEFAULT_MODEL as VIDEO_DEFAULT_MODEL,
+  secondsRange as VIDEO_SECONDS_RANGE,
+} from "./studio-video.js";
 import {
   MODELS as VIDEO_EXTEND_MODEL_SPECS,
   OPEN_VIDEO_ORDER as VIDEO_EXTEND_MODEL_ORDER,
   DEFAULT_MODEL as VIDEO_EXTEND_DEFAULT_MODEL,
+  addRange as VIDEO_EXTEND_ADD_RANGE,
 } from "./studio-video-extend.js";
-import { MODELS as AUDIO_MODEL_SPECS, DEFAULT_MODEL as AUDIO_DEFAULT_MODEL } from "./studio-audio.js";
-import { MODELS as TEXT_MODEL_SPECS, DEFAULT_MODEL as TEXT_DEFAULT_MODEL } from "./studio-text.js";
+import {
+  MODELS as AUDIO_MODEL_SPECS,
+  DEFAULT_MODEL as AUDIO_DEFAULT_MODEL,
+  secondsRange as AUDIO_SECONDS_RANGE,
+} from "./studio-audio.js";
+import {
+  MODELS as TEXT_MODEL_SPECS,
+  DEFAULT_MODEL as TEXT_DEFAULT_MODEL,
+  maxLengthRange as TEXT_MAX_LENGTH_RANGE,
+} from "./studio-text.js";
 import {
   MODELS as REMOVE_BACKGROUND_MODEL_SPECS,
   advancedOf as REMOVE_BACKGROUND_ADVANCED_OF,
@@ -65,9 +78,67 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     mossBase: "icon-[lucide--sparkles]", mossSlg: "icon-[lucide--layers]",
   };
   const paramOptionLabel = (key, value) => {
+    if (key === "format") return String(value).toUpperCase();
     const map = PARAM_OPTION_I18N[key];
     return map && map[value] ? t(map[value]) : value;
   };
+  /* Node toolbar glyphs for the non-switch param pills (lucide, the same
+     library the canvas icon set mirrors). */
+  const PARAM_ICON = {
+    size: "icon-[lucide--gem]", ratio: "icon-[lucide--ratio]",
+    seconds: "icon-[lucide--clock]", maxLength: "icon-[lucide--ruler]",
+    steps: "icon-[lucide--settings-2]", cfg: "icon-[lucide--settings-2]",
+    sampler: "icon-[lucide--sliders-horizontal]", scheduler: "icon-[lucide--list-filter]",
+    format: "icon-[lucide--save]", extendOut: "icon-[lucide--layers]",
+    upscaleVariant: "icon-[lucide--scaling]", scale: "icon-[lucide--scaling]",
+    colorCorrection: "icon-[lucide--aperture]", refImageSize: "icon-[lucide--image]",
+  };
+  /* ---- Node-skin primitives reused by the default-param area ------------
+     flow-node-template.js renders these seed marks / ratio outlines inline;
+     re-create them here so the settings control faces match the node. */
+  function fillSeedMark(host, mode) {
+    host.replaceChildren();
+    const m = mode || "random";
+    if (m === "fixed") host.appendChild(el("i", "icon-[lucide--pencil-off] size-3.5"));
+    else if (m === "up") host.textContent = "+1";
+    else if (m === "down") host.textContent = "−1";
+    else host.appendChild(el("i", "icon-[lucide--shuffle] size-3.5"));
+  }
+  function seedMarkNode(mode) {
+    const host = el("span", "seed-mark");
+    host.setAttribute("aria-hidden", "true");
+    fillSeedMark(host, mode);
+    return host;
+  }
+  /* Mirrors flow-node-view.js::studioRatioRectOf (14px-max outline in 18px box). */
+  function ratioRectOf(value) {
+    const [a, b] = String(value || "1:1").split(":").map(Number);
+    const scale = 14 / Math.max(a || 1, b || 1);
+    const w = Math.max(5, (a || 1) * scale);
+    const h = Math.max(5, (b || 1) * scale);
+    return { x: (18 - w) / 2, y: (18 - h) / 2, w, h };
+  }
+  function fillRatioShape(host, value) {
+    host.replaceChildren();
+    const r = ratioRectOf(value);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", "18");
+    svg.setAttribute("height", "18");
+    svg.setAttribute("viewBox", "0 0 18 18");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.5");
+    svg.setAttribute("aria-hidden", "true");
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", r.x.toFixed(2));
+    rect.setAttribute("y", r.y.toFixed(2));
+    rect.setAttribute("width", r.w.toFixed(2));
+    rect.setAttribute("height", r.h.toFixed(2));
+    rect.setAttribute("rx", "1.5");
+    svg.appendChild(rect);
+    host.appendChild(svg);
+  }
   /* Native ComfyUI tooltip (shared engine in native-tip.js). */
   const bindTip = (el, text, side) => {
     if (!el) return el;
@@ -577,8 +648,28 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
       else if (SIZE_RATIO_KINDS.has(kind))
         out.push({ key: "ratio", type: "select", options: ["1:1", "16:9", "9:16", "4:3", "3:4"] });
     }
-    if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds))
-      out.push({ key: "seconds", type: "number", min: 1, max: 600, step: 1 });
+    if (SECONDS_KINDS.has(kind) && (Array.isArray(spec.seconds) || spec.defaultSeconds)) {
+      /* Same range / shipped default the node's duration slider uses
+         (flow-node-view.js studioSecondsRange + studioSeconds). */
+      let range = [1, 600];
+      let shipped = 1;
+      try {
+        if (kind === "video") {
+          range = VIDEO_SECONDS_RANGE(modelId) || range;
+          shipped = Number(range[0]) || 1;
+        } else if (kind === "audio") {
+          range = AUDIO_SECONDS_RANGE(modelId) || range;
+          shipped = Number(spec.defaultSeconds) > 0 ? Number(spec.defaultSeconds) : Number(range[0]) || 1;
+        } else if (kind === "video_extend") {
+          range = VIDEO_EXTEND_ADD_RANGE() || range;
+          shipped = Number(range[0]) || 1;
+        }
+      } catch (error) { /* fall back to generic bounds */ }
+      const min = Number(range?.[0]) > 0 ? Number(range[0]) : 1;
+      const max = Number(range?.[1]) >= min ? Number(range[1]) : Math.max(min, 600);
+      shipped = Math.max(min, Math.min(max, Math.round(shipped)));
+      out.push({ key: "seconds", type: "number", slider: true, min, max, shipped, step: 1 });
+    }
     let advanced = [];
     if (TUNE_KINDS.has(kind)) {
       if (kind === "remove_background") {
@@ -615,7 +706,11 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
 
     /* Text: max length + thinking switch (only models that support thinking). */
     if (kind === "text") {
-      out.push({ key: "maxLength", type: "number", min: 1, max: 32768, step: 1 });
+      const range = TEXT_MAX_LENGTH_RANGE();
+      const min = Number(range?.[0]) > 0 ? Number(range[0]) : 1;
+      const max = Number(range?.[1]) > min ? Number(range[1]) : 32768;
+      const shipped = Math.max(min, Math.min(max, Math.round(spec.defaultMaxLength || 4096)));
+      out.push({ key: "maxLength", type: "number", slider: true, min, max, shipped, step: 1 });
       if (spec.thinking) out.push({ key: "thinking", type: "bool" });
     }
     /* Turbo: only models the node marks as turbo-capable. */
@@ -862,10 +957,10 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     syncCollapse();
     card.appendChild(filesBox);
 
-    /* Inline per-model default parameter area. Shows only the params this
-       model's node can actually change, with the node's own button/switch
-       skin (studio tokens come from the .icn__st-pop wrapper). Unset = shipped
-       default (no prefs key). */
+    /* Inline per-model default parameter area. Every control is a 1:1 DOM
+       recreation of the node toolbar / its popovers (same .icn__st-btn pills,
+       icon switches, check lists and slider cards). Unset = shipped default
+       and carries the "默认" marker (no prefs key). */
     const params = modelParams(group.kind, model.id);
     if (params.length) {
       const paramBox = el("div", "icn__st-pop icn__model-params");
@@ -883,22 +978,26 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
       paramHead.appendChild(paramTitle);
       bindTip(paramTitle, () => t("settings.modelParamDefaultsHint"));
       paramBox.appendChild(paramHead);
-      const grid = el("div", "flex flex-wrap gap-x-4 gap-y-2");
+      const list = el("div", "flex flex-col gap-1.5");
       for (const p of params) {
-        const row = el("div", "flex items-center gap-2");
-        row.appendChild(el("span", "w-24 shrink-0 text-xs", t("settings.param." + p.key)));
+        const row = el("div", "flex min-h-8 items-center gap-2");
+        row.appendChild(el("span", "w-24 shrink-0 text-xs text-muted-foreground",
+          t("settings.param." + p.key)));
         const getVal = () => NS.prefs?.modelParamOverride?.(group.kind, model.id, p.key);
         const setVal = (v) => NS.prefs?.setModelParam?.(group.kind, model.id, p.key, v);
         const cur = getVal();
 
         if (p.type === "bool") {
-          /* Node switch: icon button that flips the inverted (on) skin. An
-             unset override follows the node's shipped default and is marked
-             "默认" so it is distinguishable from an explicit off. */
+          /* Node switch: icon-only button (data-size="icon") flipping the
+             inverted (on) skin. Unset follows the node's shipped value and is
+             marked "默认" so it is distinguishable from an explicit off. */
           const sw = el("button", "icn__st-btn");
           sw.type = "button";
-          sw.appendChild(el("i", PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]"));
           sw.setAttribute("role", "switch");
+          sw.setAttribute("data-size", "icon");
+          sw.setAttribute("aria-label", t("settings.param." + p.key));
+          sw.appendChild(el("i", (PARAM_BOOL_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5"));
+          bindTip(sw, () => t("settings.param." + p.key));
           const mark = el("span", "text-xs text-muted-foreground", t("settings.param.unset"));
           const shipped = shippedBool(group.kind, p.key, SPECS_BY_KIND[group.kind]?.[model.id]);
           const sync = () => {
@@ -917,34 +1016,77 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           });
           row.append(sw, mark);
         } else if (p.type === "select") {
-          /* Node pill button: shows current value, cycles to next on click;
-             right-click / shift-click clears back to shipped default. */
+          /* Node pill: leading glyph (seed mark / ratio outline / lucide icon),
+             current label and trailing chevron; opens the node's listbox
+             popover with check marks. */
           const btn = el("button", "icn__st-btn icn__param-select");
           btn.type = "button";
+          btn.setAttribute("aria-haspopup", "listbox");
+          btn.setAttribute("aria-expanded", "false");
+          btn.setAttribute("aria-label", t("settings.param." + p.key));
+          bindTip(btn, () => t("settings.param." + p.key));
           const face = el("span", "model-face");
+          let lead;
+          if (p.key === "ratio") {
+            lead = el("span", "ratio-shape");
+            fillRatioShape(lead, "1:1");
+          } else if (p.key === "seedMode") {
+            lead = seedMarkNode("random");
+          } else {
+            lead = el("i", (PARAM_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5");
+          }
           const label = el("span", "model-name");
-          face.appendChild(label);
+          face.append(lead, label, el("i", "icon-[lucide--chevron-down] size-4"));
           btn.appendChild(face);
           const sync = () => {
             const v = getVal();
             label.textContent = v == null ? t("settings.param.unset")
               : paramOptionLabel(p.key, String(v));
-            if (v == null) btn.removeAttribute("data-variant");
-            else btn.setAttribute("data-variant", "inverted");
+            if (p.key === "ratio") fillRatioShape(lead, v == null ? "1:1" : String(v));
+            if (p.key === "seedMode") fillSeedMark(lead, v == null ? "random" : String(v));
           };
           sync();
           btn.addEventListener("click", () => {
             if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
-            openParamMenu(btn, p.options, getVal(), (value) => { setVal(value); sync(); },
-              (value) => paramOptionLabel(p.key, String(value)));
+            openParamMenu(btn, p, getVal, (value) => { setVal(value); sync(); });
           });
           row.appendChild(btn);
+        } else if (p.slider) {
+          /* Node slider pill (max length / duration): ruler/clock icon + current
+             number; opens the node's scrub card (title + value + range + ends). */
+          const btn = el("button", "icn__st-btn icn__param-slider");
+          btn.type = "button";
+          btn.setAttribute("aria-haspopup", "dialog");
+          btn.setAttribute("aria-expanded", "false");
+          btn.setAttribute("aria-label", t("settings.param." + p.key));
+          bindTip(btn, () => t("settings.param." + p.key));
+          const face = el("span", "model-face");
+          face.append(el("i", (PARAM_ICON[p.key] || "icon-[lucide--circle-dot]") + " size-3.5"));
+          const label = el("span", "model-name");
+          face.appendChild(label);
+          btn.appendChild(face);
+          const mark = el("span", "text-xs text-muted-foreground", t("settings.param.unset"));
+          const numberOf = (v) => (v == null || !Number.isFinite(Number(v)) ? p.shipped : Number(v));
+          const sync = () => {
+            const v = getVal();
+            label.textContent = String(numberOf(v));
+            mark.style.display = v == null ? "" : "none";
+          };
+          sync();
+          btn.addEventListener("click", () => {
+            if (paramMenu?.trigger === btn) { closeParamMenu(); return; }
+            openParamMenu(btn, p, getVal, (value) => { setVal(value); sync(); });
+          });
+          row.append(btn, mark);
         } else {
+          /* Node tune-card inputs (steps / CFG): ds-input with the node skin,
+             not a full-width settings input. */
           const input = el("input", "ds-input icn__param-number");
           input.type = "text";
           input.inputMode = "decimal";
           input.value = cur == null ? "" : String(cur);
           input.placeholder = t("settings.param.unset");
+          input.setAttribute("aria-label", t("settings.param." + p.key));
           const commit = () => {
             const raw = input.value.trim();
             if (raw === "") { setVal(null); return; }
@@ -958,9 +1100,9 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
           input.addEventListener("blur", commit);
           row.appendChild(input);
         }
-        grid.appendChild(row);
+        list.appendChild(row);
       }
-      paramBox.appendChild(grid);
+      paramBox.appendChild(list);
       card.appendChild(paramBox);
     }
     return card;
@@ -989,9 +1131,12 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
   let selectMenu = null;
   /* 当前展开的自定义色盘浮层（颜色设置项专用，与下拉互斥）。 */
   let colorMenu = null;
-  /* Per-model default parameter dropdown. Uses the node's popover skin but
-     the settings dialog's native dismissable-layer behaviour: body-mounted,
-     fixed-positioned, closed by selection / outside pointer / Escape / scroll. */
+  /* Per-model default parameter popover. Reuses the node's listbox / slider
+     popover DOM (.icn__st-pop + .model-list / .model-item / .scrub-*) and the
+     settings dialog's dismissable-layer behaviour. Mounted on <body> and
+     whitelisted by infcanvas-isolation.css (.icn__param-menu) — otherwise
+     html.infcanvas-mode hides every non-whitelisted body child and
+     #infcanvas-root (z-index 20000) paints over it. */
   let paramMenu = null;
   function closeParamMenu() {
     if (!paramMenu) return;
@@ -1005,34 +1150,113 @@ import { MODELS as VIDEO_INTERPOLATE_MODEL_SPECS, DEFAULT_MODEL as VIDEO_INTERPO
     m.trigger.setAttribute("aria-expanded", "false");
     m.node.remove();
   }
-  function openParamMenu(trigger, options, current, choose, labelOf) {
+  function openParamMenu(trigger, param, getVal, choose) {
     closeParamMenu();
     closeSelectMenu();
     closeColorMenu();
-    const node = el("div", "icn__st-pop icn__st-pop--param");
+    const node = el("div", "icn__st-pop icn__st-pop--param icn__param-menu");
     node.style.position = "fixed";
-    node.style.zIndex = "2600";
+    node.style.zIndex = "var(--ic-z-overlay, 2147483000)";
     node.style.fontFamily = "Inter, Arial, sans-serif";
-    const opt = (value, text) => {
-      const b = el("button", "icn__st-btn", text);
-      b.type = "button";
-      b.style.width = "100%";
-      if (value == null ? current == null : String(value) === String(current)) {
-        b.setAttribute("data-variant", "inverted");
-      }
-      b.addEventListener("click", (event) => {
+    const current = getVal();
+    const titleText = t("settings.param." + param.key);
+
+    if (param.slider) {
+      /* Node scrub card (same DOM/CSS as .icn__st-pop--maxLength / --duration). */
+      node.classList.add(param.key === "seconds" ? "icn__st-pop--duration" : "icn__st-pop--maxLength");
+      node.style.width = "260px";
+      const effective = current == null || !Number.isFinite(Number(current))
+        ? param.shipped : Number(current);
+      const head = el("div", "scrub-head");
+      head.appendChild(el("span", "pop-title", titleText));
+      const now = el("b", "scrub-now", String(effective));
+      head.appendChild(now);
+      const slider = el("input", "ds-slider");
+      slider.type = "range";
+      slider.min = String(param.min);
+      slider.max = String(param.max);
+      slider.step = String(param.step || 1);
+      slider.value = String(effective);
+      slider.setAttribute("aria-label", titleText);
+      const unit = param.key === "seconds" ? "s" : "";
+      const ends = el("div", "scrub-ends");
+      ends.append(el("span", "", param.min + unit), el("span", "", param.max + unit));
+      const clampValue = (raw) => {
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return effective;
+        const rounded = param.step && param.step < 1 ? Math.round(n * 10) / 10 : Math.round(n);
+        return Math.max(param.min, Math.min(param.max, rounded));
+      };
+      let preview = effective;
+      const syncNow = () => { now.textContent = String(preview) + unit; };
+      slider.addEventListener("input", () => {
+        preview = clampValue(slider.value);
+        syncNow();
+      });
+      slider.addEventListener("change", () => {
+        preview = clampValue(slider.value);
+        syncNow();
+        choose(preview);
+      });
+      const reset = el("button", "icn__st-btn", t("settings.param.unset"));
+      reset.type = "button";
+      reset.style.width = "calc(100% - 20px)";
+      reset.style.margin = "2px 10px 8px";
+      reset.addEventListener("click", (event) => {
         event.stopPropagation();
         closeParamMenu();
-        choose(value);
+        choose(null);
       });
-      node.appendChild(b);
-    };
-    opt(null, t("settings.param.unset"));
-    for (const value of options) opt(value, labelOf(value));
+      node.append(head, slider, ends, reset);
+    } else {
+      /* Node listbox card (.model-list / .pop-title / .model-item + check). */
+      const variant = param.key === "seedMode" ? "seed"
+        : param.key === "ratio" ? "ratio"
+        : param.key === "format" ? "format" : "tune";
+      node.classList.add("icn__st-pop--" + variant);
+      node.appendChild(el("div", "pop-title", titleText));
+      const list = el("div", param.key === "ratio" ? "pop-grid" : "model-list");
+      if (param.key === "ratio") {
+        list.style.setProperty("--cols", "2");
+        list.style.width = "260px";
+        list.style.maxWidth = "320px";
+      } else if (param.key !== "seedMode") {
+        list.style.minWidth = "180px";
+      }
+      list.setAttribute("role", "listbox");
+      list.setAttribute("aria-label", titleText);
+      const item = (value, text) => {
+        const b = el("button", "model-item");
+        b.type = "button";
+        b.setAttribute("role", "option");
+        const selected = value == null ? current == null : String(value) === String(current);
+        b.setAttribute("aria-selected", selected ? "true" : "false");
+        if (param.key === "seedMode") b.appendChild(seedMarkNode(value == null ? "random" : String(value)));
+        else if (param.key === "ratio" && value != null) {
+          const shape = el("span", "ratio-shape");
+          fillRatioShape(shape, String(value));
+          b.appendChild(shape);
+        }
+        b.appendChild(el("span", "ratio-value", text));
+        const check = el("span", "model-check");
+        check.style.marginLeft = "auto";
+        if (selected) check.appendChild(el("i", "icon-[lucide--check] size-4"));
+        b.appendChild(check);
+        b.addEventListener("click", (event) => {
+          event.stopPropagation();
+          closeParamMenu();
+          choose(value);
+        });
+        list.appendChild(b);
+      };
+      item(null, t("settings.param.unset"));
+      for (const option of param.options || []) item(option, paramOptionLabel(param.key, String(option)));
+      node.appendChild(list);
+    }
     document.body.appendChild(node);
     const place = () => {
       const r = trigger.getBoundingClientRect();
-      node.style.minWidth = Math.round(Math.max(r.width, 120)) + "px";
+      if (!param.slider) node.style.minWidth = Math.round(Math.max(r.width, 120)) + "px";
       node.style.maxHeight = Math.round(Math.min(360, window.innerHeight - 16)) + "px";
       const width = node.offsetWidth || r.width;
       let left = r.right - width;
