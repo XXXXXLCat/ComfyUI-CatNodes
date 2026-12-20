@@ -44,6 +44,13 @@ MAX_PENDING = 32
 LEGACY_COMMANDS = frozenset({
     "ping", "state", "run", "cancel", "save_active", "open", "refresh",
 })
+# Commands an idle page (no canvas open / not in canvas mode) may still serve.
+# `ping` is a health probe that must reach every tab; `open` is precisely the
+# command that brings an idle tab into a canvas. Everything else touches the
+# live doc and must not be claimed by a page with no active canvas — otherwise
+# `state` answers with an empty snapshot and write commands fail with
+# "no active canvas doc".
+NO_CANVAS_COMMANDS = frozenset({"ping", "open"})
 
 _clients: dict[str, dict[str, Any]] = {}
 _pending: list[dict[str, Any]] = []       # queued, not yet picked
@@ -106,7 +113,7 @@ def _commands_for(meta: dict[str, Any]) -> set[str]:
 
 
 def _claimable(item: dict[str, Any], cid: str, meta: dict[str, Any]) -> bool:
-    """Can this page take this command? Target canvas/client + capability."""
+    """Can this page take this command? Target canvas/client + capability + live doc."""
     if cid in (item.get("rejected_by") or []):
         return False
     target_client = str(item.get("target_client_id") or "")
@@ -115,8 +122,16 @@ def _claimable(item: dict[str, Any], cid: str, meta: dict[str, Any]) -> bool:
     target_canvas = str(item.get("target_canvas") or "")
     if target_canvas and target_canvas != str(meta.get("canvas") or ""):
         return False
-    if item.get("command") not in _commands_for(meta):
+    command = str(item.get("command") or "")
+    if command not in _commands_for(meta):
         return False
+    # Doc-bound commands need a page that is actually in canvas mode with a
+    # canvas open. An idle tab (canvas empty) or a page that left canvas mode
+    # (active false) would answer `state` with empty nodes, or fail the write
+    # commands with "no active canvas doc". ping/open are exempt.
+    if command not in NO_CANVAS_COMMANDS:
+        if not meta.get("active") or not str(meta.get("canvas") or "").strip():
+            return False
     return True
 
 
